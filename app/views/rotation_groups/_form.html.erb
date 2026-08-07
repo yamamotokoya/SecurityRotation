@@ -1,0 +1,158 @@
+<%= form_with(model: rotation_group, local: true, class: "rotation-group-form") do |f| %>
+  <% if rotation_group.errors.any? %>
+    <div class="alert alert-danger">
+      <h4><%= rotation_group.errors.count %>件のエラーが発生したため保存できませんでした:</h4>
+      <ul>
+        <% rotation_group.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <!-- 1. 基本設定 -->
+  <div class="form-card">
+    <h3>基本設定</h3>
+
+    <!-- グループ名 -->
+    <div class="form-group">
+      <%= f.label :name, "グループ名", class: "form-label required" %>
+      <%= f.text_field :name, class: "form-control", placeholder: "例: メイン・サブゲート循環グループ" %>
+    </div>
+
+    <div class="form-row">
+      <!-- ローテーション種別 -->
+      <div class="form-group">
+        <label class="form-label required">ローテーション種別</label>
+        <div class="type-radio-group">
+            
+            <label class="type-radio-card">
+            <%= f.radio_button :rotation_type, "single_post", class: "type-radio-input" %>
+            <div class="type-radio-content">
+                <span class="type-title">🔄 単独ローテーション（1箇所を交代）</span>
+                <span class="type-desc">1つのポストに対して、複数人で交代しながら守ります。（例: 1人が着席、他の人は休憩・待機）</span>
+            </div>
+            </label>
+
+            <label class="type-radio-card">
+            <%= f.radio_button :rotation_type, "multi_post", class: "type-radio-input" %>
+            <div class="type-radio-content">
+                <span class="type-title">🔀 複数ポスト循環（複数箇所を順繰り）</span>
+                <span class="type-desc">「ポストA → ポストB → 休憩」のように、時間ごとに担当場所をぐるぐる移動します。</span>
+            </div>
+            </label>
+
+            <label class="type-radio-card">
+            <%= f.radio_button :rotation_type, "fixed", class: "type-radio-input" %>
+            <div class="type-radio-content">
+                <span class="type-title">📌 完全固定（終日配置）</span>
+                <span class="type-desc">時間による交代を行わず、指定した隊員が終日そのポストを担当し続けます。</span>
+            </div>
+            </label>
+
+        </div>
+      </div>
+
+      <!-- 基本の1コマ交代時間（数値入力） -->
+      <div class="form-group col">
+        <%= f.label :slot_duration_minutes, "基本の1コマ交代時間（分）", class: "form-label required" %>
+        <div class="input-group">
+          <%= f.number_field :slot_duration_minutes, 
+                class: "form-control", 
+                placeholder: "例: 30", 
+                min: 1, 
+                step: 1 %>
+          <span class="input-group-text">分</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 勤務時間帯 -->
+    <div class="form-row">
+      <div class="form-group col">
+        <%= f.label :start_time, "開始時刻", class: "form-label required" %>
+        <%= f.time_field :start_time, class: "form-control" %>
+      </div>
+
+      <div class="form-group col">
+        <%= f.label :end_time, "終了時刻", class: "form-label required" %>
+        <%= f.time_field :end_time, class: "form-control" %>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 特定時間帯のコマ幅変更設定（例外ルール） -->
+  <div class="form-card">
+    <h3>特定時間帯のコマ幅変更設定（任意）</h3>
+    <p class="form-help">
+      ※ 開始時刻と交代時間を指定すると、<strong>登録されている隊員全員がちょうど1周交代し終える時間まで</strong>自動的にその分数で計算されます。
+    </p>
+
+    <%= f.fields_for :rotation_group_time_rules do |rule_f| %>
+      <div class="form-row align-items-center mb-3">
+        <!-- 開始時刻 -->
+        <div class="form-group col">
+          <%= rule_f.label :start_time, "例外開始時刻", class: "form-label" %>
+          <%= rule_f.time_field :start_time, class: "form-control" %>
+        </div>
+
+        <!-- 例外コマの分数指定 -->
+        <div class="form-group col">
+          <%= rule_f.label :slot_duration_minutes, "この時間帯の交代時間（分）", class: "form-label" %>
+          <div class="input-group">
+            <%= rule_f.number_field :slot_duration_minutes, 
+                  class: "form-control", 
+                  placeholder: "例: 60", 
+                  min: 1, 
+                  step: 1 %>
+            <span class="input-group-text">分</span>
+          </div>
+        </div>
+
+        <!-- 削除チェックボックス -->
+        <div class="form-group col-auto pt-4">
+          <label class="checkbox-card delete-checkbox">
+            <%= rule_f.check_box :_destroy %>
+            <span>削除する</span>
+          </label>
+        </div>
+      </div>
+    <% end %>
+  </div>
+
+  <!-- 3. 対象ポスト選択 -->
+  <div class="form-card">
+    <h3>対象ポストの選択</h3>
+    <p class="form-help">このグループで回す（または固定配置する）ポストにチェックを入れてください。</p>
+    
+    <div class="checkbox-grid">
+      <%= f.collection_check_boxes :post_ids, posts, :id, :name do |b| %>
+        <label class="checkbox-card">
+          <%= b.check_box %>
+          <span class="checkbox-name"><%= b.text %></span>
+        </label>
+      <% end %>
+    </div>
+  </div>
+
+  <!-- 4. 担当隊員選択 -->
+  <div class="form-card">
+    <h3>担当隊員の選択</h3>
+    <p class="form-help">このグループに割り振る隊員にチェックを入れてください。</p>
+    
+    <div class="checkbox-grid">
+      <%= f.collection_check_boxes :staff_ids, staffs, :id, :name do |b| %>
+        <label class="checkbox-card">
+          <%= b.check_box %>
+          <span class="checkbox-name"><%= b.text %>さん</span>
+        </label>
+      <% end %>
+    </div>
+  </div>
+
+  <!-- 5. 操作ボタン -->
+  <div class="form-actions">
+    <%= f.submit class: "btn btn-primary btn-large" %>
+    <%= link_to "キャンセル", rotation_groups_path, class: "btn btn-secondary" %>
+  </div>
+<% end %>

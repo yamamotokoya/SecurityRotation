@@ -1,0 +1,39 @@
+Rails.application.routes.draw do
+  resources :posts
+  resources :staffs do
+    collection do
+      post :import # /staffs/import へのPOSTリクエストを許可
+    end
+    member do
+      post :toggle_attendance # ★ 追加：個別の本日の出勤/休み切り替え
+    end
+  end
+
+  resources :ng_pairs, only: [:index, :create, :destroy]
+
+  resource :rotation, only: [:show, :create, :update]
+
+  root "rotations#show" # トップページを配置画面に変更
+  # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
+  resources :rotation_groups do
+    member do
+      post :generate_schedule # 時間割の自動生成アクション
+    end
+  end
+
+  resources :schedule_slots, only: [:update] do
+    member do
+      patch :swap
+    end
+  end
+  # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
+  # Can be used by load balancers and uptime monitors to verify that the app is live.
+  get "up" => "rails/health#show", as: :rails_health_check
+
+  # Render dynamic PWA files from app/views/pwa/* (remember to link manifest in application.html.erb)
+  # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
+  # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
+
+  # Defines the root path route ("/")
+  # root "posts#index"
+end

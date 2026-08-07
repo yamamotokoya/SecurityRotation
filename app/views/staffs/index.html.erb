@@ -1,0 +1,35 @@
+<p style="color: green"><%= notice %></p>
+
+<% content_for :title, "Staffs" %>
+
+<h1>隊員一覧</h1>
+
+<!-- CSV一括取り込みフォーム -->
+<div style="background-color: #f8f9fa; border: 1px solid #e9ecef; padding: 15px; border-radius: 8px; margin-bottom: 25px;">
+  <h3 style="margin-top: 0; font-size: 1.1em; color: #333;">📥 派遣名簿（CSV）の一括取り込み</h3>
+  <%= form_with url: import_staffs_path, multipart: true do |f| %>
+    <div style="display: flex; gap: 10px; align-items: center;">
+      <%= f.file_field :file, accept: ".csv", required: true %>
+      <%= f.submit "名簿を取り込む", style: "padding: 6px 16px; background-color: #0d6efd; color: white; border: none; border-radius: 4px; cursor: pointer;" %>
+    </div>
+  <% end %>
+</div>
+
+<p><%= link_to "＋ 新規隊員を登録", new_staff_path %></p>
+
+<!-- 一覧テーブル -->
+<table style="width: 100%; border-collapse: collapse; margin-top: 15px; background: white; border: 1px solid #dee2e6;">
+  <thead>
+    <tr style="background-color: #f8f9fa; border-bottom: 2px solid #dee2e6;">
+      <th style="padding: 10px; text-align: left;">社員番号</th>
+      <th style="padding: 10px; text-align: left;">氏名</th>
+      <th style="padding: 10px; text-align: left;">区分</th>
+      <th style="padding: 10px; text-align: left;">本日スコア</th>
+      <th style="padding: 10px; text-align: center;">本日の出勤状況</th>
+      <th style="padding: 10px; text-align: left;">操作</th>
+    </tr>
+  </thead>
+  <tbody>
+    <%= render @staffs %>
+  </tbody>
+</table>

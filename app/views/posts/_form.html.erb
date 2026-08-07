@@ -1,0 +1,54 @@
+<%= form_with(model: post, local: true, class: "space-y-6") do |f| %>
+  <% if post.errors.any? %>
+    <div style="background-color: #f8d7da; border: 1px solid #f5c2c7; padding: 15px; border-radius: 6px; color: #842029; margin-bottom: 20px;">
+      <h4 style="margin: 0 0 10px 0;"><%= pluralize(post.errors.count, "件") %>のエラーがあります:</h4>
+      <ul style="margin: 0; padding-left: 20px;">
+        <% post.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div style="margin-bottom: 15px;">
+    <%= f.label :name, "配置場所名", style: "display: block; font-weight: bold; margin-bottom: 5px;" %>
+    <%= f.text_field :name, style: "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;", placeholder: "例: 正門ゲート, 北口警戒, 駐車場A" %>
+  </div>
+
+  <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+    <div style="flex: 1;">
+      <%= f.label :required_count, "必要人数", style: "display: block; font-weight: bold; margin-bottom: 5px;" %>
+      <%= f.number_field :required_count, style: "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;", min: 1 %>
+    </div>
+    <div style="flex: 1;">
+      <%= f.label :min_score, "目標（最低）スコア", style: "display: block; font-weight: bold; margin-bottom: 5px;" %>
+      <%= f.number_field :min_score, style: "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;" %>
+    </div>
+  </div>
+
+  <div style="background: #f8f9fa; border: 1px solid #e9ecef; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+    <h4 style="margin: 0 0 10px 0; color: #0d6efd;">🔄 ローテーションの設定</h4>
+
+    <div style="margin-bottom: 15px;">
+      <%= f.label :rotation_type, "このポストの配置タイプ", style: "display: block; font-weight: bold; margin-bottom: 5px;" %>
+      <%= f.select :rotation_type, [
+            ["🔄 循環グループ（他ポストと巡回交代）", "multi_post"],
+            ["👤 単独交代（このポスト専用メンバーで交代）", "single_post"],
+            ["📌 固定配置（終日同じメンバーで固定）", "fixed"]
+          ], {}, { style: "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; background: white;" } %>
+    </div>
+
+    <div>
+      <%= f.label :rotation_group_code, "グループコード（循環グループの場合のみ使用）", style: "display: block; font-weight: bold; margin-bottom: 5px;" %>
+      <%= f.text_field :rotation_group_code, style: "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;", placeholder: "例: GroupA (同じコードのポスト間でローテーションします)" %>
+      <small style="color: #6c757d; display: block; margin-top: 4px;">
+        ※「正門」と「北口」で相互ローテーションさせたい場合は、両方のポストに同じ「GroupA」などを入力してください。
+      </small>
+    </div>
+  </div>
+
+  <div>
+    <%= f.submit "保存する", style: "padding: 10px 20px; background-color: #0d6efd; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;" %>
+    <%= link_to "キャンセル", posts_path, style: "margin-left: 10px; color: #6c757d; text-decoration: none;" %>
+  </div>
+<% end %>

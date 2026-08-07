@@ -1,0 +1,120 @@
+# This file is auto-generated from the current state of the database. Instead
+# of editing this file, please use the migrations feature of Active Record to
+# incrementally modify your database, and then regenerate this schema definition.
+#
+# This file is the source Rails uses to define your schema when running `bin/rails
+# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to
+# be faster and is potentially less error prone than running all of your
+# migrations from scratch. Old migrations may fail to apply correctly if those
+# migrations use external dependencies or application code.
+#
+# It's strongly recommended that you check this file into your version control system.
+
+ActiveRecord::Schema[8.1].define(version: 2026_08_05_002414) do
+  create_table "ng_pairs", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "ng_staff_id", null: false
+    t.string "reason"
+    t.integer "staff_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["ng_staff_id"], name: "index_ng_pairs_on_ng_staff_id"
+    t.index ["staff_id"], name: "index_ng_pairs_on_staff_id"
+  end
+
+  create_table "posts", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "min_score"
+    t.string "name"
+    t.text "notes"
+    t.integer "required_count"
+    t.string "rotation_group_code"
+    t.string "rotation_type"
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "rotation_group_posts", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "post_id", null: false
+    t.integer "rotation_group_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id"], name: "index_rotation_group_posts_on_post_id"
+    t.index ["rotation_group_id", "post_id"], name: "index_rotation_group_posts_on_rotation_group_id_and_post_id", unique: true
+    t.index ["rotation_group_id"], name: "index_rotation_group_posts_on_rotation_group_id"
+  end
+
+  create_table "rotation_group_staffs", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "rotation_group_id", null: false
+    t.integer "staff_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["rotation_group_id", "staff_id"], name: "index_rotation_group_staffs_on_rotation_group_id_and_staff_id", unique: true
+    t.index ["rotation_group_id"], name: "index_rotation_group_staffs_on_rotation_group_id"
+    t.index ["staff_id"], name: "index_rotation_group_staffs_on_staff_id"
+  end
+
+  create_table "rotation_group_time_rules", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.time "end_time"
+    t.integer "rotation_group_id", null: false
+    t.integer "slot_duration_minutes", null: false
+    t.time "start_time", null: false
+    t.datetime "updated_at", null: false
+    t.index ["rotation_group_id"], name: "index_rotation_group_time_rules_on_rotation_group_id"
+  end
+
+  create_table "rotation_groups", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.time "end_time", default: "2000-01-01 17:00:00", null: false
+    t.string "name", null: false
+    t.integer "rotation_type", default: 0, null: false
+    t.integer "slot_duration_minutes", default: 30, null: false
+    t.time "start_time", default: "2000-01-01 08:00:00", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "schedule_slots", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "custom_title"
+    t.time "end_time", null: false
+    t.integer "post_id"
+    t.integer "rotation_group_id", null: false
+    t.integer "slot_type", default: 0, null: false
+    t.integer "staff_id", null: false
+    t.time "start_time", null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id"], name: "index_schedule_slots_on_post_id"
+    t.index ["rotation_group_id"], name: "index_schedule_slots_on_rotation_group_id"
+    t.index ["staff_id"], name: "index_schedule_slots_on_staff_id"
+  end
+
+  create_table "staffs", force: :cascade do |t|
+    t.string "branch_name"
+    t.datetime "created_at", null: false
+    t.string "employee_number"
+    t.string "name"
+    t.text "notes"
+    t.integer "score_adjustment"
+    t.string "staff_type"
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "work_histories", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "staff_id", null: false
+    t.datetime "updated_at", null: false
+    t.date "work_date"
+    t.index ["staff_id"], name: "index_work_histories_on_staff_id"
+  end
+
+  add_foreign_key "ng_pairs", "staffs"
+  add_foreign_key "ng_pairs", "staffs", column: "ng_staff_id"
+  add_foreign_key "rotation_group_posts", "posts"
+  add_foreign_key "rotation_group_posts", "rotation_groups"
+  add_foreign_key "rotation_group_staffs", "rotation_groups"
+  add_foreign_key "rotation_group_staffs", "staffs"
+  add_foreign_key "rotation_group_time_rules", "rotation_groups"
+  add_foreign_key "schedule_slots", "posts"
+  add_foreign_key "schedule_slots", "rotation_groups"
+  add_foreign_key "schedule_slots", "staffs"
+  add_foreign_key "work_histories", "staffs"
+end

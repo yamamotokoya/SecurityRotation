@@ -1,0 +1,79 @@
+require "csv"
+class Staff < ApplicationRecord
+  # 勤務履歴とのリレーション（スタッフが削除されたら勤務履歴も消える設定）
+  has_many :work_histories, dependent: :destroy
+
+  # 本日の「慣れ度スコア」を計算するメソッド
+  def today_score
+    # 1. 常勤の場合は無条件で 10点
+    base_score = if staff_type == "常勤"
+                   10
+                 else
+                   # 応援メンバーの場合：過去の最新出勤日を取得
+                   last_work = work_histories.where("work_date < ?", Date.today).maximum(:work_date)
+
+                   if last_work.nil?
+                     1 # 履歴がない（初日）
+                   elsif last_work >= 7.days.ago.to_date
+                     8 # 直近7日以内に勤務あり
+                   elsif last_work >= 30.days.ago.to_date
+                     5 # 直近30日以内に勤務あり
+                   elsif last_work >= 180.days.ago.to_date
+                     3 # 半年以内に勤務あり
+                   else
+                     1 # 半年以上ぶり
+                   end
+                 end
+
+    # 2. 自動計算スコア ＋ 手動補正点（nilの場合は0とする）
+    base_score + (score_adjustment || 0)
+  end
+
+  # ==============================================================================
+  # TODO: 将来的にユーザー設定画面から「CSVヘッダーマッピング」を変更できるようにする
+  # 例: 設定テーブルを作って { emp_num: "隊員ID", name: "氏名" } などを保存できるように改善
+  # ==============================================================================
+
+  def self.import(file)
+    return 0 if file.nil?
+
+    file_content = File.read(file.path)
+    file_content = file_content.force_encoding("UTF-8").sub("\xEF\xBB\xBF", "")
+
+    unless file_content.valid_encoding?
+      file_content = File.read(file.path).encode("UTF-8", "Shift_JIS", invalid: :replace, undef: :replace, replace: '')
+    end
+
+    count = 0
+    CSV.parse(file_content, headers: true) do |row|
+      row_hash = row.to_h.transform_keys { |k| k&.to_s&.strip }
+
+      emp_num = row_hash["社員番号"] || row_hash["社員コード"] || row_hash["employee_number"]
+      name    = row_hash["氏名"] || row_hash["名前"] || row_hash["name"]
+      branch  = row_hash["支社名"] || row_hash["支社"] || row_hash["branch_name"]
+
+      next if emp_num.blank?
+
+      staff = find_or_initialize_by(employee_number: emp_num.to_s.strip)
+      staff.name = name.to_s.strip if name.present?
+      staff.branch_name = branch.to_s.strip if branch.present?
+      staff.staff_type = "応援" if staff.staff_type.blank?
+      staff.save!
+
+      staff.work_histories.find_or_create_by!(work_date: Date.today)
+      count += 1
+    end
+
+    count # 取り込んだ件数を返す
+  end
+
+  # ★ 追加: 指定した他の隊員とNG関係にあるかチェック
+  def ng_with?(other_staff)
+    return false if other_staff.nil?
+
+    # どちらの向きで登録されていてもNGと判定
+    NgPair.exists?(staff_id: id, ng_staff_id: other_staff.id) ||
+      NgPair.exists?(staff_id: other_staff.id, ng_staff_id: id)
+  end
+
+end

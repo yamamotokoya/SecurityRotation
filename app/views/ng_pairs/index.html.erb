@@ -1,0 +1,69 @@
+<div style="max-width: 900px; margin: 0 auto; font-family: sans-serif;">
+  <h2>⚠️ NGペア（配置不可・相性）設定</h2>
+  <p style="color: #666;">ここで設定された隊員同士は、自動割り当て時に絶対に同じポストへ配置されません。</p>
+
+  <!-- 登録フォーム -->
+  <div style="background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 20px; margin-bottom: 25px;">
+    <h3>＋ 新規NGペアを追加</h3>
+    <%= form_with model: @ng_pair, local: true do |f| %>
+      <div style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
+        <div>
+          <label style="font-size: 0.85em; display: block; font-weight: bold;">隊員 A:</label>
+          <%= f.collection_select :staff_id, @staffs, :id, :name, { prompt: "選択してください" }, { required: true, style: "padding: 8px; border-radius: 4px; border: 1px solid #ccc;" } %>
+        </div>
+        <span style="font-weight: bold; margin-bottom: 8px; color: #dc3545;">❌</span>
+        <div>
+          <label style="font-size: 0.85em; display: block; font-weight: bold;">隊員 B (配置不可):</label>
+          <%= f.collection_select :ng_staff_id, @staffs, :id, :name, { prompt: "選択してください" }, { required: true, style: "padding: 8px; border-radius: 4px; border: 1px solid #ccc;" } %>
+        </div>
+        
+        <!-- ★ 追加: NG理由の任意入力欄 -->
+        <div style="flex: 1; min-width: 200px;">
+          <label style="font-size: 0.85em; display: block; font-weight: bold;">NGの理由（任意）:</label>
+          <%= f.text_field :reason, placeholder: "例: コミュニケーション不全、指導関係など", style: "width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #ccc;" %>
+        </div>
+
+        <div>
+          <%= f.submit "NGペアとして登録", style: "padding: 8px 16px; background-color: #dc3545; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;" %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+
+  <!-- 一覧表示 -->
+  <h3>現在の登録済みNGペア一覧</h3>
+  <table style="width: 100%; border-collapse: collapse; background: white; border: 1px solid #dee2e6;">
+    <thead>
+      <tr style="background-color: #f8f9fa; border-bottom: 2px solid #dee2e6;">
+        <th style="padding: 10px; text-align: left;">隊員 A</th>
+        <th style="padding: 10px; text-align: center;">判定</th>
+        <th style="padding: 10px; text-align: left;">隊員 B</th>
+        <th style="padding: 10px; text-align: left;">NG理由</th>
+        <th style="padding: 10px; text-align: left;">操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% if @ng_pairs.blank? %>
+        <tr>
+          <td colspan="5" style="padding: 20px; text-align: center; color: #888;">登録されているNGペアはありません。</td>
+        </tr>
+      <% else %>
+        <% @ng_pairs.each do |pair| %>
+          <tr style="border-bottom: 1px solid #dee2e6;">
+            <td style="padding: 10px;"><strong><%= pair.staff.name %></strong></td>
+            <td style="padding: 10px; text-align: center; color: #dc3545; font-weight: bold;">❌ 配置NG ❌</td>
+            <td style="padding: 10px;"><strong><%= pair.ng_staff.name %></strong></td>
+            <td style="padding: 10px; color: #555;">
+              <%= pair.reason.present? ? pair.reason : "（指定なし）" %>
+            </td>
+            <td style="padding: 10px;">
+              <%= link_to "解除", ng_pair_path(pair), data: { turbo_method: :delete, turbo_confirm: "このNG設定を解除しますか？" }, style: "color: #dc3545;" %>
+            </td>
+          </tr>
+        <% end %>
+      <% end %>
+    </tbody>
+  </table>
+
+  <p style="margin-top: 20px;"><%= link_to "← 配置画面に戻る", rotation_path %></p>
+</div>

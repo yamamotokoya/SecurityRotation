@@ -1,0 +1,642 @@
+/*
+ * This is a manifest file that'll be compiled into application.css.
+ *
+ * With Propshaft, assets are served efficiently without preprocessing steps. You can still include
+ * application-wide styles in this file, but keep in mind that CSS precedence will follow the standard
+ * cascading order, meaning styles declared later in the document or manifest will override earlier ones,
+ * depending on specificity.
+ *
+ * Consider organizing styles into separate files for maintainability.
+ */
+ .container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.form-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 24px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+.form-card h3 {
+  margin-top: 0;
+  border-bottom: 2px solid #3b82f6;
+  padding-bottom: 8px;
+  font-size: 1.1rem;
+}
+
+.form-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group.col {
+  flex: 1;
+}
+
+.form-label {
+  display: block;
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+.form-label.required::after {
+  content: " *";
+  color: #dc3545;
+}
+
+.form-control {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  box-sizing: border-box;
+}
+
+/* チェックボックスのカードグリッド表示 */
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.checkbox-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background-color: #f8fafc;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.checkbox-card:hover {
+  background-color: #eff6ff;
+  border-color: #3b82f6;
+}
+
+.checkbox-card input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.btn {
+  padding: 10px 20px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: bold;
+  cursor: pointer;
+  border: none;
+}
+
+.btn-primary { background-color: #2563eb; color: #fff; }
+.btn-secondary { background-color: #64748b; color: #fff; }
+
+.rotation-show-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+/* ヘッダーカード */
+.header-card {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 20px 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.meta-badges {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.badge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.badge-info { background: #e0f2fe; color: #0369a1; }
+.badge-secondary { background: #f1f5f9; color: #475569; }
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* ⚡ 自動生成ボタンの強調 */
+.btn-flash {
+  background-color: #2563eb;
+  color: white;
+  font-weight: bold;
+  box-shadow: 0 2px 4px rgba(37, 99, 235, 0.3);
+  transition: transform 0.1s ease;
+}
+.btn-flash:hover {
+  background-color: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+/* マトリクス表カード ＆ 横スクロール対応 */
+.matrix-card {
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.matrix-scroll-wrapper {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.matrix-table th, .matrix-table td {
+  border: 1px solid #e2e8f0;
+  padding: 10px 12px;
+  text-align: center;
+}
+
+.matrix-table thead th {
+  background-color: #f8fafc;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.time-start { font-weight: bold; color: #1e293b; }
+.time-sep { font-size: 0.7rem; color: #94a3b8; }
+.time-end { font-size: 0.75rem; color: #64748b; }
+
+/* 左端列（隊員名）の固定スクロール設定 */
+.sticky-col {
+  position: sticky;
+  left: 0;
+  background-color: #ffffff;
+  z-index: 2;
+  box-shadow: 2px 0 4px rgba(0,0,0,0.05);
+}
+
+.header-staff {
+  background-color: #f8fafc !important;
+  z-index: 3;
+}
+
+.staff-cell {
+  text-align: left !important;
+  min-width: 120px;
+}
+
+/* コマ内バッジのデザイン */
+.slot-badge {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  display: inline-block;
+}
+
+/* 📍 ポスト勤務 */
+.badge-duty {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+/* ☕ 休憩 */
+.badge-rest {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+/* 🔄 待機 */
+.badge-standby {
+  background-color: #fefce8;
+  color: #ca8a04;
+  border: 1px solid #fef08a;
+}
+
+/* 空白状態 */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  background: white;
+  border-radius: 8px;
+  border: 2px dashed #cbd5e1;
+}
+.empty-icon { font-size: 3rem; margin-bottom: 12px; }
+
+/* セル内のセレクトボックス装飾 */
+.slot-select {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  background-color: #ffffff;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+/* 勤務・休憩に応じたセレクト背景の装飾 */
+.cell-duty .slot-select {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.cell-rest .slot-select {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.cell-standby .slot-select {
+  background-color: #fefce8;
+  color: #ca8a04;
+  border-color: #fef08a;
+}
+
+/* 保存中のアニメーション */
+.slot-cell.updating .slot-select {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* 保存成功時のフィードバック */
+.slot-cell.saved-success .slot-select {
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.4);
+}
+
+/* 数値入力と「分」テキストを並べるスタイリング */
+.input-group {
+  display: flex;
+  align-items: center;
+}
+
+.input-group .form-control {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.input-group-text {
+  padding: 8px 12px;
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-left: none;
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
+  color: #64748b;
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+/* セル内の自由記入/選択インプット */
+.slot-input {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  background-color: #ffffff;
+  outline: none;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+}
+
+.slot-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+}
+
+/* 自由記入(カスタム)されたセルのスタイル */
+.cell-custom .slot-input {
+  background-color: #f3e8ff;
+  color: #7e22ce;
+  border-color: #d8b4fe;
+}
+
+/* --------------------------------------------------
+   マトリクス表 & 全体デザイン修復CSS
+-------------------------------------------------- */
+.rotation-show-container {
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 20px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ヘッダーカード */
+.header-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.badge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.badge-info { background: #e0f2fe; color: #0369a1; }
+.badge-secondary { background: #f1f5f9; color: #475569; }
+.badge-warning { background: #fef3c7; color: #b45309; }
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* ボタン装飾 */
+.btn {
+  padding: 8px 16px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.btn-primary { background-color: #2563eb; color: #fff; }
+.btn-secondary { background-color: #64748b; color: #fff; }
+.btn-outline { border: 1px solid #cbd5e1; color: #334155; background: #fff; }
+
+/* マトリクス表 ＆ スクロール枠 */
+.matrix-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.matrix-scroll-wrapper {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.matrix-table {
+  width: max-content;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.matrix-table th, .matrix-table td {
+  border: 1px solid #e2e8f0;
+  padding: 4px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.matrix-table thead th {
+  background-color: #f8fafc;
+  font-size: 0.8rem;
+  color: #64748b;
+  min-width: 110px;
+  width: 110px;
+  padding: 8px 4px;
+}
+
+.time-start { font-weight: bold; color: #1e293b; }
+.time-sep { font-size: 0.65rem; color: #94a3b8; margin: -2px 0; }
+.time-end { font-size: 0.75rem; color: #64748b; }
+
+/* 左端固定列（隊員名） */
+.sticky-col {
+  position: sticky;
+  left: 0;
+  background-color: #ffffff;
+  z-index: 2;
+  box-shadow: 2px 0 4px rgba(0,0,0,0.05);
+  min-width: 120px !important;
+  width: 120px !important;
+}
+
+.header-staff {
+  background-color: #f8fafc !important;
+  z-index: 3;
+}
+
+.staff-cell {
+  text-align: left !important;
+  padding-left: 12px !important;
+}
+
+/* 崩れ防止：セルおよび入力欄の固定サイズ化 */
+.slot-cell {
+  width: 110px;
+  min-width: 110px;
+  max-width: 110px;
+  box-sizing: border-box;
+}
+
+/* `<input>` をボタンバッジ風に見せるデザイン */
+.slot-input {
+  width: 100%;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  box-sizing: border-box;
+  outline: none;
+  transition: all 0.2s ease;
+  cursor: pointer;
+  background-color: #f8fafc;
+}
+
+/* 色分けスタイリング */
+.cell-duty .slot-input {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.cell-rest .slot-input {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.cell-standby .slot-input {
+  background-color: #fefce8;
+  color: #ca8a04;
+  border-color: #fef08a;
+}
+
+.cell-custom .slot-input {
+  background-color: #f3e8ff;
+  color: #7e22ce;
+  border-color: #d8b4fe;
+}
+
+/* フォーカス（編集時） */
+.slot-input:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+}
+
+/* 非保存状態や空表示 */
+.slot-empty {
+  color: #cbd5e1;
+}
+
+/* 更新成功フィードバック */
+.slot-cell.saved-success .slot-input {
+  box-shadow: 0 0 0 2px #22c55e;
+}
+
+/* 種別選択のラジオカード */
+.type-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.type-radio-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #f8fafc;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.type-radio-card:hover {
+  border-color: #94a3b8;
+  background-color: #ffffff;
+}
+
+.type-radio-input {
+  margin-top: 3px;
+}
+
+.type-radio-input:checked + .type-radio-content {
+  color: #1e293b;
+}
+
+/* 選択中のカードハイライト */
+.type-radio-card:has(.type-radio-input:checked) {
+  border-color: #2563eb;
+  background-color: #eff6ff;
+  box-shadow: 0 0 0 1px #2563eb;
+}
+
+.type-title {
+  display: block;
+  font-weight: bold;
+  font-size: 0.95rem;
+  color: #1e293b;
+  margin-bottom: 2px;
+}
+
+.type-desc {
+  display: block;
+  font-size: 0.825rem;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+/* --- 状態カラーパレット定義 --- */
+
+/* 休憩 (赤系) */
+.cell-rest .slot-input {
+  background-color: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+/* 待機 (黄色系) */
+.cell-standby .slot-input {
+  background-color: #fefce8;
+  color: #ca8a04;
+  border-color: #fef08a;
+}
+
+/* --- 8パターンの自動判別パステルカラー --- */
+
+/* 0: スカイブルー */
+.cell-palette-0 .slot-input { background-color: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+
+/* 1: エメラルドグリーン */
+.cell-palette-1 .slot-input { background-color: #d1fae5; color: #047857; border-color: #a7f3d0; }
+
+/* 2: オレンジ */
+.cell-palette-2 .slot-input { background-color: #ffedd5; color: #c2410c; border-color: #fed7aa; }
+
+/* 3: パープル */
+.cell-palette-3 .slot-input { background-color: #f3e8ff; color: #7e22ce; border-color: #d8b4fe; }
+
+/* 4: インディゴ */
+.cell-palette-4 .slot-input { background-color: #e0e7ff; color: #4338ca; border-color: #c7d2fe; }
+
+/* 5: ローズピンク */
+.cell-palette-5 .slot-input { background-color: #ffe4e6; color: #be123c; border-color: #fecdd3; }
+
+/* 6: ティール（青緑） */
+.cell-palette-6 .slot-input { background-color: #ccfbf1; color: #0f766e; border-color: #99f6e4; }
+
+/* 7: アンバー（暖黄） */
+.cell-palette-7 .slot-input { background-color: #fef3c7; color: #b45309; border-color: #fde68a; }

@@ -1,0 +1,2 @@
+module NgPairesHelper
+end

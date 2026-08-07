@@ -1,0 +1,13 @@
+# Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+
+one:
+  rotation_group: one
+  start_time: 2026-08-01 12:33:15
+  end_time: 2026-08-01 12:33:15
+  slot_duration_minutes: 1
+
+two:
+  rotation_group: two
+  start_time: 2026-08-01 12:33:15
+  end_time: 2026-08-01 12:33:15
+  slot_duration_minutes: 1
