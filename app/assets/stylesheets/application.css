@@ -640,3 +640,79 @@
 
 /* 7: アンバー（暖黄） */
 .cell-palette-7 .slot-input { background-color: #fef3c7; color: #b45309; border-color: #fde68a; }
+
+/* 循環ローテーション画面用スタイル */
+
+/* ドロップターゲットのハイライト */
+.drop-target-highlight {
+  outline: 2px solid #ff922b !important;
+  background-color: #fff9db !important;
+  box-shadow: 0 0 10px rgba(255, 146, 43, 0.6) !important;
+  transform: scale(1.04);
+  transition: all 0.1s ease;
+}
+
+/* 同一グループ判別用バッジ */
+.group-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75em;
+  font-weight: bold;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #ffffff;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+/* ポスト名表示領域 */
+.post-name-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ポスト補足情報テキスト */
+.post-meta-info {
+  font-size: 0.8em;
+  color: #666666;
+  display: block;
+  margin-top: 2px;
+}
+
+/* スロットリストコンテナ */
+.slot-list-container {
+  min-height: 35px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* draggable スロットカード */
+.slot-item {
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid #cccccc;
+  background: #ffffff;
+  cursor: grab;
+  user-select: none;
+}
+
+.slot-item:active {
+  cursor: grabbing;
+}
+
+/* NG警告バナー */
+.ng-alert-banner {
+  display: none;
+  background-color: #f8d7da;
+  color: #721c24;
+  padding: 2px 4px;
+  font-size: 0.75em;
+  border-radius: 3px;
+  margin-bottom: 4px;
+}

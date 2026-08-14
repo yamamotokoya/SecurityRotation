@@ -126,12 +126,13 @@
     <p class="form-help">このグループで回す（または固定配置する）ポストにチェックを入れてください。</p>
     
     <div class="checkbox-grid">
-      <%= f.collection_check_boxes :post_ids, posts, :id, :name do |b| %>
+     <!-- 129行目を修正 -->
+        <%= f.collection_check_boxes :post_ids, (local_assigns[:posts] || @posts || []), :id, :name do |b| %>
         <label class="checkbox-card">
-          <%= b.check_box %>
-          <span class="checkbox-name"><%= b.text %></span>
+            <%= b.check_box %>
+            <span class="checkbox-name"><%= b.text %></span>
         </label>
-      <% end %>
+        <% end %>
     </div>
   </div>
 
@@ -141,13 +142,14 @@
     <p class="form-help">このグループに割り振る隊員にチェックを入れてください。</p>
     
     <div class="checkbox-grid">
-      <%= f.collection_check_boxes :staff_ids, staffs, :id, :name do |b| %>
-        <label class="checkbox-card">
-          <%= b.check_box %>
-          <span class="checkbox-name"><%= b.text %>さん</span>
-        </label>
-      <% end %>
-    </div>
+     <!-- 145行目を修正 -->
+    <%= f.collection_check_boxes :staff_ids, (local_assigns[:staffs] || @staffs || []), :id, :name do |b| %>
+    <label class="checkbox-card">
+        <%= b.check_box %>
+        <span class="checkbox-name"><%= b.text %>さん</span>
+    </label>
+    <% end %>
+     </div>
   </div>
 
   <!-- 5. 操作ボタン -->

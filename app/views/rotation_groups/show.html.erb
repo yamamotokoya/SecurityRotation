@@ -1,13 +1,4 @@
-<style>
-  /* 交換対象の上に重ねた時のハイライト表示 */
-  .drop-target-highlight {
-    outline: 2px solid #ff922b !important;
-    background-color: #fff9db !important;
-    box-shadow: 0 0 10px rgba(255, 146, 43, 0.6) !important;
-    transform: scale(1.04);
-    transition: all 0.1s ease;
-  }
-</style>
+<% group_ids = extract_group_ids(@posts) %>
 
 <div class="rotation-show-container" id="rotation-board" data-ng-pairs="<%= (@ng_pairs || []).to_json %>">
   <!-- ヘッダー情報 ＆ 操作ボタン -->
@@ -23,7 +14,7 @@
       </div>
     </div>
 
-    <div class="header-actions">
+    <div class="header-actions" style="display: flex; align-items: center; gap: 15px;">
       <%= button_to generate_schedule_rotation_group_path(@rotation_group), 
                     method: :post, 
                     class: "btn btn-primary btn-flash", 
@@ -37,7 +28,7 @@
   </div>
 
   <div style="margin-bottom: 15px; padding: 10px; background-color: #e7f5ff; border-radius: 6px; color: #1864ab; font-size: 0.9em;">
-    💡 <strong>操作ヒント:</strong> 名札を交換したい人の上に重ねるとオレンジ色に変化し、離すとその人とダイレクトに入れ替わります。
+    💡 <strong>操作ヒント:</strong> 名札を交換したい人の上に重ねると入れ替わります。隣の時間帯への移動や待機との交換も可能です。入れ替えると以降の時間帯も自動で連動します。
   </div>
 
   <!-- 時間割マトリクス表エリア -->
@@ -64,35 +55,47 @@
             </tr>
           </thead>
           <tbody>
-            <!-- 1. 配置場所の行 -->
+            <!-- 1. 配置場所の行（同一循環ローテグループ毎に同じ色で色分け） -->
             <% @posts.each do |post| %>
-              <tr>
-                <td class="sticky-col staff-cell">
-                  <strong><%= post.name %></strong>
-                  <span style="font-size: 0.8em; color: #666; display: block;">
-                    (<%= post.required_count || 1 %>名枠 / 目標: <%= post.min_score || 0 %>点)
-                  </span>
-                </td>
+        <% 
+            color_config = color_config_for_post(post, group_ids) 
+            group_name = group_name_for_post(post)
+        %>
 
-                <% @time_slots.each_with_index do |(start_time, _end_time), time_index| %>
+        <tr style="background-color: <%= color_config[:bg] %>;">
+            <td class="sticky-col staff-cell" 
+                style="border-left: 6px solid <%= color_config[:main] %>; background-color: #ffffff;">
+            <div class="post-name-wrapper">
+                <strong><%= post.name %></strong>
+                <% if group_name.present? %>
+                <span class="group-badge" style="background-color: <%= color_config[:main] %>;">
+                    <%= group_name %>
+                </span>
+                <% end %>
+            </div>
+            <span class="post-meta-info">
+                (<%= post.required_count || 1 %>名枠 / 目標: <%= post.min_score || 0 %>点)
+            </span>
+            </td>
+            
+                <% @time_slots.each do |start_time, _end_time| %>
                   <% slots = @slot_map[[post.id, start_time]] || [] %>
 
                   <td class="slot-cell" style="vertical-align: top; padding: 4px; transition: all 0.3s;" data-post-card>
-                    <div class="ng-alert-banner" style="display: none; background-color: #f8d7da; color: #721c24; padding: 2px 4px; font-size: 0.75em; border-radius: 3px; margin-bottom: 4px;">
+                    <div class="ng-alert-banner">
                       ⚠️ NG: <span class="ng-reason-details"></span>
                     </div>
 
-                    <ul data-controller="drag" 
+                    <ul class="slot-list-container"
+                        data-controller="drag" 
                         data-drag-id="<%= post.id %>" 
-                        data-drag-group="col_<%= time_index %>"
-                        style="min-height: 35px; list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px;">
+                        data-drag-group="rotation-matrix">
                       <% slots.each do |slot| %>
-                        <li class="<%= slot.color_class %>"
+                        <li class="<%= slot.color_class %> slot-item"
                             data-staff-id="<%= slot.staff_id %>"
-                            data-slot-id="<%= slot.id %>"
-                            style="padding: 4px 6px; border-radius: 4px; border: 1px solid #ccc; background: #fff; cursor: grab; user-select: none;">
+                            data-slot-id="<%= slot.id %>">
                           <span style="font-size: 0.9em; color: #333;">
-                            ⠿ <strong><%= slot.staff&.name || slot.display_name %></strong>
+                            ⠿ <strong><%= slot.staff&.name || slot.display_name.presence || "（名前なし）" %></strong>
                           </span>
                         </li>
                       <% end %>
@@ -103,27 +106,30 @@
             <% end %>
 
             <!-- 2. ☕ 休憩・待機メンバー表示行 -->
-            <tr style="background-color: #f8f9fa; border-top: 2px solid #dee2e6;">
-              <td class="sticky-col staff-cell" style="background-color: #e9ecef;">
+            <tr class="standby-row" style="background-color: #f8f9fa; border-top: 2px solid #dee2e6;">
+              <td class="sticky-col staff-cell" style="background-color: #f8f9fa;">
                 <strong style="color: #495057;">☕ 休憩・待機枠</strong>
-                <span style="font-size: 0.8em; color: #6c757d; display: block;">(非勤務メンバー)</span>
+                <span class="post-meta-info">(非勤務メンバー)</span>
               </td>
 
-              <% @time_slots.each_with_index do |(start_time, _end_time), time_index| %>
-                <% rest_slots = @slot_map[[nil, start_time]] || [] %>
+              <% @time_slots.each do |start_time, _end_time| %>
+                <% 
+                  # "unassigned" または nil のどちらのキーで保存されていても確実にデータを取得
+                  rest_slots = @slot_map[["unassigned", start_time]] || @slot_map[[nil, start_time]] || [] 
+                %>
 
-                <td class="slot-cell" style="vertical-align: top; padding: 4px; background-color: #f8f9fa;">
-                  <ul data-controller="drag" 
+                <td class="slot-cell" style="vertical-align: top; padding: 4px; background-color: #f8f9fa;" data-post-card>
+                  <ul class="slot-list-container"
+                      data-controller="drag" 
                       data-drag-id="unassigned" 
-                      data-drag-group="col_<%= time_index %>"
-                      style="min-height: 35px; list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px;">
+                      data-drag-group="rotation-matrix">
                     <% rest_slots.each do |slot| %>
-                      <li class="<%= slot.color_class %>"
+                      <li class="<%= slot.color_class %> slot-item"
                           data-staff-id="<%= slot.staff_id %>"
                           data-slot-id="<%= slot.id %>"
-                          style="padding: 4px 6px; border-radius: 4px; border: 1px dashed #adb5bd; background: #f1f3f5; cursor: grab; user-select: none;">
+                          style="border: 1px dashed #adb5bd; background: #f1f3f5;">
                         <span style="font-size: 0.85em; color: #495057;">
-                          ⠿ <strong><%= slot.staff&.name || slot.display_name %></strong>
+                          ⠿ <strong><%= slot.staff&.name || slot.display_name.presence || "（名前なし）" %></strong>
                         </span>
                       </li>
                     <% end %>

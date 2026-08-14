@@ -15,18 +15,15 @@ export default class extends Controller {
       ghostClass: "sortable-ghost",
       chosenClass: "sortable-chosen",
 
-      // ドラッグ中に他のカードの上に重なった時のイベント
       onMove: (evt) => {
         const related = evt.related
-        
-        // 重なっている相手が名前カード（li[data-slot-id]）で、自分自身でない場合
         if (related && related.matches("li[data-slot-id]") && related !== evt.dragged) {
           if (this.lastHighlighted && this.lastHighlighted !== related) {
             this.lastHighlighted.classList.remove("drop-target-highlight")
           }
           related.classList.add("drop-target-highlight")
           this.lastHighlighted = related
-          this.targetSlotItem = related // ピンポイントの交換対象として記録
+          this.targetSlotItem = related
         } else {
           if (this.lastHighlighted) {
             this.lastHighlighted.classList.remove("drop-target-highlight")
@@ -38,7 +35,6 @@ export default class extends Controller {
       },
 
       onEnd: async (evt) => {
-        // ハイライト用クラスを全解除
         document.querySelectorAll(".drop-target-highlight").forEach(el => {
           el.classList.remove("drop-target-highlight")
         })
@@ -48,29 +44,28 @@ export default class extends Controller {
         const fromId  = evt.from.dataset.dragId
         const toId    = evt.to.dataset.dragId
 
-        // ピンポイントで重なっていた交換対象カードを取得
-        const swappedItem = this.targetSlotItem
+        let swappedItem = this.targetSlotItem
         this.targetSlotItem = null
         this.lastHighlighted = null
 
-        // 移動しておらず、かつ重なった相手もいない場合はスキップ
+        // 💡 補正: ドロップ先の枠内に他の要素があれば自動的に交換対象として検出
+        if (!swappedItem && evt.to) {
+          const otherItems = evt.to.querySelectorAll("li[data-slot-id]")
+          otherItems.forEach(el => {
+            if (el !== evt.item) {
+              swappedItem = el
+            }
+          })
+        }
+
         if (evt.from === evt.to && !swappedItem) return
 
         let targetSlotId = null
-
-        // 重なった相手がいる場合：ピンポイントで画面上の位置を交換（スワップ）
         if (swappedItem) {
           targetSlotId = swappedItem.dataset.slotId
-          evt.from.appendChild(swappedItem) // 相手カードをドラッグ元の枠へ移動
         }
 
-        // 見た目のデザイン（配置用の白・実線 ⇔ 待機用のグレー・点線）を移動先に合わせて更新
         this.updateItemStyles(evt.item, toId)
-        if (swappedItem) {
-          this.updateItemStyles(swappedItem, fromId)
-        }
-
-        // NGペア警告の再計算
         this.checkNgPairsAllPosts()
 
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
@@ -87,16 +82,21 @@ export default class extends Controller {
               target_slot_id: targetSlotId,
               staff_id: staffId,
               from_id: fromId,
-              to_id: toId
+              to_id: toId,
+              cascade: true
             })
           })
 
           if (!response.ok) {
             throw new Error("更新失敗")
           }
+
+          // 連動結果を正しく反映するためにリロード同期
+          window.location.reload()
+
         } catch (error) {
           console.error("Rotation update error:", error)
-          alert("配置の移動に失敗しました。画面を再読み込みします。")
+          alert("配置の移動に失敗しました。")
           window.location.reload()
         }
       }
@@ -111,15 +111,12 @@ export default class extends Controller {
     }
   }
 
-  // 移動場所（配置場所 or 待機枠）に応じてカードのデザインを動的に更新
   updateItemStyles(el, postId) {
     if (!el) return
     if (postId === "unassigned" || !postId) {
-      // 待機・休憩枠（点線枠・薄グレー背景）
       el.style.border = "1px dashed #adb5bd"
       el.style.backgroundColor = "#f1f3f5"
     } else {
-      // 配置場所（実線枠・白背景）
       el.style.border = "1px solid #ccc"
       el.style.backgroundColor = "#ffffff"
     }

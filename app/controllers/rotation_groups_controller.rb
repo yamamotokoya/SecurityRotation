@@ -26,6 +26,8 @@ class RotationGroupsController < ApplicationController
   end
 
   def edit
+    @posts = Post.all
+    @staffs = Staff.all
   end
 
   def create
@@ -42,6 +44,8 @@ class RotationGroupsController < ApplicationController
     if @rotation_group.update(rotation_group_params)
       redirect_to @rotation_group, notice: "グループ情報を更新しました。"
     else
+      @posts = Post.all
+      @staffs = Staff.all
       render :edit, status: :unprocessable_entity
     end
   end
