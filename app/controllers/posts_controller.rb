@@ -26,12 +26,13 @@ class PostsController < ApplicationController
   end
 
   def update
-    if @post.update(post_params)
-      redirect_to posts_path, notice: "配置場所「#{@post.name}」を更新しました。"
-    else
-      render :edit, status: :unprocessable_entity
-    end
+  if @post.update(post_params)
+    # return_to があればそこへ、なければデフォルト（例: posts_path）へリダイレクト
+    redirect_to params[:return_to].presence || posts_path, notice: "ポスト情報を更新しました。"
+  else
+    render :edit, status: :unprocessable_entity
   end
+end
 
   def destroy
     @post.destroy

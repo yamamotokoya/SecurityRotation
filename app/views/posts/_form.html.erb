@@ -1,4 +1,5 @@
 <%= form_with(model: post, local: true, class: "space-y-6") do |f| %>
+  <%= hidden_field_tag :return_to, params[:return_to] %>
   <% if post.errors.any? %>
     <div style="background-color: #f8d7da; border: 1px solid #f5c2c7; padding: 15px; border-radius: 6px; color: #842029; margin-bottom: 20px;">
       <h4 style="margin: 0 0 10px 0;"><%= pluralize(post.errors.count, "件") %>のエラーがあります:</h4>

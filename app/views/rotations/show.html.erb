@@ -132,7 +132,7 @@
               <% end %>
 
               <!-- ★ ポスト編集画面への遷移ボタン -->
-              <%= link_to "✏️ 編集", edit_post_path(post), style: "font-size: 0.75em; padding: 2px 8px; border-radius: 4px; background-color: #f8f9fa; color: #495057; border: 1px solid #ced4da; text-decoration: none; font-weight: bold; white-space: nowrap;" %>
+              <%= link_to "✏️ 編集", edit_post_path(post, return_to: rotation_path), style: "font-size: 0.75em; padding: 2px 8px; border-radius: 4px; background-color: #f8f9fa; color: #495057; border: 1px solid #ced4da; text-decoration: none; font-weight: bold; white-space: nowrap;" %>
             </div>
 
             <span style="font-size: 0.85em; padding: 4px 8px; border-radius: 4px; color: white; background-color: <%= (score_ok && count_ok) ? '#198754' : '#dc3545' %>; white-space: nowrap;">
