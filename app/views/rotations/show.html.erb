@@ -130,6 +130,9 @@
                   🔄 <%= group_code %>
                 </span>
               <% end %>
+
+              <!-- ★ ポスト編集画面への遷移ボタン -->
+              <%= link_to "✏️ 編集", edit_post_path(post), style: "font-size: 0.75em; padding: 2px 8px; border-radius: 4px; background-color: #f8f9fa; color: #495057; border: 1px solid #ced4da; text-decoration: none; font-weight: bold; white-space: nowrap;" %>
             </div>
 
             <span style="font-size: 0.85em; padding: 4px 8px; border-radius: 4px; color: white; background-color: <%= (score_ok && count_ok) ? '#198754' : '#dc3545' %>; white-space: nowrap;">
@@ -148,7 +151,6 @@
             <ul data-controller="drag" data-drag-id="<%= post.id %>" style="margin: 5px 0 0 0; padding-left: 0; list-style: none; min-height: 40px;">
               <% assigned_staffs.each do |staff| %>
                 <% score_val = staff.respond_to?(:today_score) ? staff.today_score : (staff.score_adjustment || 0) %>
-                <!-- ★ data-slot-id を追加 -->
                 <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" style="padding: 8px; margin-bottom: 5px; background: white; border: 1px solid #ccc; border-radius: 4px; cursor: grab;">
                   ☰ <strong><%= staff.name %></strong> （スコア: <%= score_val %>点）
                 </li>
@@ -168,7 +170,6 @@
         <ul data-controller="drag" data-drag-id="unassigned" style="margin: 15px 0 0 0; padding-left: 0; list-style: none; min-height: 80px; background: #e9ecef; border-radius: 4px; padding: 10px;">
           <% unassigned_staffs.each do |staff| %>
             <% score_val = staff.respond_to?(:today_score) ? staff.today_score : (staff.score_adjustment || 0) %>
-            <!-- ★ data-slot-id を追加 -->
             <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" style="padding: 8px; margin-bottom: 5px; background: white; border: 1px dashed #999; border-radius: 4px; cursor: grab;">
               ☰ <strong><%= staff.name %></strong> （スコア: <%= score_val %>点）
             </li>
