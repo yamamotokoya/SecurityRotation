@@ -76,7 +76,15 @@ class RotationGroupsController < ApplicationController
 
   def update_settings
     if @rotation_group.update(rotation_group_settings_params)
-      redirect_to params[:return_to].presence || @rotation_group, notice: "基本設定を更新しました。"
+      notice = "基本設定を更新しました。"
+
+      # すでに時間割が作成済みの場合は、新しい交代時間・開始/終了時刻で作り直して表示に反映する
+      if @rotation_group.schedule_slots.exists?
+        generator = RotationScheduleGenerator.new(@rotation_group, assignments: session[:assignments])
+        notice = generator.call ? "基本設定を更新し、時間割に反映しました。" : "基本設定は更新しましたが、時間割の再作成に失敗しました。"
+      end
+
+      redirect_to params[:return_to].presence || @rotation_group, notice: notice
     else
       render :edit_settings, status: :unprocessable_entity
     end

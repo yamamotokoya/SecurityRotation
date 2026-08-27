@@ -15,15 +15,7 @@
     </div>
 
     <div class="header-actions" style="display: flex; align-items: center; gap: 15px;">
-      <%= button_to generate_schedule_rotation_group_path(@rotation_group), 
-                    method: :post, 
-                    class: "btn btn-primary btn-flash", 
-                    data: { turbo_confirm: "時間割を自動初期化して作成します。手動でドラッグ移動した配置もリセットされますがよろしいですか？" } do %>
-        ⚡ 1日の時間割を自動生成
-      <% end %>
-
-      <%= link_to "設定編集", edit_rotation_group_path(@rotation_group), class: "btn btn-outline" %>
-      <%= link_to "一覧に戻る", rotation_groups_path, class: "btn btn-secondary" %>
+      <%= link_to "設定編集", edit_settings_rotation_group_path(@rotation_group, return_to: rotation_group_path(@rotation_group)), class: "btn btn-outline" %>
     </div>
   </div>
 
