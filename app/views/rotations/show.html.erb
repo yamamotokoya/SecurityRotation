@@ -164,11 +164,14 @@
           上記のポスト配置（およびドラッグ変更した内容）をもとに、1日のタイムスケジュール（コマ割り時間割）を生成します。
         </p>
       </div>
-      <div>
+      <div style="display: flex; align-items: center; gap: 10px;">
         <% if @rotation_group.present? %>
-          <%= button_to "⚡ この配置で時間割を作成", 
-                        generate_schedule_rotation_group_path(@rotation_group), 
-                        method: :post, 
+          <%= link_to "⚙️ 基本設定（交代時間・始業/終業）", edit_rotation_group_path(@rotation_group, return_to: rotation_path),
+                      style: "padding: 12px 18px; background-color: #fff; color: #198754; border: 2px solid #198754; border-radius: 6px; font-weight: bold; text-decoration: none; font-size: 0.95em; white-space: nowrap;" %>
+
+          <%= button_to "⚡ この配置で時間割を作成",
+                        generate_schedule_rotation_group_path(@rotation_group),
+                        method: :post,
                         class: "btn-submit-schedule",
                         style: "padding: 12px 24px; background-color: #198754; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 1em; box-shadow: 0 2px 4px rgba(0,0,0,0.15); white-space: nowrap;",
                         data: { turbo_confirm: "現在のポスト配置結果から1日の時間割を自動作成します。よろしいですか？" } %>

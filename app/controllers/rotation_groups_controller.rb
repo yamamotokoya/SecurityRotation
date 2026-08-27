@@ -42,7 +42,7 @@ class RotationGroupsController < ApplicationController
 
   def update
     if @rotation_group.update(rotation_group_params)
-      redirect_to @rotation_group, notice: "グループ情報を更新しました。"
+      redirect_to params[:return_to].presence || @rotation_group, notice: "グループ情報を更新しました。"
     else
       @posts = Post.all
       @staffs = Staff.all
