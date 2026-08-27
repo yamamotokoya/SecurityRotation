@@ -30,6 +30,7 @@
       <p><%= link_to "自動配置画面", rotation_path %>で「⚡ この配置で時間割を作成」を押すと作成されます。</p>
     </div>
   <% else %>
+    <% custom_starts = custom_duration_starts(@time_slots, @rotation_group.slot_duration_minutes) %>
     <div class="matrix-card">
       <div class="matrix-scroll-wrapper">
         <table class="matrix-table">
@@ -38,10 +39,14 @@
               <th class="sticky-col header-staff">配置場所（必要人数）</th>
               <% (@time_slots || []).each do |start_time, end_time| %>
                 <% duration_min = ((Time.zone.parse(end_time) - Time.zone.parse(start_time)) / 60).round %>
-                <th class="time-header">
+                <% is_custom = custom_starts.include?(start_time) %>
+                <th class="time-header<%= ' time-header-custom' if is_custom %>">
                   <div class="time-start"><%= start_time %></div>
                   <div class="time-sep">〜</div>
                   <div class="time-end"><%= end_time %></div>
+                  <% if is_custom %>
+                    <div class="custom-duration-badge" title="基本の交代時間（<%= @rotation_group.slot_duration_minutes %>分）と異なります">⏱ 基本と異なる</div>
+                  <% end %>
 
                   <%= form_with url: update_time_slot_rotation_group_path(@rotation_group), method: :patch, local: true, class: "time-slot-edit-form" do %>
                     <%= hidden_field_tag :start_time, start_time %>
@@ -83,7 +88,7 @@
                 <% @time_slots.each do |start_time, _end_time| %>
                   <% slots = @slot_map[[post.id, start_time]] || [] %>
 
-                  <td class="slot-cell" style="vertical-align: top; padding: 4px; transition: all 0.3s;" data-post-card>
+                  <td class="slot-cell<%= ' slot-cell-custom' if custom_starts.include?(start_time) %>" style="vertical-align: top; padding: 4px; transition: all 0.3s;" data-post-card>
                     <div class="ng-alert-banner">
                       ⚠️ NG: <span class="ng-reason-details"></span>
                     </div>
@@ -121,7 +126,7 @@
                   rest_slots = @slot_map[["unassigned", start_time]] || @slot_map[[nil, start_time]] || [] 
                 %>
 
-                <td class="slot-cell" style="vertical-align: top; padding: 4px; background-color: #f8f9fa;" data-post-card>
+                <td class="slot-cell<%= ' slot-cell-custom' if custom_starts.include?(start_time) %>" style="vertical-align: top; padding: 4px; background-color: #f8f9fa;" data-post-card>
                   <ul class="slot-list-container"
                       data-controller="drag"
                       data-drag-id="unassigned"

@@ -50,4 +50,13 @@ module RotationGroupsHelper
 
     (group_ids.index(key) || 0) + 1
   end
+
+  # 🕒 基本の交代時間（分）と異なるコマ（例外ルール適用中）の開始時刻一覧を返す
+  # time_slots: [["08:00", "08:30"], ...] の配列
+  def custom_duration_starts(time_slots, base_duration_minutes)
+    (time_slots || []).each_with_object(Set.new) do |(start_time, end_time), set|
+      duration = ((Time.zone.parse(end_time) - Time.zone.parse(start_time)) / 60).round
+      set << start_time if duration != base_duration_minutes
+    end
+  end
 end
