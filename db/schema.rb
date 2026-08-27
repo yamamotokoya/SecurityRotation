@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_08_05_002414) do
+ActiveRecord::Schema[8.1].define(version: 2026_08_14_045936) do
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
@@ -58,6 +58,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_08_05_002414) do
     t.integer "rotation_group_id", null: false
     t.integer "slot_duration_minutes", null: false
     t.time "start_time", null: false
+    t.boolean "until_full_rotation"
     t.datetime "updated_at", null: false
     t.index ["rotation_group_id"], name: "index_rotation_group_time_rules_on_rotation_group_id"
   end
