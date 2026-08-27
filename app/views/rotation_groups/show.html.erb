@@ -44,9 +44,6 @@
                   <div class="time-start"><%= start_time %></div>
                   <div class="time-sep">〜</div>
                   <div class="time-end"><%= end_time %></div>
-                  <% if is_custom %>
-                    <div class="custom-duration-badge" title="基本の交代時間（<%= @rotation_group.slot_duration_minutes %>分）と異なります">⏱ 基本と異なる</div>
-                  <% end %>
 
                   <%= form_with url: update_time_slot_rotation_group_path(@rotation_group), method: :patch, local: true, class: "time-slot-edit-form" do %>
                     <%= hidden_field_tag :start_time, start_time %>
