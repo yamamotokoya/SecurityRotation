@@ -1,0 +1,44 @@
+<% assigned_ids = @assignments[post.id.to_s] || [] %>
+<% assigned_staffs = Staff.where(id: assigned_ids) %>
+<% total_score = assigned_staffs.sum { |s| s.respond_to?(:today_score) ? s.today_score : (s.score_adjustment || 0) } %>
+<% score_ok = total_score >= (post.min_score || 0) %>
+<% count_ok = assigned_staffs.size >= post.required_count %>
+
+<div data-post-card="<%= post.id %>" style="border: 2px solid <%= (score_ok && count_ok) ? '#198754' : '#dc3545' %>; border-left: 8px solid <%= accent_color %>; border-radius: 8px; padding: 15px; background-color: #fff; transition: all 0.2s;">
+
+  <div class="ng-alert-banner" style="display: none; background-color: #f8d7da; border: 1px solid #f5c2c7; border-radius: 6px; padding: 10px; margin-bottom: 12px;">
+    <strong style="display: block; margin-bottom: 3px; color: #842029;">⚠️ 警告: 配置不可メンバー</strong>
+    <span class="ng-reason-details" style="font-size: 0.9em; color: #842029;"></span>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px;">
+    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+      <h3 style="margin: 0; font-size: 1.2em;"><%= post.name %></h3>
+
+      <!-- ★ ポスト編集画面への遷移ボタン -->
+      <%= link_to "✏️ 編集", edit_post_path(post, return_to: rotation_path), style: "font-size: 0.75em; padding: 2px 8px; border-radius: 4px; background-color: #f8f9fa; color: #495057; border: 1px solid #ced4da; text-decoration: none; font-weight: bold; white-space: nowrap;" %>
+    </div>
+
+    <span style="font-size: 0.85em; padding: 4px 8px; border-radius: 4px; color: white; background-color: <%= (score_ok && count_ok) ? '#198754' : '#dc3545' %>; white-space: nowrap;">
+      <%= (score_ok && count_ok) ? "判定: OK" : "判定: 不足あり" %>
+    </span>
+  </div>
+
+  <p style="font-size: 0.85em; color: #666; margin: 8px 0;">
+    必要人数: <%= post.required_count %>名（現在 <%= assigned_staffs.size %>名）<br>
+    目標スコア: <%= post.min_score || 0 %>点（現在 <strong><%= total_score %>点</strong>）
+  </p>
+
+  <div style="margin-top: 15px; background: #f8f9fa; padding: 10px; border-radius: 6px;">
+    <strong style="font-size: 0.9em; color: #444;">【配置メンバー (ドラッグで移動)】</strong>
+
+    <ul data-controller="drag" data-drag-id="<%= post.id %>" style="margin: 5px 0 0 0; padding-left: 0; list-style: none; min-height: 40px;">
+      <% assigned_staffs.each do |staff| %>
+        <% score_val = staff.respond_to?(:today_score) ? staff.today_score : (staff.score_adjustment || 0) %>
+        <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" style="padding: 8px; margin-bottom: 5px; background: white; border: 1px solid #ccc; border-radius: 4px; cursor: grab;">
+          ☰ <strong><%= staff.name %></strong> （スコア: <%= score_val %>点）
+        </li>
+      <% end %>
+    </ul>
+  </div>
+</div>
