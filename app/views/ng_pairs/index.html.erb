@@ -1,6 +1,6 @@
 <div style="max-width: 900px; margin: 0 auto; font-family: sans-serif;">
   <h2>⚠️ NGペア（配置不可・相性）設定</h2>
-  <p style="color: #666;">ここで設定された隊員同士は、自動割り当て時に絶対に同じポストへ配置されません。</p>
+  <p style="color: #666;">ここで設定されたスタッフ同士は、自動割り当て時に絶対に同じポストへ配置されません。</p>
 
   <!-- 登録フォーム -->
   <div style="background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 20px; margin-bottom: 25px;">
@@ -8,12 +8,12 @@
     <%= form_with model: @ng_pair, local: true do |f| %>
       <div style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
         <div>
-          <label style="font-size: 0.85em; display: block; font-weight: bold;">隊員 A:</label>
+          <label style="font-size: 0.85em; display: block; font-weight: bold;">スタッフ A:</label>
           <%= f.collection_select :staff_id, @staffs, :id, :name, { prompt: "選択してください" }, { required: true, style: "padding: 8px; border-radius: 4px; border: 1px solid #ccc;" } %>
         </div>
         <span style="font-weight: bold; margin-bottom: 8px; color: #dc3545;">❌</span>
         <div>
-          <label style="font-size: 0.85em; display: block; font-weight: bold;">隊員 B (配置不可):</label>
+          <label style="font-size: 0.85em; display: block; font-weight: bold;">スタッフ B (配置不可):</label>
           <%= f.collection_select :ng_staff_id, @staffs, :id, :name, { prompt: "選択してください" }, { required: true, style: "padding: 8px; border-radius: 4px; border: 1px solid #ccc;" } %>
         </div>
         
@@ -35,9 +35,9 @@
   <table style="width: 100%; border-collapse: collapse; background: white; border: 1px solid #dee2e6;">
     <thead>
       <tr style="background-color: #f8f9fa; border-bottom: 2px solid #dee2e6;">
-        <th style="padding: 10px; text-align: left;">隊員 A</th>
+        <th style="padding: 10px; text-align: left;">スタッフ A</th>
         <th style="padding: 10px; text-align: center;">判定</th>
-        <th style="padding: 10px; text-align: left;">隊員 B</th>
+        <th style="padding: 10px; text-align: left;">スタッフ B</th>
         <th style="padding: 10px; text-align: left;">NG理由</th>
         <th style="padding: 10px; text-align: left;">操作</th>
       </tr>

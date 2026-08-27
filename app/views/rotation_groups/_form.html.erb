@@ -46,7 +46,7 @@
             <%= f.radio_button :rotation_type, "fixed", class: "type-radio-input" %>
             <div class="type-radio-content">
                 <span class="type-title">📌 完全固定（終日配置）</span>
-                <span class="type-desc">時間による交代を行わず、指定した隊員が終日そのポストを担当し続けます。</span>
+                <span class="type-desc">時間による交代を行わず、指定したスタッフが終日そのポストを担当し続けます。</span>
             </div>
             </label>
 
@@ -85,7 +85,7 @@
   <div class="form-card">
     <h3>特定時間帯のコマ幅変更設定（任意）</h3>
     <p class="form-help">
-      ※ 開始時刻と交代時間を指定すると、<strong>登録されている隊員全員がちょうど1周交代し終える時間まで</strong>自動的にその分数で計算されます。
+      ※ 開始時刻と交代時間を指定すると、<strong>登録されているスタッフ全員がちょうど1周交代し終える時間まで</strong>自動的にその分数で計算されます。
     </p>
 
     <%= f.fields_for :rotation_group_time_rules do |rule_f| %>
@@ -136,10 +136,10 @@
     </div>
   </div>
 
-  <!-- 4. 担当隊員選択 -->
+  <!-- 4. 担当スタッフ選択 -->
   <div class="form-card">
-    <h3>担当隊員の選択</h3>
-    <p class="form-help">このグループに割り振る隊員にチェックを入れてください。</p>
+    <h3>担当スタッフの選択</h3>
+    <p class="form-help">このグループに割り振るスタッフにチェックを入れてください。</p>
     
     <div class="checkbox-grid">
      <!-- 145行目を修正 -->

@@ -85,7 +85,7 @@ class StaffsController < ApplicationController
       flash_msg = "「#{@staff.name}」さんを本日の『出勤』に変更しました！"
     end
 
-    # 元のページ（隊員一覧画面）に戻る
+    # 元のページ（スタッフ一覧画面）に戻る
     redirect_back fallback_location: staffs_path, notice: flash_msg
   end
 

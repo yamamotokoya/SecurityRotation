@@ -47,7 +47,7 @@
       const descriptions = {
         "target_just": "<strong>【目標達成＆ベテラン温存】</strong> 厳しい現場から優先配置。目標達成後は新人を組ませてベテランの過剰消費を防ぎます。",
         "balanced_pair": "<strong>【ベテラン ＋ 新人ペア】</strong> 高スコア者と低スコア者を交互に配置します。（OJT指導向け）",
-        "reserve_veteran": "<strong>【ベテラン温存優先】</strong> スコアの低い隊員から現場を埋めていきます。",
+        "reserve_veteran": "<strong>【ベテラン温存優先】</strong> スコアの低いスタッフから現場を埋めていきます。",
         "reserve_rookie": "<strong>【重要ポスト手厚く集中】</strong> 目標スコアの高い現場から順に高スコア者を集中投入します。"
       };
 
@@ -61,7 +61,7 @@
   </script>
 
   <p style="color: #666; font-size: 0.95em; margin-bottom: 8px;">
-    本日の出勤隊員数: <strong><%= @today_staffs.count %> 名</strong> ／ 配置場所数: <strong><%= @posts.count %> カ所</strong>
+    本日の出勤スタッフ数: <strong><%= @today_staffs.count %> 名</strong> ／ 配置場所数: <strong><%= @posts.count %> カ所</strong>
   </p>
 
   <!-- 🎨 ローテーショングループの凡例（ガイド） -->

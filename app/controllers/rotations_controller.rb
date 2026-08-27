@@ -11,7 +11,7 @@ class RotationsController < ApplicationController
 
     @posts = Post.all
 
-    # 本日の出勤データがない場合は全隊員を対象にするフォールバック処理
+    # 本日の出勤データがない場合は全スタッフを対象にするフォールバック処理
     today_staff_ids = WorkHistory.where(work_date: Date.today).pluck(:staff_id)
     @today_staffs = today_staff_ids.present? ? Staff.where(id: today_staff_ids) : Staff.all
 
@@ -69,11 +69,11 @@ class RotationsController < ApplicationController
     to_id           = params[:to_id].to_s
 
     if staff_id.zero?
-      render json: { status: "error", message: "対象の隊員IDが不正です" }, status: :bad_request
+      render json: { status: "error", message: "対象のスタッフIDが不正です" }, status: :bad_request
       return
     end
 
-    # セッションデータ読み込み＆型整理（ポストIDは文字列、隊員IDは数値）
+    # セッションデータ読み込み＆型整理（ポストIDは文字列、スタッフIDは数値）
     assignments = (session[:assignments] || {}).transform_keys(&:to_s)
     unassigned  = (session[:unassigned_staff_ids] || []).map(&:to_i)
 
@@ -271,7 +271,7 @@ end
 
 #     @posts = Post.all
 
-#     # 本日の出勤データがない場合は全隊員を対象にするフォールバック処理
+#     # 本日の出勤データがない場合は全スタッフを対象にするフォールバック処理
 #     today_staff_ids = WorkHistory.where(work_date: Date.today).pluck(:staff_id)
 #     @today_staffs = today_staff_ids.present? ? Staff.where(id: today_staff_ids) : Staff.all
 

@@ -25,7 +25,7 @@ class RotationScheduleGenerator
     # ポストを回転グループ単位にまとめる
     post_groups = @posts.group_by { |p| group_key_for(p) }
 
-    # フリー隊員（まだ画面で個別に固定指定されていない隊員）のプールを作成
+    # フリースタッフ（まだ画面で個別に固定指定されていないスタッフ）のプールを作成
     already_assigned_ids = @assignments.values.flatten.map(&:to_i).uniq
     unassigned_staffs = @staffs.reject { |s| already_assigned_ids.include?(s.id) }
 
@@ -51,7 +51,7 @@ class RotationScheduleGenerator
     group_data.each do |_key, data|
       missing_count = data[:required_count] - data[:staffs].size
       if missing_count > 0 && unassigned_staffs.any?
-        # 要求スコアが高いポストが含まれるグループに、高スコア隊員を優先充当
+        # 要求スコアが高いポストが含まれるグループに、高スコアスタッフを優先充当
         sorted_pool = unassigned_staffs.sort_by { |s| -get_staff_score(s) }
         added = sorted_pool.shift(missing_count)
         

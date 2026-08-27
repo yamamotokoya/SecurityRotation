@@ -11,12 +11,12 @@ class ScheduleSlotsController < ApplicationController
   end
 
   # ドラッグ＆ドロップによる2枠間の入れ替え・移動用
-  # 枠（配置場所・時間帯・種別）はそのままに、担当する隊員（staff_id）だけを入れ替える
+  # 枠（配置場所・時間帯・種別）はそのままに、担当するスタッフ（staff_id）だけを入れ替える
   def swap
     target_slot = ScheduleSlot.find(params[:target_slot_id])
 
     if double_booking?(@schedule_slot, target_slot)
-      render json: { status: "error", message: "この入れ替えを行うと同じ時間帯に同じ隊員が重複して配置されてしまいます。" }, status: :unprocessable_entity
+      render json: { status: "error", message: "この入れ替えを行うと同じ時間帯に同じスタッフが重複して配置されてしまいます。" }, status: :unprocessable_entity
       return
     end
 
@@ -38,7 +38,7 @@ class ScheduleSlotsController < ApplicationController
     @schedule_slot = ScheduleSlot.find(params[:id])
   end
 
-  # 入れ替え後、どちらかの隊員が同じ時間帯の別の枠にも重複して配置されてしまわないか確認する
+  # 入れ替え後、どちらかのスタッフが同じ時間帯の別の枠にも重複して配置されてしまわないか確認する
   # （例: 8:30-9:00の田中 と 9:00-9:30の佐藤 を入れ替えると、
   #   9:00-9:30にもう1人いる田中と重複してしまうようなケースを防ぐ）
   def double_booking?(slot_a, slot_b)
