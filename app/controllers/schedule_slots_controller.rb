@@ -15,6 +15,11 @@ class ScheduleSlotsController < ApplicationController
   def swap
     target_slot = ScheduleSlot.find(params[:target_slot_id])
 
+    if double_booking?(@schedule_slot, target_slot)
+      render json: { status: "error", message: "この入れ替えを行うと同じ時間帯に同じ隊員が重複して配置されてしまいます。" }, status: :unprocessable_entity
+      return
+    end
+
     ScheduleSlot.transaction do
       source_staff_id = @schedule_slot.staff_id
 
@@ -31,6 +36,23 @@ class ScheduleSlotsController < ApplicationController
 
   def set_schedule_slot
     @schedule_slot = ScheduleSlot.find(params[:id])
+  end
+
+  # 入れ替え後、どちらかの隊員が同じ時間帯の別の枠にも重複して配置されてしまわないか確認する
+  # （例: 8:30-9:00の田中 と 9:00-9:30の佐藤 を入れ替えると、
+  #   9:00-9:30にもう1人いる田中と重複してしまうようなケースを防ぐ）
+  def double_booking?(slot_a, slot_b)
+    return true if slot_a.rotation_group_id != slot_b.rotation_group_id
+
+    excluded_ids = [slot_a.id, slot_b.id]
+    staff_already_at?(slot_b.start_time, slot_a.staff_id, excluded_ids) ||
+      staff_already_at?(slot_a.start_time, slot_b.staff_id, excluded_ids)
+  end
+
+  def staff_already_at?(start_time, staff_id, excluded_ids)
+    ScheduleSlot.where(rotation_group_id: @schedule_slot.rotation_group_id, start_time: start_time, staff_id: staff_id)
+                .where.not(id: excluded_ids)
+                .exists?
   end
 
   def schedule_slot_params

@@ -89,7 +89,10 @@ export default class extends Controller {
             })
 
             if (!response.ok) {
-              throw new Error("更新失敗")
+              const data = await response.json().catch(() => ({}))
+              alert(data.message || "配置の入れ替えに失敗しました。")
+              window.location.reload()
+              return
             }
 
             window.location.reload()
