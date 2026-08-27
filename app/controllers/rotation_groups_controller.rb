@@ -1,5 +1,5 @@
 class RotationGroupsController < ApplicationController
-  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule]
+  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings]
 
   def index
     @rotation_groups = RotationGroup.all
@@ -42,7 +42,7 @@ class RotationGroupsController < ApplicationController
 
   def update
     if @rotation_group.update(rotation_group_params)
-      redirect_to params[:return_to].presence || @rotation_group, notice: "グループ情報を更新しました。"
+      redirect_to @rotation_group, notice: "グループ情報を更新しました。"
     else
       @posts = Post.all
       @staffs = Staff.all
@@ -70,6 +70,18 @@ class RotationGroupsController < ApplicationController
     end
   end
 
+  # 基本設定（1コマの交代時間・始業/終業時刻）だけを編集する簡易画面
+  def edit_settings
+  end
+
+  def update_settings
+    if @rotation_group.update(rotation_group_settings_params)
+      redirect_to params[:return_to].presence || @rotation_group, notice: "基本設定を更新しました。"
+    else
+      render :edit_settings, status: :unprocessable_entity
+    end
+  end
+
   private
 
   def set_rotation_group
@@ -83,6 +95,14 @@ class RotationGroupsController < ApplicationController
       :end_time,
       :slot_duration_minutes,
       :rotation_type
+    )
+  end
+
+  def rotation_group_settings_params
+    params.require(:rotation_group).permit(
+      :start_time,
+      :end_time,
+      :slot_duration_minutes
     )
   end
 end

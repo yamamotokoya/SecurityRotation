@@ -166,7 +166,7 @@
       </div>
       <div style="display: flex; align-items: center; gap: 10px;">
         <% if @rotation_group.present? %>
-          <%= link_to "⚙️ 基本設定（交代時間・始業/終業）", edit_rotation_group_path(@rotation_group, return_to: rotation_path),
+          <%= link_to "⚙️ 基本設定（交代時間・始業/終業）", edit_settings_rotation_group_path(@rotation_group, return_to: rotation_path),
                       style: "padding: 12px 18px; background-color: #fff; color: #198754; border: 2px solid #198754; border-radius: 6px; font-weight: bold; text-decoration: none; font-size: 0.95em; white-space: nowrap;" %>
 
           <%= button_to "⚡ この配置で時間割を作成",

@@ -18,6 +18,8 @@ Rails.application.routes.draw do
   resources :rotation_groups do
     member do
       post :generate_schedule # 時間割の自動生成アクション
+      get :edit_settings   # 基本設定（交代時間・始業/終業）編集画面
+      patch :update_settings
     end
   end
 
