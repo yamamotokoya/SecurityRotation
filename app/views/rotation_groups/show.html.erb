@@ -18,7 +18,8 @@
   </div>
 
   <div style="margin-bottom: 15px; padding: 10px; background-color: #e7f5ff; border-radius: 6px; color: #1864ab; font-size: 0.9em;">
-    💡 <strong>操作ヒント:</strong> 名札を交換したい人の上に重ねると、その時間帯の担当が入れ替わります。隣の時間帯への移動や待機との交換も可能です。
+    💡 <strong>操作ヒント:</strong> 名札を交換したい人の上に重ねると、その時間帯の担当が入れ替わります。隣の時間帯への移動や待機との交換も可能です。<br>
+    各コマの見出しにある分数を変更すると、そのコマだけ交代時間を変更できます（例: 12:00のコマだけ60分交代に）。以降のコマの時間は自動的にズレて再計算されます。
   </div>
 
   <!-- 時間割マトリクス表エリア -->
@@ -36,10 +37,21 @@
             <tr>
               <th class="sticky-col header-staff">配置場所（必要人数）</th>
               <% (@time_slots || []).each do |start_time, end_time| %>
+                <% duration_min = ((Time.zone.parse(end_time) - Time.zone.parse(start_time)) / 60).round %>
                 <th class="time-header">
                   <div class="time-start"><%= start_time %></div>
                   <div class="time-sep">〜</div>
                   <div class="time-end"><%= end_time %></div>
+
+                  <%= form_with url: update_time_slot_rotation_group_path(@rotation_group), method: :patch, local: true, class: "time-slot-edit-form" do %>
+                    <%= hidden_field_tag :start_time, start_time %>
+                    <div style="display: flex; align-items: center; justify-content: center; gap: 2px; margin-top: 4px;">
+                      <%= number_field_tag :slot_duration_minutes, duration_min, min: 1, step: 1,
+                            style: "width: 42px; font-size: 0.75em; padding: 2px; text-align: center;" %>
+                      <span style="font-size: 0.7em; color: #64748b;">分</span>
+                      <button type="submit" title="このコマの交代時間を変更" style="font-size: 0.7em; padding: 2px 5px; cursor: pointer; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff;">✓</button>
+                    </div>
+                  <% end %>
                 </th>
               <% end %>
             </tr>

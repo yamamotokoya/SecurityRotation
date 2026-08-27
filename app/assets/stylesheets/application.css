@@ -200,7 +200,7 @@
 .time-sep { font-size: 0.7rem; color: #94a3b8; }
 .time-end { font-size: 0.75rem; color: #64748b; }
 
-/* 左端列（隊員名）の固定スクロール設定 */
+/* 左端列（スタッフ名）の固定スクロール設定 */
 .sticky-col {
   position: sticky;
   left: 0;
@@ -455,7 +455,7 @@
 .time-sep { font-size: 0.65rem; color: #94a3b8; margin: -2px 0; }
 .time-end { font-size: 0.75rem; color: #64748b; }
 
-/* 左端固定列（隊員名） */
+/* 左端固定列（スタッフ名） */
 .sticky-col {
   position: sticky;
   left: 0;

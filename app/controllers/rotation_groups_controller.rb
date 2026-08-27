@@ -1,5 +1,5 @@
 class RotationGroupsController < ApplicationController
-  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings]
+  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot]
 
   def index
     @rotation_groups = RotationGroup.all
@@ -76,12 +76,10 @@ class RotationGroupsController < ApplicationController
 
   def update_settings
     if @rotation_group.update(rotation_group_settings_params)
-      notice = "基本設定を更新しました。"
-
-      # すでに時間割が作成済みの場合は、新しい交代時間・開始/終了時刻で作り直して表示に反映する
-      if @rotation_group.schedule_slots.exists?
-        generator = RotationScheduleGenerator.new(@rotation_group, assignments: session[:assignments])
-        notice = generator.call ? "基本設定を更新し、時間割に反映しました。" : "基本設定は更新しましたが、時間割の再作成に失敗しました。"
+      notice = case regenerate_schedule
+                when true  then "基本設定を更新し、時間割に反映しました。"
+                when false then "基本設定は更新しましたが、時間割の再作成に失敗しました。"
+                else            "基本設定を更新しました。"
       end
 
       redirect_to params[:return_to].presence || @rotation_group, notice: notice
@@ -90,7 +88,73 @@ class RotationGroupsController < ApplicationController
     end
   end
 
+  # 時間割の特定のコマ（開始時刻）だけ交代時間を変更する。
+  # 例外ルール（RotationGroupTimeRule）として保存し、それ以外の時間帯は
+  # 基本の交代時間のまま、以降のコマは自動的に時間がズレて再計算される。
+  def update_time_slot
+    new_duration = params[:slot_duration_minutes].to_i
+    start_time = parse_column_start_time(params[:start_time])
+
+    if start_time.nil? || new_duration <= 0
+      redirect_to @rotation_group, alert: "交代時間の指定が正しくありません。"
+      return
+    end
+
+    existing_rule = @rotation_group.rotation_group_time_rules.detect do |rule|
+      rule.start_time.strftime("%H:%M") == start_time.strftime("%H:%M")
+    end
+
+    if new_duration == @rotation_group.slot_duration_minutes
+      # 基本の交代時間と同じ値に戻した場合は、例外ルールを削除して基本設定に戻す
+      existing_rule&.destroy!
+    else
+      end_time = start_time + new_duration.minutes
+      if existing_rule
+        existing_rule.update!(slot_duration_minutes: new_duration, end_time: end_time)
+      else
+        @rotation_group.rotation_group_time_rules.create!(
+          start_time: start_time,
+          end_time: end_time,
+          slot_duration_minutes: new_duration
+        )
+      end
+    end
+
+    label = "#{start_time.strftime('%H:%M')}〜のコマ"
+    case regenerate_schedule
+    when false
+      redirect_to @rotation_group, alert: "#{label}を#{new_duration}分交代に変更しましたが、時間割の再作成に失敗しました。"
+    else
+      redirect_to @rotation_group, notice: "#{label}を#{new_duration}分交代に変更し、時間割に反映しました。"
+    end
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to @rotation_group, alert: "交代時間の変更に失敗しました: #{e.message}"
+  end
+
   private
+
+  # 時間割にすでにコマが作成済みの場合のみ、現在の基本設定・例外ルールで作り直す。
+  # 戻り値: 再作成した場合は成功可否(true/false)、そもそも未作成の場合は nil
+  def regenerate_schedule
+    return nil unless @rotation_group.schedule_slots.exists?
+
+    RotationScheduleGenerator.new(@rotation_group, assignments: session[:assignments]).call
+  end
+
+  # 時間割の列ヘッダーに表示されている "HH:MM" 形式の文字列を、
+  # 本日の日付を持つ Time（time型カラムとの比較・計算に使えるもの）に変換する
+  def parse_column_start_time(str)
+    return nil if str.blank?
+
+    match = str.match(/\A(\d{1,2}):(\d{2})\z/)
+    return nil unless match
+
+    hour, min = match[1].to_i, match[2].to_i
+    return nil unless hour.between?(0, 23) && min.between?(0, 59)
+
+    base_date = Date.today
+    Time.zone.local(base_date.year, base_date.month, base_date.day, hour, min)
+  end
 
   def set_rotation_group
     @rotation_group = RotationGroup.find(params[:id])

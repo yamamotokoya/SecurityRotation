@@ -20,6 +20,7 @@ Rails.application.routes.draw do
       post :generate_schedule # 時間割の自動生成アクション
       get :edit_settings   # 基本設定（交代時間・始業/終業）編集画面
       patch :update_settings
+      patch :update_time_slot # 時間割の特定のコマだけ交代時間を変更
     end
   end
 
