@@ -11,23 +11,15 @@ class ScheduleSlotsController < ApplicationController
   end
 
   # ドラッグ＆ドロップによる2枠間の入れ替え・移動用
+  # 枠（配置場所・時間帯・種別）はそのままに、担当する隊員（staff_id）だけを入れ替える
   def swap
     target_slot = ScheduleSlot.find(params[:target_slot_id])
 
     ScheduleSlot.transaction do
-      # staff_id と slot_type を相互に入れ替え
       source_staff_id = @schedule_slot.staff_id
-      source_slot_type = @schedule_slot.slot_type
 
-      @schedule_slot.update!(
-        staff_id: target_slot.staff_id,
-        slot_type: target_slot.slot_type
-      )
-
-      target_slot.update!(
-        staff_id: source_staff_id,
-        slot_type: source_slot_type
-      )
+      @schedule_slot.update!(staff_id: target_slot.staff_id)
+      target_slot.update!(staff_id: source_staff_id)
     end
 
     render json: { status: "success" }

@@ -2,6 +2,10 @@ import { Controller } from "@hotwired/stimulus"
 import Sortable from "sortablejs"
 
 export default class extends Controller {
+  // mode: "rotation"（自動配置画面：セッション上の割当を更新）
+  //       "schedule_slot"（時間割マトリクス画面：ScheduleSlot同士を直接入れ替え）
+  static values = { mode: { type: String, default: "rotation" } }
+
   connect() {
     const groupName = this.element.dataset.dragGroup || "shared"
 
@@ -71,6 +75,27 @@ export default class extends Controller {
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
 
         try {
+          if (this.modeValue === "schedule_slot") {
+            // 時間割マトリクス画面：交代先が無い場合は何もしない（時間割は常に全枠が埋まっている想定）
+            if (!swappedItem) return
+
+            const response = await fetch(`/schedule_slots/${slotId}/swap`, {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
+              },
+              body: JSON.stringify({ target_slot_id: targetSlotId })
+            })
+
+            if (!response.ok) {
+              throw new Error("更新失敗")
+            }
+
+            window.location.reload()
+            return
+          }
+
           const response = await fetch("/rotation", {
             method: "PATCH",
             headers: {
@@ -96,7 +121,7 @@ export default class extends Controller {
 
         } catch (error) {
           console.error("Rotation update error:", error)
-          alert("配置の移動に失敗しました。")
+          alert("配置の入れ替えに失敗しました。")
           window.location.reload()
         }
       }
