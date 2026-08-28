@@ -23,6 +23,8 @@ class RotationGroupsController < ApplicationController
 
   def new
     @rotation_group = RotationGroup.new
+    @posts = Post.all
+    @staffs = Staff.all
   end
 
   def edit
@@ -166,7 +168,9 @@ class RotationGroupsController < ApplicationController
       :start_time,
       :end_time,
       :slot_duration_minutes,
-      :rotation_type
+      :rotation_type,
+      post_ids: [],
+      staff_ids: []
     )
   end
 
