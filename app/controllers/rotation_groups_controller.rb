@@ -72,6 +72,28 @@ class RotationGroupsController < ApplicationController
     end
   end
 
+  # 自動配置画面からの一括生成。配置場所を rotation_group_code（無い場合は
+  # ポスト単位）ごとにグループ分けし、コードごとに独立した RotationGroup へ
+  # それぞれ時間割を作成する。既存の同名グループがあれば、その時間設定
+  # （交代時間・始業/終業時刻）は維持したまま中身だけ作り直す。
+  def generate_by_code
+    results = RotationScheduleGenerator.call_grouped_by_code(assignments: session[:assignments])
+
+    if results.empty?
+      redirect_to rotation_path, alert: "配置場所またはスタッフが登録されていないため、時間割を作成できませんでした。"
+      return
+    end
+
+    failed = results.reject { |r| r[:success] }
+    if failed.empty?
+      redirect_to rotation_groups_path,
+        notice: "配置場所のグループごとに#{results.size}件の時間割を作成しました。グループごとの交代時間・始業/終業時刻は各グループの時間割画面から調整できます。"
+    else
+      names = failed.map { |r| r[:group]&.name }.compact.join("、")
+      redirect_to rotation_groups_path, alert: "一部のグループで時間割の作成に失敗しました: #{names}"
+    end
+  end
+
   # 基本設定（1コマの交代時間・始業/終業時刻）だけを編集する簡易画面
   def edit_settings
   end

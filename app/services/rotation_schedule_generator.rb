@@ -16,83 +16,124 @@ class RotationScheduleGenerator
     true
   end
 
+  # 🆕 全ポストを rotation_group_code（無い場合はポスト単位）でグループ分けし、
+  # コードごとに独立した RotationGroup へ、それぞれ独立して時間割を作り直す。
+  # 既に同名のグループがあれば、その時間設定（交代時間・始業/終業時刻・例外
+  # ルール）はそのまま維持したまま、担当ポスト・担当スタッフと時間割だけを
+  # 最新の内容で作り直す（無ければ既定値で新規作成）。
+  # 自動配置画面での「一括生成」から呼び出される想定。
+  # 戻り値: [{ group:, success: }, ...]
+  def self.call_grouped_by_code(assignments: nil)
+    posts = Post.all.to_a
+    staffs = Staff.all.to_a
+    return [] if posts.empty? || staffs.empty?
+
+    cluster_data = build_cluster_data(posts, staffs, assignments || {})
+
+    cluster_data.map do |key, data|
+      rotation_group = find_or_create_group_for_cluster(key, data)
+      rotation_group.post_ids = data[:posts].map(&:id)
+      rotation_group.staff_ids = data[:staffs].map(&:id)
+
+      { group: rotation_group, success: new(rotation_group).call }
+    end
+  end
+
+  class << self
+    # posts/staffs/assignments から、rotation_group_code（無い場合はポスト単位）
+    # ごとの「担当ポスト・担当スタッフ（必須人数充足＋余剰の均等分配込み）」を計算する
+    def build_cluster_data(posts, staffs, assignments)
+      post_groups = posts.group_by { |p| group_key_for(p) }
+
+      already_assigned_ids = assignments.values.flatten.map(&:to_i).uniq
+      unassigned_staffs = staffs.reject { |s| already_assigned_ids.include?(s.id) }
+
+      cluster_data = {}
+      post_groups.each do |key, group_posts|
+        assigned = group_posts.flat_map { |p| assignments[p.id.to_s] || assignments[p.id] || [] }.map(&:to_i).uniq
+        group_staffs = staffs.select { |s| assigned.include?(s.id) }
+        req_count = group_posts.sum { |p| p.required_count.presence || 1 }
+
+        cluster_data[key] = {
+          posts: group_posts,
+          staffs: group_staffs,
+          required_count: req_count,
+          type: group_posts.first.rotation_type.presence || "multi_post"
+        }
+      end
+
+      # Step 1: 各グループの「最低必要人数」を満たすようプールから補充
+      cluster_data.each_value do |data|
+        missing_count = data[:required_count] - data[:staffs].size
+        next unless missing_count > 0 && unassigned_staffs.any?
+
+        sorted_pool = unassigned_staffs.sort_by { |s| -staff_score(s) }
+        added = sorted_pool.shift(missing_count)
+        data[:staffs].concat(added)
+        added.each { |s| unassigned_staffs.delete(s) }
+      end
+
+      # Step 2: 残った余剰メンバーを各グループへ「均等」に休憩回し要員として分配
+      while unassigned_staffs.any?
+        target_group = cluster_data.values.min_by { |data| data[:staffs].size.to_f / [data[:required_count], 1].max }
+        break unless target_group
+
+        target_group[:staffs] << unassigned_staffs.shift
+      end
+
+      cluster_data
+    end
+
+    def group_key_for(post)
+      type = post.rotation_type.presence || "multi_post"
+      code = post.rotation_group_code.presence
+
+      case type
+      when "multi_post"
+        [type, code || "SINGLE_POST_#{post.id}"]
+      else
+        [type, "SINGLE_POST_#{post.id}"]
+      end
+    end
+
+    def staff_score(staff)
+      if staff.respond_to?(:today_score) && staff.today_score.present?
+        staff.today_score
+      elsif staff.respond_to?(:score_adjustment) && staff.score_adjustment.present?
+        staff.score_adjustment
+      elsif staff.respond_to?(:score) && staff.score.present?
+        staff.score
+      else
+        0
+      end
+    end
+
+    # クラスタに対応する RotationGroup を見つける（無ければ既定値で新規作成）。
+    # 名前は multi_post グループなら rotation_group_code、単独ポストならその
+    # ポスト名を使う。
+    def find_or_create_group_for_cluster(key, data)
+      _type, cluster_key = key
+      name = cluster_key.start_with?("SINGLE_POST_") ? data[:posts].first.name : cluster_key
+
+      RotationGroup.find_or_create_by!(name: name) do |g|
+        g.rotation_type = data[:type]
+        g.start_time = Time.zone.parse("08:00")
+        g.end_time = Time.zone.parse("17:00")
+        g.slot_duration_minutes = 30
+      end
+    end
+  end
+
   private
 
   def generate_all_slots
     time_slots = calculate_time_slots
     return if time_slots.empty?
 
-    # ポストを回転グループ単位にまとめる
-    post_groups = @posts.group_by { |p| group_key_for(p) }
+    cluster_data = self.class.build_cluster_data(@posts, @staffs, @assignments)
 
-    # フリースタッフ（まだ画面で個別に固定指定されていないスタッフ）のプールを作成
-    already_assigned_ids = @assignments.values.flatten.map(&:to_i).uniq
-    unassigned_staffs = @staffs.reject { |s| already_assigned_ids.include?(s.id) }
-
-    # グループごとの管理用ハッシュの初期化
-    group_data = {}
-    post_groups.each do |key, posts|
-      assigned = posts.flat_map { |p| @assignments[p.id.to_s] || @assignments[p.id] || [] }.map(&:to_i).uniq
-      group_staffs = @staffs.select { |s| assigned.include?(s.id) }
-      req_count = posts.sum { |p| p.required_count.presence || 1 }
-
-      group_data[key] = {
-        posts: posts,
-        staffs: group_staffs,
-        required_count: req_count,
-        type: posts.first.rotation_type.presence || "multi_post"
-      }
-    end
-
-    # ----------------------------------------------------
-    # Step 1: 各グループの「最低必要人数」を満たすようプールから補充
-    # (スコア要件に関わらず、まずは必須人数を全グループに埋める)
-    # ----------------------------------------------------
-    group_data.each do |_key, data|
-      missing_count = data[:required_count] - data[:staffs].size
-      if missing_count > 0 && unassigned_staffs.any?
-        # 要求スコアが高いポストが含まれるグループに、高スコアスタッフを優先充当
-        sorted_pool = unassigned_staffs.sort_by { |s| -get_staff_score(s) }
-        added = sorted_pool.shift(missing_count)
-        
-        data[:staffs].concat(added)
-        added.each { |s| unassigned_staffs.delete(s) }
-      end
-    end
-
-    # ----------------------------------------------------
-    # Step 2: 残った余剰メンバーを各グループへ「均等」に休憩回し要員として分配
-    # (スコアに関係なく、全員に休憩が発生するように巡回分配)
-    # ----------------------------------------------------
-    while unassigned_staffs.any?
-      # 最も余剰率（配属人数 ÷ 必要人数）が低いグループを選択して1人ずつ分配
-      target_group = group_data.values.min_by do |data|
-        data[:staffs].size.to_f / [data[:required_count], 1].max
-      end
-
-      break unless target_group
-
-      next_staff = unassigned_staffs.shift
-      target_group[:staffs] << next_staff
-    end
-
-    # ----------------------------------------------------
-    # Step 3: 各グループごとに時間割（スロット）を生成
-    # ----------------------------------------------------
-    group_data.each do |_key, data|
+    cluster_data.each_value do |data|
       create_slots_for_group(data[:type], data[:posts], data[:staffs], time_slots)
-    end
-  end
-
-  def group_key_for(post)
-    type = post.rotation_type.presence || "multi_post"
-    code = post.rotation_group_code.presence
-
-    case type
-    when "multi_post"
-      [type, code || "SINGLE_POST_#{post.id}"]
-    else
-      [type, "SINGLE_POST_#{post.id}"]
     end
   end
 
@@ -136,15 +177,7 @@ class RotationScheduleGenerator
   end
 
   def get_staff_score(staff)
-    if staff.respond_to?(:today_score) && staff.today_score.present?
-      staff.today_score
-    elsif staff.respond_to?(:score_adjustment) && staff.score_adjustment.present?
-      staff.score_adjustment
-    elsif staff.respond_to?(:score) && staff.score.present?
-      staff.score
-    else
-      0
-    end
+    self.class.staff_score(staff)
   end
 
   def create_slot(staff, post, start_time, end_time, slot_type)
