@@ -81,46 +81,11 @@
     </div>
   </div>
 
-  <!-- 2. 特定時間帯のコマ幅変更設定（例外ルール） -->
-  <div class="form-card">
-    <h3>特定時間帯のコマ幅変更設定（任意）</h3>
-    <p class="form-help">
-      ※ 開始時刻と交代時間を指定すると、<strong>登録されているスタッフ全員がちょうど1周交代し終える時間まで</strong>自動的にその分数で計算されます。
-    </p>
+  <!-- 特定の時間帯だけ交代時間を変える例外設定は、この画面ではなく時間割画面
+       （各コマの見出しにある分数入力）から行えます。そちらは開始/終了時刻の
+       整合性やコマのズレ計算を自動で行うため、こちらのフォームでは扱いません。 -->
 
-    <%= f.fields_for :rotation_group_time_rules do |rule_f| %>
-      <div class="form-row align-items-center mb-3">
-        <!-- 開始時刻 -->
-        <div class="form-group col">
-          <%= rule_f.label :start_time, "例外開始時刻", class: "form-label" %>
-          <%= rule_f.time_field :start_time, class: "form-control" %>
-        </div>
-
-        <!-- 例外コマの分数指定 -->
-        <div class="form-group col">
-          <%= rule_f.label :slot_duration_minutes, "この時間帯の交代時間（分）", class: "form-label" %>
-          <div class="input-group">
-            <%= rule_f.number_field :slot_duration_minutes, 
-                  class: "form-control", 
-                  placeholder: "例: 60", 
-                  min: 1, 
-                  step: 1 %>
-            <span class="input-group-text">分</span>
-          </div>
-        </div>
-
-        <!-- 削除チェックボックス -->
-        <div class="form-group col-auto pt-4">
-          <label class="checkbox-card delete-checkbox">
-            <%= rule_f.check_box :_destroy %>
-            <span>削除する</span>
-          </label>
-        </div>
-      </div>
-    <% end %>
-  </div>
-
-  <!-- 3. 対象ポスト選択 -->
+  <!-- 2. 対象ポスト選択 -->
   <div class="form-card">
     <h3>対象ポストの選択</h3>
     <p class="form-help">このグループで回す（または固定配置する）ポストにチェックを入れてください。</p>
@@ -136,7 +101,7 @@
     </div>
   </div>
 
-  <!-- 4. 担当スタッフ選択 -->
+  <!-- 3. 担当スタッフ選択 -->
   <div class="form-card">
     <h3>担当スタッフの選択</h3>
     <p class="form-help">このグループに割り振るスタッフにチェックを入れてください。</p>
@@ -152,7 +117,7 @@
      </div>
   </div>
 
-  <!-- 5. 操作ボタン -->
+  <!-- 4. 操作ボタン -->
   <div class="form-actions">
     <%= f.submit class: "btn btn-primary btn-large" %>
     <%= link_to "キャンセル", rotation_groups_path, class: "btn btn-secondary" %>

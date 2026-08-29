@@ -22,6 +22,9 @@ Rails.application.routes.draw do
       patch :update_settings
       patch :update_time_slot # 時間割の特定のコマだけ交代時間を変更
     end
+    collection do
+      post :generate_by_code # 自動配置画面からの一括生成（rotation_group_codeごとにグループを作り分ける）
+    end
   end
 
   resources :schedule_slots, only: [:update] do
