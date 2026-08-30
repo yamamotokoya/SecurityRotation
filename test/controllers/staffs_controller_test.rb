@@ -45,4 +45,55 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to staffs_url
   end
+
+  test "photo_extract requires an image" do
+    post photo_extract_staffs_url
+    assert_redirected_to staffs_url
+    assert_equal "⚠️ 名簿の写真を選択してください。", flash[:alert]
+  end
+
+  test "photo_extract renders a confirmation screen with the extracted rows" do
+    extracted_rows = [ { "employee_number" => "9001", "name" => "テスト太郎", "branch_name" => "テスト支社" } ]
+    fake_extractor = Object.new
+    fake_extractor.define_singleton_method(:call) { extracted_rows }
+
+    # `.new`側をProcで差し替える(戻り値自体に#callを生やすとstubの「callableなら
+    # 実行する」判定に引っかかってしまうため、生成をラップするlambdaを渡す)
+    StaffPhotoExtractor.stub :new, ->(_image) { fake_extractor } do
+      post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
+    end
+
+    assert_response :success
+    assert_select "input[name=?][value=?]", "rows[0][employee_number]", "9001"
+  end
+
+  test "photo_extract redirects with an alert for an unsupported image" do
+    StaffPhotoExtractor.stub :new, ->(_image) { raise StaffPhotoExtractor::UnsupportedImageError } do
+      post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
+    end
+
+    assert_redirected_to staffs_url
+    assert_match(/対応していない画像形式/, flash[:alert])
+  end
+
+  test "photo_confirm saves checked rows and marks today's attendance" do
+    assert_difference("Staff.count", 1) do
+      post photo_confirm_staffs_url, params: {
+        rows: { "0" => { include: "1", employee_number: "9002", name: "写真太郎", branch_name: "写真支社" } }
+      }
+    end
+
+    staff = Staff.find_by(employee_number: "9002")
+    assert_equal "写真太郎", staff.name
+    assert staff.work_histories.exists?(work_date: Date.today)
+    assert_redirected_to staffs_url
+  end
+
+  test "photo_confirm skips unchecked rows" do
+    assert_no_difference("Staff.count") do
+      post photo_confirm_staffs_url, params: {
+        rows: { "0" => { include: "0", employee_number: "9003", name: "除外太郎", branch_name: "除外支社" } }
+      }
+    end
+  end
 end

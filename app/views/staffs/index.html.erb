@@ -15,6 +15,21 @@
   <% end %>
 </div>
 
+<!-- 写真からの取り込みフォーム(AI読み取り) -->
+<div style="background-color: #f8f9fa; border: 1px solid #e9ecef; padding: 15px; border-radius: 8px; margin-bottom: 25px;">
+  <h3 style="margin-top: 0; font-size: 1.1em; color: #333;">📷 名簿の写真から取り込み（AIで読み取り）</h3>
+  <p style="color: #666; font-size: 0.9em; margin-top: 0;">
+    スマホで名簿を撮影した写真をアップロードすると、AIが氏名・社員番号・支社名を読み取ります。
+    読み取り結果は確認画面で修正してから保存されます。
+  </p>
+  <%= form_with url: photo_extract_staffs_path, multipart: true do |f| %>
+    <div style="display: flex; gap: 10px; align-items: center;">
+      <%= f.file_field :image, accept: "image/*", required: true %>
+      <%= f.submit "写真を読み取る", style: "padding: 6px 16px; background-color: #6f42c1; color: white; border: none; border-radius: 4px; cursor: pointer;" %>
+    </div>
+  <% end %>
+</div>
+
 <p><%= link_to "＋ 新規スタッフを登録", new_staff_path %></p>
 
 <!-- 一覧テーブル -->

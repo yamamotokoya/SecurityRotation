@@ -3,6 +3,8 @@ Rails.application.routes.draw do
   resources :staffs do
     collection do
       post :import # /staffs/import へのPOSTリクエストを許可
+      post :photo_extract # 名簿の写真をAIで読み取り、確認画面を表示
+      post :photo_confirm # 確認画面での修正内容をスタッフ台帳に反映
     end
     member do
       post :toggle_attendance # ★ 追加：個別の本日の出勤/休み切り替え
