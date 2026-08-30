@@ -11,9 +11,9 @@ class RotationsController < ApplicationController
 
     @posts = Post.all
 
-    # 本日の出勤データがない場合は全スタッフを対象にするフォールバック処理
+    # 本日「出勤」登録されているスタッフのみを対象にする（未登録なら対象0人）
     today_staff_ids = WorkHistory.where(work_date: Date.today).pluck(:staff_id)
-    @today_staffs = today_staff_ids.present? ? Staff.where(id: today_staff_ids) : Staff.all
+    @today_staffs = Staff.where(id: today_staff_ids)
 
     @assignments = session[:assignments] || {}
 
@@ -29,7 +29,7 @@ class RotationsController < ApplicationController
 
   def create
     today_staff_ids = WorkHistory.where(work_date: Date.today).pluck(:staff_id)
-    staffs = today_staff_ids.present? ? Staff.where(id: today_staff_ids).to_a : Staff.all.to_a
+    staffs = Staff.where(id: today_staff_ids).to_a
     posts = Post.all.to_a
 
     policy = params[:policy] || "target_just"
