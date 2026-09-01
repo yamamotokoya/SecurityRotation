@@ -17,7 +17,8 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
   test "should create staff" do
     assert_difference("Staff.count") do
-      post staffs_url, params: { staff: { branch_name: @staff.branch_name, employee_number: @staff.employee_number, name: @staff.name, notes: @staff.notes, score_adjustment: @staff.score_adjustment, staff_type: @staff.staff_type } }
+      # employee_numberはユニーク制約があるため、既存フィクスチャと重複しない値を使う
+      post staffs_url, params: { staff: { branch_name: @staff.branch_name, employee_number: "NewString", name: @staff.name, notes: @staff.notes, score_adjustment: @staff.score_adjustment, staff_type: @staff.staff_type } }
     end
 
     assert_redirected_to staff_url(Staff.last)
@@ -79,6 +80,23 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to staffs_url
     assert_match(/対応していない画像形式/, flash[:alert])
+  end
+
+  test "photo_confirm flags rows that match an existing staff vs brand-new ones" do
+    extracted_rows = [
+      { "employee_number" => staffs(:one).employee_number, "name" => "誤読チェック太郎", "branch_name" => nil },
+      { "employee_number" => "brand-new-9999", "name" => "新規花子", "branch_name" => nil }
+    ]
+    fake_extractor = Object.new
+    fake_extractor.define_singleton_method(:call) { extracted_rows }
+
+    StaffPhotoExtractor.stub :new, ->(_image) { fake_extractor } do
+      post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
+    end
+    follow_redirect!
+
+    assert_match(/🔄 更新: #{Regexp.escape(staffs(:one).name)}/, response.body)
+    assert_match(/🆕 新規登録/, response.body)
   end
 
   test "photo_confirm redirects back with an alert when there is nothing to review" do

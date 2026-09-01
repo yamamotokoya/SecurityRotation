@@ -28,4 +28,19 @@ class StaffTest < ActiveSupport::TestCase
       assert_nil result
     end
   end
+
+  test "employee_number must be unique" do
+    staffs(:one).update!(employee_number: "7003")
+    duplicate = Staff.new(employee_number: "7003", name: "重複太郎")
+
+    assert_not duplicate.valid?
+    assert_includes duplicate.errors[:employee_number], "has already been taken"
+  end
+
+  test "multiple staffs may have a blank employee_number" do
+    assert_difference("Staff.count", 2) do
+      Staff.create!(name: "未登録太郎", employee_number: "")
+      Staff.create!(name: "未登録花子", employee_number: nil)
+    end
+  end
 end

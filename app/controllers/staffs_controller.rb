@@ -100,8 +100,15 @@ class StaffsController < ApplicationController
     @rows = session[:photo_extracted_rows]
 
     if @rows.blank?
-      redirect_to staffs_path, alert: "⚠️ 読み取り結果が見つかりませんでした。もう一度写真を読み取ってください。"
+      return redirect_to staffs_path, alert: "⚠️ 読み取り結果が見つかりませんでした。もう一度写真を読み取ってください。"
     end
+
+    # 社員番号が誤読されていると「既存スタッフの更新」のつもりが別人として
+    # 新規登録されてしまう恐れがあるため、既存スタッフと一致するかどうかを
+    # あらかじめ突き合わせて確認画面に表示する
+    employee_numbers = @rows.filter_map { |row| row["employee_number"].presence }
+    @existing_staff_names_by_employee_number =
+      Staff.where(employee_number: employee_numbers).pluck(:employee_number, :name).to_h
   end
 
   # ★ 追加：確認画面で修正された内容をスタッフ台帳へ反映する

@@ -9,6 +9,7 @@
   <br>
   <span style="color: #666; font-size: 0.9em;">
     AIによる自動読み取りのため、社員番号・氏名を誤読している場合があります。取り込まない行はチェックを外してください。
+    右端の「登録状況」が既に登録済のはずの人で🆕新規登録になっている場合、社員番号の誤読が疑われます。
   </span>
 </div>
 
@@ -20,10 +21,12 @@
         <th style="padding: 10px; text-align: left;">社員番号</th>
         <th style="padding: 10px; text-align: left;">氏名</th>
         <th style="padding: 10px; text-align: left;">支社名</th>
+        <th style="padding: 10px; text-align: left;">登録状況</th>
       </tr>
     </thead>
     <tbody>
       <% @rows.each_with_index do |row, i| %>
+        <% existing_name = @existing_staff_names_by_employee_number[row["employee_number"]] %>
         <tr style="border-bottom: 1px solid #eee;">
           <td style="padding: 10px; text-align: center;">
             <%= check_box_tag "rows[#{i}][include]", "1", row["employee_number"].present? %>
@@ -36,6 +39,15 @@
           </td>
           <td style="padding: 10px;">
             <%= text_field_tag "rows[#{i}][branch_name]", row["branch_name"], style: "width: 100%;" %>
+          </td>
+          <td style="padding: 10px; font-size: 0.9em; white-space: nowrap;">
+            <% if row["employee_number"].blank? %>
+              <span style="color: #999;">社員番号なし</span>
+            <% elsif existing_name %>
+              🔄 更新: <%= existing_name %>
+            <% else %>
+              <span style="color: #b8860b;">🆕 新規登録</span>
+            <% end %>
           </td>
         </tr>
       <% end %>
