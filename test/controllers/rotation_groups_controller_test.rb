@@ -58,6 +58,14 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_select "##{dom_id_for_board(other_group)}"
   end
 
+  test "board shows today's date in the heading" do
+    get board_rotation_groups_url
+    assert_response :success
+
+    expected_label = ApplicationController.helpers.japanese_date_label(Date.today)
+    assert_select "h1", text: /#{Regexp.escape(expected_label)}の時間割/
+  end
+
   test "generate_by_code redirects to the combined board page" do
     # call_grouped_by_code は本日出勤しているスタッフのみを対象にするため、出勤登録しておく
     @staff1.work_histories.create!(work_date: Date.today)
