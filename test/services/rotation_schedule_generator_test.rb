@@ -45,17 +45,18 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
 
     RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
     old_group = RotationGroup.find_by!(name: "検証ゲート")
+    old_group_id = old_group.id
     assert old_group.schedule_slots.exists?, "変更前は時間割が作られていること"
 
     # 単独交代 → 循環グループへ変更
     post.update!(rotation_type: "multi_post", rotation_group_code: "GATE_GROUP_A")
     RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
 
-    old_group.reload
     new_group = RotationGroup.find_by!(name: "GATE_GROUP_A")
 
-    assert_empty old_group.posts, "古いグループにはもうポストが残っていないこと"
-    assert_empty old_group.schedule_slots, "古いグループの幽霊のような待機/休憩枠も含めて時間割が消えていること"
+    # 空になった古いグループは、単独でまた時間割を作れると誤解させないよう
+    # グループ一覧・時間割画面のどちらからも消えている(＝レコードごと削除)こと
+    assert_not RotationGroup.exists?(old_group_id), "空になった古いグループが削除されていること"
     assert_includes new_group.posts, post
     assert new_group.schedule_slots.exists?, "新しいグループにだけ時間割が作られていること"
   end
@@ -81,5 +82,24 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     assert_equal [ post_a ], group_x.posts.to_a
     assert_not group_x.schedule_slots.where(post_id: post_b.id).exists?, "移動したポストの古いコマが残っていないこと"
     assert_includes group_y.posts, post_b
+  end
+
+  test "does not delete a manually created group that already had no posts" do
+    RotationGroup.destroy_all
+    Post.destroy_all
+    post = Post.create!(name: "検証ゲート", required_count: 1, rotation_type: "single_post")
+    staffs(:one).work_histories.find_or_create_by!(work_date: Date.today)
+
+    # このポストとは無関係に、まだ配置場所を割り当てていない準備中のグループ
+    unrelated_empty_group = RotationGroup.create!(
+      name: "準備中グループ",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30
+    )
+
+    RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
+
+    assert RotationGroup.exists?(unrelated_empty_group.id), "無関係な空グループは消されないこと"
   end
 end

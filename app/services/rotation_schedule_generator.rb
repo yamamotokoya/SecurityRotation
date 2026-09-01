@@ -66,10 +66,15 @@ class RotationScheduleGenerator
       stale_link.rotation_group.post_ids -= [ stale_link.post_id ]
     end
 
-    # 担当ポストが1つも残らなくなったグループは、待機/休憩枠だけが幽霊のように
-    # 残ってしまうため、丸ごと時間割をクリアする
+    # 担当ポストが1つも残らなくなったグループ(＝全ポストが他クラスタへ
+    # 移った結果、空になったグループ)は、そのままだと「時間割データが
+    # まだありません」という空の欄がグループ一覧・時間割画面に残り続け、
+    # あたかもまだ単独で時間割を作れるかのように誤解を招く。丸ごと削除する。
+    # (この時点で空になったのは、まさに今回の掃除で全ポストを外したグループ
+    # のみ＝ affected_group_ids に限定しているので、元々ポスト0件だった
+    # 無関係な手動作成グループを誤って消すことはない)
     RotationGroup.where(id: affected_group_ids).find_each do |group|
-      group.schedule_slots.destroy_all if group.posts.empty?
+      group.destroy if group.posts.empty?
     end
   end
 
