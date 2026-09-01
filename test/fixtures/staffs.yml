@@ -1,7 +1,7 @@
 # Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
 
 one:
-  employee_number: MyString
+  employee_number: MyString1
   name: MyString
   staff_type: MyString
   branch_name: MyString
@@ -9,7 +9,7 @@ one:
   notes: MyText
 
 two:
-  employee_number: MyString
+  employee_number: MyString2
   name: MyString
   staff_type: MyString
   branch_name: MyString

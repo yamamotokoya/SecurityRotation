@@ -3,6 +3,14 @@ class Staff < ApplicationRecord
   # 勤務履歴とのリレーション（スタッフが削除されたら勤務履歴も消える設定）
   has_many :work_histories, dependent: :destroy
 
+  # 空文字はNULLとして扱う(DBのユニークインデックスは空文字同士を重複とみなすため)
+  before_validation { self.employee_number = nil if employee_number.blank? }
+
+  # ★ 追加: 社員番号の重複登録を防止(CSV/写真取込は upsert_from_roster_row! で
+  # 既存レコードを検索してから更新するため元々重複しないが、手動登録フォームや
+  # 取込時の誤読による意図しない重複を防ぐための保険)
+  validates :employee_number, uniqueness: true, allow_nil: true
+
   # 本日の「慣れ度スコア」を計算するメソッド
   def today_score
     # 1. 常勤の場合は無条件で 10点
