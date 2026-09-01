@@ -6,7 +6,10 @@
   <h1>ローテーショングループ一覧</h1>
   <p style="color: #666;">グループごとに担当ポスト・担当スタッフ・時間設定（始業/終業・交代時間）を分けて管理できます。</p>
 
-  <p><%= link_to "＋ 新規グループを作成", new_rotation_group_path %></p>
+  <p>
+    <%= link_to "＋ 新規グループを作成", new_rotation_group_path %>
+    <%= link_to "🗓 全グループの時間割をまとめて見る", board_rotation_groups_path, style: "margin-left: 15px;" %>
+  </p>
 
   <table style="width: 100%; border-collapse: collapse; margin-top: 15px; background: white; border: 1px solid #dee2e6;">
     <thead>

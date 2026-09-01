@@ -1,0 +1,29 @@
+<% content_for :title, "#{japanese_date_label(Date.today)}の時間割" %>
+
+<div style="max-width: 1000px; margin: 0 auto 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+  <h1 style="margin: 0;">🗓 <%= japanese_date_label(Date.today) %>の時間割</h1>
+  <div>
+    <%= link_to "自動配置画面へ", rotation_path, style: "margin-right: 15px;" %>
+    <%= link_to "グループの管理・編集はこちら", rotation_groups_path %>
+  </div>
+</div>
+
+<div style="margin: 0 auto 20px; max-width: 1000px; padding: 10px; background-color: #e7f5ff; border-radius: 6px; color: #1864ab; font-size: 0.9em;">
+  💡 <strong>操作ヒント:</strong> 名札を交換したい人の上に重ねると、その時間帯の担当が入れ替わります。隣の時間帯への移動や待機との交換も可能です。<br>
+  各コマの見出しにある分数を変更すると、そのコマだけ交代時間を変更できます（例: 12:00のコマだけ60分交代に）。以降のコマの時間は自動的にズレて再計算されます。
+</div>
+
+<% if @boards.empty? %>
+  <div class="empty-state" style="max-width: 1000px; margin: 0 auto;">
+    <div class="empty-icon">📅</div>
+    <h3>まだローテーショングループがありません</h3>
+    <p><%= link_to "自動配置画面", rotation_path %>で配置を確定し「⚡ この配置で時間割を作成」を押すと作成されます。</p>
+  </div>
+<% else %>
+  <% @boards.each_with_index do |board, i| %>
+    <%= render "matrix", **board, return_to: board_rotation_groups_path %>
+    <% unless i == @boards.size - 1 %>
+      <hr style="max-width: 1000px; margin: 30px auto; border: none; border-top: 2px solid #dee2e6;">
+    <% end %>
+  <% end %>
+<% end %>
