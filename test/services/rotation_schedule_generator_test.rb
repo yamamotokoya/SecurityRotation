@@ -32,4 +32,54 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
 
     assert_equal [], RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
   end
+
+  test "moving a post from single_post to a cycling group clears the old group's stale schedule" do
+    RotationGroup.destroy_all
+    Post.destroy_all
+    post = Post.create!(name: "検証ゲート", required_count: 1, rotation_type: "single_post")
+
+    staff1 = staffs(:one)
+    staff1.work_histories.find_or_create_by!(work_date: Date.today)
+    staff2 = staffs(:two)
+    staff2.work_histories.find_or_create_by!(work_date: Date.today)
+
+    RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
+    old_group = RotationGroup.find_by!(name: "検証ゲート")
+    assert old_group.schedule_slots.exists?, "変更前は時間割が作られていること"
+
+    # 単独交代 → 循環グループへ変更
+    post.update!(rotation_type: "multi_post", rotation_group_code: "GATE_GROUP_A")
+    RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
+
+    old_group.reload
+    new_group = RotationGroup.find_by!(name: "GATE_GROUP_A")
+
+    assert_empty old_group.posts, "古いグループにはもうポストが残っていないこと"
+    assert_empty old_group.schedule_slots, "古いグループの幽霊のような待機/休憩枠も含めて時間割が消えていること"
+    assert_includes new_group.posts, post
+    assert new_group.schedule_slots.exists?, "新しいグループにだけ時間割が作られていること"
+  end
+
+  test "moving one post out of a multi-post cycling group only clears that post's slots" do
+    RotationGroup.destroy_all
+    Post.destroy_all
+    post_a = Post.create!(name: "検証A門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "GROUP_X")
+    post_b = Post.create!(name: "検証B門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "GROUP_X")
+
+    staffs(:one).work_histories.find_or_create_by!(work_date: Date.today)
+    staffs(:two).work_histories.find_or_create_by!(work_date: Date.today)
+
+    RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
+    group_x = RotationGroup.find_by!(name: "GROUP_X")
+
+    post_b.update!(rotation_group_code: "GROUP_Y")
+    RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
+
+    group_x.reload
+    group_y = RotationGroup.find_by!(name: "GROUP_Y")
+
+    assert_equal [ post_a ], group_x.posts.to_a
+    assert_not group_x.schedule_slots.where(post_id: post_b.id).exists?, "移動したポストの古いコマが残っていないこと"
+    assert_includes group_y.posts, post_b
+  end
 end

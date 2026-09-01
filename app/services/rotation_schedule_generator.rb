@@ -33,12 +33,43 @@ class RotationScheduleGenerator
 
     cluster_data = build_cluster_data(posts, staffs, assignments || {})
 
-    cluster_data.map do |key, data|
+    results = cluster_data.map do |key, data|
       rotation_group = find_or_create_group_for_cluster(key, data)
       rotation_group.post_ids = data[:posts].map(&:id)
       rotation_group.staff_ids = data[:staffs].map(&:id)
 
       { group: rotation_group, success: new(rotation_group).call }
+    end
+
+    unlink_stale_post_group_memberships(posts, results.map { |r| r[:group].id })
+
+    results
+  end
+
+  # ★ 追加: あるポストの rotation_type / rotation_group_code を変更して
+  # 別のクラスタに移した場合（例: 単独交代→循環グループへ変更）、そのポストが
+  # 以前所属していた RotationGroup にはリンクと古い ScheduleSlot が残ったまま
+  # になり、新旧どちらのグループの時間割にもそのポストが重複して表示されて
+  # しまっていた。今回のクラスタ分けで確定した所属先(current_group_ids)以外に
+  # 残っている古いリンク・古いコマを掃除する。
+  def self.unlink_stale_post_group_memberships(posts, current_group_ids)
+    stale_links = RotationGroupPost
+      .where(post_id: posts.map(&:id))
+      .where.not(rotation_group_id: current_group_ids)
+      .to_a
+    return if stale_links.empty?
+
+    affected_group_ids = stale_links.map(&:rotation_group_id).uniq
+
+    stale_links.each do |stale_link|
+      stale_link.rotation_group.schedule_slots.where(post_id: stale_link.post_id).destroy_all
+      stale_link.rotation_group.post_ids -= [ stale_link.post_id ]
+    end
+
+    # 担当ポストが1つも残らなくなったグループは、待機/休憩枠だけが幽霊のように
+    # 残ってしまうため、丸ごと時間割をクリアする
+    RotationGroup.where(id: affected_group_ids).find_each do |group|
+      group.schedule_slots.destroy_all if group.posts.empty?
     end
   end
 
