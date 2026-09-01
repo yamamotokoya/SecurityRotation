@@ -25,7 +25,10 @@ class RotationScheduleGenerator
   # 戻り値: [{ group:, success: }, ...]
   def self.call_grouped_by_code(assignments: nil)
     posts = Post.all.to_a
-    staffs = Staff.all.to_a
+    # 自動配置は本日出勤しているスタッフだけで構成しているため、時間割生成の
+    # 補充・余剰要員プールも同じ母集団に揃える(そうしないと欠勤者が
+    # 「必須人数を満たすための補充」や「休憩要員」として紛れ込んでしまう)
+    staffs = Staff.attending_on(Date.today).to_a
     return [] if posts.empty? || staffs.empty?
 
     cluster_data = build_cluster_data(posts, staffs, assignments || {})

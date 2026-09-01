@@ -43,4 +43,15 @@ class StaffTest < ActiveSupport::TestCase
       Staff.create!(name: "未登録花子", employee_number: nil)
     end
   end
+
+  test "attending_on only returns staffs with a work history on that date" do
+    attending = staffs(:one)
+    attending.work_histories.create!(work_date: Date.today)
+    not_attending = staffs(:two)
+
+    result = Staff.attending_on(Date.today)
+
+    assert_includes result, attending
+    assert_not_includes result, not_attending
+  end
 end
