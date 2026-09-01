@@ -130,7 +130,12 @@ class RotationGroupsController < ApplicationController
 
     if new_duration == @rotation_group.slot_duration_minutes
       # 基本の交代時間と同じ値に戻した場合は、例外ルールを削除して基本設定に戻す
-      existing_rule&.destroy!
+      # ★ 修正: existing_rule.destroy! だと @rotation_group.rotation_group_time_rules
+      # の読み込み済みキャッシュ(このアクション冒頭のdetectで既にロード済み)から
+      # 削除済みレコードが取り除かれず、直後のregenerate_scheduleが「もう存在しない
+      # はずの例外ルール」を使い続けてしまう(以降のコマの時間がズレて表示が消える
+      # 不具合の原因だった)。association経由のdestroyならキャッシュも同期される。
+      @rotation_group.rotation_group_time_rules.destroy(existing_rule) if existing_rule
     else
       end_time = start_time + new_duration.minutes
       if existing_rule
