@@ -1,0 +1,50 @@
+<% content_for :title, "写真取込の確認" %>
+
+<h1>📷 写真からの読み取り結果を確認してください</h1>
+
+<div style="background-color: #fff3cd; border: 1px solid #ffe69c; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
+  <strong>⚠️ この画面ではまだ保存されていません。</strong>
+  <%= @rows.size %>件読み取りました。内容を確認・修正のうえ、
+  下の <strong>「この内容でスタッフ台帳に取り込む」</strong> ボタンを押すとスタッフ一覧に反映されます。
+  <br>
+  <span style="color: #666; font-size: 0.9em;">
+    AIによる自動読み取りのため、社員番号・氏名を誤読している場合があります。取り込まない行はチェックを外してください。
+  </span>
+</div>
+
+<%= form_with url: photo_save_staffs_path, method: :post do %>
+  <table style="width: 100%; border-collapse: collapse; margin-top: 15px; background: white; border: 1px solid #dee2e6;">
+    <thead>
+      <tr style="background-color: #f8f9fa; border-bottom: 2px solid #dee2e6;">
+        <th style="padding: 10px; text-align: center;">取込</th>
+        <th style="padding: 10px; text-align: left;">社員番号</th>
+        <th style="padding: 10px; text-align: left;">氏名</th>
+        <th style="padding: 10px; text-align: left;">支社名</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @rows.each_with_index do |row, i| %>
+        <tr style="border-bottom: 1px solid #eee;">
+          <td style="padding: 10px; text-align: center;">
+            <%= check_box_tag "rows[#{i}][include]", "1", row["employee_number"].present? %>
+          </td>
+          <td style="padding: 10px;">
+            <%= text_field_tag "rows[#{i}][employee_number]", row["employee_number"], style: "width: 100%;" %>
+          </td>
+          <td style="padding: 10px;">
+            <%= text_field_tag "rows[#{i}][name]", row["name"], style: "width: 100%;" %>
+          </td>
+          <td style="padding: 10px;">
+            <%= text_field_tag "rows[#{i}][branch_name]", row["branch_name"], style: "width: 100%;" %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+
+  <!-- スクロールしても常に見える位置に固定し、ボタンを見落とさないようにする -->
+  <div style="position: sticky; bottom: 0; margin-top: 20px; padding: 15px; background: white; border-top: 2px solid #dee2e6; box-shadow: 0 -2px 8px rgba(0,0,0,0.08); display: flex; align-items: center; gap: 12px;">
+    <%= submit_tag "✅ この内容でスタッフ台帳に取り込む", style: "padding: 12px 24px; font-size: 1.05em; font-weight: bold; background-color: #0d6efd; color: white; border: none; border-radius: 6px; cursor: pointer;" %>
+    <%= link_to "キャンセル", staffs_path, style: "color: #666;" %>
+  </div>
+<% end %>

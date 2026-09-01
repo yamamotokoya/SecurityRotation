@@ -72,6 +72,67 @@ class StaffsController < ApplicationController
     redirect_to staffs_path, alert: "❌ 取り込みエラーが発生しました: #{e.message}"
   end
 
+  # ★ 追加：名簿の写真をAIに読み取らせる
+  # Turbo Driveはフォーム送信(POST)後に直接render(200)すると画面が更新されない
+  # ため(何も起きていないように見える)、結果を一旦セッションへ保存してから
+  # 確認画面(GET)へ必ずリダイレクトする。
+  def photo_extract
+    if params[:image].blank?
+      return redirect_to staffs_path, alert: "⚠️ 名簿の写真を選択してください。"
+    end
+
+    rows = StaffPhotoExtractor.new(params[:image]).call
+
+    if rows.blank?
+      return redirect_to staffs_path, alert: "⚠️ 写真から名簿を読み取れませんでした。別の写真で試してください。"
+    end
+
+    session[:photo_extracted_rows] = rows
+    redirect_to photo_confirm_staffs_path
+  rescue StaffPhotoExtractor::UnsupportedImageError
+    redirect_to staffs_path, alert: "⚠️ 対応していない画像形式です。JPEG・PNG・WebPのいずれかで撮影しなおしてください。"
+  rescue StandardError => e
+    redirect_to staffs_path, alert: "❌ 写真の読み取り中にエラーが発生しました: #{e.message}"
+  end
+
+  # ★ 追加：写真からの読み取り結果を確認・修正する画面
+  def photo_confirm
+    @rows = session[:photo_extracted_rows]
+
+    if @rows.blank?
+      redirect_to staffs_path, alert: "⚠️ 読み取り結果が見つかりませんでした。もう一度写真を読み取ってください。"
+    end
+  end
+
+  # ★ 追加：確認画面で修正された内容をスタッフ台帳へ反映する
+  def photo_save
+    rows = params.fetch(:rows, {}).values
+    count = 0
+
+    ActiveRecord::Base.transaction do
+      rows.each do |row|
+        next unless row[:include] == "1"
+
+        staff = Staff.upsert_from_roster_row!(
+          employee_number: row[:employee_number],
+          name: row[:name],
+          branch_name: row[:branch_name]
+        )
+        count += 1 if staff
+      end
+    end
+
+    session.delete(:photo_extracted_rows)
+
+    if count > 0
+      redirect_to staffs_path, notice: "🎉 #{count}件の名簿を写真から取り込み、出勤履歴を更新しました！"
+    else
+      redirect_to staffs_path, alert: "⚠️ 取り込み対象がありませんでした（チェックが外れているか、社員番号が空欄です）。"
+    end
+  rescue StandardError => e
+    redirect_to staffs_path, alert: "❌ 保存中にエラーが発生しました: #{e.message}"
+  end
+
   # ★ 追加：本日の出勤/休み切り替えアクション
   def toggle_attendance
     @staff = Staff.find(params[:id])

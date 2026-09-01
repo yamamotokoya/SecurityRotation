@@ -52,19 +52,26 @@ class Staff < ApplicationRecord
       name    = row_hash["氏名"] || row_hash["名前"] || row_hash["name"]
       branch  = row_hash["支社名"] || row_hash["支社"] || row_hash["branch_name"]
 
-      next if emp_num.blank?
-
-      staff = find_or_initialize_by(employee_number: emp_num.to_s.strip)
-      staff.name = name.to_s.strip if name.present?
-      staff.branch_name = branch.to_s.strip if branch.present?
-      staff.staff_type = "応援" if staff.staff_type.blank?
-      staff.save!
-
-      staff.work_histories.find_or_create_by!(work_date: Date.today)
-      count += 1
+      staff = upsert_from_roster_row!(employee_number: emp_num, name: name, branch_name: branch)
+      count += 1 if staff
     end
 
     count # 取り込んだ件数を返す
+  end
+
+  # ★ 追加: 名簿（CSV／写真取込）の1行分をスタッフ台帳に反映し、本日の出勤登録も行う
+  # employee_numberが空の行は取り込まない
+  def self.upsert_from_roster_row!(employee_number:, name: nil, branch_name: nil)
+    return nil if employee_number.blank?
+
+    staff = find_or_initialize_by(employee_number: employee_number.to_s.strip)
+    staff.name = name.to_s.strip if name.present?
+    staff.branch_name = branch_name.to_s.strip if branch_name.present?
+    staff.staff_type = "応援" if staff.staff_type.blank?
+    staff.save!
+
+    staff.work_histories.find_or_create_by!(work_date: Date.today)
+    staff
   end
 
   # ★ 追加: 指定した他のスタッフとNG関係にあるかチェック
