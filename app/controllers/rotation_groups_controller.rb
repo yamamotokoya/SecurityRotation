@@ -6,19 +6,16 @@ class RotationGroupsController < ApplicationController
   end
 
   def show
-    @posts = @rotation_group.posts.to_a
-    @staffs = @rotation_group.staffs.to_a
-    @schedule_slots = @rotation_group.schedule_slots.includes(:staff, :post).order(:start_time)
+    @board = build_board(@rotation_group)
+    @ng_pairs_json = ng_pairs_json
+  end
 
-    # 1日の時間割のコマ（時間帯リスト）を計算
-    generator = RotationScheduleGenerator.new(@rotation_group)
-    @time_slots = generator.send(:calculate_time_slots).map do |s_time, e_time|
-      [s_time.strftime("%H:%M"), e_time.strftime("%H:%M")]
-    end
-
-    # 【重要】 group_by にすることで、同じポスト・同じ時間に複数人が入っていても潰れずに全員保持します
-    @slot_map = @schedule_slots.group_by { |s| [s.post_id, s.start_time.strftime("%H:%M")] }
-    @ng_pairs = NgPair.pluck(:ng_staff_id, :staff_id)
+  # ★ 追加：全グループの時間割マトリクスを1画面にまとめて表示する
+  # 「自動配置画面 → 一括生成」の遷移先。グループごとに個別のページを
+  # 見に行かなくても、その場で全体を確認できるようにするため。
+  def board
+    @boards = RotationGroup.order(:name).map { |group| build_board(group) }
+    @ng_pairs_json = ng_pairs_json
   end
 
   def new
@@ -86,11 +83,11 @@ class RotationGroupsController < ApplicationController
 
     failed = results.reject { |r| r[:success] }
     if failed.empty?
-      redirect_to rotation_groups_path,
+      redirect_to board_rotation_groups_path,
         notice: "配置場所のグループごとに#{results.size}件の時間割を作成しました。グループごとの交代時間・始業/終業時刻は各グループの時間割画面から調整できます。"
     else
       names = failed.map { |r| r[:group]&.name }.compact.join("、")
-      redirect_to rotation_groups_path, alert: "一部のグループで時間割の作成に失敗しました: #{names}"
+      redirect_to board_rotation_groups_path, alert: "一部のグループで時間割の作成に失敗しました: #{names}"
     end
   end
 
@@ -116,11 +113,14 @@ class RotationGroupsController < ApplicationController
   # 例外ルール（RotationGroupTimeRule）として保存し、それ以外の時間帯は
   # 基本の交代時間のまま、以降のコマは自動的に時間がズレて再計算される。
   def update_time_slot
+    # ★ 追加：全グループ時間割画面(board)から編集した場合は、そちらへ戻す
+    redirect_target = params[:return_to].presence || @rotation_group
+
     new_duration = params[:slot_duration_minutes].to_i
     start_time = parse_column_start_time(params[:start_time])
 
     if start_time.nil? || new_duration <= 0
-      redirect_to @rotation_group, alert: "交代時間の指定が正しくありません。"
+      redirect_to redirect_target, alert: "交代時間の指定が正しくありません。"
       return
     end
 
@@ -152,15 +152,40 @@ class RotationGroupsController < ApplicationController
     label = "#{start_time.strftime('%H:%M')}〜のコマ"
     case regenerate_schedule
     when false
-      redirect_to @rotation_group, alert: "#{label}を#{new_duration}分交代に変更しましたが、時間割の再作成に失敗しました。"
+      redirect_to redirect_target, alert: "#{label}を#{new_duration}分交代に変更しましたが、時間割の再作成に失敗しました。"
     else
-      redirect_to @rotation_group, notice: "#{label}を#{new_duration}分交代に変更し、時間割に反映しました。"
+      redirect_to redirect_target, notice: "#{label}を#{new_duration}分交代に変更し、時間割に反映しました。"
     end
   rescue ActiveRecord::RecordInvalid => e
-    redirect_to @rotation_group, alert: "交代時間の変更に失敗しました: #{e.message}"
+    redirect_to redirect_target, alert: "交代時間の変更に失敗しました: #{e.message}"
   end
 
   private
+
+  # ★ 追加：1グループぶんの時間割マトリクス表示に必要なデータをまとめて構築する
+  # (show / board 両方から使う)
+  def build_board(rotation_group)
+    posts = rotation_group.posts.to_a
+    schedule_slots = rotation_group.schedule_slots.includes(:staff, :post).order(:start_time)
+
+    generator = RotationScheduleGenerator.new(rotation_group)
+    time_slots = generator.send(:calculate_time_slots).map do |s_time, e_time|
+      [s_time.strftime("%H:%M"), e_time.strftime("%H:%M")]
+    end
+
+    # 【重要】 group_by にすることで、同じポスト・同じ時間に複数人が入っていても潰れずに全員保持します
+    slot_map = schedule_slots.group_by { |s| [s.post_id, s.start_time.strftime("%H:%M")] }
+
+    { rotation_group: rotation_group, posts: posts, schedule_slots: schedule_slots, time_slots: time_slots, slot_map: slot_map }
+  end
+
+  # ★ 修正：以前は NgPair.pluck(:ng_staff_id, :staff_id) で [ [ng_id, id], ... ] という
+  # 配列を渡していたが、JS側(drag_controller.js)は { a:, b:, reason: } 形式を期待しており
+  # 噛み合っていなかった(=NGペア警告が常に出ない状態だった)。自動配置画面(RotationsController)
+  # と同じ形式に合わせる。
+  def ng_pairs_json
+    NgPair.all.map { |p| { a: p.staff_id, b: p.ng_staff_id, reason: p.reason } }.to_json
+  end
 
   # 時間割にすでにコマが作成済みの場合のみ、現在の基本設定・例外ルールで作り直す。
   # 戻り値: 再作成した場合は成功可否(true/false)、そもそも未作成の場合は nil

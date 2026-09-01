@@ -27,6 +27,7 @@ Rails.application.routes.draw do
     end
     collection do
       post :generate_by_code # 自動配置画面からの一括生成（rotation_group_codeごとにグループを作り分ける）
+      get :board # 全グループの時間割マトリクスを1画面にまとめて表示
     end
   end
 

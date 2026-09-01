@@ -151,15 +151,17 @@ export default class extends Controller {
   }
 
   checkNgPairsAllPosts() {
-    const board = document.getElementById("rotation-board")
-    if (!board) return
-
-    const ngPairs = JSON.parse(board.dataset.ngPairs || "[]")
     const postLists = document.querySelectorAll("ul[data-controller~='drag']")
 
     postLists.forEach((ul) => {
       const postId = ul.dataset.dragId
       if (postId === "unassigned") return
+
+      // 全グループの時間割を1画面に並べる場合、盤面(data-ng-pairs)がグループごとに
+      // 複数存在するため、固定IDではなく各リストの直近の盤面から取得する
+      const board = ul.closest("[data-ng-pairs]")
+      if (!board) return
+      const ngPairs = JSON.parse(board.dataset.ngPairs || "[]")
 
       const card = ul.closest("[data-post-card]")
       const alertBanner = card?.querySelector(".ng-alert-banner")
