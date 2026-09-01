@@ -52,7 +52,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "⚠️ 名簿の写真を選択してください。", flash[:alert]
   end
 
-  test "photo_extract renders a confirmation screen with the extracted rows" do
+  test "photo_extract redirects to the confirmation screen, which shows the extracted rows" do
     extracted_rows = [ { "employee_number" => "9001", "name" => "テスト太郎", "branch_name" => "テスト支社" } ]
     fake_extractor = Object.new
     fake_extractor.define_singleton_method(:call) { extracted_rows }
@@ -63,6 +63,11 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
       post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
     end
 
+    # Turbo Driveはフォーム送信(POST)後に直接renderすると画面が更新されないため、
+    # 必ずGETの確認画面へリダイレクトする実装になっている
+    assert_redirected_to photo_confirm_staffs_url
+
+    follow_redirect!
     assert_response :success
     assert_select "input[name=?][value=?]", "rows[0][employee_number]", "9001"
   end
@@ -76,9 +81,15 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/対応していない画像形式/, flash[:alert])
   end
 
-  test "photo_confirm saves checked rows and marks today's attendance" do
+  test "photo_confirm redirects back with an alert when there is nothing to review" do
+    get photo_confirm_staffs_url
+    assert_redirected_to staffs_url
+    assert_match(/読み取り結果が見つかりませんでした/, flash[:alert])
+  end
+
+  test "photo_save saves checked rows and marks today's attendance" do
     assert_difference("Staff.count", 1) do
-      post photo_confirm_staffs_url, params: {
+      post photo_save_staffs_url, params: {
         rows: { "0" => { include: "1", employee_number: "9002", name: "写真太郎", branch_name: "写真支社" } }
       }
     end
@@ -89,9 +100,9 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to staffs_url
   end
 
-  test "photo_confirm skips unchecked rows" do
+  test "photo_save skips unchecked rows" do
     assert_no_difference("Staff.count") do
-      post photo_confirm_staffs_url, params: {
+      post photo_save_staffs_url, params: {
         rows: { "0" => { include: "0", employee_number: "9003", name: "除外太郎", branch_name: "除外支社" } }
       }
     end
