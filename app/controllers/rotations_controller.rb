@@ -12,8 +12,7 @@ class RotationsController < ApplicationController
     @posts = Post.all
 
     # 本日「出勤」登録されているスタッフのみを対象にする（未登録なら対象0人）
-    today_staff_ids = WorkHistory.where(work_date: Date.today).pluck(:staff_id)
-    @today_staffs = Staff.where(id: today_staff_ids)
+    @today_staffs = Staff.attending_on(Date.today)
 
     @assignments = session[:assignments] || {}
 
@@ -28,8 +27,7 @@ class RotationsController < ApplicationController
   end
 
   def create
-    today_staff_ids = WorkHistory.where(work_date: Date.today).pluck(:staff_id)
-    staffs = Staff.where(id: today_staff_ids).to_a
+    staffs = Staff.attending_on(Date.today).to_a
     posts = Post.all.to_a
 
     policy = params[:policy] || "target_just"

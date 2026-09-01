@@ -82,6 +82,13 @@ class Staff < ApplicationRecord
     staff
   end
 
+  # ★ 追加: 指定日に「出勤」登録されているスタッフだけを対象にする
+  # (WorkHistoryが無いスタッフを含めてしまうと、自動配置では出勤者のみで
+  # 構成したのに時間割生成では欠勤者まで混ざってしまう、という不整合が起きるため)
+  def self.attending_on(date = Date.today)
+    where(id: WorkHistory.where(work_date: date).select(:staff_id))
+  end
+
   # ★ 追加: 指定した他のスタッフとNG関係にあるかチェック
   def ng_with?(other_staff)
     return false if other_staff.nil?
