@@ -160,10 +160,18 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "single_post", solo_group.rotation_type
     assert_includes solo_group.posts, @post
 
-    # 単独→循環の加入時と同じように、脱退時もその場で時間割が作られること
-    # (元いたグループのスタッフをそのまま引き継ぐ)
-    assert solo_group.staffs.any?, "元グループのスタッフを引き継いでいること"
-    assert solo_group.schedule_slots.exists?, "編集保存だけで単独グループの時間割も作られていること"
+    # ★ 元グループのスタッフを自動で引き継ぐと、同じスタッフが2つの
+    # グループに所属して各グループが独立に時間割を生成するせいで、同じ
+    # 時間帯に同じ人が別の配置場所へ二重配置される事故があったため、
+    # 新しい単独グループはスタッフ未設定のまま(時間割も作られない)。
+    # スタッフの割り当てはグループ編集画面から手動で行う必要がある。
+    assert_empty solo_group.staffs
+    assert_not solo_group.schedule_slots.exists?
+
+    # 元グループ側にも、抜けたポストの分を除いて二重配置が発生していないこと
+    all_slots = ScheduleSlot.where(staff_id: [ staffs(:one).id, staffs(:two).id ])
+    double_booked = all_slots.group_by { |s| [ s.staff_id, s.start_time ] }.select { |_, slots| slots.size > 1 }
+    assert_empty double_booked, "同じ時間帯に同じスタッフが複数の枠に配置されていないこと"
   end
 
   test "removing the last post from a group deletes the now-empty group immediately" do

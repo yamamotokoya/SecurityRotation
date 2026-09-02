@@ -74,7 +74,6 @@ end
   def sync_rotation_group_membership!(post)
     target_group = target_rotation_group_for(post)
     affected_groups = [ target_group ]
-    vacated_staff_ids = []
 
     # 対象グループ以外に残っている古いリンクは外し、古いコマも掃除する
     # (循環グループから抜けた/別グループへ移した場合の「脱退」に相当)
@@ -82,7 +81,6 @@ end
       stale_group = stale_link.rotation_group
       stale_group.schedule_slots.where(post_id: post.id).destroy_all
       stale_group.post_ids -= [ post.id ]
-      vacated_staff_ids |= stale_group.staff_ids
 
       if stale_group.posts.empty?
         stale_group.destroy
@@ -93,16 +91,13 @@ end
 
     target_group.post_ids |= [ post.id ] unless target_group.post_ids.include?(post.id)
 
-    # ★ 追加：移った先のグループにまだ誰もスタッフがいない場合、直前まで
-    # このポストを担当していたグループのスタッフをそのまま引き継ぐ。
-    # これが無いと「単独→循環グループへの加入」では(既存グループに元々
-    # スタッフがいるので)時間割が作られるのに、「循環グループ→単独交代」
-    # では新規グループにスタッフが誰もおらず時間割が作られない、という
-    # 非対称な挙動になっていた。抜けた元のグループのスタッフはそのまま
-    # (奪うのではなくコピーして)残す＝両グループに所属してもOK。
-    if target_group.staffs.empty? && vacated_staff_ids.any?
-      target_group.staff_ids = vacated_staff_ids
-    end
+    # ★ 注意：以前は「移った先にスタッフが誰もいなければ、脱退元グループの
+    # スタッフをコピーして引き継ぐ」処理を入れていたが、同じスタッフが
+    # 複数のRotationGroupに所属した状態で各グループが独立に時間割を生成する
+    # ため、同じ時間帯に同じ人が別の配置場所へ二重に配置される事故が実際に
+    # 発生した(各グループの生成処理は他グループの割り当てを一切考慮しない)。
+    # そのため引き継ぎはせず、新規グループはスタッフ未設定のままにする。
+    # スタッフの割り当てはグループ編集画面から手動で行う必要がある。
 
     # ★ 追加：加入/脱退した本人が関わるグループ(加入先・元々いたグループ)
     # だけ、その場で時間割を作り直す。無関係な他のグループには触れない。
