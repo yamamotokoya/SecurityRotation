@@ -140,6 +140,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     )
     @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
     group.post_ids = [ @post.id, other_post.id ]
+    group.staff_ids = [ staffs(:one).id, staffs(:two).id ]
 
     patch post_url(@post), params: {
       post: { name: @post.name, required_count: @post.required_count, rotation_type: "single_post", rotation_group_code: "" }
@@ -158,6 +159,11 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert solo_group, "抜けたポストの単独グループが作られていること"
     assert_equal "single_post", solo_group.rotation_type
     assert_includes solo_group.posts, @post
+
+    # 単独→循環の加入時と同じように、脱退時もその場で時間割が作られること
+    # (元いたグループのスタッフをそのまま引き継ぐ)
+    assert solo_group.staffs.any?, "元グループのスタッフを引き継いでいること"
+    assert solo_group.schedule_slots.exists?, "編集保存だけで単独グループの時間割も作られていること"
   end
 
   test "removing the last post from a group deletes the now-empty group immediately" do

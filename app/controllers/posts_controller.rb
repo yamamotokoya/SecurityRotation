@@ -74,6 +74,7 @@ end
   def sync_rotation_group_membership!(post)
     target_group = target_rotation_group_for(post)
     affected_groups = [ target_group ]
+    vacated_staff_ids = []
 
     # 対象グループ以外に残っている古いリンクは外し、古いコマも掃除する
     # (循環グループから抜けた/別グループへ移した場合の「脱退」に相当)
@@ -81,6 +82,7 @@ end
       stale_group = stale_link.rotation_group
       stale_group.schedule_slots.where(post_id: post.id).destroy_all
       stale_group.post_ids -= [ post.id ]
+      vacated_staff_ids |= stale_group.staff_ids
 
       if stale_group.posts.empty?
         stale_group.destroy
@@ -90,6 +92,17 @@ end
     end
 
     target_group.post_ids |= [ post.id ] unless target_group.post_ids.include?(post.id)
+
+    # ★ 追加：移った先のグループにまだ誰もスタッフがいない場合、直前まで
+    # このポストを担当していたグループのスタッフをそのまま引き継ぐ。
+    # これが無いと「単独→循環グループへの加入」では(既存グループに元々
+    # スタッフがいるので)時間割が作られるのに、「循環グループ→単独交代」
+    # では新規グループにスタッフが誰もおらず時間割が作られない、という
+    # 非対称な挙動になっていた。抜けた元のグループのスタッフはそのまま
+    # (奪うのではなくコピーして)残す＝両グループに所属してもOK。
+    if target_group.staffs.empty? && vacated_staff_ids.any?
+      target_group.staff_ids = vacated_staff_ids
+    end
 
     # ★ 追加：加入/脱退した本人が関わるグループ(加入先・元々いたグループ)
     # だけ、その場で時間割を作り直す。無関係な他のグループには触れない。
