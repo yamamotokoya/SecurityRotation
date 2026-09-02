@@ -72,26 +72,37 @@ end
   # 参照するデータ)は次回「一括生成」を実行するまで変わらないため、
   # 「編集して一覧に戻っても反映されていない」ように見えてしまっていた。
   def sync_rotation_group_membership!(post)
-    target_group =
-      if post.rotation_type == "multi_post" && post.rotation_group_code.present?
-        RotationGroup.find_or_create_by!(name: post.rotation_group_code) do |g|
-          g.rotation_type = "multi_post"
-          g.start_time = Time.zone.parse("08:00")
-          g.end_time = Time.zone.parse("17:00")
-          g.slot_duration_minutes = 30
-        end
-      end
+    target_group = target_rotation_group_for(post)
 
     # 対象グループ以外に残っている古いリンクは外し、古いコマも掃除する
-    # (単独交代へ戻した/別グループへ移した場合の「脱退」に相当)
-    RotationGroupPost.where(post_id: post.id).where.not(rotation_group_id: target_group&.id).find_each do |stale_link|
+    # (循環グループから抜けた/別グループへ移した場合の「脱退」に相当)
+    RotationGroupPost.where(post_id: post.id).where.not(rotation_group_id: target_group.id).find_each do |stale_link|
       stale_group = stale_link.rotation_group
       stale_group.schedule_slots.where(post_id: post.id).destroy_all
       stale_group.post_ids -= [ post.id ]
       stale_group.destroy if stale_group.posts.empty?
     end
 
-    target_group.post_ids |= [ post.id ] if target_group && !target_group.post_ids.include?(post.id)
+    target_group.post_ids |= [ post.id ] unless target_group.post_ids.include?(post.id)
+  end
+
+  # 「一括生成」(RotationScheduleGenerator.group_key_for /
+  # find_or_create_group_for_cluster) と同じ命名規則で、このポストが
+  # 今属するべきグループを見つける・無ければ作る。
+  # - 循環グループでグループコードがあれば → そのコード名のグループ
+  # - それ以外(単独交代・固定配置・コード未入力の循環グループ)→
+  #   ポスト自身の名前を持つ単独グループ(一覧にも「単独」として表示される)
+  def target_rotation_group_for(post)
+    type = post.rotation_type.presence || "multi_post"
+    code = post.rotation_group_code.presence
+    name = (type == "multi_post" && code.present?) ? code : post.name
+
+    RotationGroup.find_or_create_by!(name: name) do |g|
+      g.rotation_type = type
+      g.start_time = Time.zone.parse("08:00")
+      g.end_time = Time.zone.parse("17:00")
+      g.slot_duration_minutes = 30
+    end
   end
 
   def post_params

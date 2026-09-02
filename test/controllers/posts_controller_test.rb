@@ -129,6 +129,12 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     group.reload
     assert_not_includes group.posts, @post
     assert_includes group.posts, other_post
+
+    # 循環グループを抜けたポストは、単独グループとして一覧に出てくること
+    solo_group = RotationGroup.find_by(name: @post.name)
+    assert solo_group, "抜けたポストの単独グループが作られていること"
+    assert_equal "single_post", solo_group.rotation_type
+    assert_includes solo_group.posts, @post
   end
 
   test "removing the last post from a group deletes the now-empty group immediately" do
@@ -148,5 +154,11 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     }
 
     assert_not RotationGroup.exists?(group_id)
+
+    # 空になった古いグループは消えるが、代わりに単独グループとして
+    # ローテーショングループ一覧に出てくること
+    get rotation_groups_url
+    assert_response :success
+    assert_select "a", text: @post.name
   end
 end
