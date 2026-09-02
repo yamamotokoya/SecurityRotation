@@ -73,6 +73,7 @@ end
   # 「編集して一覧に戻っても反映されていない」ように見えてしまっていた。
   def sync_rotation_group_membership!(post)
     target_group = target_rotation_group_for(post)
+    affected_groups = [ target_group ]
 
     # 対象グループ以外に残っている古いリンクは外し、古いコマも掃除する
     # (循環グループから抜けた/別グループへ移した場合の「脱退」に相当)
@@ -80,10 +81,23 @@ end
       stale_group = stale_link.rotation_group
       stale_group.schedule_slots.where(post_id: post.id).destroy_all
       stale_group.post_ids -= [ post.id ]
-      stale_group.destroy if stale_group.posts.empty?
+
+      if stale_group.posts.empty?
+        stale_group.destroy
+      else
+        affected_groups << stale_group
+      end
     end
 
     target_group.post_ids |= [ post.id ] unless target_group.post_ids.include?(post.id)
+
+    # ★ 追加：加入/脱退した本人が関わるグループ(加入先・元々いたグループ)
+    # だけ、その場で時間割を作り直す。無関係な他のグループには触れない。
+    # スタッフがまだ割り当てられていない新規グループ等ではRotationScheduleGenerator#call
+    # がfalseを返すだけで、エラーにはならない。
+    affected_groups.uniq.each do |group|
+      RotationScheduleGenerator.new(group, assignments: session[:assignments]).call
+    end
   end
 
   # 「一括生成」(RotationScheduleGenerator.group_key_for /

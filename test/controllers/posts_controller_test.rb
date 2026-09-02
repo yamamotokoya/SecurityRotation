@@ -106,6 +106,29 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_includes group.reload.posts, @post
   end
 
+  test "joining a group with staff already assigned regenerates that group's schedule immediately" do
+    other_post = Post.create!(name: "他のポスト", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園エリア")
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    group.post_ids = [ other_post.id ]
+    group.staff_ids = [ staffs(:one).id, staffs(:two).id ]
+    RotationScheduleGenerator.new(group).call
+    assert group.schedule_slots.exists?
+
+    # 自動配置画面や一括生成を経由せず、ポスト編集だけで完結させる
+    patch post_url(@post), params: {
+      post: { name: @post.name, required_count: @post.required_count, rotation_type: "multi_post", rotation_group_code: group.name }
+    }
+
+    group.reload
+    assert group.schedule_slots.where(post_id: @post.id).exists?, "編集保存だけで、加入したポスト分の時間割も作られていること"
+  end
+
   test "switching a post back to single_post removes it from its group immediately" do
     other_post = Post.create!(name: "他のポスト", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園エリア")
     group = RotationGroup.create!(
