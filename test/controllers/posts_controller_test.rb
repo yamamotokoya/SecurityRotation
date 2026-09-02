@@ -45,4 +45,61 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to posts_url
   end
+
+  test "new form shows a message when there are no existing cycling groups to join" do
+    RotationGroup.where(rotation_type: "multi_post").destroy_all
+
+    get new_post_url
+    assert_response :success
+    assert_match(/まだ循環グループがありません/, response.body)
+  end
+
+  test "new form lists existing cycling groups to join" do
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+
+    get new_post_url
+    assert_response :success
+    assert_select "select#post_rotation_group_code_existing option[value=?]", group.name
+  end
+
+  test "edit form pre-selects joining the existing group the post already belongs to" do
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+
+    get edit_post_url(@post)
+    assert_response :success
+
+    assert_select "input[name=group_choice][value=existing][checked]"
+    assert_select "select#post_rotation_group_code_existing option[value=?][selected]", group.name
+  end
+
+  test "joining an existing cycling group by name sets the post's rotation fields" do
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+
+    patch post_url(@post), params: {
+      post: { name: @post.name, required_count: @post.required_count, rotation_type: "multi_post", rotation_group_code: group.name }
+    }
+
+    @post.reload
+    assert_equal "multi_post", @post.rotation_type
+    assert_equal group.name, @post.rotation_group_code
+  end
 end

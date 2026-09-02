@@ -10,9 +10,11 @@ class PostsController < ApplicationController
 
   def new
     @post = Post.new
+    load_rotation_group_choices
   end
 
   def edit
+    load_rotation_group_choices
   end
 
   def create
@@ -21,6 +23,7 @@ class PostsController < ApplicationController
     if @post.save
       redirect_to posts_path, notice: "配置場所「#{@post.name}」を作成しました。"
     else
+      load_rotation_group_choices
       render :new, status: :unprocessable_entity
     end
   end
@@ -30,6 +33,7 @@ class PostsController < ApplicationController
     # return_to があればそこへ、なければデフォルト（例: posts_path）へリダイレクト
     redirect_to params[:return_to].presence || posts_path, notice: "ポスト情報を更新しました。"
   else
+    load_rotation_group_choices
     render :edit, status: :unprocessable_entity
   end
 end
@@ -43,6 +47,18 @@ end
 
   def set_post
     @post = Post.find(params[:id])
+  end
+
+  # ★ 追加：ポスト編集画面で「新しい循環グループを作る」か「既存の循環グループに
+  # 加入する」かを選べるようにするための材料を組み立てる
+  def load_rotation_group_choices
+    @existing_rotation_groups = RotationGroup.where(rotation_type: "multi_post").order(:name)
+    @group_choice =
+      if @post.rotation_type == "multi_post" && @existing_rotation_groups.exists?(name: @post.rotation_group_code)
+        "existing"
+      else
+        "new"
+      end
   end
 
   def post_params
