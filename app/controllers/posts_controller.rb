@@ -21,6 +21,7 @@ class PostsController < ApplicationController
     @post = Post.new(post_params)
 
     if @post.save
+      sync_rotation_group_membership!(@post)
       redirect_to posts_path, notice: "配置場所「#{@post.name}」を作成しました。"
     else
       load_rotation_group_choices
@@ -30,6 +31,7 @@ class PostsController < ApplicationController
 
   def update
   if @post.update(post_params)
+    sync_rotation_group_membership!(@post)
     # return_to があればそこへ、なければデフォルト（例: posts_path）へリダイレクト
     redirect_to params[:return_to].presence || posts_path, notice: "ポスト情報を更新しました。"
   else
@@ -59,6 +61,37 @@ end
       else
         "new"
       end
+  end
+
+  # ★ 追加：ポスト編集画面で選んだ配置タイプ/循環グループを、実際の
+  # RotationGroupの所属(rotation_group_posts)へ即座に反映する。
+  #
+  # これをしないと、rotation_type/rotation_group_codeというポスト側の
+  # フィールドは更新されても、実際にどのグループに所属しているかを表す
+  # rotation_group_posts(ローテーショングループ一覧・時間割画面が実際に
+  # 参照するデータ)は次回「一括生成」を実行するまで変わらないため、
+  # 「編集して一覧に戻っても反映されていない」ように見えてしまっていた。
+  def sync_rotation_group_membership!(post)
+    target_group =
+      if post.rotation_type == "multi_post" && post.rotation_group_code.present?
+        RotationGroup.find_or_create_by!(name: post.rotation_group_code) do |g|
+          g.rotation_type = "multi_post"
+          g.start_time = Time.zone.parse("08:00")
+          g.end_time = Time.zone.parse("17:00")
+          g.slot_duration_minutes = 30
+        end
+      end
+
+    # 対象グループ以外に残っている古いリンクは外し、古いコマも掃除する
+    # (単独交代へ戻した/別グループへ移した場合の「脱退」に相当)
+    RotationGroupPost.where(post_id: post.id).where.not(rotation_group_id: target_group&.id).find_each do |stale_link|
+      stale_group = stale_link.rotation_group
+      stale_group.schedule_slots.where(post_id: post.id).destroy_all
+      stale_group.post_ids -= [ post.id ]
+      stale_group.destroy if stale_group.posts.empty?
+    end
+
+    target_group.post_ids |= [ post.id ] if target_group && !target_group.post_ids.include?(post.id)
   end
 
   def post_params

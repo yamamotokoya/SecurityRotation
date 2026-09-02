@@ -85,7 +85,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_select "select#post_rotation_group_code_existing option[value=?][selected]", group.name
   end
 
-  test "joining an existing cycling group by name sets the post's rotation fields" do
+  test "joining an existing cycling group by name sets the post's rotation fields and updates the group immediately" do
     group = RotationGroup.create!(
       name: "東園エリア",
       start_time: Time.zone.parse("08:00"),
@@ -101,5 +101,52 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     @post.reload
     assert_equal "multi_post", @post.rotation_type
     assert_equal group.name, @post.rotation_group_code
+
+    # 一括生成をやり直さなくても、グループ側にもその場で反映されていること
+    assert_includes group.reload.posts, @post
+  end
+
+  test "switching a post back to single_post removes it from its group immediately" do
+    other_post = Post.create!(name: "他のポスト", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園エリア")
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+    group.post_ids = [ @post.id, other_post.id ]
+
+    patch post_url(@post), params: {
+      post: { name: @post.name, required_count: @post.required_count, rotation_type: "single_post", rotation_group_code: "" }
+    }
+
+    @post.reload
+    assert_equal "single_post", @post.rotation_type
+    assert @post.rotation_group_code.blank?
+    # 他のポストが残っているのでグループ自体は消えず、このポストだけ外れていること
+    group.reload
+    assert_not_includes group.posts, @post
+    assert_includes group.posts, other_post
+  end
+
+  test "removing the last post from a group deletes the now-empty group immediately" do
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+    group.post_ids = [ @post.id ]
+    group_id = group.id
+
+    patch post_url(@post), params: {
+      post: { name: @post.name, required_count: @post.required_count, rotation_type: "single_post", rotation_group_code: "" }
+    }
+
+    assert_not RotationGroup.exists?(group_id)
   end
 end
