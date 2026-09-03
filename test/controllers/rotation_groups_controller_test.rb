@@ -165,6 +165,31 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_nil post_b.rotation_group_code
   end
 
+  test "index links to the settings screen (staff/time), not the old post-checkbox edit form" do
+    get rotation_groups_url
+    assert_response :success
+
+    assert_select "a[href=?]", edit_settings_rotation_group_path(@group, return_to: rotation_groups_path), text: "スタッフ・時間設定"
+  end
+
+  test "settings screen lets you assign staff to the group" do
+    get edit_settings_rotation_group_url(@group)
+    assert_response :success
+    assert_select "input[type=checkbox][name=?][value=?]", "rotation_group[staff_ids][]", @staff1.id.to_s
+
+    other_staff = Staff.create!(name: "検証次郎", employee_number: "verify-3")
+
+    patch update_settings_rotation_group_url(@group), params: {
+      rotation_group: {
+        start_time: "08:00", end_time: "10:00", slot_duration_minutes: 30,
+        staff_ids: [ other_staff.id ]
+      }
+    }
+
+    @group.reload
+    assert_equal [ other_staff.id ], @group.staff_ids
+  end
+
   private
 
   def dom_id_for_board(group)
