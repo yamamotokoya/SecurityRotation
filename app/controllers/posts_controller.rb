@@ -41,7 +41,19 @@ class PostsController < ApplicationController
 end
 
   def destroy
+    # ★ 追加：所属していたグループを先に控えておく(destroy後は
+    # rotation_group_postsが無くなり辿れなくなるため)
+    groups = @post.rotation_groups.to_a
+
     @post.destroy
+
+    # ポスト自身のコマはdependent: :destroyで消えるが、他のポストが
+    # 残っていないグループ(＝このポストが最後の1つだった)は、待機/休憩枠
+    # だけが幽霊のように「時間割」「グループ一覧」に残ってしまうため、
+    # 丸ごと削除する(RotationGroupsController#destroyでグループ自体を
+    # 削除する場合と同じ扱い)
+    groups.each { |group| group.destroy if group.posts.reload.empty? }
+
     redirect_to posts_url, notice: "配置場所を削除しました。"
   end
 

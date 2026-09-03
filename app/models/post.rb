@@ -6,6 +6,7 @@ class Post < ApplicationRecord
   # (ActiveRecord::InvalidForeignKey)になっていた。RotationGroup側には
   # 既にこの関連がある。
   has_many :rotation_group_posts, dependent: :destroy
+  has_many :rotation_groups, through: :rotation_group_posts
 
   # rotation_type の定義
   # multi_post: グループ循環（同じグループコードのポスト間で交代）

@@ -46,6 +46,51 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to posts_url
   end
 
+  test "destroying the last post in a group deletes the now-empty group and its schedule" do
+    group = RotationGroup.create!(
+      name: "検証削除グループ",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("10:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+    group.post_ids = [ @post.id ]
+    group.staff_ids = [ staffs(:one).id, staffs(:two).id ]
+    RotationScheduleGenerator.new(group).call
+    assert group.schedule_slots.exists?
+    group_id = group.id
+
+    delete post_url(@post)
+    assert_redirected_to posts_url
+
+    assert_not RotationGroup.exists?(group_id), "担当ポストが1つも残らなくなったグループは削除されていること"
+  end
+
+  test "destroying one post out of a multi-post group leaves the group and its other posts intact" do
+    other_post = Post.create!(name: "検証残るポスト", required_count: 1, rotation_type: "multi_post", rotation_group_code: "検証削除グループ2")
+    group = RotationGroup.create!(
+      name: "検証削除グループ2",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("10:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+    group.post_ids = [ @post.id, other_post.id ]
+    group.staff_ids = [ staffs(:one).id, staffs(:two).id ]
+    RotationScheduleGenerator.new(group).call
+    group_id = group.id
+
+    delete post_url(@post)
+    assert_redirected_to posts_url
+
+    assert RotationGroup.exists?(group_id), "他のポストが残っているグループは削除されないこと"
+    group.reload
+    assert_includes group.posts, other_post
+    assert_not ScheduleSlot.where(post_id: @post.id).exists?, "削除したポスト分のコマは残っていないこと"
+  end
+
   test "new form shows a message when there are no existing cycling groups to join" do
     RotationGroup.where(rotation_type: "multi_post").destroy_all
 
