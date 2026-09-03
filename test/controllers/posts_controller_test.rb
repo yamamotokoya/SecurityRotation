@@ -45,4 +45,157 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to posts_url
   end
+
+  test "new form shows a message when there are no existing cycling groups to join" do
+    RotationGroup.where(rotation_type: "multi_post").destroy_all
+
+    get new_post_url
+    assert_response :success
+    assert_match(/まだ循環グループがありません/, response.body)
+  end
+
+  test "new form lists existing cycling groups to join" do
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+
+    get new_post_url
+    assert_response :success
+    assert_select "select#post_rotation_group_code_existing option[value=?]", group.name
+  end
+
+  test "edit form pre-selects joining the existing group the post already belongs to" do
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+
+    get edit_post_url(@post)
+    assert_response :success
+
+    assert_select "input[name=group_choice][value=existing][checked]"
+    assert_select "select#post_rotation_group_code_existing option[value=?][selected]", group.name
+  end
+
+  test "joining an existing cycling group by name sets the post's rotation fields and updates the group immediately" do
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+
+    patch post_url(@post), params: {
+      post: { name: @post.name, required_count: @post.required_count, rotation_type: "multi_post", rotation_group_code: group.name }
+    }
+
+    @post.reload
+    assert_equal "multi_post", @post.rotation_type
+    assert_equal group.name, @post.rotation_group_code
+
+    # 一括生成をやり直さなくても、グループ側にもその場で反映されていること
+    assert_includes group.reload.posts, @post
+  end
+
+  test "joining a group with staff already assigned regenerates that group's schedule immediately" do
+    other_post = Post.create!(name: "他のポスト", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園エリア")
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    group.post_ids = [ other_post.id ]
+    group.staff_ids = [ staffs(:one).id, staffs(:two).id ]
+    RotationScheduleGenerator.new(group).call
+    assert group.schedule_slots.exists?
+
+    # 自動配置画面や一括生成を経由せず、ポスト編集だけで完結させる
+    patch post_url(@post), params: {
+      post: { name: @post.name, required_count: @post.required_count, rotation_type: "multi_post", rotation_group_code: group.name }
+    }
+
+    group.reload
+    assert group.schedule_slots.where(post_id: @post.id).exists?, "編集保存だけで、加入したポスト分の時間割も作られていること"
+  end
+
+  test "switching a post back to single_post removes it from its group immediately" do
+    other_post = Post.create!(name: "他のポスト", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園エリア")
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+    group.post_ids = [ @post.id, other_post.id ]
+    group.staff_ids = [ staffs(:one).id, staffs(:two).id ]
+
+    patch post_url(@post), params: {
+      post: { name: @post.name, required_count: @post.required_count, rotation_type: "single_post", rotation_group_code: "" }
+    }
+
+    @post.reload
+    assert_equal "single_post", @post.rotation_type
+    assert @post.rotation_group_code.blank?
+    # 他のポストが残っているのでグループ自体は消えず、このポストだけ外れていること
+    group.reload
+    assert_not_includes group.posts, @post
+    assert_includes group.posts, other_post
+
+    # 循環グループを抜けたポストは、単独グループとして一覧に出てくること
+    solo_group = RotationGroup.find_by(name: @post.name)
+    assert solo_group, "抜けたポストの単独グループが作られていること"
+    assert_equal "single_post", solo_group.rotation_type
+    assert_includes solo_group.posts, @post
+
+    # ★ 元グループのスタッフを自動で引き継ぐと、同じスタッフが2つの
+    # グループに所属して各グループが独立に時間割を生成するせいで、同じ
+    # 時間帯に同じ人が別の配置場所へ二重配置される事故があったため、
+    # 新しい単独グループはスタッフ未設定のまま(時間割も作られない)。
+    # スタッフの割り当てはグループ編集画面から手動で行う必要がある。
+    assert_empty solo_group.staffs
+    assert_not solo_group.schedule_slots.exists?
+
+    # 元グループ側にも、抜けたポストの分を除いて二重配置が発生していないこと
+    all_slots = ScheduleSlot.where(staff_id: [ staffs(:one).id, staffs(:two).id ])
+    double_booked = all_slots.group_by { |s| [ s.staff_id, s.start_time ] }.select { |_, slots| slots.size > 1 }
+    assert_empty double_booked, "同じ時間帯に同じスタッフが複数の枠に配置されていないこと"
+  end
+
+  test "removing the last post from a group deletes the now-empty group immediately" do
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+    group.post_ids = [ @post.id ]
+    group_id = group.id
+
+    patch post_url(@post), params: {
+      post: { name: @post.name, required_count: @post.required_count, rotation_type: "single_post", rotation_group_code: "" }
+    }
+
+    assert_not RotationGroup.exists?(group_id)
+
+    # 空になった古いグループは消えるが、代わりに単独グループとして
+    # ローテーショングループ一覧に出てくること
+    get rotation_groups_url
+    assert_response :success
+    assert_select "a", text: @post.name
+  end
 end

@@ -33,6 +33,7 @@ class RotationGroupsController < ApplicationController
     @rotation_group = RotationGroup.new(rotation_group_params)
 
     if @rotation_group.save
+      sync_post_group_membership!(@rotation_group)
       redirect_to @rotation_group, notice: "グループを作成しました。"
     else
       render :new, status: :unprocessable_entity
@@ -41,6 +42,7 @@ class RotationGroupsController < ApplicationController
 
   def update
     if @rotation_group.update(rotation_group_params)
+      sync_post_group_membership!(@rotation_group)
       redirect_to @rotation_group, notice: "グループ情報を更新しました。"
     else
       @posts = Post.all
@@ -161,6 +163,30 @@ class RotationGroupsController < ApplicationController
   end
 
   private
+
+  # ★ 追加：グループ編集で担当ポストを追加/脱退させたら、そのポスト自身の
+  # rotation_type / rotation_group_code もこのグループに合わせて更新する。
+  #
+  # これをしないと、ここで手動編集した所属関係は「自動配置画面 → 一括生成」
+  # (RotationScheduleGenerator.call_grouped_by_code。ポスト自身の
+  # rotation_type/rotation_group_codeだけを見てクラスタを作り直す)を実行した
+  # 瞬間に上書きされ、「グループ編集で追加したのに一括生成すると別グループに
+  # なる」不具合になっていた。
+  def sync_post_group_membership!(rotation_group)
+    code = rotation_group.multi_post? ? rotation_group.name : nil
+
+    rotation_group.posts.find_each do |post|
+      next if post.rotation_type == rotation_group.rotation_type && post.rotation_group_code == code
+
+      post.update!(rotation_type: rotation_group.rotation_type, rotation_group_code: code)
+    end
+
+    # このグループの名前を指したまま、もう選択されなくなったポストは
+    # 「脱退」とみなし、単独ローテーションへ戻す
+    Post.where(rotation_group_code: rotation_group.name)
+        .where.not(id: rotation_group.post_ids)
+        .find_each { |post| post.update!(rotation_type: "single_post", rotation_group_code: nil) }
+  end
 
   # ★ 追加：1グループぶんの時間割マトリクス表示に必要なデータをまとめて構築する
   # (show / board 両方から使う)

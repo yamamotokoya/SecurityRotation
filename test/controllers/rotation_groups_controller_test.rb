@@ -39,6 +39,13 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert slots.all? { |s| s.staff_id.present? }, "全てのスロットにスタッフが割り当たっていること"
   end
 
+  test "index links each group's posts to that post's edit screen" do
+    get rotation_groups_url
+    assert_response :success
+
+    assert_select "a[href=?]", edit_post_path(@post, return_to: rotation_groups_path), text: @post.name
+  end
+
   test "board shows every rotation group's matrix on one page" do
     other_post = Post.create!(name: "検証用ポスト2", required_count: 1, rotation_type: "single_post")
     other_group = RotationGroup.create!(
@@ -95,6 +102,67 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     ng_pairs = JSON.parse(board["data-ng-pairs"])
 
     assert_includes ng_pairs, { "a" => staff_a.id, "b" => staff_b.id, "reason" => "テスト" }
+  end
+
+  test "adding a post via group edit keeps it merged after the next bulk generation" do
+    main_post = Post.create!(name: "正門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "GROUP_JOIN")
+    group = RotationGroup.create!(
+      name: "GROUP_JOIN",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    group.post_ids = [ main_post.id ]
+
+    solo_post = Post.create!(name: "東園巡回", required_count: 1, rotation_type: "single_post")
+
+    patch rotation_group_url(group), params: {
+      rotation_group: {
+        name: group.name, start_time: "08:00", end_time: "17:00", slot_duration_minutes: 30,
+        rotation_type: "multi_post", post_ids: [ main_post.id, solo_post.id ]
+      }
+    }
+    assert_redirected_to group
+
+    # グループ編集で追加したら、ポスト自身のrotation_type/rotation_group_codeも
+    # このグループに合わせて更新されていること
+    solo_post.reload
+    assert_equal "multi_post", solo_post.rotation_type
+    assert_equal "GROUP_JOIN", solo_post.rotation_group_code
+
+    # 一括生成をかけ直しても、別グループに切り出されず同じグループのままであること
+    @staff1.work_histories.find_or_create_by!(work_date: Date.today)
+    RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
+
+    group.reload
+    assert_includes group.posts, solo_post
+    assert_not RotationGroup.where(name: "東園巡回").exists?, "別グループが新規作成されていないこと"
+  end
+
+  test "removing a post via group edit resets it back to single_post rotation" do
+    post_a = Post.create!(name: "正門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "GROUP_LEAVE")
+    post_b = Post.create!(name: "東園巡回", required_count: 1, rotation_type: "multi_post", rotation_group_code: "GROUP_LEAVE")
+    group = RotationGroup.create!(
+      name: "GROUP_LEAVE",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    group.post_ids = [ post_a.id, post_b.id ]
+
+    patch rotation_group_url(group), params: {
+      rotation_group: {
+        name: group.name, start_time: "08:00", end_time: "17:00", slot_duration_minutes: 30,
+        rotation_type: "multi_post", post_ids: [ post_a.id ]
+      }
+    }
+    assert_redirected_to group
+
+    post_b.reload
+    assert_equal "single_post", post_b.rotation_type
+    assert_nil post_b.rotation_group_code
   end
 
   private
