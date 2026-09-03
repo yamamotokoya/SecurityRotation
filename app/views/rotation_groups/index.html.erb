@@ -45,7 +45,7 @@
           <td style="padding: 10px; text-align: center;"><%= rotation_group.staffs.count %></td>
           <td style="padding: 10px; white-space: nowrap;">
             <%= link_to "時間割を見る", rotation_group_path(rotation_group), style: "margin-right: 10px;" %>
-            <%= link_to "編集", edit_rotation_group_path(rotation_group), style: "margin-right: 10px;" %>
+            <%= link_to "スタッフ・時間設定", edit_settings_rotation_group_path(rotation_group, return_to: rotation_groups_path), style: "margin-right: 10px;" %>
             <%= link_to "削除", rotation_group_path(rotation_group), data: { turbo_method: :delete, turbo_confirm: "「#{rotation_group.name}」を削除します。よろしいですか？" }, style: "color: #dc3545;" %>
           </td>
         </tr>
