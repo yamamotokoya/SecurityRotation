@@ -172,10 +172,12 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", edit_settings_rotation_group_path(@group, return_to: rotation_groups_path), text: "スタッフ・時間設定"
   end
 
-  test "settings screen lets you assign staff to the group" do
+  test "settings screen only manages time settings, not staff assignment" do
+    # スタッフの割り振りは自動配置画面の一括生成が担うため、
+    # この画面にはスタッフ選択のチェックボックスを置かない
     get edit_settings_rotation_group_url(@group)
     assert_response :success
-    assert_select "input[type=checkbox][name=?][value=?]", "rotation_group[staff_ids][]", @staff1.id.to_s
+    assert_select "input[name=?]", "rotation_group[staff_ids][]", count: 0
 
     other_staff = Staff.create!(name: "検証次郎", employee_number: "verify-3")
 
@@ -186,8 +188,9 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
       }
     }
 
+    # staff_idsを送っても無視され、元のスタッフのままであること
     @group.reload
-    assert_equal [ other_staff.id ], @group.staff_ids
+    assert_equal [ @staff1.id, @staff2.id ].sort, @group.staff_ids.sort
   end
 
   private

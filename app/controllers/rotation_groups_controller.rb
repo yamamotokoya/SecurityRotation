@@ -95,7 +95,6 @@ class RotationGroupsController < ApplicationController
 
   # 基本設定（1コマの交代時間・始業/終業時刻）だけを編集する簡易画面
   def edit_settings
-    @staffs = Staff.all
   end
 
   def update_settings
@@ -108,7 +107,6 @@ class RotationGroupsController < ApplicationController
 
       redirect_to params[:return_to].presence || @rotation_group, notice: notice
     else
-      @staffs = Staff.all
       render :edit_settings, status: :unprocessable_entity
     end
   end
@@ -258,8 +256,7 @@ class RotationGroupsController < ApplicationController
     params.require(:rotation_group).permit(
       :start_time,
       :end_time,
-      :slot_duration_minutes,
-      staff_ids: []
+      :slot_duration_minutes
     )
   end
 end

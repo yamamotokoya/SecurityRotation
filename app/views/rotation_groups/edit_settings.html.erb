@@ -1,5 +1,6 @@
 <div class="container">
   <h2>⚙️ 基本設定「<%= @rotation_group.name %>」</h2>
+  <p class="form-help">担当ポスト（配置場所）は各ポストの編集画面から、担当スタッフは自動配置画面の「⚡ この配置で時間割を作成」から割り振られます。ここでは時間設定だけを変更できます。</p>
 
   <%= form_with model: @rotation_group, url: update_settings_rotation_group_path(@rotation_group), method: :patch, local: true, class: "rotation-group-form" do |f| %>
     <%= hidden_field_tag :return_to, params[:return_to] if params[:return_to].present? %>
@@ -44,21 +45,6 @@
           <%= f.label :end_time, "終了時刻", class: "form-label required" %>
           <%= f.time_field :end_time, class: "form-control" %>
         </div>
-      </div>
-    </div>
-
-    <!-- 担当スタッフ -->
-    <div class="form-card">
-      <h3>担当スタッフ</h3>
-      <p class="form-help">このグループに割り振るスタッフにチェックを入れてください。担当ポスト（配置場所）の追加/削除は、各ポストの編集画面から行えます。</p>
-
-      <div class="checkbox-grid">
-        <%= f.collection_check_boxes :staff_ids, @staffs, :id, :name do |b| %>
-          <label class="checkbox-card">
-            <%= b.check_box %>
-            <span class="checkbox-name"><%= b.text %>さん</span>
-          </label>
-        <% end %>
       </div>
     </div>
 
