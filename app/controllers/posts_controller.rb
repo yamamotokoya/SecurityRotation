@@ -47,20 +47,47 @@ end
 
     @post.destroy
 
-    # ポスト自身のコマはdependent: :destroyで消えるが、他のポストが
-    # 残っていないグループ(＝このポストが最後の1つだった)は、待機/休憩枠
-    # だけが幽霊のように「時間割」「グループ一覧」に残ってしまうため、
-    # 丸ごと削除する(RotationGroupsController#destroyでグループ自体を
-    # 削除する場合と同じ扱い)
-    groups.each { |group| group.destroy if group.posts.reload.empty? }
+    # ポスト自身のコマはdependent: :destroyで消えるが、それだけだと
+    # 「削除したポストを担当していた時間帯だけ、出勤しているはずの
+    # スタッフがどのコマにも存在しない」という穴が残ってしまう。
+    # 担当ポストが1つも残らなくなったグループは丸ごと削除し、他の
+    # ポストが残っているグループは、その場で時間割を作り直して
+    # スタッフを再配置する(手動でドラッグ調整していた分はリセットされる)。
+    disbanded_names = []
+    regenerated_names = []
 
-    redirect_to posts_url, notice: "配置場所を削除しました。"
+    groups.each do |group|
+      if group.posts.reload.empty?
+        disbanded_names << group.name
+        group.destroy
+      else
+        regenerated_names << group.name if RotationScheduleGenerator.new(group, assignments: session[:assignments]).call
+      end
+    end
+
+    redirect_to posts_url, notice: destroy_notice(disbanded_names, regenerated_names)
   end
 
   private
 
   def set_post
     @post = Post.find(params[:id])
+  end
+
+  # ★ 追加：ポスト削除に伴ってグループが削除された/時間割が作り直された
+  # ことを、警告として伝える通知文を組み立てる
+  def destroy_notice(disbanded_names, regenerated_names)
+    parts = [ "配置場所を削除しました。" ]
+
+    if disbanded_names.any?
+      parts << "担当ポストがなくなったグループ「#{disbanded_names.join('」「')}」を削除しました。"
+    end
+
+    if regenerated_names.any?
+      parts << "⚠️ グループ「#{regenerated_names.join('」「')}」の時間割を作り直しました(手動で調整していた内容はリセットされています)。"
+    end
+
+    parts.join
   end
 
   # ★ 追加：ポスト編集画面で「新しい循環グループを作る」か「既存の循環グループに

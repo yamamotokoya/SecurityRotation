@@ -65,6 +65,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to posts_url
 
     assert_not RotationGroup.exists?(group_id), "担当ポストが1つも残らなくなったグループは削除されていること"
+    assert_match(/検証削除グループ.*削除しました/, flash[:notice])
   end
 
   test "destroying one post out of a multi-post group leaves the group and its other posts intact" do
@@ -89,6 +90,17 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     group.reload
     assert_includes group.posts, other_post
     assert_not ScheduleSlot.where(post_id: @post.id).exists?, "削除したポスト分のコマは残っていないこと"
+
+    # 削除したポストを担当していた時間帯のスタッフが「どこにも配置されない」
+    # 穴にならないよう、その場で時間割を作り直していること
+    time_slots = group.schedule_slots.pluck(:start_time).uniq
+    time_slots.each do |t|
+      staff_ids_at_t = group.schedule_slots.where(start_time: t).pluck(:staff_id)
+      assert_equal [ staffs(:one).id, staffs(:two).id ].sort, staff_ids_at_t.sort,
+        "#{t.strftime('%H:%M')}の枠で出勤スタッフ全員がどこかに配置されていること"
+    end
+
+    assert_match(/時間割を作り直しました/, flash[:notice])
   end
 
   test "new form shows a message when there are no existing cycling groups to join" do
