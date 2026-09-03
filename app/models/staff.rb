@@ -8,6 +8,7 @@ class Staff < ApplicationRecord
   # なっていた(Postモデルの rotation_group_posts と同じ原因)
   has_many :schedule_slots, dependent: :destroy
   has_many :rotation_group_staffs, dependent: :destroy
+  has_many :rotation_groups, through: :rotation_group_staffs
   has_many :ng_pairs, dependent: :destroy
   has_many :ng_pairs_as_ng_staff, class_name: "NgPair", foreign_key: :ng_staff_id, dependent: :destroy
 

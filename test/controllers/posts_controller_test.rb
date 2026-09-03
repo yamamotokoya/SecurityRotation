@@ -74,6 +74,40 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/検証削除グループ.*削除しました/, flash[:notice])
   end
 
+  test "warns about staff left with no group when the disbanded group was their only one" do
+    group = RotationGroup.create!(
+      name: "検証孤立グループ",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("10:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+    group.post_ids = [ @post.id ]
+
+    solo_staff = Staff.create!(name: "検証専任", employee_number: "orphan-verify-1")
+    other_post = Post.create!(name: "検証別ポスト", required_count: 1, rotation_type: "multi_post", rotation_group_code: "検証別グループ")
+    other_group = RotationGroup.create!(
+      name: "検証別グループ",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("10:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    other_group.post_ids = [ other_post.id ]
+
+    shared_staff = Staff.create!(name: "検証兼務", employee_number: "orphan-verify-2")
+    other_group.staff_ids = [ shared_staff.id ]
+    group.staff_ids = [ solo_staff.id, shared_staff.id ]
+    RotationScheduleGenerator.new(group).call
+
+    delete post_url(@post)
+    assert_redirected_to posts_url
+
+    assert_match(/検証専任/, flash[:notice])
+    assert_no_match(/検証兼務/, flash[:notice], "他のグループにも所属しているスタッフは警告に含めない")
+  end
+
   test "destroying one post out of a multi-post group leaves the group and its other posts intact" do
     other_post = Post.create!(name: "検証残るポスト", required_count: 1, rotation_type: "multi_post", rotation_group_code: "検証削除グループ2")
     group = RotationGroup.create!(
