@@ -3,8 +3,9 @@
 <%= render @post %>
 
 <div>
-  <%= link_to "Edit this post", edit_post_path(@post) %> |
-  <%= link_to "Back to posts", posts_path %>
+  <%= link_to "編集する", edit_post_path(@post) %> |
+  <%= link_to "配置場所一覧に戻る", posts_path %>
 
-  <%= button_to "Destroy this post", @post, method: :delete %>
+  <%= button_to "この配置場所を削除する", @post, method: :delete,
+        data: { turbo_confirm: "「#{@post.name}」を削除します。所属するローテーショングループの時間割が作り直され、手動で調整していた内容はリセットされます。よろしいですか？" } %>
 </div>

@@ -33,6 +33,12 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "show page warns before deleting that the schedule will be reset" do
+    get post_url(@post)
+    assert_response :success
+    assert_select "form[action=?] button[data-turbo-confirm]", post_path(@post)
+  end
+
   test "should update post" do
     patch post_url(@post), params: { post: { min_score: @post.min_score, name: @post.name, notes: @post.notes, required_count: @post.required_count } }
     assert_redirected_to post_url(@post)
