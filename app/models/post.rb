@@ -8,6 +8,14 @@ class Post < ApplicationRecord
   # fixed: 固定配置（終日同じメンバーで固定）
   validates :rotation_type, presence: true, inclusion: { in: %w[multi_post single_post fixed] }
 
+  # ★ 追加: 循環グループ以外に変更したら rotation_group_code は無条件でクリアする。
+  # (単独交代フォームでは循環グループ選択欄自体を無効化して送信しないため、
+  # ここでクリアしないと古いコードがDBに残り続け、rotation_type だけ見ずに
+  # rotation_group_code の有無だけで循環グループ扱いしてしまう画面
+  # 〈自動配置画面など〉で「単独に変えたのにまだ循環グループとして表示される」
+  # という不整合になっていた)
+  before_validation { self.rotation_group_code = nil unless rotation_type == "multi_post" }
+
   def rotation_type_text
     case rotation_type
     when "multi_post" then "🔄 循環グループ"
