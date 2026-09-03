@@ -72,7 +72,8 @@
               <%= f.text_field :rotation_group_code,
                     id: "post_rotation_group_code_new",
                     class: "form-control",
-                    placeholder: "新しいグループ名（例: 東園エリア）" %>
+                    placeholder: "新しいグループ名（例: 東園エリア）",
+                    data: { rotation_membership_target: "newInput" } %>
               <small style="color: #6c757d; display: block; margin-top: 4px;">
                 他のポストも同じ名前を選ぶと、そのポスト同士で巡回します。
               </small>

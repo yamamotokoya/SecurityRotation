@@ -68,6 +68,17 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_select "select#post_rotation_group_code_existing option[value=?]", group.name
   end
 
+  test "new group name field carries the JS target the rotation-membership controller needs" do
+    # data-rotation-membership-target="newInput" が抜けていると、JS側の
+    # connect()がエラーで止まり、既存グループ用セレクトが無効化されないまま
+    # 残る→新規グループ名の入力が空セレクトの値で上書きされて保存されない
+    # という不具合が実際に起きた(ブラウザで再現・修正済み)。テンプレートから
+    # このdata属性が再び消えないようにするガード。
+    get new_post_url
+    assert_response :success
+    assert_select "input#post_rotation_group_code_new[data-rotation-membership-target=?]", "newInput"
+  end
+
   test "edit form pre-selects joining the existing group the post already belongs to" do
     group = RotationGroup.create!(
       name: "東園エリア",
