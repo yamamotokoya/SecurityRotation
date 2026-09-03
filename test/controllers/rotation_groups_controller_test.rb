@@ -169,13 +169,15 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     get rotation_groups_url
     assert_response :success
 
-    assert_select "a[href=?]", edit_settings_rotation_group_path(@group, return_to: rotation_groups_path), text: "スタッフ・時間設定"
+    assert_select "a[href=?]", edit_settings_rotation_group_path(@group, return_to: rotation_groups_path), text: "設定"
   end
 
-  test "settings screen lets you assign staff to the group" do
+  test "settings screen only manages time settings, not staff assignment" do
+    # スタッフの割り振りは自動配置画面の一括生成が担うため、
+    # この画面にはスタッフ選択のチェックボックスを置かない
     get edit_settings_rotation_group_url(@group)
     assert_response :success
-    assert_select "input[type=checkbox][name=?][value=?]", "rotation_group[staff_ids][]", @staff1.id.to_s
+    assert_select "input[name=?]", "rotation_group[staff_ids][]", count: 0
 
     other_staff = Staff.create!(name: "検証次郎", employee_number: "verify-3")
 
@@ -186,8 +188,46 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
       }
     }
 
+    # staff_idsを送っても無視され、元のスタッフのままであること
     @group.reload
-    assert_equal [ other_staff.id ], @group.staff_ids
+    assert_equal [ @staff1.id, @staff2.id ].sort, @group.staff_ids.sort
+  end
+
+  test "deleting a group disbands its posts so they don't silently reform the same group" do
+    other_post = Post.create!(name: "正門出口", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園エリア")
+    group = RotationGroup.create!(
+      name: "東園エリア",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+    group.post_ids = [ @post.id, other_post.id ]
+    group.staff_ids = [ @staff1.id, @staff2.id ]
+    RotationScheduleGenerator.new(group).call
+    group_id = group.id
+
+    delete rotation_group_url(group)
+    assert_redirected_to rotation_groups_url
+
+    assert_not RotationGroup.exists?(group_id)
+
+    # 削除されたグループの担当ポストは単独交代に戻り、
+    # 同じ名前のグループへ勝手に再編成されたりしないこと
+    @post.reload
+    other_post.reload
+    assert_equal "single_post", @post.rotation_type
+    assert_nil @post.rotation_group_code
+    assert_equal "single_post", other_post.rotation_type
+    assert_nil other_post.rotation_group_code
+
+    # 自動配置画面でも「循環グループ」としては表示されないこと
+    @staff1.work_histories.find_or_create_by!(work_date: Date.today)
+    post rotation_path, params: { policy: "target_just" }
+    get rotation_path
+    assert_response :success
+    assert_select "span", text: "🔄 東園エリア", count: 0
   end
 
   private

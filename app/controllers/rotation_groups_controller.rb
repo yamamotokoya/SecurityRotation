@@ -52,8 +52,9 @@ class RotationGroupsController < ApplicationController
   end
 
   def destroy
+    disband_member_posts!(@rotation_group)
     @rotation_group.destroy
-    redirect_to rotation_groups_url, notice: "グループを削除しました。"
+    redirect_to rotation_groups_url, notice: "グループを削除しました。担当していたポストは単独交代に戻しました。"
   end
 
   def generate_schedule
@@ -95,7 +96,6 @@ class RotationGroupsController < ApplicationController
 
   # 基本設定（1コマの交代時間・始業/終業時刻）だけを編集する簡易画面
   def edit_settings
-    @staffs = Staff.all
   end
 
   def update_settings
@@ -108,7 +108,6 @@ class RotationGroupsController < ApplicationController
 
       redirect_to params[:return_to].presence || @rotation_group, notice: notice
     else
-      @staffs = Staff.all
       render :edit_settings, status: :unprocessable_entity
     end
   end
@@ -165,6 +164,25 @@ class RotationGroupsController < ApplicationController
   end
 
   private
+
+  # ★ 追加：グループを削除しても担当ポスト自身の rotation_type /
+  # rotation_group_code はそのままだったため、次に一括生成やポスト編集で
+  # 同期が走った瞬間に同名のグループが復活してしまい、「削除したのに
+  # 自動配置画面にまだ残っている・また時間割が作られる」ように見える
+  # 不具合があった。削除前に、担当していた各ポストを単独交代へ戻して
+  # (このグループとの紐付けを切って)から削除する。
+  def disband_member_posts!(rotation_group)
+    rotation_group.posts.find_each do |post|
+      post.update!(rotation_type: "single_post")
+
+      RotationGroup.find_or_create_by!(name: post.name) do |g|
+        g.rotation_type = "single_post"
+        g.start_time = Time.zone.parse("08:00")
+        g.end_time = Time.zone.parse("17:00")
+        g.slot_duration_minutes = 30
+      end.post_ids |= [ post.id ]
+    end
+  end
 
   # ★ 追加：グループ編集で担当ポストを追加/脱退させたら、そのポスト自身の
   # rotation_type / rotation_group_code もこのグループに合わせて更新する。
@@ -258,8 +276,7 @@ class RotationGroupsController < ApplicationController
     params.require(:rotation_group).permit(
       :start_time,
       :end_time,
-      :slot_duration_minutes,
-      staff_ids: []
+      :slot_duration_minutes
     )
   end
 end
