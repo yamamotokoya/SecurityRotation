@@ -169,7 +169,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     get rotation_groups_url
     assert_response :success
 
-    assert_select "a[href=?]", edit_settings_rotation_group_path(@group, return_to: rotation_groups_path), text: "スタッフ・時間設定"
+    assert_select "a[href=?]", edit_settings_rotation_group_path(@group, return_to: rotation_groups_path), text: "設定"
   end
 
   test "settings screen only manages time settings, not staff assignment" do
