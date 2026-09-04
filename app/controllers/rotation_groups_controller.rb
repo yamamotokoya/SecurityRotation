@@ -1,5 +1,5 @@
 class RotationGroupsController < ApplicationController
-  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot]
+  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff]
 
   def index
     @rotation_groups = RotationGroup.all
@@ -8,6 +8,7 @@ class RotationGroupsController < ApplicationController
   def show
     @board = build_board(@rotation_group)
     @ng_pairs_json = ng_pairs_json
+    @unassigned_staffs = Staff.attending_and_unassigned_on(Date.today)
   end
 
   # ★ 追加：全グループの時間割マトリクスを1画面にまとめて表示する
@@ -16,6 +17,22 @@ class RotationGroupsController < ApplicationController
   def board
     @boards = RotationGroup.order(:name).map { |group| build_board(group) }
     @ng_pairs_json = ng_pairs_json
+    @unassigned_staffs = Staff.attending_and_unassigned_on(Date.today)
+  end
+
+  # ★ 追加：時間割画面の「未配属の出勤メンバー」欄からドラッグ&ドロップで
+  # このグループへ加入させる。その場で時間割も作り直す。
+  def add_staff
+    staff = Staff.find_by(id: params[:staff_id])
+    unless staff
+      render json: { status: "error", message: "スタッフが見つかりません。" }, status: :not_found
+      return
+    end
+
+    @rotation_group.staff_ids |= [ staff.id ]
+    RotationScheduleGenerator.new(@rotation_group, assignments: session[:assignments]).call
+
+    render json: { status: "success" }
   end
 
   def new

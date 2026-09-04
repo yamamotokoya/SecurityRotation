@@ -230,6 +230,42 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_select "span", text: "🔄 東園エリア", count: 0
   end
 
+  test "add_staff adds an unassigned staff to the group and regenerates its schedule" do
+    orphan = Staff.create!(name: "検証孤立太郎", employee_number: "add-staff-1")
+    orphan.work_histories.find_or_create_by!(work_date: Date.today)
+
+    post add_staff_rotation_group_url(@group), params: { staff_id: orphan.id }
+    assert_response :success
+
+    @group.reload
+    assert_includes @group.staff_ids, orphan.id
+    assert @group.schedule_slots.where(staff_id: orphan.id).exists?, "追加したスタッフの時間割が作られていること"
+  end
+
+  test "add_staff returns an error for an unknown staff" do
+    post add_staff_rotation_group_url(@group), params: { staff_id: 0 }
+    assert_response :not_found
+  end
+
+  test "board and show list attending staff who belong to no group" do
+    orphan = Staff.create!(name: "検証孤立花子", employee_number: "add-staff-2")
+    orphan.work_histories.find_or_create_by!(work_date: Date.today)
+
+    get board_rotation_groups_url
+    assert_response :success
+    assert_select "li[data-staff-id=?]", orphan.id.to_s, text: /検証孤立花子/
+
+    get rotation_group_url(@group)
+    assert_response :success
+    assert_select "li[data-staff-id=?]", orphan.id.to_s, text: /検証孤立花子/
+  end
+
+  test "board and show do not list a staff who already belongs to a group" do
+    get board_rotation_groups_url
+    assert_response :success
+    assert_select "ul[data-drag-group=?] li[data-staff-id=?]", "unassigned-staff-pool", @staff1.id.to_s, count: 0
+  end
+
   private
 
   def dom_id_for_board(group)

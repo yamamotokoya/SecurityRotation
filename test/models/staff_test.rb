@@ -54,4 +54,26 @@ class StaffTest < ActiveSupport::TestCase
     assert_includes result, attending
     assert_not_includes result, not_attending
   end
+
+  test "attending_and_unassigned_on only returns attending staffs with no rotation group" do
+    unassigned = Staff.create!(name: "検証未配属", employee_number: "unassigned-verify-1")
+    unassigned.work_histories.create!(work_date: Date.today)
+
+    assigned = Staff.create!(name: "検証配属済", employee_number: "unassigned-verify-2")
+    assigned.work_histories.create!(work_date: Date.today)
+    post = Post.create!(name: "検証未配属用ポスト", required_count: 1, rotation_type: "single_post")
+    group = RotationGroup.create!(
+      name: "検証未配属用グループ",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30
+    )
+    group.post_ids = [ post.id ]
+    group.staff_ids = [ assigned.id ]
+
+    result = Staff.attending_and_unassigned_on(Date.today)
+
+    assert_includes result, unassigned
+    assert_not_includes result, assigned
+  end
 end
