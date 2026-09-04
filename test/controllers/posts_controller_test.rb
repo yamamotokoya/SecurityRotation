@@ -33,6 +33,12 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "show page warns before deleting that the schedule will be reset" do
+    get post_url(@post)
+    assert_response :success
+    assert_select "form[action=?] button[data-turbo-confirm]", post_path(@post)
+  end
+
   test "should update post" do
     patch post_url(@post), params: { post: { min_score: @post.min_score, name: @post.name, notes: @post.notes, required_count: @post.required_count } }
     assert_redirected_to post_url(@post)
@@ -44,6 +50,97 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_redirected_to posts_url
+  end
+
+  test "destroying the last post in a group deletes the now-empty group and its schedule" do
+    group = RotationGroup.create!(
+      name: "検証削除グループ",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("10:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+    group.post_ids = [ @post.id ]
+    group.staff_ids = [ staffs(:one).id, staffs(:two).id ]
+    RotationScheduleGenerator.new(group).call
+    assert group.schedule_slots.exists?
+    group_id = group.id
+
+    delete post_url(@post)
+    assert_redirected_to posts_url
+
+    assert_not RotationGroup.exists?(group_id), "担当ポストが1つも残らなくなったグループは削除されていること"
+    assert_match(/検証削除グループ.*削除しました/, flash[:notice])
+  end
+
+  test "warns about staff left with no group when the disbanded group was their only one" do
+    group = RotationGroup.create!(
+      name: "検証孤立グループ",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("10:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+    group.post_ids = [ @post.id ]
+
+    solo_staff = Staff.create!(name: "検証専任", employee_number: "orphan-verify-1")
+    other_post = Post.create!(name: "検証別ポスト", required_count: 1, rotation_type: "multi_post", rotation_group_code: "検証別グループ")
+    other_group = RotationGroup.create!(
+      name: "検証別グループ",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("10:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    other_group.post_ids = [ other_post.id ]
+
+    shared_staff = Staff.create!(name: "検証兼務", employee_number: "orphan-verify-2")
+    other_group.staff_ids = [ shared_staff.id ]
+    group.staff_ids = [ solo_staff.id, shared_staff.id ]
+    RotationScheduleGenerator.new(group).call
+
+    delete post_url(@post)
+    assert_redirected_to posts_url
+
+    assert_match(/検証専任/, flash[:notice])
+    assert_no_match(/検証兼務/, flash[:notice], "他のグループにも所属しているスタッフは警告に含めない")
+  end
+
+  test "destroying one post out of a multi-post group leaves the group and its other posts intact" do
+    other_post = Post.create!(name: "検証残るポスト", required_count: 1, rotation_type: "multi_post", rotation_group_code: "検証削除グループ2")
+    group = RotationGroup.create!(
+      name: "検証削除グループ2",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("10:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    @post.update!(rotation_type: "multi_post", rotation_group_code: group.name)
+    group.post_ids = [ @post.id, other_post.id ]
+    group.staff_ids = [ staffs(:one).id, staffs(:two).id ]
+    RotationScheduleGenerator.new(group).call
+    group_id = group.id
+
+    delete post_url(@post)
+    assert_redirected_to posts_url
+
+    assert RotationGroup.exists?(group_id), "他のポストが残っているグループは削除されないこと"
+    group.reload
+    assert_includes group.posts, other_post
+    assert_not ScheduleSlot.where(post_id: @post.id).exists?, "削除したポスト分のコマは残っていないこと"
+
+    # 削除したポストを担当していた時間帯のスタッフが「どこにも配置されない」
+    # 穴にならないよう、その場で時間割を作り直していること
+    time_slots = group.schedule_slots.pluck(:start_time).uniq
+    time_slots.each do |t|
+      staff_ids_at_t = group.schedule_slots.where(start_time: t).pluck(:staff_id)
+      assert_equal [ staffs(:one).id, staffs(:two).id ].sort, staff_ids_at_t.sort,
+        "#{t.strftime('%H:%M')}の枠で出勤スタッフ全員がどこかに配置されていること"
+    end
+
+    assert_match(/時間割を作り直しました/, flash[:notice])
   end
 
   test "new form shows a message when there are no existing cycling groups to join" do

@@ -41,14 +41,67 @@ class PostsController < ApplicationController
 end
 
   def destroy
+    # ★ 追加：所属していたグループを先に控えておく(destroy後は
+    # rotation_group_postsが無くなり辿れなくなるため)
+    groups = @post.rotation_groups.to_a
+
     @post.destroy
-    redirect_to posts_url, notice: "配置場所を削除しました。"
+
+    # ポスト自身のコマはdependent: :destroyで消えるが、それだけだと
+    # 「削除したポストを担当していた時間帯だけ、出勤しているはずの
+    # スタッフがどのコマにも存在しない」という穴が残ってしまう。
+    # 担当ポストが1つも残らなくなったグループは丸ごと削除し、他の
+    # ポストが残っているグループは、その場で時間割を作り直して
+    # スタッフを再配置する(手動でドラッグ調整していた分はリセットされる)。
+    disbanded_names = []
+    regenerated_names = []
+    orphaned_staffs = []
+
+    groups.each do |group|
+      if group.posts.reload.empty?
+        disbanded_names << group.name
+        # ★ 追加：グループを消す前に担当スタッフを控えておく。他のグループにも
+        # 所属していれば移動先で引き続き配置されるが、このグループにしか
+        # 所属していなかったスタッフは行き場を失う(グループ推測での自動再配置は
+        # 前回の二重配置事故の原因になったため行わない)。誰が行き場を失ったかを
+        # 削除完了メッセージではっきり伝える。
+        group.staffs.to_a.each { |staff| orphaned_staffs << staff unless orphaned_staffs.include?(staff) }
+        group.destroy
+      else
+        regenerated_names << group.name if RotationScheduleGenerator.new(group, assignments: session[:assignments]).call
+      end
+    end
+
+    orphaned_staffs.select! { |staff| staff.rotation_groups.none? }
+
+    redirect_to posts_url, notice: destroy_notice(disbanded_names, regenerated_names, orphaned_staffs)
   end
 
   private
 
   def set_post
     @post = Post.find(params[:id])
+  end
+
+  # ★ 追加：ポスト削除に伴ってグループが削除された/時間割が作り直された
+  # ことを、警告として伝える通知文を組み立てる
+  def destroy_notice(disbanded_names, regenerated_names, orphaned_staffs)
+    parts = [ "配置場所を削除しました。" ]
+
+    if disbanded_names.any?
+      parts << "担当ポストがなくなったグループ「#{disbanded_names.join('」「')}」を削除しました。"
+    end
+
+    if regenerated_names.any?
+      parts << "⚠️ グループ「#{regenerated_names.join('」「')}」の時間割を作り直しました(手動で調整していた内容はリセットされています)。"
+    end
+
+    if orphaned_staffs.any?
+      parts << "⚠️ 以下のスタッフはどのグループにも所属しなくなりました：#{orphaned_staffs.map(&:name).join('、')}。" \
+        "自動配置画面で「時間割作成」をやり直すか、グループ編集から配置先を割り当ててください。"
+    end
+
+    parts.join
   end
 
   # ★ 追加：ポスト編集画面で「新しい循環グループを作る」か「既存の循環グループに
