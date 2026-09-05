@@ -84,6 +84,48 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     assert_includes group_y.posts, post_b
   end
 
+  test "regenerating a single group does not drop a staff whose id happens to appear in an unrelated post's stale assignments" do
+    # 「未配属の出勤メンバー」をドラッグ&ドロップでグループへ追加する add_staff や、
+    # 交代時間設定の変更で単一グループだけを再生成する経路は、自動配置画面の
+    # session[:assignments](全ポスト分の生データ)をそのままRotationScheduleGenerator
+    # に渡している。このグループとは無関係な他ポストへの(古い/別グループの)割当てに
+    # たまたま追加したスタッフのIDが載っているだけで、このグループの担当ポストの
+    # 割当てにも補充プールにも入れず、スタッフが1コマも割り当てられないまま
+    # 脱落してしまう不具合があった。
+    RotationGroup.destroy_all
+    Post.destroy_all
+
+    post = Post.create!(name: "検証門", required_count: 1, rotation_type: "single_post")
+    unrelated_post = Post.create!(name: "無関係な別の門", required_count: 1, rotation_type: "single_post")
+
+    original_member = staffs(:one)
+    original_member.work_histories.find_or_create_by!(work_date: Date.today)
+
+    newly_added = staffs(:two)
+    newly_added.work_histories.find_or_create_by!(work_date: Date.today)
+
+    group = RotationGroup.create!(
+      name: "検証門",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("17:00"),
+      slot_duration_minutes: 30,
+      rotation_type: "single_post"
+    )
+    group.post_ids = [ post.id ]
+    group.staff_ids = [ original_member.id ]
+
+    # add_staffアクションと同じ手順: グループへ追加してから、無関係な他ポストへの
+    # 割当てとしてこのスタッフが載っている(古い)session[:assignments]付きで再生成
+    group.staff_ids |= [ newly_added.id ]
+    stale_assignments = { unrelated_post.id.to_s => [ newly_added.id ] }
+
+    RotationScheduleGenerator.new(group, assignments: stale_assignments).call
+
+    assigned_staff_ids = group.schedule_slots.pluck(:staff_id).uniq
+    assert_includes assigned_staff_ids, newly_added.id, "追加したスタッフの名前が消えずに時間割へ反映されること"
+    assert_includes assigned_staff_ids, original_member.id
+  end
+
   test "does not delete a manually created group that already had no posts" do
     RotationGroup.destroy_all
     Post.destroy_all
