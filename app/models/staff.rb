@@ -98,6 +98,14 @@ class Staff < ApplicationRecord
     where(id: WorkHistory.where(work_date: date).select(:staff_id))
   end
 
+  # ★ 追加: 本日出勤しているが、どのローテーショングループにも所属していない
+  # スタッフ(削除されたポストの唯一の所属グループが消えた場合などに発生)。
+  # 時間割画面の「未配属の出勤メンバー」欄に表示し、ドラッグ&ドロップで
+  # 任意のグループへ加入させられるようにする。
+  def self.attending_and_unassigned_on(date = Date.today)
+    attending_on(date).where.not(id: RotationGroupStaff.select(:staff_id))
+  end
+
   # ★ 追加: 指定した他のスタッフとNG関係にあるかチェック
   def ng_with?(other_staff)
     return false if other_staff.nil?

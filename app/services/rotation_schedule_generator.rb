@@ -3,7 +3,19 @@ class RotationScheduleGenerator
     @group = rotation_group
     @staffs = rotation_group.staffs.to_a
     @posts = rotation_group.posts.to_a
-    @assignments = assignments || {}
+
+    # ★ 修正: assignments(session[:assignments])は自動配置画面での一括配置時の
+    # 「全ポスト分」の生データで、update_settings/update_time_slot/add_staffなど
+    # 単一グループだけを再生成する経路にもそのまま渡されている。
+    # build_cluster_dataの補充プール判定(already_assigned_ids)はassignments全体
+    # から「割当て済みスタッフ」を拾ってしまうため、このグループとは無関係な
+    # 他ポストへの(古い/別グループの)割当てにたまたま名前が載っているだけで、
+    # このグループの担当ポストにも補充プールにも入れず、スタッフが1コマも
+    # 割り当てられないまま脱落する不具合があった(未配属メンバーをグループへ
+    # ドラッグ&ドロップで追加した際に、追加した本人の名前が消えて見えた)。
+    # このグループ自身の担当ポストに関する分だけに絞り込む。
+    post_ids = @posts.map(&:id)
+    @assignments = (assignments || {}).select { |post_id, _| post_ids.include?(post_id.to_s.to_i) }
   end
 
   def call

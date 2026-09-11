@@ -24,6 +24,7 @@ Rails.application.routes.draw do
       get :edit_settings   # 基本設定（交代時間・始業/終業）編集画面
       patch :update_settings
       patch :update_time_slot # 時間割の特定のコマだけ交代時間を変更
+      post :add_staff # 未配属の出勤メンバーをドラッグ&ドロップでこのグループに加入させる
     end
     collection do
       post :generate_by_code # 自動配置画面からの一括生成（rotation_group_codeごとにグループを作り分ける）

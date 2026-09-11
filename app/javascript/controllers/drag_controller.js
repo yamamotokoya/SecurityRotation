@@ -4,17 +4,27 @@ import Sortable from "sortablejs"
 export default class extends Controller {
   // mode: "rotation"（自動配置画面：セッション上の割当を更新）
   //       "schedule_slot"（時間割マトリクス画面：ScheduleSlot同士を直接入れ替え）
+  //       "assign_staff"（未配属の出勤メンバー欄：ドラッグ先のグループへ加入させる）
   static values = { mode: { type: String, default: "rotation" } }
 
   connect() {
     const groupName = this.element.dataset.dragGroup || "shared"
 
+    // 未配属メンバー欄はここから他へ渡すだけで、他のリストからここへは
+    // ドロップさせない。時間割マトリクスの各セルは、通常の入れ替え(同じ
+    // グループ内)に加えて、未配属メンバー欄からのドロップ(グループへの
+    // 追加)も受け付ける。
+    let groupConfig
+    if (this.modeValue === "assign_staff") {
+      groupConfig = { name: groupName, pull: true, put: false }
+    } else if (this.modeValue === "schedule_slot") {
+      groupConfig = { name: groupName, pull: true, put: [groupName, "unassigned-staff-pool"] }
+    } else {
+      groupConfig = { name: groupName, pull: true, put: true }
+    }
+
     this.sortable = new Sortable(this.element, {
-      group: {
-        name: groupName,
-        pull: true,
-        put: true
-      },
+      group: groupConfig,
       animation: 150,
       ghostClass: "sortable-ghost",
       chosenClass: "sortable-chosen",
@@ -42,6 +52,40 @@ export default class extends Controller {
         document.querySelectorAll(".drop-target-highlight").forEach(el => {
           el.classList.remove("drop-target-highlight")
         })
+
+        // 未配属メンバー欄からグループの時間割マトリクスへドロップした場合：
+        // スワップではなく「このグループに加入させる」動作にする
+        if (this.modeValue === "assign_staff") {
+          if (evt.from === evt.to) return // 未配属欄の中で並べ替えただけ
+
+          const staffId = evt.item.dataset.staffId
+          const targetGroupId = evt.to.dataset.dragGroup?.replace("rotation-matrix-", "")
+          const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
+
+          if (targetGroupId) {
+            try {
+              const response = await fetch(`/rotation_groups/${targetGroupId}/add_staff`, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "X-CSRF-Token": csrfToken
+                },
+                body: JSON.stringify({ staff_id: staffId })
+              })
+
+              if (!response.ok) {
+                const data = await response.json().catch(() => ({}))
+                alert(data.message || "グループへの追加に失敗しました。")
+              }
+            } catch (error) {
+              console.error("Add staff error:", error)
+              alert("グループへの追加に失敗しました。")
+            }
+          }
+
+          window.location.reload()
+          return
+        }
 
         const staffId = evt.item.dataset.staffId
         const slotId  = evt.item.dataset.slotId
@@ -155,7 +199,7 @@ export default class extends Controller {
 
     postLists.forEach((ul) => {
       const postId = ul.dataset.dragId
-      if (postId === "unassigned") return
+      if (postId === "unassigned" || postId === "unassigned-pool") return
 
       // 全グループの時間割を1画面に並べる場合、盤面(data-ng-pairs)がグループごとに
       // 複数存在するため、固定IDではなく各リストの直近の盤面から取得する
