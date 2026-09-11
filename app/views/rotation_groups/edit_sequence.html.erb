@@ -1,0 +1,64 @@
+<div class="page-container">
+  <div class="page-header">
+    <h1 class="page-title">🔀 「<%= @rotation_group.name %>」の巡回順序</h1>
+  </div>
+
+  <p class="form-help">
+    ドラッグして担当ポストを巡回する順番を入れ替えたり、「＋ 休憩を挟む」で好きな位置に休憩枠を追加できます。<br>
+    （例: ポストA → ポストB → 休憩 → ポストC）。出勤人数がこの並びより多い場合は、余った人数分の休憩・待機枠がこの並びの後ろに自動で追加されます。
+  </p>
+
+  <%= form_with url: update_sequence_rotation_group_path(@rotation_group), method: :patch, local: true do %>
+    <%= hidden_field_tag :return_to, params[:return_to] if params[:return_to].present? %>
+
+    <div class="form-card" data-controller="sequence-editor">
+      <h3>巡回順</h3>
+
+      <% if @sequence_items.empty? %>
+        <p class="text-muted">担当ポストがまだ登録されていません。</p>
+      <% else %>
+        <ul data-sequence-editor-target="list" class="sequence-list">
+          <% @sequence_items.each do |item| %>
+            <% if item["type"] == "rest" %>
+              <li class="sequence-item sequence-item-rest">
+                <span class="seq-drag-handle">⠿</span>
+                <span>☕ 休憩</span>
+                <input type="hidden" name="sequence_items[]" value="rest">
+                <button type="button" class="sequence-remove" data-action="sequence-editor#remove" title="この休憩枠を削除">×</button>
+              </li>
+            <% else %>
+              <% post = @posts_by_id[item["post_id"]] %>
+              <% next unless post %>
+              <li class="sequence-item">
+                <span class="seq-drag-handle">⠿</span>
+                <span>
+                  <strong><%= post.name %></strong>
+                  <% if (post.required_count || 1) > 1 %>
+                    <span class="post-meta-info">(<%= post.required_count %>名)</span>
+                  <% end %>
+                </span>
+                <input type="hidden" name="sequence_items[]" value="post_<%= post.id %>">
+              </li>
+            <% end %>
+          <% end %>
+        </ul>
+      <% end %>
+
+      <template data-sequence-editor-target="restTemplate">
+        <li class="sequence-item sequence-item-rest">
+          <span class="seq-drag-handle">⠿</span>
+          <span>☕ 休憩</span>
+          <input type="hidden" name="sequence_items[]" value="rest">
+          <button type="button" class="sequence-remove" data-action="sequence-editor#remove" title="この休憩枠を削除">×</button>
+        </li>
+      </template>
+
+      <button type="button" class="btn btn-outline btn-sm" style="margin-top: 14px;" data-action="sequence-editor#addRest">＋ 休憩を挟む</button>
+    </div>
+
+    <div class="form-actions">
+      <%= submit_tag "保存する", class: "btn btn-primary btn-large" %>
+      <%= link_to "キャンセル", params[:return_to].presence || @rotation_group, class: "btn btn-secondary" %>
+    </div>
+  <% end %>
+</div>

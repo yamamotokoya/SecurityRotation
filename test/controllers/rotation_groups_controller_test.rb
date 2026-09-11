@@ -266,6 +266,45 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_select "ul[data-drag-group=?] li[data-staff-id=?]", "unassigned-staff-pool", @staff1.id.to_s, count: 0
   end
 
+  test "edit_sequence shows the current post order" do
+    post_b = Post.create!(name: "検証用ポスト2", required_count: 1, rotation_type: "multi_post")
+    @group.post_ids = [ @post.id, post_b.id ]
+
+    get edit_sequence_rotation_group_url(@group)
+    assert_response :success
+
+    assert_select "input[name=?][value=?]", "sequence_items[]", "post_#{@post.id}"
+    assert_select "input[name=?][value=?]", "sequence_items[]", "post_#{post_b.id}"
+  end
+
+  test "update_sequence saves a custom order including a rest marker and regenerates the schedule" do
+    post_b = Post.create!(name: "検証用ポスト2", required_count: 1, rotation_type: "multi_post")
+    @group.post_ids = [ @post.id, post_b.id ]
+
+    patch update_sequence_rotation_group_url(@group), params: {
+      sequence_items: [ "post_#{post_b.id}", "rest", "post_#{@post.id}" ]
+    }
+    assert_redirected_to @group
+
+    @group.reload
+    assert_equal [
+      { "type" => "post", "post_id" => post_b.id },
+      { "type" => "rest" },
+      { "type" => "post", "post_id" => @post.id }
+    ], @group.sequence_items
+
+    # 時間割もこの並び順で作り直されていること
+    slots_at_first_time = @group.schedule_slots.order(:start_time, :id).group_by(&:start_time).values.first
+    assert slots_at_first_time.present?, "時間割が作り直されていること"
+  end
+
+  test "update_sequence honors return_to" do
+    patch update_sequence_rotation_group_url(@group),
+      params: { sequence_items: [ "post_#{@post.id}" ], return_to: board_rotation_groups_path }
+
+    assert_redirected_to board_rotation_groups_path
+  end
+
   private
 
   def dom_id_for_board(group)

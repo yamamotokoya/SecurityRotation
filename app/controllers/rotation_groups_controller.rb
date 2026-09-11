@@ -1,5 +1,5 @@
 class RotationGroupsController < ApplicationController
-  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff]
+  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff edit_sequence update_sequence]
 
   def index
     @rotation_groups = RotationGroup.all
@@ -180,7 +180,48 @@ class RotationGroupsController < ApplicationController
     redirect_to redirect_target, alert: "交代時間の変更に失敗しました: #{e.message}"
   end
 
+  # ★ 追加: 循環の並び順（「ポストA→ポストB→休憩→ポストC」のように、休憩を
+  # 好きな位置に挟んだ巡回順）を編集する画面。
+  def edit_sequence
+    @sequence_items = @rotation_group.normalized_sequence_items
+    @posts_by_id = @rotation_group.posts.index_by(&:id)
+  end
+
+  def update_sequence
+    redirect_target = params[:return_to].presence || @rotation_group
+
+    @rotation_group.sequence_items = parse_sequence_params(params[:sequence_items])
+
+    if @rotation_group.save
+      case regenerate_schedule
+      when false
+        redirect_to redirect_target, alert: "巡回順序は更新しましたが、時間割の再作成に失敗しました。"
+      else
+        redirect_to redirect_target, notice: "巡回順序を更新しました。"
+      end
+    else
+      @sequence_items = @rotation_group.normalized_sequence_items
+      @posts_by_id = @rotation_group.posts.index_by(&:id)
+      render :edit_sequence, status: :unprocessable_entity
+    end
+  end
+
   private
+
+  # フォームから送られてくる並び順（<li>内のhidden inputがDOM順のまま
+  # 送信される）を、rotation_sequenceに保存するJSON配列の形に変換する。
+  # 例: ["post_3", "rest", "post_5"]
+  #  -> [{"type"=>"post","post_id"=>3}, {"type"=>"rest"}, {"type"=>"post","post_id"=>5}]
+  def parse_sequence_params(raw_entries)
+    Array(raw_entries).filter_map do |entry|
+      if entry == "rest"
+        { "type" => "rest" }
+      elsif entry.to_s.start_with?("post_")
+        post_id = entry.delete_prefix("post_").to_i
+        { "type" => "post", "post_id" => post_id } if post_id.positive?
+      end
+    end
+  end
 
   # ★ 追加：グループを削除しても担当ポスト自身の rotation_type /
   # rotation_group_code はそのままだったため、次に一括生成やポスト編集で

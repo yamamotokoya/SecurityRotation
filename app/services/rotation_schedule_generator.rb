@@ -188,6 +188,29 @@ class RotationScheduleGenerator
     end
   end
 
+  # ★ 追加: グループに保存された巡回順序(rotation_sequence)があれば、それに
+  # 沿って役割配列(勤務枠)を組み立てる。「ポストA→ポストB→休憩→ポストC」の
+  # ように、休憩を任意の位置に挟んだ並びを指定できる。必要人数が2以上の
+  # ポストは、そのポストの位置に必要人数分だけ連続で並ぶ。
+  # 並び順が未設定、またはこのクラスタのポストと一致しない項目しか無い
+  # 場合は、従来通り posts の登録順×必要人数で自動的に並べる
+  # (normalized_sequence_itemsが常にその形にフォールバックしてくれる)。
+  def build_role_sequence(posts)
+    posts_by_id = posts.index_by(&:id)
+
+    @group.normalized_sequence_items(posts).each_with_object([]) do |item, role_sequence|
+      if item["type"] == "rest"
+        role_sequence << { type: :rest, post: nil }
+      else
+        post = posts_by_id[item["post_id"]]
+        next unless post
+
+        req = post.required_count.presence || 1
+        req.times { role_sequence << { type: :duty, post: post } }
+      end
+    end
+  end
+
   def create_slots_for_group(type, posts, staffs, time_slots)
     return if staffs.empty?
 
@@ -195,11 +218,7 @@ class RotationScheduleGenerator
     staffs = staffs.sort_by { |s| -get_staff_score(s) }
 
     # 役割配列（勤務枠 ＋ 余剰休憩枠）の構築
-    role_sequence = []
-    posts.each do |post|
-      req = post.required_count.presence || 1
-      req.times { role_sequence << { type: :duty, post: post } }
-    end
+    role_sequence = build_role_sequence(posts)
 
     # 余剰人数を休憩/待機枠として末尾に追加
     surplus_count = staffs.size - role_sequence.size
@@ -211,9 +230,15 @@ class RotationScheduleGenerator
     total_roles = role_sequence.size
 
     # 時間コマごとに循環（ローテーション）
+    # ★ 修正: 以前は (staff_idx - slot_idx) で、時間経過とともに個々のスタッフが
+    # role_sequence を「逆順」にたどってしまっていた(並び順を自由に設定できな
+    # かった頃は見た目上どちら向きでも支障がなかったが、巡回順序を明示的に
+    # 設定できるようにした今、「ポストA→ポストB→休憩→ポストC」と設定したら
+    # 各スタッフが実際にその順番で回ってくる必要がある)。(slot_idx - staff_idx)
+    # にすることで、時間が進むほどrole_sequenceを設定した順に前進するようにする。
     time_slots.each_with_index do |(start_time, end_time), slot_idx|
       staffs.each_with_index do |staff, staff_idx|
-        role_idx = (type == "fixed") ? staff_idx : (staff_idx - slot_idx) % total_roles
+        role_idx = (type == "fixed") ? staff_idx : (slot_idx - staff_idx) % total_roles
         assigned_role = role_sequence[role_idx] || { type: :rest, post: nil }
 
         create_slot(

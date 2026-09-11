@@ -126,6 +126,55 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     assert_includes assigned_staff_ids, original_member.id
   end
 
+  test "a custom rotation_sequence with a rest marker is followed in the configured order over time" do
+    RotationGroup.destroy_all
+    Post.destroy_all
+    Staff.where.not(id: [ staffs(:one).id, staffs(:two).id ]).destroy_all
+
+    post_a = Post.create!(name: "検証A門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "SEQ_TEST")
+    post_b = Post.create!(name: "検証B門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "SEQ_TEST")
+
+    # スコアを明示的に固定して、並び順（スコア降順）を確定させる
+    top_staff  = Staff.create!(name: "検証太郎", staff_type: "常勤", score_adjustment: 3)
+    mid_staff  = Staff.create!(name: "検証次郎", staff_type: "常勤", score_adjustment: 2)
+    low_staff  = Staff.create!(name: "検証三郎", staff_type: "常勤", score_adjustment: 1)
+    [ top_staff, mid_staff, low_staff ].each { |s| s.work_histories.find_or_create_by!(work_date: Date.today) }
+
+    group = RotationGroup.create!(
+      name: "SEQ_TEST",
+      start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("09:30"), # 30分交代で3コマぶん
+      slot_duration_minutes: 30,
+      rotation_type: "multi_post"
+    )
+    group.post_ids = [ post_a.id, post_b.id ]
+    group.staff_ids = [ top_staff.id, mid_staff.id, low_staff.id ]
+
+    # 「ポストA → 休憩 → ポストB」の順で回るよう明示的に設定
+    group.sequence_items = [
+      { "type" => "post", "post_id" => post_a.id },
+      { "type" => "rest" },
+      { "type" => "post", "post_id" => post_b.id }
+    ]
+    group.save!
+
+    assert RotationScheduleGenerator.new(group).call
+
+    top_staff_slots = group.schedule_slots.where(staff_id: top_staff.id).order(:start_time)
+    assert_equal 3, top_staff_slots.size
+
+    observed_order = top_staff_slots.map do |slot|
+      if slot.duty?
+        slot.post_id
+      else
+        slot.slot_type
+      end
+    end
+
+    assert_equal [ post_a.id, "rest", post_b.id ], observed_order,
+      "最もスコアの高いスタッフが、設定した通り「ポストA→休憩→ポストB」の順で回ること"
+  end
+
   test "does not delete a manually created group that already had no posts" do
     RotationGroup.destroy_all
     Post.destroy_all

@@ -25,6 +25,8 @@ Rails.application.routes.draw do
       patch :update_settings
       patch :update_time_slot # 時間割の特定のコマだけ交代時間を変更
       post :add_staff # 未配属の出勤メンバーをドラッグ&ドロップでこのグループに加入させる
+      get :edit_sequence   # 循環の並び順（休憩を挟んだ巡回順）編集画面
+      patch :update_sequence
     end
     collection do
       post :generate_by_code # 自動配置画面からの一括生成（rotation_group_codeごとにグループを作り分ける）

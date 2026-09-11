@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_03_032527) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_11_072810) do
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
@@ -67,6 +67,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_03_032527) do
     t.datetime "created_at", null: false
     t.time "end_time", default: "2000-01-01 17:00:00", null: false
     t.string "name", null: false
+    t.text "rotation_sequence"
     t.integer "rotation_type", default: 0, null: false
     t.integer "slot_duration_minutes", default: 30, null: false
     t.time "start_time", default: "2000-01-01 08:00:00", null: false
