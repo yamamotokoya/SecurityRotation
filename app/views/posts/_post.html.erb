@@ -1,22 +1,15 @@
-<div id="<%= dom_id post %>">
-  <div>
-    <strong>Name:</strong>
-    <%= post.name %>
-  </div>
-
-  <div>
-    <strong>Required count:</strong>
-    <%= post.required_count %>
-  </div>
-
-  <div>
-    <strong>Min score:</strong>
-    <%= post.min_score %>
-  </div>
-
-  <div>
-    <strong>Notes:</strong>
-    <%= post.notes %>
-  </div>
-
-</div>
+<tr id="<%= dom_id post %>">
+  <td>
+    <strong><%= post.name %></strong>
+    <% if post.rotation_group_code.present? %>
+      <span class="post-meta-info">グループ: <%= post.rotation_group_code %></span>
+    <% end %>
+  </td>
+  <td class="text-center"><%= post.required_count %>名</td>
+  <td class="text-center"><%= post.min_score || 0 %>点</td>
+  <td><%= post.rotation_type_text %></td>
+  <td class="nowrap">
+    <%= link_to "編集", edit_post_path(post), class: "btn btn-outline btn-sm" %>
+    <%= link_to "詳細", post, class: "btn btn-outline btn-sm" %>
+  </td>
+</tr>

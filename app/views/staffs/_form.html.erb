@@ -1,47 +1,53 @@
-<%= form_with(model: staff) do |form| %>
+<%= form_with(model: staff, local: true) do |f| %>
   <% if staff.errors.any? %>
-    <div style="color: red">
-      <h2><%= pluralize(staff.errors.count, "error") %> prohibited this staff from being saved:</h2>
-
+    <div class="alert alert-danger">
+      <h4><%= pluralize(staff.errors.count, "件") %>のエラーがあります:</h4>
       <ul>
-        <% staff.errors.each do |error| %>
-          <li><%= error.full_message %></li>
+        <% staff.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
         <% end %>
       </ul>
     </div>
   <% end %>
 
-  <div>
-    <%= form.label :employee_number, style: "display: block" %>
-    <%= form.text_field :employee_number %>
+  <div class="form-card">
+    <h3>基本情報</h3>
+
+    <div class="form-row">
+      <div class="form-group col">
+        <%= f.label :employee_number, "社員番号", class: "form-label" %>
+        <%= f.text_field :employee_number, class: "form-control" %>
+      </div>
+      <div class="form-group col">
+        <%= f.label :name, "氏名", class: "form-label required" %>
+        <%= f.text_field :name, class: "form-control" %>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group col">
+        <%= f.label :staff_type, "区分（常勤／応援）", class: "form-label" %>
+        <%= f.select :staff_type, [["常勤", "常勤"], ["応援", "応援"]], { prompt: "選択してください" }, { class: "form-control" } %>
+      </div>
+      <div class="form-group col">
+        <%= f.label :branch_name, "支社名", class: "form-label" %>
+        <%= f.text_field :branch_name, class: "form-control" %>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <%= f.label :score_adjustment, "スコア補正", class: "form-label" %>
+      <%= f.number_field :score_adjustment, class: "form-control" %>
+    </div>
+
+    <div class="form-group">
+      <%= f.label :notes, "備考", class: "form-label" %>
+      <%= f.textarea :notes, class: "form-control", rows: 3 %>
+    </div>
   </div>
 
-  <div>
-    <%= form.label :name, style: "display: block" %>
-    <%= form.text_field :name %>
-  </div>
-
-  <div>
-    <%= form.label :staff_type, "区分（常勤／応援）", style: "display: block" %>
-    <%= form.select :staff_type, [["常勤", "常勤"], ["応援", "応援"]], { prompt: "選択してください" } %>
-  </div>
-
-  <div>
-    <%= form.label :branch_name, style: "display: block" %>
-    <%= form.text_field :branch_name %>
-  </div>
-
-  <div>
-    <%= form.label :score_adjustment, style: "display: block" %>
-    <%= form.number_field :score_adjustment %>
-  </div>
-
-  <div>
-    <%= form.label :notes, style: "display: block" %>
-    <%= form.textarea :notes %>
-  </div>
-
-  <div>
-    <%= form.submit %>
+  <div class="form-actions">
+    <%= f.submit "保存する", class: "btn btn-primary btn-large" %>
+    <%= link_to "キャンセル", staffs_path, class: "btn btn-secondary" %>
   </div>
 <% end %>

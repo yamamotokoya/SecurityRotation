@@ -1,55 +1,60 @@
-<p style="color: green"><%= notice %></p>
+<% content_for :title, "ローテーショングループ一覧" %>
 
-<% content_for :title, "RotationGroups" %>
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">ローテーショングループ一覧</h1>
+      <p class="page-subtitle">グループごとに担当ポスト・担当スタッフ・時間設定（始業/終業・交代時間）を分けて管理できます。</p>
+    </div>
+    <div class="header-actions">
+      <%= link_to "🗓 全グループの時間割をまとめて見る", board_rotation_groups_path, class: "btn btn-outline" %>
+      <%= link_to "＋ 新規グループを作成", new_rotation_group_path, class: "btn btn-primary" %>
+    </div>
+  </div>
 
-<div style="max-width: 900px; margin: 0 auto;">
-  <h1>ローテーショングループ一覧</h1>
-  <p style="color: #666;">グループごとに担当ポスト・担当スタッフ・時間設定（始業/終業・交代時間）を分けて管理できます。</p>
-
-  <p>
-    <%= link_to "＋ 新規グループを作成", new_rotation_group_path %>
-    <%= link_to "🗓 全グループの時間割をまとめて見る", board_rotation_groups_path, style: "margin-left: 15px;" %>
-  </p>
-
-  <table style="width: 100%; border-collapse: collapse; margin-top: 15px; background: white; border: 1px solid #dee2e6;">
-    <thead>
-      <tr style="background-color: #f8f9fa; border-bottom: 2px solid #dee2e6;">
-        <th style="padding: 10px; text-align: left;">グループ名</th>
-        <th style="padding: 10px; text-align: left;">種別</th>
-        <th style="padding: 10px; text-align: left;">時間設定</th>
-        <th style="padding: 10px; text-align: left;">担当ポスト</th>
-        <th style="padding: 10px; text-align: center;">スタッフ数</th>
-        <th style="padding: 10px; text-align: left;">操作</th>
-      </tr>
-    </thead>
-    <tbody>
-      <% @rotation_groups.each do |rotation_group| %>
-        <tr style="border-bottom: 1px solid #eee;">
-          <td style="padding: 10px;"><strong><%= rotation_group.name %></strong></td>
-          <td style="padding: 10px;"><%= rotation_group.rotation_type_text %></td>
-          <td style="padding: 10px; white-space: nowrap;">
-            <%= rotation_group.start_time.strftime("%H:%M") %>〜<%= rotation_group.end_time.strftime("%H:%M") %>
-            （基本<%= rotation_group.slot_duration_minutes %>分交代）
-          </td>
-          <td style="padding: 10px;">
-            <% if rotation_group.posts.any? %>
-              <% rotation_group.posts.each do |post| %>
-                <%= link_to post.name, edit_post_path(post, return_to: rotation_groups_path),
-                      title: "「#{post.name}」の配置タイプ・所属グループを編集",
-                      style: "display: inline-block; margin: 2px 4px 2px 0; padding: 2px 8px; background: #eef2ff; border-radius: 4px; font-size: 0.85em; color: #3730a3; text-decoration: none;" %>
-              <% end %>
-            <% else %>
-              <span style="color: #999;">なし</span>
-            <% end %>
-          </td>
-          <td style="padding: 10px; text-align: center;"><%= rotation_group.staffs.count %></td>
-          <td style="padding: 10px; white-space: nowrap;">
-            <%= link_to "時間割を見る", rotation_group_path(rotation_group), style: "margin-right: 10px;" %>
-            <%= link_to "設定", edit_settings_rotation_group_path(rotation_group, return_to: rotation_groups_path), style: "margin-right: 10px;" %>
-            <%= link_to "削除", rotation_group_path(rotation_group), data: { turbo_method: :delete, turbo_confirm: "「#{rotation_group.name}」を削除します。よろしいですか？" }, style: "color: #dc3545;" %>
-          </td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
+  <div class="table-card">
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>グループ名</th>
+            <th>種別</th>
+            <th>時間設定</th>
+            <th>担当ポスト</th>
+            <th class="text-center">スタッフ数</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @rotation_groups.each do |rotation_group| %>
+            <tr>
+              <td><strong><%= rotation_group.name %></strong></td>
+              <td><%= rotation_group.rotation_type_text %></td>
+              <td class="nowrap">
+                <%= rotation_group.start_time.strftime("%H:%M") %>〜<%= rotation_group.end_time.strftime("%H:%M") %>
+                （基本<%= rotation_group.slot_duration_minutes %>分交代）
+              </td>
+              <td>
+                <% if rotation_group.posts.any? %>
+                  <% rotation_group.posts.each do |post| %>
+                    <%= link_to post.name, edit_post_path(post, return_to: rotation_groups_path),
+                          title: "「#{post.name}」の配置タイプ・所属グループを編集",
+                          class: "chip" %>
+                  <% end %>
+                <% else %>
+                  <span class="text-muted">なし</span>
+                <% end %>
+              </td>
+              <td class="text-center"><%= rotation_group.staffs.count %></td>
+              <td class="nowrap">
+                <%= link_to "時間割を見る", rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>
+                <%= link_to "設定", edit_settings_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
+                <%= link_to "削除", rotation_group_path(rotation_group), data: { turbo_method: :delete, turbo_confirm: "「#{rotation_group.name}」を削除します。よろしいですか？" }, class: "link-danger" %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
 </div>
