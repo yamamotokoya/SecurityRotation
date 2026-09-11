@@ -1,11 +1,32 @@
-<p style="color: green"><%= notice %></p>
+<% content_for :title, @post.name %>
 
-<%= render @post %>
+<div class="page-container">
+  <div class="page-header">
+    <h1 class="page-title">📍 <%= @post.name %></h1>
+    <div class="header-actions">
+      <%= link_to "編集する", edit_post_path(@post), class: "btn btn-outline" %>
+      <%= link_to "配置場所一覧に戻る", posts_path, class: "btn btn-outline" %>
+    </div>
+  </div>
 
-<div>
-  <%= link_to "編集する", edit_post_path(@post) %> |
-  <%= link_to "配置場所一覧に戻る", posts_path %>
+  <div class="card">
+    <table class="data-table" style="border: none;">
+      <tbody>
+        <tr><th style="width: 160px;">必要人数</th><td><%= @post.required_count %>名</td></tr>
+        <tr><th>目標スコア</th><td><%= @post.min_score || 0 %>点</td></tr>
+        <tr><th>ローテーション種別</th><td><%= @post.rotation_type_text %></td></tr>
+        <% if @post.rotation_group_code.present? %>
+          <tr><th>循環グループ</th><td><%= @post.rotation_group_code %></td></tr>
+        <% end %>
+        <% if @post.notes.present? %>
+          <tr><th>備考</th><td><%= @post.notes %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
 
-  <%= button_to "この配置場所を削除する", @post, method: :delete,
-        data: { turbo_confirm: "「#{@post.name}」を削除します。所属するローテーショングループの時間割が作り直され、手動で調整していた内容はリセットされます。よろしいですか？" } %>
+  <div class="form-actions">
+    <%= button_to "🗑 この配置場所を削除する", @post, method: :delete, class: "btn btn-danger",
+          data: { turbo_confirm: "「#{@post.name}」を削除します。所属するローテーショングループの時間割が作り直され、手動で調整していた内容はリセットされます。よろしいですか？" } %>
+  </div>
 </div>

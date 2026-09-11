@@ -1,9 +1,9 @@
-<%= form_with(model: post, local: true, class: "space-y-6") do |f| %>
+<%= form_with(model: post, local: true) do |f| %>
   <%= hidden_field_tag :return_to, params[:return_to] %>
   <% if post.errors.any? %>
-    <div style="background-color: #f8d7da; border: 1px solid #f5c2c7; padding: 15px; border-radius: 6px; color: #842029; margin-bottom: 20px;">
-      <h4 style="margin: 0 0 10px 0;"><%= pluralize(post.errors.count, "件") %>のエラーがあります:</h4>
-      <ul style="margin: 0; padding-left: 20px;">
+    <div class="alert alert-danger">
+      <h4><%= pluralize(post.errors.count, "件") %>のエラーがあります:</h4>
+      <ul>
         <% post.errors.full_messages.each do |message| %>
           <li><%= message %></li>
         <% end %>
@@ -11,19 +11,23 @@
     </div>
   <% end %>
 
-  <div style="margin-bottom: 15px;">
-    <%= f.label :name, "配置場所名", style: "display: block; font-weight: bold; margin-bottom: 5px;" %>
-    <%= f.text_field :name, style: "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;", placeholder: "例: 正門ゲート, 北口警戒, 駐車場A" %>
-  </div>
+  <div class="form-card">
+    <h3>基本情報</h3>
 
-  <div style="display: flex; gap: 15px; margin-bottom: 15px;">
-    <div style="flex: 1;">
-      <%= f.label :required_count, "必要人数", style: "display: block; font-weight: bold; margin-bottom: 5px;" %>
-      <%= f.number_field :required_count, style: "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;", min: 1 %>
+    <div class="form-group">
+      <%= f.label :name, "配置場所名", class: "form-label required" %>
+      <%= f.text_field :name, class: "form-control", placeholder: "例: 正門ゲート, 北口警戒, 駐車場A" %>
     </div>
-    <div style="flex: 1;">
-      <%= f.label :min_score, "目標（最低）スコア", style: "display: block; font-weight: bold; margin-bottom: 5px;" %>
-      <%= f.number_field :min_score, style: "width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;" %>
+
+    <div class="form-row">
+      <div class="form-group col">
+        <%= f.label :required_count, "必要人数", class: "form-label required" %>
+        <%= f.number_field :required_count, class: "form-control", min: 1 %>
+      </div>
+      <div class="form-group col">
+        <%= f.label :min_score, "目標（最低）スコア", class: "form-label" %>
+        <%= f.number_field :min_score, class: "form-control" %>
+      </div>
     </div>
   </div>
 
@@ -107,8 +111,8 @@
     </div>
   </div>
 
-  <div>
-    <%= f.submit "保存する", style: "padding: 10px 20px; background-color: #0d6efd; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;" %>
-    <%= link_to "キャンセル", posts_path, style: "margin-left: 10px; color: #6c757d; text-decoration: none;" %>
+  <div class="form-actions">
+    <%= f.submit "保存する", class: "btn btn-primary btn-large" %>
+    <%= link_to "キャンセル", posts_path, class: "btn btn-secondary" %>
   </div>
 <% end %>

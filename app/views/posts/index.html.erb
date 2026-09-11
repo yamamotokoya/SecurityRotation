@@ -1,16 +1,35 @@
-<p style="color: green"><%= notice %></p>
+<% content_for :title, "配置場所一覧" %>
 
-<% content_for :title, "Posts" %>
+<div class="page-container">
+  <div class="page-header">
+    <h1 class="page-title">配置場所一覧</h1>
+    <%= link_to "＋ 新規配置場所を登録", new_post_path, class: "btn btn-primary" %>
+  </div>
 
-<h1>Posts</h1>
-
-<div id="posts">
-  <% @posts.each do |post| %>
-    <%= render post %>
-    <p>
-      <%= link_to "Show this post", post %>
-    </p>
+  <% if @posts.empty? %>
+    <div class="empty-state">
+      <div class="empty-icon">📍</div>
+      <h3>まだ配置場所が登録されていません</h3>
+      <p>「＋ 新規配置場所を登録」から警備するポストを追加してください。</p>
+    </div>
+  <% else %>
+    <div class="table-card">
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>配置場所名</th>
+              <th class="text-center">必要人数</th>
+              <th class="text-center">目標スコア</th>
+              <th>ローテーション種別</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="posts">
+            <%= render @posts %>
+          </tbody>
+        </table>
+      </div>
+    </div>
   <% end %>
 </div>
-
-<%= link_to "New post", new_post_path %>

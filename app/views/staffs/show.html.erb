@@ -1,10 +1,30 @@
-<p style="color: green"><%= notice %></p>
+<% content_for :title, @staff.name %>
 
-<%= render @staff %>
+<div class="page-container">
+  <div class="page-header">
+    <h1 class="page-title">🧑 <%= @staff.name %></h1>
+    <div class="header-actions">
+      <%= link_to "編集する", edit_staff_path(@staff), class: "btn btn-outline" %>
+      <%= link_to "スタッフ一覧に戻る", staffs_path, class: "btn btn-outline" %>
+    </div>
+  </div>
 
-<div>
-  <%= link_to "Edit this staff", edit_staff_path(@staff) %> |
-  <%= link_to "Back to staffs", staffs_path %>
+  <div class="card">
+    <table class="data-table" style="border: none;">
+      <tbody>
+        <tr><th style="width: 160px;">社員番号</th><td><%= @staff.employee_number %></td></tr>
+        <tr><th>区分</th><td><%= @staff.staff_type %></td></tr>
+        <tr><th>支社名</th><td><%= @staff.branch_name %></td></tr>
+        <tr><th>本日スコア</th><td><%= @staff.today_score %>点</td></tr>
+        <% if @staff.notes.present? %>
+          <tr><th>備考</th><td><%= @staff.notes %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
 
-  <%= button_to "Destroy this staff", @staff, method: :delete %>
+  <div class="form-actions">
+    <%= button_to "🗑 このスタッフを削除する", @staff, method: :delete, class: "btn btn-danger",
+          data: { turbo_confirm: "「#{@staff.name}」を削除します。よろしいですか？" } %>
+  </div>
 </div>

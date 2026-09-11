@@ -1,37 +1,37 @@
-<div id="rotation-board" data-ng-pairs="<%= @ng_pairs_json %>" style="max-width: 1000px; margin: 0 auto; font-family: sans-serif;">
-  
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-    <h2 style="margin: 0;">🛡️ 本日の自動ローテーション配置表 (<%= Date.today.strftime("%Y/%m/%d") %>)</h2>
-    <div style="display: flex; gap: 10px;">
-      <%= link_to "⚠️ NGペア設定", ng_pairs_path, style: "padding: 10px 15px; background-color: #ffc107; color: #212529; text-decoration: none; border-radius: 6px; font-weight: bold;" %>
+<div id="rotation-board" data-ng-pairs="<%= @ng_pairs_json %>" class="rotation-show-container">
+
+  <div class="page-header">
+    <h2 class="page-title">🛡️ 本日の自動ローテーション配置表 (<%= Date.today.strftime("%Y/%m/%d") %>)</h2>
+    <div>
+      <%= link_to "⚠️ NGペア設定", ng_pairs_path, class: "btn btn-outline" %>
     </div>
   </div>
 
   <!-- 自動割り当ての方針選択フォーム -->
-  <div style="background-color: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 20px; margin-bottom: 25px;">
+  <div class="policy-card">
     <%= form_with url: rotation_path, method: :post, local: true do |f| %>
-      <div style="display: flex; gap: 15px; align-items: flex-start; flex-wrap: wrap;">
-        <div style="flex: 1; min-width: 280px;">
-          <label for="policy_select" style="display: block; font-weight: bold; margin-bottom: 8px; color: #333;">
+      <div class="policy-form-row">
+        <div class="policy-select-col">
+          <label for="policy_select" class="form-label">
             ⚙️ 自動割り当ての方針選択:
           </label>
-          <div style="display: flex; gap: 10px;">
+          <div class="policy-select-row">
             <%= f.select :policy, [
               ["🎯 目標スコアぴったり（目標達成＆ベテラン温存）", "target_just"],
               ["⚖️ ペア重視（ベテラン＋新人の交互配置）", "balanced_pair"],
               ["🛡️ とにかくベテラン温存", "reserve_veteran"],
               ["🔥 重要ポスト最優先（ベテラン集中投入）", "reserve_rookie"]
-            ], { selected: session[:last_policy] || "target_just" }, { id: "policy_select", style: "padding: 8px 12px; font-size: 0.95em; border-radius: 6px; border: 1px solid #ced4da; width: 100%; cursor: pointer;" } %>
+            ], { selected: session[:last_policy] || "target_just" }, { id: "policy_select" } %>
 
-            <%= f.submit "⚡ 実行", style: "padding: 8px 16px; background-color: #0d6efd; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; white-space: nowrap;" %>
+            <%= f.submit "⚡ 実行" %>
           </div>
         </div>
 
-        <div style="flex: 2; min-width: 320px; background: white; border-left: 4px solid #0d6efd; padding: 12px 15px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-          <div style="display: flex; align-items: center; gap: 6px; font-weight: bold; color: #0d6efd; margin-bottom: 5px; font-size: 0.9em;">
+        <div class="policy-description-card">
+          <div class="policy-description-label">
             <span>💡 この方針の特徴</span>
           </div>
-          <p id="policy_description" style="margin: 0; font-size: 0.9em; color: #444; line-height: 1.5;"></p>
+          <p id="policy_description" class="policy-description-text"></p>
         </div>
       </div>
     <% end %>
@@ -60,26 +60,28 @@
     });
   </script>
 
-  <p style="color: #666; font-size: 0.95em; margin-bottom: 8px;">
+  <p class="attendance-summary">
     本日の出勤スタッフ数: <strong><%= @today_staffs.count %> 名</strong> ／ 配置場所数: <strong><%= @posts.count %> カ所</strong>
   </p>
 
   <!-- 🎨 ローテーショングループの凡例（ガイド） -->
-  <div style="margin-bottom: 20px; padding: 10px 15px; background-color: #ffffff; border: 1px solid #dee2e6; border-radius: 6px; font-size: 0.88em; display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
-    <strong style="color: #495057;">ローテーション区分:</strong>
-    <span style="display: inline-flex; align-items: center; gap: 4px;">
-      <span style="background-color: #0d6efd; color: white; padding: 2px 8px; border-radius: 10px; font-size: 0.82em; font-weight: bold;">🔄 グループ名</span>
-      <span style="color: #495057;">＝ 同じ色のポスト間で巡回</span>
+  <div class="rotation-legend">
+    <strong>ローテーション区分:</strong>
+    <span class="legend-item">
+      <span class="legend-chip" style="background-color: #0d6efd;">🔄 グループ名</span>
+      <span class="legend-text">＝ 同じ色のポスト間で巡回</span>
     </span>
-    <span style="display: inline-flex; align-items: center; gap: 4px;">
-      <span style="background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 10px; font-size: 0.82em; font-weight: bold;">👤 単独</span>
-      <span style="color: #495057;">＝ 独立して配置（単独ローテ）</span>
+    <span class="legend-item">
+      <span class="legend-chip legend-chip-muted">👤 単独</span>
+      <span class="legend-text">＝ 独立して配置（単独ローテ）</span>
     </span>
   </div>
 
   <% if @assignments.blank? %>
-    <div style="padding: 40px; text-align: center; background: #f8f9fa; border: 2px dashed #ccc; border-radius: 8px; margin-top: 20px;">
-      <p style="font-size: 1.2em; color: #555;">ボタンを押して「自動割り当て」を実行してください。</p>
+    <div class="empty-state">
+      <div class="empty-icon">🎯</div>
+      <h3>まだ自動割り当てが実行されていません</h3>
+      <p>上のボタンを押して「自動割り当て」を実行してください。</p>
     </div>
   <% else %>
 
@@ -91,7 +93,7 @@
     %>
 
     <!-- 1. 配置カード・待機エリアの一覧（同じローテーショングループはまとめて表示） -->
-    <div style="display: flex; flex-direction: column; gap: 24px; margin-top: 20px;">
+    <div class="cluster-group">
 
       <% group_codes.each do |group_code| %>
         <% posts_in_group = posts_by_group[group_code] || [] %>
@@ -101,20 +103,20 @@
         <% group_assigned_count = posts_in_group.sum { |p| (@assignments[p.id.to_s] || []).size } %>
         <% group_required_count = posts_in_group.sum { |p| p.required_count.to_i } %>
 
-        <div style="border: 2px solid <%= accent_color %>4d; border-radius: 10px; padding: 16px; background-color: <%= accent_color %>0d;">
-          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;">
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <span style="font-size: 0.85em; padding: 3px 10px; border-radius: 10px; color: white; background-color: <%= accent_color %>; font-weight: bold; white-space: nowrap;">
+        <div class="cluster-card" style="--cluster-color: <%= accent_color %>4d; --cluster-bg: <%= accent_color %>0d;">
+          <div class="cluster-header">
+            <div class="cluster-header-left">
+              <span class="cluster-badge" style="--cluster-color: <%= accent_color %>;">
                 🔄 <%= group_code %>
               </span>
-              <span style="color: #495057; font-size: 0.9em;">同じグループ内で <%= posts_in_group.size %> カ所を巡回</span>
+              <span class="cluster-note">同じグループ内で <%= posts_in_group.size %> カ所を巡回</span>
             </div>
-            <span style="font-size: 0.85em; color: #495057; white-space: nowrap;">
+            <span class="cluster-status">
               配置状況: <strong><%= group_assigned_count %></strong> / <%= group_required_count %> 名
             </span>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+          <div class="post-card-grid">
             <%= render partial: "post_card", collection: posts_in_group, as: :post, locals: { accent_color: accent_color } %>
           </div>
         </div>
@@ -122,14 +124,14 @@
 
       <% if single_posts.any? %>
         <div>
-          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 14px;">
-            <span style="font-size: 0.85em; padding: 3px 10px; border-radius: 10px; color: white; background-color: #6c757d; font-weight: bold; white-space: nowrap;">
+          <div class="cluster-header-left" style="margin-bottom: 14px;">
+            <span class="cluster-badge" style="--cluster-color: #6c757d;">
               👤 単独
             </span>
-            <span style="color: #495057; font-size: 0.9em;">独立して配置するポスト</span>
+            <span class="cluster-note">独立して配置するポスト</span>
           </div>
 
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px;">
+          <div class="post-card-grid">
             <%= render partial: "post_card", collection: single_posts, as: :post, locals: { accent_color: "#6c757d" } %>
           </div>
         </div>
@@ -138,15 +140,15 @@
       <!-- 待機エリア -->
       <% unassigned_ids = session[:unassigned_staff_ids] || [] %>
       <% unassigned_staffs = Staff.where(id: unassigned_ids) %>
-      <div style="border: 2px dashed #6c757d; border-radius: 8px; padding: 15px; background-color: #f8f9fa;">
-        <h3 style="margin: 0; font-size: 1.2em; border-bottom: 1px solid #ccc; padding-bottom: 10px; color: #444;">💤 待機（余剰メンバー）</h3>
-        <p style="font-size: 0.85em; color: #666; margin: 8px 0;">現在: <%= unassigned_staffs.size %>名</p>
+      <div class="standby-pool">
+        <h3>💤 待機（余剰メンバー）</h3>
+        <p class="standby-pool-count">現在: <%= unassigned_staffs.size %>名</p>
 
-        <ul data-controller="drag" data-drag-id="unassigned" style="margin: 15px 0 0 0; padding-left: 0; list-style: none; min-height: 80px; background: #e9ecef; border-radius: 4px; padding: 10px;">
+        <ul data-controller="drag" data-drag-id="unassigned" class="standby-pool-list">
           <% unassigned_staffs.each do |staff| %>
             <% score_val = staff.respond_to?(:today_score) ? staff.today_score : (staff.score_adjustment || 0) %>
-            <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" style="padding: 8px; margin-bottom: 5px; background: white; border: 1px dashed #999; border-radius: 4px; cursor: grab;">
-              ☰ <strong><%= staff.name %></strong> （スコア: <%= score_val %>点）
+            <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item slot-item-rest">
+              ⠿ <strong><%= staff.name %></strong> （スコア: <%= score_val %>点）
             </li>
           <% end %>
         </ul>
@@ -155,24 +157,22 @@
     </div>
 
     <!-- 2. ✅ 時間割生成カード -->
-    <div style="background: #e8f5e9; border: 2px solid #198754; border-radius: 8px; padding: 15px 20px; margin: 30px 0 10px 0; display: flex; justify-content: space-between; align-items: center; gap: 15px; flex-wrap: wrap;">
+    <div class="cta-banner">
       <div>
-        <h3 style="margin: 0; color: #0f5132; font-size: 1.1em; display: flex; align-items: center; gap: 6px;">
+        <h3>
           <span>✅ 配置案が確定したら時間割を作成</span>
         </h3>
-        <p style="margin: 4px 0 0 0; font-size: 0.9em; color: #146c43;">
+        <p>
           上記のポスト配置（およびドラッグ変更した内容）をもとに、循環グループ（🔄バッジの名前）ごとに1日のタイムスケジュール（コマ割り時間割）を作り分けます。単独配置のポストはポストごとに1つの時間割になります。
         </p>
       </div>
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <%= link_to "📋 ローテーショングループ一覧", rotation_groups_path,
-                    style: "padding: 12px 18px; background-color: #fff; color: #198754; border: 2px solid #198754; border-radius: 6px; font-weight: bold; text-decoration: none; font-size: 0.95em; white-space: nowrap;" %>
+      <div class="cta-banner-actions">
+        <%= link_to "📋 ローテーショングループ一覧", rotation_groups_path, class: "btn btn-outline" %>
 
         <%= button_to "⚡ この配置で時間割を作成",
                       generate_by_code_rotation_groups_path,
                       method: :post,
-                      class: "btn-submit-schedule",
-                      style: "padding: 12px 24px; background-color: #198754; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 1em; box-shadow: 0 2px 4px rgba(0,0,0,0.15); white-space: nowrap;",
+                      class: "btn btn-submit-schedule btn-large",
                       data: { turbo_confirm: "配置場所のグループ（循環グループ名）ごとに時間割を作成します。グループごとの交代時間・始業/終業時刻は、あとから「ローテーショングループ一覧」から個別に調整できます。よろしいですか？" } %>
       </div>
     </div>

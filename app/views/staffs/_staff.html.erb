@@ -1,21 +1,21 @@
 <% is_working = staff.work_histories.exists?(work_date: Date.today) %>
 
-<tr style="border-bottom: 1px solid #dee2e6;">
-  <td style="padding: 10px;"><%= staff.employee_number %></td>
-  <td style="padding: 10px;"><strong><%= staff.name %></strong></td>
-  <td style="padding: 10px;"><%= staff.staff_type %></td>
-  <td style="padding: 10px;"><%= staff.today_score %>点</td>
-  
-  <td style="padding: 10px; text-align: center;">
+<tr>
+  <td><%= staff.employee_number %></td>
+  <td><strong><%= staff.name %></strong></td>
+  <td><%= staff.staff_type %></td>
+  <td><%= staff.today_score %>点</td>
+
+  <td class="text-center">
     <% if is_working %>
-      <%= button_to "🟢 出勤中 (休みに変更)", toggle_attendance_staff_path(staff), method: :post, style: "padding: 6px 12px; background-color: #d1e7dd; color: #0f5132; border: 1px solid #badbcc; border-radius: 4px; cursor: pointer; font-size: 0.85em; font-weight: bold;" %>
+      <%= button_to "🟢 出勤中 (休みに変更)", toggle_attendance_staff_path(staff), method: :post, class: "status-pill status-pill-on" %>
     <% else %>
-      <%= button_to "⚪ 休み (出勤に変更)", toggle_attendance_staff_path(staff), method: :post, style: "padding: 6px 12px; background-color: #f8f9fa; color: #6c757d; border: 1px solid #ced4da; border-radius: 4px; cursor: pointer; font-size: 0.85em;" %>
+      <%= button_to "⚪ 休み (出勤に変更)", toggle_attendance_staff_path(staff), method: :post, class: "status-pill status-pill-off" %>
     <% end %>
   </td>
 
-  <td style="padding: 10px;">
-    <%= link_to "編集", edit_staff_path(staff) %> |
-    <%= link_to "削除", staff_path(staff), data: { turbo_method: :delete, turbo_confirm: "本当に削除しますか？" } %>
+  <td class="nowrap">
+    <%= link_to "編集", edit_staff_path(staff), class: "btn btn-outline btn-sm" %>
+    <%= link_to "削除", staff_path(staff), data: { turbo_method: :delete, turbo_confirm: "本当に削除しますか？" }, class: "link-danger" %>
   </td>
 </tr>
