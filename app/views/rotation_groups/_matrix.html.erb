@@ -122,8 +122,14 @@
                         <% if local_assigns[:return_to] %>
                           <%= hidden_field_tag :return_to, return_to %>
                         <% end %>
+                        <%
+                          # 通常の巡回順序のコマでは「戻す」先の例外が無いので、
+                          # 先頭の選択肢は中立な案内にし、例外が入っている
+                          # コマでだけ「通常の巡回順序に戻す」を出す
+                          blank_option_label = override ? "（通常の巡回順序に戻す）" : "（例外配置を選択）"
+                        %>
                         <%= select_tag :post_id,
-                              options_for_select([["（通常の巡回順序に戻す）", ""]] + override_post_options, override&.post_id),
+                              options_for_select([[blank_option_label, ""]] + override_post_options, override&.post_id),
                               onchange: "this.form.requestSubmit()" %>
                       <% end %>
                     </details>
