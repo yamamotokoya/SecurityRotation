@@ -255,7 +255,11 @@ class RotationGroupsController < ApplicationController
     when false
       redirect_to redirect_target, alert: "#{label}の例外配置を保存しましたが、時間割の再作成に失敗しました。"
     else
-      redirect_to redirect_target, notice: post_id ? "#{label}を例外の配置場所に変更しました。" : "#{label}の例外配置を解除し、通常の巡回順序に戻しました。"
+      notice = post_id ? "#{label}を例外の配置場所に変更しました。" : "#{label}の例外配置を解除し、通常の巡回順序に戻しました。"
+      # ★ 追加：例外配置を差し込んだ結果、その配置場所のその時間帯の人数が
+      # 必要人数と過不足していないかをチェックし、あれば別途警告する。
+      warning = post_id ? staffing_mismatch_message(post_id, start_time) : nil
+      redirect_to redirect_target, notice: notice, alert: warning
     end
   rescue ActiveRecord::RecordInvalid => e
     redirect_to redirect_target, alert: "例外配置の変更に失敗しました: #{e.message}"
@@ -378,6 +382,26 @@ class RotationGroupsController < ApplicationController
     return nil unless @rotation_group.schedule_slots.exists?
 
     RotationScheduleGenerator.new(@rotation_group, assignments: session[:assignments]).call
+  end
+
+  # ★ 追加：例外配置を差し込んだ配置場所・時間帯について、再生成後の実際の
+  # 配置人数がその配置場所の必要人数と一致しているかを確認する。
+  # 一致していなければ過不足の内容を伝えるメッセージを返す（無ければnil）。
+  def staffing_mismatch_message(post_id, start_time)
+    post = Post.find_by(id: post_id)
+    return nil unless post
+
+    required = post.required_count.presence || 1
+    actual = @rotation_group.schedule_slots.where(post_id: post_id, start_time: start_time, slot_type: :duty).count
+    return nil if actual == required
+
+    time_label = start_time.strftime("%H:%M")
+
+    if actual > required
+      "⚠️ 「#{post.name}」の#{time_label}台は必要人数#{required}名に対して#{actual}名になり、#{actual - required}名過剰です。"
+    else
+      "⚠️ 「#{post.name}」の#{time_label}台は必要人数#{required}名に対して#{actual}名で、#{required - actual}名不足しています。"
+    end
   end
 
   # 時間割の列ヘッダーに表示されている "HH:MM" 形式の文字列を、
