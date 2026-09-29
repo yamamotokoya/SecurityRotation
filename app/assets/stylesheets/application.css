@@ -1236,7 +1236,10 @@ table { font-family: inherit; }
   padding: 10px 6px;
   min-width: 90px;
   width: 90px;
+  cursor: grab;
+  user-select: none;
 }
+.staff-matrix-table thead th.staff-header:active { cursor: grabbing; }
 
 .time-row-label {
   background-color: var(--gray-50);

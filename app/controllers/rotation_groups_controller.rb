@@ -1,5 +1,5 @@
 class RotationGroupsController < ApplicationController
-  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff edit_sequence update_sequence]
+  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff swap_staff_schedules edit_sequence update_sequence]
 
   def index
     @rotation_groups = RotationGroup.all
@@ -33,6 +33,49 @@ class RotationGroupsController < ApplicationController
     RotationScheduleGenerator.new(@rotation_group, assignments: session[:assignments]).call
 
     render json: { status: "success" }
+  end
+
+  # ★ 追加：時間割マトリクスの列見出し（スタッフ名）をドラッグ&ドロップした
+  # ときに、個々のコマではなく2人のその日のローテーションを丸ごと入れ替える。
+  # 各時間帯ごとに担当者(staff_id)だけを入れ替えるので、配置場所・時間帯・
+  # 種別といった枠自体はそのまま。2人だけで完結する入れ替えのため、
+  # ScheduleSlotsController#swap と違って二重配置になる心配は無い。
+  def swap_staff_schedules
+    staff_a_id = params[:staff_a_id].to_i
+    staff_b_id = params[:staff_b_id].to_i
+
+    if staff_a_id.zero? || staff_b_id.zero? || staff_a_id == staff_b_id
+      render json: { status: "error", message: "入れ替え対象のスタッフが正しくありません。" }, status: :bad_request
+      return
+    end
+
+    a_slots = @rotation_group.schedule_slots.where(staff_id: staff_a_id).index_by { |s| s.start_time.strftime("%H:%M") }
+    b_slots = @rotation_group.schedule_slots.where(staff_id: staff_b_id).index_by { |s| s.start_time.strftime("%H:%M") }
+
+    if a_slots.empty? || b_slots.empty?
+      render json: { status: "error", message: "対象のスタッフの時間割が見つかりません。" }, status: :not_found
+      return
+    end
+
+    ScheduleSlot.transaction do
+      (a_slots.keys | b_slots.keys).each do |time|
+        a_slot = a_slots[time]
+        b_slot = b_slots[time]
+
+        if a_slot && b_slot
+          a_slot.update!(staff_id: staff_b_id)
+          b_slot.update!(staff_id: staff_a_id)
+        elsif a_slot
+          a_slot.update!(staff_id: staff_b_id)
+        elsif b_slot
+          b_slot.update!(staff_id: staff_a_id)
+        end
+      end
+    end
+
+    render json: { status: "success" }
+  rescue ActiveRecord::RecordInvalid => e
+    render json: { status: "error", message: e.message }, status: :unprocessable_entity
   end
 
   def new

@@ -5,6 +5,7 @@ export default class extends Controller {
   // mode: "rotation"（自動配置画面：セッション上の割当を更新）
   //       "schedule_slot"（時間割マトリクス画面：ScheduleSlot同士を直接入れ替え）
   //       "assign_staff"（未配属の出勤メンバー欄：ドラッグ先のグループへ加入させる）
+  //       "swap_staff"（時間割マトリクスの列見出し：2人のその日のローテを丸ごと入れ替え）
   static values = { mode: { type: String, default: "rotation" } }
 
   connect() {
@@ -13,7 +14,7 @@ export default class extends Controller {
     // 未配属メンバー欄はここから他へ渡すだけで、他のリストからここへは
     // ドロップさせない。時間割マトリクスの各セルは、通常の入れ替え(同じ
     // グループ内)に加えて、未配属メンバー欄からのドロップ(グループへの
-    // 追加)も受け付ける。
+    // 追加)も受け付ける。列見出し(スタッフ名)は見出し同士でのみ入れ替える。
     let groupConfig
     if (this.modeValue === "assign_staff") {
       groupConfig = { name: groupName, pull: true, put: false }
@@ -23,7 +24,7 @@ export default class extends Controller {
       groupConfig = { name: groupName, pull: true, put: true }
     }
 
-    this.sortable = new Sortable(this.element, {
+    const sortableOptions = {
       group: groupConfig,
       animation: 150,
       ghostClass: "sortable-ghost",
@@ -31,7 +32,8 @@ export default class extends Controller {
 
       onMove: (evt) => {
         const related = evt.related
-        if (related && related.matches("li[data-slot-id]") && related !== evt.dragged) {
+        const itemSelector = this.modeValue === "swap_staff" ? "th[data-staff-id]" : "li[data-slot-id]"
+        if (related && related.matches(itemSelector) && related !== evt.dragged) {
           if (this.lastHighlighted && this.lastHighlighted !== related) {
             this.lastHighlighted.classList.remove("drop-target-highlight")
           }
@@ -52,6 +54,42 @@ export default class extends Controller {
         document.querySelectorAll(".drop-target-highlight").forEach(el => {
           el.classList.remove("drop-target-highlight")
         })
+
+        // 列見出し(スタッフ名)をドラッグした場合：個々のコマではなく、
+        // 2人のその日のローテーションを丸ごと入れ替える
+        if (this.modeValue === "swap_staff") {
+          const draggedStaffId = evt.item.dataset.staffId
+          const targetStaffId = this.targetSlotItem?.dataset.staffId
+          this.targetSlotItem = null
+          this.lastHighlighted = null
+
+          if (!targetStaffId || targetStaffId === draggedStaffId) return
+
+          const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
+          const groupId = this.element.dataset.dragGroup?.replace("rotation-header-", "")
+
+          try {
+            const response = await fetch(`/rotation_groups/${groupId}/swap_staff_schedules`, {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfToken
+              },
+              body: JSON.stringify({ staff_a_id: draggedStaffId, staff_b_id: targetStaffId })
+            })
+
+            if (!response.ok) {
+              const data = await response.json().catch(() => ({}))
+              alert(data.message || "ローテーションの入れ替えに失敗しました。")
+            }
+          } catch (error) {
+            console.error("Swap staff schedules error:", error)
+            alert("ローテーションの入れ替えに失敗しました。")
+          }
+
+          window.location.reload()
+          return
+        }
 
         // 未配属メンバー欄からグループの時間割マトリクスへドロップした場合：
         // スワップではなく「このグループに加入させる」動作にする
@@ -172,7 +210,15 @@ export default class extends Controller {
           window.location.reload()
         }
       }
-    })
+    }
+
+    // 列見出し(スタッフ名)の並び替えは、Sortableの通常の要素すべてではなく
+    // th.staff-header だけを対象にする（左端の「時間」見出しは動かさない）
+    if (this.modeValue === "swap_staff") {
+      sortableOptions.draggable = ".staff-header"
+    }
+
+    this.sortable = new Sortable(this.element, sortableOptions)
 
     this.checkNgPairsAllPosts()
   }
