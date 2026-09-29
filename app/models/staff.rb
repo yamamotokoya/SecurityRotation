@@ -23,11 +23,11 @@ class Staff < ApplicationRecord
 
   # 本日の「慣れ度スコア」を計算するメソッド
   def today_score
-    # 1. 常勤の場合は無条件で 10点
-    base_score = if staff_type == "常勤"
+    # 1. 社員の場合は無条件で 10点
+    base_score = if staff_type == "社員"
                    10
                  else
-                   # 応援メンバーの場合：過去の最新出勤日を取得
+                   # アルバイトメンバーの場合：過去の最新出勤日を取得
                    last_work = work_histories.where("work_date < ?", Date.today).maximum(:work_date)
 
                    if last_work.nil?
@@ -68,7 +68,9 @@ class Staff < ApplicationRecord
 
       emp_num = row_hash["社員番号"] || row_hash["社員コード"] || row_hash["employee_number"]
       name    = row_hash["氏名"] || row_hash["名前"] || row_hash["name"]
-      branch  = row_hash["支社名"] || row_hash["支社"] || row_hash["branch_name"]
+      # ★ 修正: 表記を「支社名」→「所属先」に変更。旧ヘッダーのCSVも
+      # 引き続き取り込めるように「支社名」「支社」も後方互換で受け付ける
+      branch  = row_hash["所属先"] || row_hash["支社名"] || row_hash["支社"] || row_hash["branch_name"]
 
       staff = upsert_from_roster_row!(employee_number: emp_num, name: name, branch_name: branch)
       count += 1 if staff
@@ -85,7 +87,7 @@ class Staff < ApplicationRecord
     staff = find_or_initialize_by(employee_number: employee_number.to_s.strip)
     staff.name = name.to_s.strip if name.present?
     staff.branch_name = branch_name.to_s.strip if branch_name.present?
-    staff.staff_type = "応援" if staff.staff_type.blank?
+    staff.staff_type = "アルバイト" if staff.staff_type.blank?
     staff.save!
 
     staff.work_histories.find_or_create_by!(work_date: Date.today)

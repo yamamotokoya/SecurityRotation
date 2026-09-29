@@ -14,7 +14,7 @@
       <tbody>
         <tr><th style="width: 160px;">社員番号</th><td><%= @staff.employee_number %></td></tr>
         <tr><th>区分</th><td><%= @staff.staff_type %></td></tr>
-        <tr><th>支社名</th><td><%= @staff.branch_name %></td></tr>
+        <tr><th>所属先</th><td><%= @staff.branch_name %></td></tr>
         <tr><th>本日スコア</th><td><%= @staff.today_score %>点</td></tr>
         <% if @staff.notes.present? %>
           <tr><th>備考</th><td><%= @staff.notes %></td></tr>

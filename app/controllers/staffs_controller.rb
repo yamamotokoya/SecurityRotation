@@ -63,7 +63,7 @@ class StaffsController < ApplicationController
       if count > 0
         redirect_to staffs_path, notice: "🎉 #{count}件の派遣名簿（CSV）を取り込み、出勤履歴を更新しました！"
       else
-        redirect_to staffs_path, alert: "⚠️ CSVから有効なデータが検出されませんでした。1行目の見出しが「社員番号」「氏名」「支社名」になっているか確認してください。"
+        redirect_to staffs_path, alert: "⚠️ CSVから有効なデータが検出されませんでした。1行目の見出しが「社員番号」「氏名」「所属先」になっているか確認してください。"
       end
     else
       redirect_to staffs_path, alert: "⚠️ CSVファイルを選択してください。"

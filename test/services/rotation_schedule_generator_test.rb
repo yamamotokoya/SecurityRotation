@@ -135,9 +135,9 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     post_b = Post.create!(name: "検証B門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "SEQ_TEST")
 
     # スコアを明示的に固定して、並び順（スコア降順）を確定させる
-    top_staff  = Staff.create!(name: "検証太郎", staff_type: "常勤", score_adjustment: 3)
-    mid_staff  = Staff.create!(name: "検証次郎", staff_type: "常勤", score_adjustment: 2)
-    low_staff  = Staff.create!(name: "検証三郎", staff_type: "常勤", score_adjustment: 1)
+    top_staff  = Staff.create!(name: "検証太郎", staff_type: "社員", score_adjustment: 3)
+    mid_staff  = Staff.create!(name: "検証次郎", staff_type: "社員", score_adjustment: 2)
+    low_staff  = Staff.create!(name: "検証三郎", staff_type: "社員", score_adjustment: 1)
     [ top_staff, mid_staff, low_staff ].each { |s| s.work_histories.find_or_create_by!(work_date: Date.today) }
 
     group = RotationGroup.create!(

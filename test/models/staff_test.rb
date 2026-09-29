@@ -7,7 +7,7 @@ class StaffTest < ActiveSupport::TestCase
     assert staff.persisted?
     assert_equal "名簿太郎", staff.name
     assert_equal "名簿支社", staff.branch_name
-    assert_equal "応援", staff.staff_type
+    assert_equal "アルバイト", staff.staff_type
     assert staff.work_histories.exists?(work_date: Date.today)
   end
 

@@ -1,5 +1,5 @@
 # スマホで撮影した名簿の写真から、Claude(Vision)を使って
-# 「社員番号・氏名・支社名」を構造化データとして読み取るサービス。
+# 「社員番号・氏名・所属先」を構造化データとして読み取るサービス。
 #
 # 読み取り精度はCSV取込より落ちるため、ここでは保存は行わない。
 # 結果は確認画面(StaffsController#photo_extract -> photo_confirm)で
@@ -39,7 +39,7 @@ class StaffPhotoExtractor
 
     - employee_number: 社員番号（社員コード）
     - name: 氏名
-    - branch_name: 支社名
+    - branch_name: 所属先（支社名・配属先など）
 
     ルール:
     - 写真に実際に写っている行だけを対象にし、存在しない人物を作らないこと
@@ -51,7 +51,7 @@ class StaffPhotoExtractor
     @uploaded_file = uploaded_file
   end
 
-  # @return [Array<Hash>] 例: [{ "employee_number" => "1001", "name" => "山田太郎", "branch_name" => "東京支社" }, ...]
+  # @return [Array<Hash>] 例: [{ "employee_number" => "1001", "name" => "山田太郎", "branch_name" => "東京本社" }, ...]
   def call
     media_type = @uploaded_file.content_type
     raise UnsupportedImageError unless SUPPORTED_CONTENT_TYPES.include?(media_type)
