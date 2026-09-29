@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_29_050908) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_29_064128) do
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
@@ -77,8 +77,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_29_050908) do
 
   create_table "schedule_overrides", force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.integer "post_id", null: false
+    t.integer "post_id"
     t.integer "rotation_group_id", null: false
+    t.integer "slot_type", default: 0, null: false
     t.integer "staff_id", null: false
     t.time "start_time", null: false
     t.datetime "updated_at", null: false

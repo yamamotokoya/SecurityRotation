@@ -233,7 +233,9 @@ class RotationGroupsController < ApplicationController
 
     staff_id = params[:staff_id].to_i
     start_time = parse_column_start_time(params[:start_time])
-    post_id = params[:post_id].presence&.to_i
+    # post_id パラメータの値は3通り: 空("") = 解除, "rest" = 休憩に固定,
+    # それ以外 = その配置場所IDに固定
+    raw_value = params[:post_id].presence
 
     if staff_id.zero? || start_time.nil?
       redirect_to redirect_target, alert: "例外配置の指定が正しくありません。"
@@ -242,12 +244,11 @@ class RotationGroupsController < ApplicationController
 
     existing = @rotation_group.schedule_overrides.find_by(staff_id: staff_id, start_time: start_time)
 
-    if post_id.nil?
+    if raw_value.nil?
       @rotation_group.schedule_overrides.destroy(existing) if existing
-    elsif existing
-      existing.update!(post_id: post_id)
     else
-      @rotation_group.schedule_overrides.create!(staff_id: staff_id, start_time: start_time, post_id: post_id)
+      attrs = raw_value == "rest" ? { slot_type: :rest, post_id: nil } : { slot_type: :duty, post_id: raw_value.to_i }
+      existing ? existing.update!(attrs) : @rotation_group.schedule_overrides.create!(attrs.merge(staff_id: staff_id, start_time: start_time))
     end
 
     label = "#{start_time.strftime('%H:%M')}〜のコマ"
@@ -255,10 +256,16 @@ class RotationGroupsController < ApplicationController
     when false
       redirect_to redirect_target, alert: "#{label}の例外配置を保存しましたが、時間割の再作成に失敗しました。"
     else
-      notice = post_id ? "#{label}を例外の配置場所に変更しました。" : "#{label}の例外配置を解除し、通常の巡回順序に戻しました。"
+      notice =
+        case raw_value
+        when nil  then "#{label}の例外配置を解除し、通常の巡回順序に戻しました。"
+        when "rest" then "#{label}を例外の休憩に変更しました。"
+        else "#{label}を例外の配置場所に変更しました。"
+        end
       # ★ 追加：例外配置を差し込んだ結果、その配置場所のその時間帯の人数が
-      # 必要人数と過不足していないかをチェックし、あれば別途警告する。
-      warning = post_id ? staffing_mismatch_message(post_id, start_time) : nil
+      # 必要人数と過不足していないかをチェックし、あれば別途警告する
+      # (休憩への例外には必要人数の概念が無いのでチェック対象外)。
+      warning = (raw_value.present? && raw_value != "rest") ? staffing_mismatch_message(raw_value.to_i, start_time) : nil
       redirect_to redirect_target, notice: notice, alert: warning
     end
   rescue ActiveRecord::RecordInvalid => e

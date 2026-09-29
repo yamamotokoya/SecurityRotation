@@ -261,7 +261,8 @@ class RotationScheduleGenerator
 
         if override
           # 例外配置：このスタッフ・この時間帯だけは巡回順序を無視して固定
-          assigned_role = { type: :duty, post: override.post }
+          # (slot_typeがrestなら配置場所を持たない休憩固定になる)
+          assigned_role = { type: override.slot_type.to_sym, post: override.post }
         else
           role_idx = (type == "fixed") ? staff_idx : (slot_idx - staff_idx) % total_roles
           assigned_role = role_sequence[role_idx] || { type: :rest, post: nil }

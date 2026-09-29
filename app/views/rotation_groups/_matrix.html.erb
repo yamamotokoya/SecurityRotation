@@ -127,9 +127,13 @@
                           # 先頭の選択肢は中立な案内にし、例外が入っている
                           # コマでだけ「通常の巡回順序に戻す」を出す
                           blank_option_label = override ? "（通常の巡回順序に戻す）" : "（例外配置を選択）"
+                          override_select_value = override&.rest? ? "rest" : override&.post_id
                         %>
                         <%= select_tag :post_id,
-                              options_for_select([[blank_option_label, ""]] + override_post_options, override&.post_id),
+                              options_for_select(
+                                [[blank_option_label, ""], ["☕ 休憩にする", "rest"]] + override_post_options,
+                                override_select_value
+                              ),
                               onchange: "this.form.requestSubmit()" %>
                       <% end %>
                     </details>
