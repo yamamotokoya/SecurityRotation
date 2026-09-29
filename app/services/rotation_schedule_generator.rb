@@ -132,8 +132,12 @@ class RotationScheduleGenerator
       end
 
       # Step 2: 残った余剰メンバーを各グループへ「均等」に休憩回し要員として分配
+      # ★ 追加: 固定配置(fixed)は終日同じ顔ぶれで固定するタイプで、休憩要員を
+      # 回す仕組みが無い(role_idxが常にstaff_idx固定＝待機要員が一日中待機の
+      # ままになるだけ)。分配先の候補から外し、必要人数ぶんだけで完結させる。
       while unassigned_staffs.any?
-        target_group = cluster_data.values.min_by { |data| data[:staffs].size.to_f / [data[:required_count], 1].max }
+        eligible_groups = cluster_data.values.reject { |data| data[:type] == "fixed" }
+        target_group = eligible_groups.min_by { |data| data[:staffs].size.to_f / [data[:required_count], 1].max }
         break unless target_group
 
         target_group[:staffs] << unassigned_staffs.shift
@@ -227,11 +231,19 @@ class RotationScheduleGenerator
     # 役割配列（勤務枠 ＋ 余剰休憩枠）の構築
     role_sequence = build_role_sequence(posts)
 
-    # 余剰人数を休憩/待機枠として末尾に追加
-    surplus_count = staffs.size - role_sequence.size
-    surplus_count.times do |i|
-      slot_type = (i == 0) ? :standby : :rest
-      role_sequence << { type: slot_type, post: nil }
+    if type == "fixed"
+      # ★ 追加: 固定配置には待機/休憩要員を割り当てない。必要人数を超える
+      # 分がもし紛れ込んでいても、このグループの時間割には含めない
+      # (build_cluster_dataのStep2で固定配置には余剰を回さないようにして
+      # いるため、通常はここで削られることはない想定)
+      staffs = staffs.first(role_sequence.size)
+    else
+      # 余剰人数を休憩/待機枠として末尾に追加
+      surplus_count = staffs.size - role_sequence.size
+      surplus_count.times do |i|
+        slot_type = (i == 0) ? :standby : :rest
+        role_sequence << { type: slot_type, post: nil }
+      end
     end
 
     total_roles = role_sequence.size
