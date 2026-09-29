@@ -1135,6 +1135,11 @@ table { font-family: inherit; }
 .slot-cell-custom {
   background-color: #fef3c7;
 }
+/* .slot-item自体が白背景で不透明なため、tdの背景色だけだと隙間にしか
+   見えない。中の名札(li)自体もこの時間帯全体で色付けする */
+.slot-cell-custom .slot-item {
+  background-color: #fef3c7;
+}
 
 /* ==================================================================
    未配属メンバープール
@@ -1273,7 +1278,12 @@ table { font-family: inherit; }
 
 /* 🔁 例外配置（ScheduleOverride）のセル・コマ編集UI */
 .staff-slot-cell-override {
-  background-color: var(--color-primary-light);
+  background-color: #dbeafe;
+}
+/* .slot-item自体が白背景で不透明なため、tdの背景色だけだと隙間にしか
+   見えない（薄い水色だとほぼ見えない）。中の名札(li)自体も色付けする */
+.staff-slot-cell-override .slot-item {
+  background-color: #dbeafe;
 }
 
 .override-editor {
