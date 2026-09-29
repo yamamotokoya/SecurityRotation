@@ -59,4 +59,22 @@ module RotationGroupsHelper
       set << start_time if duration != base_duration_minutes
     end
   end
+
+  # 🎨 時間割マトリクス（スタッフ列表示）用のカラーパレット。
+  # ヘッダーの背景色と、待機/休憩セルの塗り分けに使う。
+  STAFF_COLUMN_COLORS = [
+    { bg: "#4dabf7", text: "#0b1f33" }, # 青
+    { bg: "#212529", text: "#ffffff" }, # 黒
+    { bg: "#69db7c", text: "#0b2e17" }, # 緑
+    { bg: "#e64980", text: "#ffffff" }, # ピンク
+    { bg: "#ffd43b", text: "#3a2e00" }, # 黄
+    { bg: "#63e6be", text: "#04352a" }, # ティール
+    { bg: "#ff922b", text: "#3a1c00" }, # オレンジ
+    { bg: "#fa5252", text: "#ffffff" }  # 赤
+  ].freeze
+
+  # スタッフの列インデックスに応じた配色を返す（8色を超えたら循環する）
+  def staff_column_color(index)
+    STAFF_COLUMN_COLORS[index % STAFF_COLUMN_COLORS.size]
+  end
 end

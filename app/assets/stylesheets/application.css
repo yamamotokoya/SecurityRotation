@@ -1224,3 +1224,47 @@ table { font-family: inherit; }
   border: 1px solid #fde68a;
   color: var(--color-warning-dark);
 }
+
+/* ==================================================================
+   時間割マトリクス（スタッフ列表示）
+   行 = 時間、列 = スタッフ。各スタッフに固定の色を割り当て、
+   待機/休憩のコマだけをその色で塗って一目で分かるようにする。
+================================================================== */
+.staff-matrix-table thead th.staff-header {
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 10px 6px;
+  min-width: 90px;
+  width: 90px;
+}
+
+.time-row-label {
+  background-color: var(--gray-50);
+  font-size: 0.8rem;
+  color: var(--gray-500);
+  min-width: 110px;
+  width: 110px;
+  padding: 8px 4px;
+}
+
+.staff-slot-cell {
+  width: 90px;
+  min-width: 90px;
+  max-width: 90px;
+}
+
+.staff-slot-list {
+  min-height: 28px;
+  align-items: stretch;
+}
+
+.staff-slot-item {
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.staff-slot-item-off {
+  font-weight: 700;
+  border-style: solid;
+}

@@ -1,7 +1,10 @@
 <%
-  group_ids = extract_group_ids(posts)
   custom_starts = custom_duration_starts(time_slots, rotation_group.slot_duration_minutes)
   drag_group_name = "rotation-matrix-#{rotation_group.id}"
+
+  # 列 = スタッフ。実際に時間割上に登場するスタッフだけを、名前順で列にする
+  staff_columns = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
+  slot_map_by_staff = schedule_slots.each_with_object({}) { |s, h| h[[s.staff_id, s.start_time.strftime("%H:%M")]] = s }
 %>
 
 <div class="rotation-show-container" id="rotation-board-<%= rotation_group.id %>" data-ng-pairs="<%= @ng_pairs_json %>">
@@ -35,14 +38,25 @@
   <% else %>
     <div class="matrix-card">
       <div class="matrix-scroll-wrapper">
-        <table class="matrix-table">
+        <table class="matrix-table staff-matrix-table">
           <thead>
             <tr>
-              <th class="sticky-col header-staff">配置場所（必要人数）</th>
-              <% time_slots.each do |start_time, end_time| %>
-                <% duration_min = ((Time.zone.parse(end_time) - Time.zone.parse(start_time)) / 60).round %>
-                <% is_custom = custom_starts.include?(start_time) %>
-                <th class="time-header<%= ' time-header-custom' if is_custom %>">
+              <th class="sticky-col header-staff">時間</th>
+              <% staff_columns.each_with_index do |staff, idx| %>
+                <% color = staff_column_color(idx) %>
+                <th class="staff-header" style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>;">
+                  <%= staff.name %>
+                </th>
+              <% end %>
+            </tr>
+          </thead>
+          <tbody>
+            <% time_slots.each do |start_time, end_time| %>
+              <% duration_min = ((Time.zone.parse(end_time) - Time.zone.parse(start_time)) / 60).round %>
+              <% is_custom = custom_starts.include?(start_time) %>
+
+              <tr>
+                <td class="sticky-col time-row-label<%= ' time-header-custom' if is_custom %>">
                   <div class="time-start"><%= start_time %></div>
                   <div class="time-sep">〜</div>
                   <div class="time-end"><%= end_time %></div>
@@ -58,52 +72,30 @@
                       <button type="submit" title="このコマの交代時間を変更">✓</button>
                     </div>
                   <% end %>
-                </th>
-              <% end %>
-            </tr>
-          </thead>
-          <tbody>
-            <!-- 1. 配置場所の行（同一循環ローテグループ毎に同じ色で色分け） -->
-            <% posts.each do |post| %>
-        <%
-            color_config = color_config_for_post(post, group_ids)
-            group_name = group_name_for_post(post)
-        %>
+                </td>
 
-        <tr style="background-color: <%= color_config[:bg] %>;">
-            <td class="sticky-col staff-cell"
-                style="border-left: 6px solid <%= color_config[:main] %>; background-color: #ffffff;">
-            <div class="post-name-wrapper">
-                <strong><%= post.name %></strong>
-                <% if group_name.present? %>
-                <span class="group-badge" style="background-color: <%= color_config[:main] %>;">
-                    <%= group_name %>
-                </span>
-                <% end %>
-            </div>
-            <span class="post-meta-info">
-                (<%= post.required_count || 1 %>名枠 / 目標: <%= post.min_score || 0 %>点)
-            </span>
-            </td>
+                <% staff_columns.each_with_index do |staff, idx| %>
+                  <% slot = slot_map_by_staff[[staff.id, start_time]] %>
+                  <% color = staff_column_color(idx) %>
+                  <% is_off = slot && (slot.rest? || slot.standby?) %>
+                  <% cell_drag_id = slot ? (slot.post_id || "unassigned") : "unassigned" %>
 
-                <% time_slots.each do |start_time, _end_time| %>
-                  <% slots = slot_map[[post.id, start_time]] || [] %>
-
-                  <td class="slot-cell<%= ' slot-cell-custom' if custom_starts.include?(start_time) %>" data-post-card>
+                  <td class="slot-cell staff-slot-cell<%= ' slot-cell-custom' if custom_starts.include?(start_time) %>" data-post-card>
                     <div class="ng-alert-banner">
                       ⚠️ NG: <span class="ng-reason-details"></span>
                     </div>
 
-                    <ul class="slot-list-container"
+                    <ul class="slot-list-container staff-slot-list"
                         data-controller="drag"
-                        data-drag-id="<%= post.id %>"
+                        data-drag-id="<%= cell_drag_id %>"
                         data-drag-group="<%= drag_group_name %>"
                         data-drag-mode-value="schedule_slot">
-                      <% slots.each do |slot| %>
-                        <li class="<%= slot.color_class %> slot-item"
+                      <% if slot %>
+                        <li class="slot-item staff-slot-item<%= ' staff-slot-item-off' if is_off %>"
                             data-staff-id="<%= slot.staff_id %>"
-                            data-slot-id="<%= slot.id %>">
-                          ⠿ <strong><%= slot.staff&.name || slot.display_name.presence || "（名前なし）" %></strong>
+                            data-slot-id="<%= slot.id %>"
+                            <% if is_off %>style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>; border-color: <%= color[:bg] %>;"<% end %>>
+                          <%= slot.display_name.presence || "（名前なし）" %>
                         </li>
                       <% end %>
                     </ul>
@@ -111,38 +103,6 @@
                 <% end %>
               </tr>
             <% end %>
-
-            <!-- 2. ☕ 休憩・待機メンバー表示行 -->
-            <tr class="standby-row">
-              <td class="sticky-col staff-cell">
-                <strong style="color: var(--gray-600);">☕ 休憩・待機枠</strong>
-                <span class="post-meta-info">(非勤務メンバー)</span>
-              </td>
-
-              <% time_slots.each do |start_time, _end_time| %>
-                <%
-                  # "unassigned" または nil のどちらのキーで保存されていても確実にデータを取得
-                  rest_slots = slot_map[["unassigned", start_time]] || slot_map[[nil, start_time]] || []
-                %>
-
-                <td class="slot-cell<%= ' slot-cell-custom' if custom_starts.include?(start_time) %>" data-post-card>
-                  <ul class="slot-list-container"
-                      data-controller="drag"
-                      data-drag-id="unassigned"
-                      data-drag-group="<%= drag_group_name %>"
-                      data-drag-mode-value="schedule_slot">
-                    <% rest_slots.each do |slot| %>
-                      <li class="<%= slot.color_class %> slot-item slot-item-rest"
-                          data-staff-id="<%= slot.staff_id %>"
-                          data-slot-id="<%= slot.id %>">
-                        ⠿ <strong><%= slot.staff&.name || slot.display_name.presence || "（名前なし）" %></strong>
-                      </li>
-                    <% end %>
-                  </ul>
-                </td>
-              <% end %>
-            </tr>
-
           </tbody>
         </table>
       </div>
