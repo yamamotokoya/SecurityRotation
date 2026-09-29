@@ -9,7 +9,7 @@ class RotationsController < ApplicationController
       slot_duration_minutes: 30
     )
 
-    @posts = Post.all
+    @posts = Post.for_rotation
 
     # 本日「出勤」登録されているスタッフのみを対象にする（未登録なら対象0人）
     @today_staffs = Staff.attending_on(Date.today)
@@ -28,7 +28,7 @@ class RotationsController < ApplicationController
 
   def create
     staffs = Staff.attending_on(Date.today).to_a
-    posts = Post.all.to_a
+    posts = Post.for_rotation.to_a
 
     policy = params[:policy] || "target_just"
     session[:last_policy] = policy

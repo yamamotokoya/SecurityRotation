@@ -7,7 +7,13 @@
   </td>
   <td class="text-center"><%= post.required_count %>名</td>
   <td class="text-center"><%= post.min_score || 0 %>点</td>
-  <td><%= post.rotation_type_text %></td>
+  <td>
+    <% if post.exception_only? %>
+      <span class="badge badge-secondary" title="普段のローテーションには含まれません">🔁 例外専用</span>
+    <% else %>
+      <%= post.rotation_type_text %>
+    <% end %>
+  </td>
   <td class="nowrap">
     <%= link_to "編集", edit_post_path(post), class: "btn btn-outline btn-sm" %>
     <%= link_to "詳細", post, class: "btn btn-outline btn-sm" %>

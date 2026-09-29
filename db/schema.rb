@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_29_045104) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_29_050908) do
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
@@ -23,6 +23,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_29_045104) do
 
   create_table "posts", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.boolean "exception_only", default: false, null: false
     t.integer "min_score"
     t.string "name"
     t.text "notes"

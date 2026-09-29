@@ -35,78 +35,87 @@
     <h3>🔄 ローテーションの設定</h3>
 
     <div class="form-group">
-      <label class="form-label required">このポストの配置タイプ</label>
-      <div class="type-radio-group">
-        <label class="type-radio-card">
-          <%= f.radio_button :rotation_type, "single_post", class: "type-radio-input", data: { action: "rotation-membership#update" } %>
-          <div class="type-radio-content">
-            <span class="type-title">👤 単独交代</span>
-            <span class="type-desc">このポスト専用のメンバーで交代します。（例: 1人が着席、他の人は休憩・待機）</span>
-          </div>
-        </label>
-
-        <label class="type-radio-card">
-          <%= f.radio_button :rotation_type, "multi_post", class: "type-radio-input", data: { action: "rotation-membership#update" } %>
-          <div class="type-radio-content">
-            <span class="type-title">🔄 循環グループ</span>
-            <span class="type-desc">「ポストA → ポストB → 休憩」のように、他のポストと巡回しながら交代します。</span>
-          </div>
-        </label>
-
-        <label class="type-radio-card">
-          <%= f.radio_button :rotation_type, "fixed", class: "type-radio-input", data: { action: "rotation-membership#update" } %>
-          <div class="type-radio-content">
-            <span class="type-title">📌 固定配置</span>
-            <span class="type-desc">指定したメンバーが終日固定でこのポストを担当します。</span>
-          </div>
-        </label>
-      </div>
+      <label class="checkbox-card">
+        <%= f.check_box :exception_only, data: { action: "rotation-membership#update" } %>
+        <span>🔁 例外専用の配置場所にする<br><small style="color: var(--gray-500); font-weight: normal;">普段のローテーションには含めず、時間割マトリクスの「例外配置」機能から特定のスタッフ・時間帯にだけ差し込むための配置場所です。</small></span>
+      </label>
     </div>
 
-    <!-- 循環グループを選んだ場合だけ表示: 新規作成 or 既存グループへ加入 -->
-    <div class="form-group" data-rotation-membership-target="groupPanel" hidden>
-      <label class="form-label">循環グループの選び方</label>
-      <div class="type-radio-group">
-        <label class="type-radio-card">
-          <input type="radio" name="group_choice" value="new" class="type-radio-input"
-                 data-action="rotation-membership#update" <%= "checked" if @group_choice == "new" %>>
-          <div class="type-radio-content">
-            <span class="type-title">＋ 新しい循環グループを作る</span>
-            <div data-rotation-membership-target="newField">
-              <%= f.text_field :rotation_group_code,
-                    id: "post_rotation_group_code_new",
-                    class: "form-control",
-                    placeholder: "新しいグループ名（例: 東園エリア）",
-                    data: { rotation_membership_target: "newInput" } %>
-              <small style="color: #6c757d; display: block; margin-top: 4px;">
-                他のポストも同じ名前を選ぶと、そのポスト同士で巡回します。
-              </small>
+    <div data-rotation-membership-target="normalPanel">
+      <div class="form-group">
+        <label class="form-label required">このポストの配置タイプ</label>
+        <div class="type-radio-group">
+          <label class="type-radio-card">
+            <%= f.radio_button :rotation_type, "single_post", class: "type-radio-input", data: { action: "rotation-membership#update" } %>
+            <div class="type-radio-content">
+              <span class="type-title">👤 単独交代</span>
+              <span class="type-desc">このポスト専用のメンバーで交代します。（例: 1人が着席、他の人は休憩・待機）</span>
             </div>
-          </div>
-        </label>
+          </label>
 
-        <label class="type-radio-card">
-          <input type="radio" name="group_choice" value="existing" class="type-radio-input"
-                 data-action="rotation-membership#update"
-                 <%= "checked" if @group_choice == "existing" %>
-                 <%= "disabled" if @existing_rotation_groups.blank? %>>
-          <div class="type-radio-content">
-            <span class="type-title">既存の循環グループに加入する</span>
-            <% if @existing_rotation_groups.present? %>
-              <div data-rotation-membership-target="existingField">
-                <%= f.select :rotation_group_code,
-                      options_for_select(
-                        @existing_rotation_groups.map { |g| ["#{g.name}（現在: #{g.posts.pluck(:name).join('・').presence || 'メンバーなし'}）", g.name] },
-                        post.rotation_group_code
-                      ),
-                      { include_blank: "選択してください" },
-                      { id: "post_rotation_group_code_existing", class: "form-control", data: { rotation_membership_target: "existingSelect" } } %>
+          <label class="type-radio-card">
+            <%= f.radio_button :rotation_type, "multi_post", class: "type-radio-input", data: { action: "rotation-membership#update" } %>
+            <div class="type-radio-content">
+              <span class="type-title">🔄 循環グループ</span>
+              <span class="type-desc">「ポストA → ポストB → 休憩」のように、他のポストと巡回しながら交代します。</span>
+            </div>
+          </label>
+
+          <label class="type-radio-card">
+            <%= f.radio_button :rotation_type, "fixed", class: "type-radio-input", data: { action: "rotation-membership#update" } %>
+            <div class="type-radio-content">
+              <span class="type-title">📌 固定配置</span>
+              <span class="type-desc">指定したメンバーが終日固定でこのポストを担当します。</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- 循環グループを選んだ場合だけ表示: 新規作成 or 既存グループへ加入 -->
+      <div class="form-group" data-rotation-membership-target="groupPanel" hidden>
+        <label class="form-label">循環グループの選び方</label>
+        <div class="type-radio-group">
+          <label class="type-radio-card">
+            <input type="radio" name="group_choice" value="new" class="type-radio-input"
+                   data-action="rotation-membership#update" <%= "checked" if @group_choice == "new" %>>
+            <div class="type-radio-content">
+              <span class="type-title">＋ 新しい循環グループを作る</span>
+              <div data-rotation-membership-target="newField">
+                <%= f.text_field :rotation_group_code,
+                      id: "post_rotation_group_code_new",
+                      class: "form-control",
+                      placeholder: "新しいグループ名（例: 東園エリア）",
+                      data: { rotation_membership_target: "newInput" } %>
+                <small style="color: #6c757d; display: block; margin-top: 4px;">
+                  他のポストも同じ名前を選ぶと、そのポスト同士で巡回します。
+                </small>
               </div>
-            <% else %>
-              <span class="type-desc" style="color: #94a3b8;">まだ循環グループがありません。先に「新しい循環グループを作る」で作成してください。</span>
-            <% end %>
-          </div>
-        </label>
+            </div>
+          </label>
+
+          <label class="type-radio-card">
+            <input type="radio" name="group_choice" value="existing" class="type-radio-input"
+                   data-action="rotation-membership#update"
+                   <%= "checked" if @group_choice == "existing" %>
+                   <%= "disabled" if @existing_rotation_groups.blank? %>>
+            <div class="type-radio-content">
+              <span class="type-title">既存の循環グループに加入する</span>
+              <% if @existing_rotation_groups.present? %>
+                <div data-rotation-membership-target="existingField">
+                  <%= f.select :rotation_group_code,
+                        options_for_select(
+                          @existing_rotation_groups.map { |g| ["#{g.name}（現在: #{g.posts.pluck(:name).join('・').presence || 'メンバーなし'}）", g.name] },
+                          post.rotation_group_code
+                        ),
+                        { include_blank: "選択してください" },
+                        { id: "post_rotation_group_code_existing", class: "form-control", data: { rotation_membership_target: "existingSelect" } } %>
+                </div>
+              <% else %>
+                <span class="type-desc" style="color: #94a3b8;">まだ循環グループがありません。先に「新しい循環グループを作る」で作成してください。</span>
+              <% end %>
+            </div>
+          </label>
+        </div>
       </div>
     </div>
   </div>

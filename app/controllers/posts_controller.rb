@@ -125,6 +125,13 @@ end
   # 参照するデータ)は次回「一括生成」を実行するまで変わらないため、
   # 「編集して一覧に戻っても反映されていない」ように見えてしまっていた。
   def sync_rotation_group_membership!(post)
+    # 🆕 例外専用ポストは通常のローテーション（RotationGroup）には一切
+    # 所属させない。以前どこかのグループに入っていた場合はそこから外す。
+    if post.exception_only?
+      unlink_from_all_rotation_groups!(post)
+      return
+    end
+
     target_group = target_rotation_group_for(post)
     affected_groups = [ target_group ]
 
@@ -161,6 +168,19 @@ end
     end
   end
 
+  # 🆕 例外専用ポストへ変更された場合の「脱退」処理。所属していた
+  # RotationGroupPostを全て外し、担当ポストがなくなったグループは削除する
+  # (target_rotation_group_forの「対象グループ以外の古いリンクを外す」処理と
+  # 同じ考え方だが、こちらは維持すべき「対象グループ」が存在しない)
+  def unlink_from_all_rotation_groups!(post)
+    RotationGroupPost.where(post_id: post.id).find_each do |link|
+      group = link.rotation_group
+      group.schedule_slots.where(post_id: post.id).destroy_all
+      group.post_ids -= [ post.id ]
+      group.destroy if group.posts.empty?
+    end
+  end
+
   # 「一括生成」(RotationScheduleGenerator.group_key_for /
   # find_or_create_group_for_cluster) と同じ命名規則で、このポストが
   # 今属するべきグループを見つける・無ければ作る。
@@ -187,7 +207,8 @@ end
       :min_score,
       :rotation_type,
       :rotation_group_code,
-      :rotation_group_id
+      :rotation_group_id,
+      :exception_only
     )
   end
 end

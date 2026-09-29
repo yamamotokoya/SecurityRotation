@@ -80,12 +80,12 @@ class RotationGroupsController < ApplicationController
 
   def new
     @rotation_group = RotationGroup.new
-    @posts = Post.all
+    @posts = Post.for_rotation
     @staffs = Staff.all
   end
 
   def edit
-    @posts = Post.all
+    @posts = Post.for_rotation
     @staffs = Staff.all
   end
 
@@ -105,7 +105,7 @@ class RotationGroupsController < ApplicationController
       sync_post_group_membership!(@rotation_group)
       redirect_to @rotation_group, notice: "グループ情報を更新しました。"
     else
-      @posts = Post.all
+      @posts = Post.for_rotation
       @staffs = Staff.all
       render :edit, status: :unprocessable_entity
     end

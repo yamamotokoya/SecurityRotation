@@ -43,7 +43,7 @@ class RotationScheduleGenerator
   # 自動配置画面での「一括生成」から呼び出される想定。
   # 戻り値: [{ group:, success: }, ...]
   def self.call_grouped_by_code(assignments: nil)
-    posts = Post.all.to_a
+    posts = Post.for_rotation.to_a
     # 自動配置は本日出勤しているスタッフだけで構成しているため、時間割生成の
     # 補充・余剰要員プールも同じ母集団に揃える(そうしないと欠勤者が
     # 「必須人数を満たすための補充」や「休憩要員」として紛れ込んでしまう)

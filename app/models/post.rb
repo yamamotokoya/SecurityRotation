@@ -9,6 +9,11 @@ class Post < ApplicationRecord
   has_many :rotation_groups, through: :rotation_group_posts
   has_many :schedule_overrides, dependent: :destroy
 
+  # 🆕 例外専用の配置場所（普段のローテーションには含めず、時間割マトリクスの
+  # ScheduleOverride機能から特定のスタッフ・時間帯にだけ差し込むためだけに
+  # 存在するポスト）。call_grouped_by_code や自動配置画面の対象からは除外する。
+  scope :for_rotation, -> { where(exception_only: false) }
+
   # rotation_type の定義
   # multi_post: グループ循環（同じグループコードのポスト間で交代）
   # single_post: 単独配置（1箇所を数名で順番に交代）
@@ -22,6 +27,15 @@ class Post < ApplicationRecord
   # 〈自動配置画面など〉で「単独に変えたのにまだ循環グループとして表示される」
   # という不整合になっていた)
   before_validation { self.rotation_group_code = nil unless rotation_type == "multi_post" }
+
+  # 🆕 例外専用ポストは通常のローテーション設定を持たない（画面上も
+  # 選択肢を隠す）ため、有効な既定値を強制しておく
+  before_validation do
+    if exception_only?
+      self.rotation_type = "single_post"
+      self.rotation_group_code = nil
+    end
+  end
 
   def rotation_type_text
     case rotation_type
