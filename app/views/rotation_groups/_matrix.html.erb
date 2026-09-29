@@ -123,7 +123,7 @@
                           <%= hidden_field_tag :return_to, return_to %>
                         <% end %>
                         <%= select_tag :post_id,
-                              options_for_select([["（通常の巡回順序）", ""]] + override_post_options, override&.post_id),
+                              options_for_select([["（通常の巡回順序に戻す）", ""]] + override_post_options, override&.post_id),
                               onchange: "this.form.requestSubmit()" %>
                       <% end %>
                     </details>
