@@ -1130,11 +1130,10 @@ table { font-family: inherit; }
 /* 🕒 基本の交代時間と異なるコマ（例外ルール適用中）の強調表示 */
 .time-header-custom {
   background-color: #fef3c7 !important;
-  box-shadow: inset 0 -3px 0 0 var(--color-warning);
 }
 
 .slot-cell-custom {
-  box-shadow: inset 3px 0 0 0 var(--color-warning), inset -3px 0 0 0 var(--color-warning);
+  background-color: #fef3c7;
 }
 
 /* ==================================================================
@@ -1274,7 +1273,7 @@ table { font-family: inherit; }
 
 /* 🔁 例外配置（ScheduleOverride）のセル・コマ編集UI */
 .staff-slot-cell-override {
-  box-shadow: inset 3px 0 0 0 var(--color-primary), inset -3px 0 0 0 var(--color-primary);
+  background-color: var(--color-primary-light);
 }
 
 .override-editor {
