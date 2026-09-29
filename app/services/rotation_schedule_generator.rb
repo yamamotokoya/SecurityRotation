@@ -16,6 +16,13 @@ class RotationScheduleGenerator
     # このグループ自身の担当ポストに関する分だけに絞り込む。
     post_ids = @posts.map(&:id)
     @assignments = (assignments || {}).select { |post_id, _| post_ids.include?(post_id.to_s.to_i) }
+
+    # 基本は巡回順序通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
+    # したい場合に使う永続的な例外ルール（ScheduleOverride）。
+    # スタッフID・時間帯(HH:MM)で引けるようにしておく。
+    @overrides = rotation_group.schedule_overrides.each_with_object({}) do |o, h|
+      h[[ o.staff_id, o.start_time.strftime("%H:%M") ]] = o
+    end
   end
 
   def call
@@ -238,14 +245,21 @@ class RotationScheduleGenerator
     # にすることで、時間が進むほどrole_sequenceを設定した順に前進するようにする。
     time_slots.each_with_index do |(start_time, end_time), slot_idx|
       staffs.each_with_index do |staff, staff_idx|
-        role_idx = (type == "fixed") ? staff_idx : (slot_idx - staff_idx) % total_roles
-        assigned_role = role_sequence[role_idx] || { type: :rest, post: nil }
+        override = @overrides[[ staff.id, start_time.strftime("%H:%M") ]]
+
+        if override
+          # 例外配置：このスタッフ・この時間帯だけは巡回順序を無視して固定
+          assigned_role = { type: :duty, post: override.post }
+        else
+          role_idx = (type == "fixed") ? staff_idx : (slot_idx - staff_idx) % total_roles
+          assigned_role = role_sequence[role_idx] || { type: :rest, post: nil }
+        end
 
         create_slot(
-          staff, 
-          assigned_role[:post], 
-          start_time, 
-          end_time, 
+          staff,
+          assigned_role[:post],
+          start_time,
+          end_time,
           assigned_role[:type]
         )
       end

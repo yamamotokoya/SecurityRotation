@@ -21,6 +21,8 @@ class RotationGroup < ApplicationRecord
   has_many :rotation_group_time_rules, dependent: :destroy
   accepts_nested_attributes_for :rotation_group_time_rules, allow_destroy: true, reject_if: :all_blank
 
+  has_many :schedule_overrides, dependent: :destroy
+
   validates :name, presence: true
   validates :slot_duration_minutes, presence: true, numericality: { greater_than: 0 }
 

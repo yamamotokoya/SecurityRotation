@@ -1271,3 +1271,32 @@ table { font-family: inherit; }
   font-weight: 700;
   border-style: solid;
 }
+
+/* 🔁 例外配置（ScheduleOverride）のセル・コマ編集UI */
+.staff-slot-cell-override {
+  box-shadow: inset 3px 0 0 0 var(--color-primary), inset -3px 0 0 0 var(--color-primary);
+}
+
+.override-editor {
+  margin-top: 2px;
+}
+.override-editor summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.7rem;
+  color: var(--gray-400);
+  text-align: center;
+}
+.override-editor summary::-webkit-details-marker { display: none; }
+.override-editor[open] summary,
+.override-active summary {
+  color: var(--color-primary);
+}
+.override-form { margin-top: 2px; }
+.override-form select {
+  width: 100%;
+  font-size: 0.7rem;
+  padding: 2px;
+  border: 1px solid var(--gray-300);
+  border-radius: 4px;
+}

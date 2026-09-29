@@ -7,6 +7,7 @@ class Post < ApplicationRecord
   # 既にこの関連がある。
   has_many :rotation_group_posts, dependent: :destroy
   has_many :rotation_groups, through: :rotation_group_posts
+  has_many :schedule_overrides, dependent: :destroy
 
   # rotation_type の定義
   # multi_post: グループ循環（同じグループコードのポスト間で交代）

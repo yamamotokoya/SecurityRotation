@@ -26,6 +26,7 @@ Rails.application.routes.draw do
       patch :update_time_slot # 時間割の特定のコマだけ交代時間を変更
       post :add_staff # 未配属の出勤メンバーをドラッグ&ドロップでこのグループに加入させる
       patch :swap_staff_schedules # 列見出し(スタッフ名)のドラッグ&ドロップで2人のローテを丸ごと入れ替え
+      patch :set_staff_override # 特定のスタッフ・時間帯だけ配置場所を例外的に固定/解除
       get :edit_sequence   # 循環の並び順（休憩を挟んだ巡回順）編集画面
       patch :update_sequence
     end

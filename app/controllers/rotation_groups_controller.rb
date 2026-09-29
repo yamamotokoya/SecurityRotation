@@ -1,5 +1,5 @@
 class RotationGroupsController < ApplicationController
-  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff swap_staff_schedules edit_sequence update_sequence]
+  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff swap_staff_schedules set_staff_override edit_sequence update_sequence]
 
   def index
     @rotation_groups = RotationGroup.all
@@ -221,6 +221,44 @@ class RotationGroupsController < ApplicationController
     end
   rescue ActiveRecord::RecordInvalid => e
     redirect_to redirect_target, alert: "交代時間の変更に失敗しました: #{e.message}"
+  end
+
+  # ★ 追加：基本は巡回順序通りの時間割だが、特定のスタッフ・特定の時間帯
+  # だけ例外の配置場所に固定したい場合に使う。ScheduleOverrideとして
+  # 永続化するので、以降このグループの時間割を作り直すたび
+  # （一括生成・設定変更・巡回順序変更など）に毎回この配置場所が適用される。
+  # post_id が空の場合は例外を解除し、通常の巡回順序に戻す。
+  def set_staff_override
+    redirect_target = params[:return_to].presence || @rotation_group
+
+    staff_id = params[:staff_id].to_i
+    start_time = parse_column_start_time(params[:start_time])
+    post_id = params[:post_id].presence&.to_i
+
+    if staff_id.zero? || start_time.nil?
+      redirect_to redirect_target, alert: "例外配置の指定が正しくありません。"
+      return
+    end
+
+    existing = @rotation_group.schedule_overrides.find_by(staff_id: staff_id, start_time: start_time)
+
+    if post_id.nil?
+      @rotation_group.schedule_overrides.destroy(existing) if existing
+    elsif existing
+      existing.update!(post_id: post_id)
+    else
+      @rotation_group.schedule_overrides.create!(staff_id: staff_id, start_time: start_time, post_id: post_id)
+    end
+
+    label = "#{start_time.strftime('%H:%M')}〜のコマ"
+    case regenerate_schedule
+    when false
+      redirect_to redirect_target, alert: "#{label}の例外配置を保存しましたが、時間割の再作成に失敗しました。"
+    else
+      redirect_to redirect_target, notice: post_id ? "#{label}を例外の配置場所に変更しました。" : "#{label}の例外配置を解除し、通常の巡回順序に戻しました。"
+    end
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to redirect_target, alert: "例外配置の変更に失敗しました: #{e.message}"
   end
 
   # ★ 追加: 循環の並び順（「ポストA→ポストB→休憩→ポストC」のように、休憩を

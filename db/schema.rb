@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_11_072810) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_29_045104) do
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
@@ -74,6 +74,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_11_072810) do
     t.datetime "updated_at", null: false
   end
 
+  create_table "schedule_overrides", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "post_id", null: false
+    t.integer "rotation_group_id", null: false
+    t.integer "staff_id", null: false
+    t.time "start_time", null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id"], name: "index_schedule_overrides_on_post_id"
+    t.index ["rotation_group_id", "staff_id", "start_time"], name: "index_schedule_overrides_on_group_staff_time", unique: true
+    t.index ["rotation_group_id"], name: "index_schedule_overrides_on_rotation_group_id"
+    t.index ["staff_id"], name: "index_schedule_overrides_on_staff_id"
+  end
+
   create_table "schedule_slots", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "custom_title"
@@ -116,6 +129,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_11_072810) do
   add_foreign_key "rotation_group_staffs", "rotation_groups"
   add_foreign_key "rotation_group_staffs", "staffs"
   add_foreign_key "rotation_group_time_rules", "rotation_groups"
+  add_foreign_key "schedule_overrides", "posts"
+  add_foreign_key "schedule_overrides", "rotation_groups"
+  add_foreign_key "schedule_overrides", "staffs"
   add_foreign_key "schedule_slots", "posts"
   add_foreign_key "schedule_slots", "rotation_groups"
   add_foreign_key "schedule_slots", "staffs"

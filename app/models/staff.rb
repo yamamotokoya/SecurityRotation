@@ -11,6 +11,7 @@ class Staff < ApplicationRecord
   has_many :rotation_groups, through: :rotation_group_staffs
   has_many :ng_pairs, dependent: :destroy
   has_many :ng_pairs_as_ng_staff, class_name: "NgPair", foreign_key: :ng_staff_id, dependent: :destroy
+  has_many :schedule_overrides, dependent: :destroy
 
   # 空文字はNULLとして扱う(DBのユニークインデックスは空文字同士を重複とみなすため)
   before_validation { self.employee_number = nil if employee_number.blank? }

@@ -5,6 +5,14 @@
   # 列 = スタッフ。実際に時間割上に登場するスタッフだけを、名前順で列にする
   staff_columns = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
   slot_map_by_staff = schedule_slots.each_with_object({}) { |s, h| h[[s.staff_id, s.start_time.strftime("%H:%M")]] = s }
+
+  # 🆕 基本は巡回順序通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
+  # 固定している場合の一覧（コマごとの編集フォームの初期値・強調表示に使う）
+  overrides_by_staff_time = rotation_group.schedule_overrides.each_with_object({}) { |o, h| h[[o.staff_id, o.start_time.strftime("%H:%M")]] = o }
+
+  # 例外配置の選択肢は、このグループの担当ポストに限らずシステム全体の
+  # ポストから選べるようにする（他エリアへの臨時応援なども想定するため）
+  override_post_options = Post.order(:name).map { |p| [p.name, p.id] }
 %>
 
 <div class="rotation-show-container" id="rotation-board-<%= rotation_group.id %>" data-ng-pairs="<%= @ng_pairs_json %>">
@@ -84,8 +92,9 @@
                   <% color = staff_column_color(idx) %>
                   <% is_off = slot && (slot.rest? || slot.standby?) %>
                   <% cell_drag_id = slot ? (slot.post_id || "unassigned") : "unassigned" %>
+                  <% override = overrides_by_staff_time[[staff.id, start_time]] %>
 
-                  <td class="slot-cell staff-slot-cell<%= ' slot-cell-custom' if custom_starts.include?(start_time) %>" data-post-card>
+                  <td class="slot-cell staff-slot-cell<%= ' slot-cell-custom' if custom_starts.include?(start_time) %><%= ' staff-slot-cell-override' if override %>" data-post-card>
                     <div class="ng-alert-banner">
                       ⚠️ NG: <span class="ng-reason-details"></span>
                     </div>
@@ -104,6 +113,20 @@
                         </li>
                       <% end %>
                     </ul>
+
+                    <details class="override-editor<%= ' override-active' if override %>">
+                      <summary title="この時間だけ例外の配置場所に変更"><%= override ? "🔁" : "✎" %></summary>
+                      <%= form_with url: set_staff_override_rotation_group_path(rotation_group), method: :patch, local: true, class: "override-form" do %>
+                        <%= hidden_field_tag :staff_id, staff.id %>
+                        <%= hidden_field_tag :start_time, start_time %>
+                        <% if local_assigns[:return_to] %>
+                          <%= hidden_field_tag :return_to, return_to %>
+                        <% end %>
+                        <%= select_tag :post_id,
+                              options_for_select([["（通常の巡回順序）", ""]] + override_post_options, override&.post_id),
+                              onchange: "this.form.requestSubmit()" %>
+                      <% end %>
+                    </details>
                   </td>
                 <% end %>
               </tr>
