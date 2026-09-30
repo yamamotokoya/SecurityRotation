@@ -14,8 +14,18 @@ class RotationGroupsController < ApplicationController
   # ★ 追加：全グループの時間割マトリクスを1画面にまとめて表示する
   # 「自動配置画面 → 一括生成」の遷移先。グループごとに個別のページを
   # 見に行かなくても、その場で全体を確認できるようにするため。
+  #
+  # ★ 修正：時間割作成後に新しく配置場所を登録すると、その場所専用の
+  # RotationGroupが(担当ポストの同期処理により)即座に作られるが、本日
+  # 「必要」にトグルして一括生成をかけ直すまでは時間割が存在しない。
+  # このグループもそのまま一覧に出してしまうと「時間割データがまだ
+  # ありません」という空のカードが並んでしまう。本日必要なポストを
+  # 1つも含まないグループはこの画面には出さない
+  # (rotation_groups#index の方はグループ管理用なので引き続き全件出す)。
   def board
-    @boards = RotationGroup.order(:name).map { |group| build_board(group) }
+    active_post_ids = Post.active_on(Date.current).ids
+    active_group_ids = RotationGroupPost.where(post_id: active_post_ids).distinct.pluck(:rotation_group_id)
+    @boards = RotationGroup.where(id: active_group_ids).order(:name).map { |group| build_board(group) }
     @ng_pairs_json = ng_pairs_json
     @unassigned_staffs = Staff.attending_and_unassigned_on(Date.today)
   end

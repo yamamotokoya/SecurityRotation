@@ -3,6 +3,7 @@ require "test_helper"
 class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
   setup do
     @post = Post.create!(name: "検証用ポスト", required_count: 1, rotation_type: "single_post")
+    @post.post_activations.create!(active_date: Date.current)
     @staff1 = Staff.create!(name: "検証太郎", employee_number: "verify-1")
     @staff2 = Staff.create!(name: "検証花子", employee_number: "verify-2")
 
@@ -48,6 +49,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
 
   test "board shows every rotation group's matrix on one page" do
     other_post = Post.create!(name: "検証用ポスト2", required_count: 1, rotation_type: "single_post")
+    other_post.post_activations.create!(active_date: Date.current)
     other_group = RotationGroup.create!(
       name: "検証グループ2",
       start_time: Time.zone.parse("08:00"),
@@ -74,10 +76,10 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "generate_by_code redirects to the combined board page" do
-    # call_grouped_by_code は本日出勤しているスタッフ・本日必要なポストのみを対象にするため、登録しておく
+    # call_grouped_by_code は本日出勤しているスタッフのみを対象にするため、出勤登録しておく
+    # (@postの本日必要フラグはsetupで既に有効化済み)
     @staff1.work_histories.create!(work_date: Date.today)
     @staff2.work_histories.create!(work_date: Date.today)
-    @post.post_activations.create!(active_date: Date.current)
 
     post generate_by_code_rotation_groups_url
 
