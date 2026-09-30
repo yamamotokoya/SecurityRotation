@@ -1,5 +1,5 @@
 class PostsController < ApplicationController
-  before_action :set_post, only: %i[show edit update destroy]
+  before_action :set_post, only: %i[show edit update destroy toggle_activation]
 
   def index
     @posts = Post.all
@@ -75,6 +75,22 @@ end
     orphaned_staffs.select! { |staff| staff.rotation_groups.none? }
 
     redirect_to posts_url, notice: destroy_notice(disbanded_names, regenerated_names, orphaned_staffs)
+  end
+
+  # ★ 追加：本日この配置場所が必要かどうかの切り替えアクション
+  # (StaffsController#toggle_attendance と同じ考え方)
+  def toggle_activation
+    today_activation = @post.post_activations.find_by(active_date: Date.current)
+
+    if today_activation
+      today_activation.destroy
+      flash_msg = "「#{@post.name}」を本日『不要』に変更しました。"
+    else
+      @post.post_activations.create!(active_date: Date.current)
+      flash_msg = "「#{@post.name}」を本日『必要』に変更しました！"
+    end
+
+    redirect_back fallback_location: posts_path, notice: flash_msg
   end
 
   private

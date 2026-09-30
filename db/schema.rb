@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_29_073623) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_30_062349) do
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
@@ -19,6 +19,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_29_073623) do
     t.datetime "updated_at", null: false
     t.index ["ng_staff_id"], name: "index_ng_pairs_on_ng_staff_id"
     t.index ["staff_id"], name: "index_ng_pairs_on_staff_id"
+  end
+
+  create_table "post_activations", force: :cascade do |t|
+    t.date "active_date", null: false
+    t.datetime "created_at", null: false
+    t.integer "post_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id", "active_date"], name: "index_post_activations_on_post_id_and_active_date", unique: true
+    t.index ["post_id"], name: "index_post_activations_on_post_id"
   end
 
   create_table "posts", force: :cascade do |t|
@@ -126,6 +135,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_29_073623) do
 
   add_foreign_key "ng_pairs", "staffs"
   add_foreign_key "ng_pairs", "staffs", column: "ng_staff_id"
+  add_foreign_key "post_activations", "posts"
   add_foreign_key "rotation_group_posts", "posts"
   add_foreign_key "rotation_group_posts", "rotation_groups"
   add_foreign_key "rotation_group_staffs", "rotation_groups"

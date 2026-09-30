@@ -14,6 +14,15 @@
       <%= post.rotation_type_text %>
     <% end %>
   </td>
+  <td class="text-center">
+    <% if post.exception_only? %>
+      <span class="text-muted" title="例外専用ポストは本日の必要/不要の対象外です">—</span>
+    <% elsif post.active_on?(Date.current) %>
+      <%= button_to "🟢 必要 (不要に変更)", toggle_activation_post_path(post), method: :post, class: "status-pill status-pill-on" %>
+    <% else %>
+      <%= button_to "⚪ 不要 (必要に変更)", toggle_activation_post_path(post), method: :post, class: "status-pill status-pill-off" %>
+    <% end %>
+  </td>
   <td class="nowrap">
     <%= link_to "編集", edit_post_path(post), class: "btn btn-outline btn-sm" %>
     <%= link_to "詳細", post, class: "btn btn-outline btn-sm" %>

@@ -8,11 +8,22 @@ class Post < ApplicationRecord
   has_many :rotation_group_posts, dependent: :destroy
   has_many :rotation_groups, through: :rotation_group_posts
   has_many :schedule_overrides, dependent: :destroy
+  has_many :post_activations, dependent: :destroy
 
   # 🆕 例外専用の配置場所（普段のローテーションには含めず、時間割マトリクスの
   # ScheduleOverride機能から特定のスタッフ・時間帯にだけ差し込むためだけに
   # 存在するポスト）。call_grouped_by_code や自動配置画面の対象からは除外する。
   scope :for_rotation, -> { where(exception_only: false) }
+
+  # 🆕 指定日に「本日必要」として有効化されているポストだけを対象にする。
+  # スタッフの Staff.attending_on と同じ考え方で、配置場所の「登録」と
+  # 「その日実際に必要かどうか」を分離するために使う。
+  scope :active_on, ->(date = Date.current) { where(id: PostActivation.where(active_date: date).select(:post_id)) }
+
+  # ★ 追加: 指定日にこのポストが「本日必要」として有効化されているか
+  def active_on?(date = Date.current)
+    post_activations.exists?(active_date: date)
+  end
 
   # rotation_type の定義
   # multi_post: グループ循環（同じグループコードのポスト間で交代）

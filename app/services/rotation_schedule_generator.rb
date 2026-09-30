@@ -43,12 +43,22 @@ class RotationScheduleGenerator
   # 自動配置画面での「一括生成」から呼び出される想定。
   # 戻り値: [{ group:, success: }, ...]
   def self.call_grouped_by_code(assignments: nil)
-    posts = Post.for_rotation.to_a
+    # 🆕 「登録済みのポスト」ではなく「本日必要として有効化されているポスト」
+    # だけを対象にする(Staff.attending_on と同じ考え方)
+    posts = Post.for_rotation.active_on(Date.today).to_a
     # 自動配置は本日出勤しているスタッフだけで構成しているため、時間割生成の
     # 補充・余剰要員プールも同じ母集団に揃える(そうしないと欠勤者が
     # 「必須人数を満たすための補充」や「休憩要員」として紛れ込んでしまう)
     staffs = Staff.attending_on(Date.today).to_a
-    return [] if posts.empty? || staffs.empty?
+
+    if posts.empty? || staffs.empty?
+      # ★ 追加: 本日必要なポスト/出勤スタッフが1件も無い場合でも、掃除だけは
+      # 必ず行う。ここで早期returnしてしまうと、前日まで有効だったポストを
+      # 「本日不要」に切り替えた結果アクティブなポストが0件になったケースで、
+      # 前回のグループ・時間割が一切消えずに残ってしまっていた。
+      unlink_stale_post_group_memberships(Post.for_rotation.to_a, [])
+      return []
+    end
 
     cluster_data = build_cluster_data(posts, staffs, assignments || {})
 
@@ -60,7 +70,11 @@ class RotationScheduleGenerator
       { group: rotation_group, success: new(rotation_group).call }
     end
 
-    unlink_stale_post_group_memberships(posts, results.map { |r| r[:group].id })
+    # ★ 追加: ここは today(本日必要な)posts ではなく、for_rotation の全ポストを
+    # 渡す。本日「不要」に切り替えたポストは今回のクラスタ分けに含まれない
+    # ため、そのポストの担当グループ・古いコマを掃除する対象にもならず、
+    # 前回有効だった頃のグループ・時間割が消えずに残ってしまうのを防ぐ。
+    unlink_stale_post_group_memberships(Post.for_rotation.to_a, results.map { |r| r[:group].id })
 
     results
   end

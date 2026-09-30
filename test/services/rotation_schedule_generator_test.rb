@@ -8,6 +8,7 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     RotationGroup.destroy_all
     Post.destroy_all
     my_post = Post.create!(name: "テスト配置場所", required_count: 1, rotation_type: "single_post")
+    my_post.post_activations.create!(active_date: Date.current)
 
     attending = staffs(:one)
     attending.work_histories.find_or_create_by!(work_date: Date.today)
@@ -37,6 +38,7 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     RotationGroup.destroy_all
     Post.destroy_all
     post = Post.create!(name: "検証ゲート", required_count: 1, rotation_type: "single_post")
+    post.post_activations.create!(active_date: Date.current)
 
     staff1 = staffs(:one)
     staff1.work_histories.find_or_create_by!(work_date: Date.today)
@@ -66,6 +68,7 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     Post.destroy_all
     post_a = Post.create!(name: "検証A門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "GROUP_X")
     post_b = Post.create!(name: "検証B門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "GROUP_X")
+    [ post_a, post_b ].each { |p| p.post_activations.create!(active_date: Date.current) }
 
     staffs(:one).work_histories.find_or_create_by!(work_date: Date.today)
     staffs(:two).work_histories.find_or_create_by!(work_date: Date.today)
@@ -179,6 +182,7 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     RotationGroup.destroy_all
     Post.destroy_all
     post = Post.create!(name: "検証ゲート", required_count: 1, rotation_type: "single_post")
+    post.post_activations.create!(active_date: Date.current)
     staffs(:one).work_histories.find_or_create_by!(work_date: Date.today)
 
     # このポストとは無関係に、まだ配置場所を割り当てていない準備中のグループ
