@@ -1,9 +1,6 @@
 <tr id="<%= dom_id post %>">
   <td>
     <strong><%= post.name %></strong>
-    <% if post.rotation_group_code.present? %>
-      <span class="post-meta-info">グループ: <%= post.rotation_group_code %></span>
-    <% end %>
   </td>
   <td class="text-center"><%= post.required_count %>名</td>
   <td class="text-center"><%= post.min_score || 0 %>点</td>
@@ -21,6 +18,19 @@
       <%= button_to "🟢 必要 (不要に変更)", toggle_activation_post_path(post), method: :post, class: "status-pill status-pill-on" %>
     <% else %>
       <%= button_to "⚪ 不要 (必要に変更)", toggle_activation_post_path(post), method: :post, class: "status-pill status-pill-off" %>
+    <% end %>
+  </td>
+  <td>
+    <% options = post.post_rotation_options.to_a %>
+    <% if options.size > 1 %>
+      <% selected = options.find(&:currently_selected?) %>
+      <%= form_with url: select_rotation_option_post_path(post), method: :patch, local: true do %>
+        <%= select_tag :post_rotation_option_id,
+              options_for_select(options.map { |o| [o.label, o.id] }, selected&.id),
+              onchange: "this.form.requestSubmit()", class: "form-control", style: "font-size: 0.85em; padding: 4px;" %>
+      <% end %>
+    <% else %>
+      <span class="text-muted" title="候補グループを2件以上登録すると、ここから切り替えられます">—</span>
     <% end %>
   </td>
   <td class="nowrap">

@@ -2,6 +2,7 @@ Rails.application.routes.draw do
   resources :posts do
     member do
       post :toggle_activation # ★ 追加：個別の本日の必要/不要切り替え
+      patch :select_rotation_option # ★ 追加：登録済みの候補グループへ切り替え
     end
   end
   resources :staffs do

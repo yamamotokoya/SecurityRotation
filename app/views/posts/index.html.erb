@@ -13,24 +13,66 @@
       <p>「＋ 新規配置場所を登録」から警備するポストを追加してください。</p>
     </div>
   <% else %>
-    <div class="table-card">
-      <div class="table-wrapper">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>配置場所名</th>
-              <th class="text-center">必要人数</th>
-              <th class="text-center">目標スコア</th>
-              <th>ローテーション種別</th>
-              <th class="text-center">本日の必要状況</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody id="posts">
-            <%= render @posts %>
-          </tbody>
-        </table>
+    <%
+      # 🆕 循環グループ（rotation_group_code）ごとにまとめて表示する。
+      # 単独交代・固定配置・例外専用ポストは「単独／固定」セクションにまとめる。
+      group_ids = extract_group_ids(@posts)
+      posts_by_group = @posts.group_by { |post| group_name_for_post(post) }
+      single_posts = posts_by_group.delete(nil) || []
+    %>
+
+    <% posts_by_group.each do |group_code, posts_in_group| %>
+      <% color_config = color_config_for_post(posts_in_group.first, group_ids) %>
+      <div class="table-card" style="margin-bottom: 20px; border-left: 6px solid <%= color_config[:main] %>;">
+        <div style="padding: 12px 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--gray-200);">
+          <span class="badge" style="background-color: <%= color_config[:main] %>; color: #fff;">🔄 <%= group_code %></span>
+          <span class="text-muted">循環グループ（<%= posts_in_group.size %>カ所）</span>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>配置場所名</th>
+                <th class="text-center">必要人数</th>
+                <th class="text-center">目標スコア</th>
+                <th>配置タイプ</th>
+                <th class="text-center">本日の必要状況</th>
+                <th>本日使う候補グループ</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <%= render posts_in_group %>
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    <% end %>
+
+    <% if single_posts.any? %>
+      <div class="table-card">
+        <div style="padding: 12px 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--gray-200);">
+          <span class="badge badge-secondary">👤 単独交代／📌 固定配置／🔁 例外専用</span>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>配置場所名</th>
+                <th class="text-center">必要人数</th>
+                <th class="text-center">目標スコア</th>
+                <th>配置タイプ</th>
+                <th class="text-center">本日の必要状況</th>
+                <th>本日使う候補グループ</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <%= render single_posts %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% end %>
   <% end %>
 </div>

@@ -1,5 +1,5 @@
 class PostsController < ApplicationController
-  before_action :set_post, only: %i[show edit update destroy toggle_activation]
+  before_action :set_post, only: %i[show edit update destroy toggle_activation select_rotation_option]
 
   def index
     @posts = Post.all
@@ -11,10 +11,12 @@ class PostsController < ApplicationController
   def new
     @post = Post.new
     load_rotation_group_choices
+    build_blank_rotation_options(@post)
   end
 
   def edit
     load_rotation_group_choices
+    build_blank_rotation_options(@post)
   end
 
   def create
@@ -25,6 +27,7 @@ class PostsController < ApplicationController
       redirect_to posts_path, notice: "配置場所「#{@post.name}」を作成しました。"
     else
       load_rotation_group_choices
+      build_blank_rotation_options(@post)
       render :new, status: :unprocessable_entity
     end
   end
@@ -36,6 +39,7 @@ class PostsController < ApplicationController
     redirect_to params[:return_to].presence || posts_path, notice: "ポスト情報を更新しました。"
   else
     load_rotation_group_choices
+    build_blank_rotation_options(@post)
     render :edit, status: :unprocessable_entity
   end
 end
@@ -93,7 +97,31 @@ end
     redirect_back fallback_location: posts_path, notice: flash_msg
   end
 
+  # ★ 追加：登録済みの候補グループ(PostRotationOption)の中から、本日この
+  # 配置場所が実際に使うグループへ切り替える。1つの配置場所が複数の循環
+  # グループに所属できるようにするための仕組みで、選んだ候補の内容を
+  # Post#rotation_type/rotation_group_code へコピーし、実際のグループ
+  # 所属(rotation_group_posts)もその場で同期する。
+  def select_rotation_option
+    option = @post.post_rotation_options.find_by(id: params[:post_rotation_option_id])
+    unless option
+      redirect_back fallback_location: posts_path, alert: "指定された候補グループが見つかりません。"
+      return
+    end
+
+    @post.update!(rotation_type: option.rotation_type, rotation_group_code: option.group_code)
+    sync_rotation_group_membership!(@post)
+
+    redirect_back fallback_location: posts_path, notice: "「#{@post.name}」の循環グループを「#{option.label}」に切り替えました。"
+  end
+
   private
+
+  # ★ 追加：新規/編集フォームに、候補グループを追加入力できる空欄を
+  # あらかじめ用意しておく(fields_forは既存レコード分しか描画しないため)
+  def build_blank_rotation_options(post)
+    2.times { post.post_rotation_options.build }
+  end
 
   def set_post
     @post = Post.find(params[:id])
@@ -224,7 +252,8 @@ end
       :rotation_type,
       :rotation_group_code,
       :rotation_group_id,
-      :exception_only
+      :exception_only,
+      post_rotation_options_attributes: [ :id, :rotation_type, :group_code, :_destroy ]
     )
   end
 end
