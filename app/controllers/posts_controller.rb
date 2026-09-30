@@ -115,6 +115,36 @@ end
     redirect_back fallback_location: posts_path, notice: "「#{@post.name}」の循環グループを「#{option.label}」に切り替えました。"
   end
 
+  # ★ 追加：循環グループ単位で、そのグループに属する配置場所すべての
+  # 本日の必要/不要をまとめて切り替える。グループ内の一部だけ状態が
+  # バラバラな場合は、まず全員「必要」に揃える(個別にtoggle_activationで
+  # 不要にした場合の巻き戻しにも使える)。
+  def toggle_group_activation
+    group_code = params[:group_code].presence
+    unless group_code
+      redirect_back fallback_location: posts_path, alert: "グループの指定が正しくありません。"
+      return
+    end
+
+    posts_in_group = Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: group_code).to_a
+    if posts_in_group.empty?
+      redirect_back fallback_location: posts_path, alert: "「#{group_code}」に該当する配置場所が見つかりません。"
+      return
+    end
+
+    all_active = posts_in_group.all? { |post| post.active_on?(Date.current) }
+
+    if all_active
+      PostActivation.where(post_id: posts_in_group.map(&:id), active_date: Date.current).destroy_all
+      flash_msg = "「#{group_code}」グループ全体を本日『不要』に変更しました。"
+    else
+      posts_in_group.each { |post| post.post_activations.find_or_create_by!(active_date: Date.current) }
+      flash_msg = "「#{group_code}」グループ全体（#{posts_in_group.size}カ所）を本日『必要』に変更しました！"
+    end
+
+    redirect_back fallback_location: posts_path, notice: flash_msg
+  end
+
   private
 
   # ★ 追加：新規/編集フォームに、候補グループを追加入力できる空欄を
