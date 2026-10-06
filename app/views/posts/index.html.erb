@@ -35,13 +35,24 @@
 
     <% posts_by_group.each do |group_code, posts_in_group| %>
       <% color_config = color_config_for_group_code(group_code, group_ids) %>
-      <% group_active = posts_in_group.all? { |post| post.active_on?(Date.current) } %>
-      <% active_count = posts_in_group.count { |post| post.active_on?(Date.current) } %>
+      <%
+        # ★ 修正: posts_in_groupには「本日このグループを使用中」のポストだけで
+        # なく、候補登録しているだけ(本日は別グループを使用中)のポストも
+        # 含まれる。ヘッダーの本日必要カウント・一括トグルボタンの状態は、
+        # 候補全体ではなく「現在このグループを実際に使用しているポスト」
+        # だけで判定しないと、配置場所が重なる別グループ同士でポストの
+        # 必要/不要を切り替えるたびにヘッダーの表示まで連動して変わって
+        # しまう(toggle_group_activationアクション自体も同じ条件で絞り
+        # 込んでいるので、表示側もそれに合わせる)。
+        active_members = posts_in_group.select { |post| post.rotation_type == "multi_post" && post.rotation_group_code == group_code }
+        group_active = active_members.present? && active_members.all? { |post| post.active_on?(Date.current) }
+        active_count = active_members.count { |post| post.active_on?(Date.current) }
+      %>
       <div class="group-section" style="border-left: 6px solid <%= color_config[:main] %>;">
         <div class="group-section-header">
           <div class="group-section-label">
             <span class="badge" style="background-color: <%= color_config[:main] %>; color: #fff;">🔄 <%= group_code %></span>
-            <span class="text-muted">本日必要 <%= active_count %> / <%= posts_in_group.size %> カ所</span>
+            <span class="text-muted">本日必要 <%= active_count %> / <%= active_members.size %> カ所</span>
           </div>
           <%= form_with url: toggle_group_activation_posts_path, method: :post, local: true do %>
             <%= hidden_field_tag :group_code, group_code %>
