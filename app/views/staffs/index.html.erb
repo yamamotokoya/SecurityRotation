@@ -37,7 +37,11 @@
   </div>
 
   <!-- 一覧テーブル -->
+  <% pagination = paginate_staffs(@staffs) %>
   <div class="table-card">
+    <div style="padding: 12px 16px; border-bottom: 1px solid var(--gray-200);">
+      <span class="text-muted"><%= @staffs.count %> 名</span>
+    </div>
     <div class="table-wrapper">
       <table class="data-table">
         <thead>
@@ -51,9 +55,10 @@
           </tr>
         </thead>
         <tbody>
-          <%= render @staffs %>
+          <%= render pagination[:items] %>
         </tbody>
       </table>
     </div>
+    <%= render "pagination", page: pagination[:page], total_pages: pagination[:total_pages] %>
   </div>
 </div>

@@ -1,0 +1,17 @@
+<% if total_pages > 1 %>
+  <div class="posts-pagination">
+    <% if page > 1 %>
+      <%= link_to "← 前へ", staffs_pagination_url(page - 1), class: "btn btn-outline btn-sm" %>
+    <% else %>
+      <span class="btn btn-outline btn-sm" aria-disabled="true">← 前へ</span>
+    <% end %>
+
+    <span class="posts-pagination-status"><%= page %> / <%= total_pages %> ページ</span>
+
+    <% if page < total_pages %>
+      <%= link_to "次へ →", staffs_pagination_url(page + 1), class: "btn btn-outline btn-sm" %>
+    <% else %>
+      <span class="btn btn-outline btn-sm" aria-disabled="true">次へ →</span>
+    <% end %>
+  </div>
+<% end %>
