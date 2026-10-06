@@ -242,7 +242,14 @@ end
       stale_group.schedule_slots.where(post_id: post.id).destroy_all
       stale_group.post_ids -= [ post.id ]
 
-      if stale_group.posts.empty?
+      # ★ 修正: 循環パターン(multi_post)は、今日たまたま誰も使っていない
+      # (配置場所が1つも無い)だけで削除してしまうと、交代時間・巡回順序
+      # などパターンの設定ごと消えてしまい、別の日に同じパターンへ戻した
+      # ときに作り直しが必要になる。パターン同士は独立していて、今は空でも
+      # 定義として残り続けるべきなので、multi_postは空になっても削除しない
+      # (単独交代・固定配置の専用グループは、そのポスト1つと一体の存在で
+      # 独立した「パターン」ではないため、従来通り空になれば削除する)。
+      if stale_group.posts.empty? && !stale_group.multi_post?
         stale_group.destroy
       else
         affected_groups << stale_group
