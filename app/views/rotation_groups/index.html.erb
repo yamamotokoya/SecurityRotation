@@ -21,7 +21,7 @@
             <th>種別</th>
             <th>時間設定</th>
             <th>担当ポスト</th>
-            <th class="text-center">スタッフ数</th>
+            <th class="text-center">必要人数</th>
             <th>操作</th>
           </tr>
         </thead>
@@ -42,7 +42,7 @@
                   <span class="text-muted">なし</span>
                 <% end %>
               </td>
-              <td class="text-center"><%= rotation_group.staffs.count %></td>
+              <td class="text-center"><%= candidate_posts.sum { |post| post.required_count || 0 } %>名</td>
               <td class="nowrap">
                 <% if candidate_posts.size > 1 %>
                   <%= link_to "巡回順序", edit_sequence_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
