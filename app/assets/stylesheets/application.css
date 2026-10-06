@@ -656,6 +656,60 @@ table { font-family: inherit; }
   gap: 10px;
 }
 
+/* ==================================================================
+   自動配置画面：STEP1/2（配置場所一覧・スタッフ一覧への導線カード）
+================================================================== */
+.daily-setup-step {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.step-card-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.step-card {
+  flex: 1;
+  min-width: 260px;
+  background-color: #ffffff;
+  border: 1px solid var(--gray-200);
+  border-left: 4px solid var(--gray-300);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+}
+.step-card-done { border-left-color: var(--color-success); }
+.step-card-pending { border-left-color: var(--color-warning); }
+
+.step-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.step-card-status { font-size: 0.85rem; font-weight: 700; }
+.step-card-done .step-card-status { color: var(--color-success-dark); }
+.step-card-pending .step-card-status { color: var(--color-warning-dark); }
+
+.step-card-title { margin: 0 0 6px; font-size: 1rem; }
+
+.step-card-count {
+  margin: 0 0 14px;
+  font-size: 0.85rem;
+  color: var(--gray-500);
+}
+
+.step-card-link { display: inline-block; }
+
 .policy-card {
   background-color: var(--gray-50);
   border: 1px solid var(--gray-200);

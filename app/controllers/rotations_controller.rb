@@ -14,6 +14,12 @@ class RotationsController < ApplicationController
     # 本日「出勤」登録されているスタッフのみを対象にする（未登録なら対象0人）
     @today_staffs = Staff.attending_on(Date.today)
 
+    # ★ 追加: STEP1「本日必要な配置場所」・STEP2「出勤スタッフ」の完了状況を
+    # この画面にカードで表示するための母数。実際の登録・切り替え作業は
+    # 配置場所一覧・スタッフ一覧の各ページで行い、終わったらこの画面に戻る。
+    @total_posts_for_rotation = Post.for_rotation.count
+    @total_staffs = Staff.count
+
     @assignments = session[:assignments] || {}
 
     if defined?(NgPair)

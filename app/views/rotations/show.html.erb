@@ -7,13 +7,39 @@
     </div>
   </div>
 
+  <!-- STEP 1・STEP 2: 配置場所登録・出勤スタッフ登録は別ページで行い、
+       終わったらこの画面に戻ってくる（戻り先の各一覧ページには「自動配置
+       画面に戻る」リンクを設置） -->
+  <div class="step-card-row">
+    <% step1_done = @total_posts_for_rotation.positive? && @posts.count.positive? %>
+    <div class="step-card <%= step1_done ? "step-card-done" : "step-card-pending" %>">
+      <div class="step-card-head">
+        <span class="daily-setup-step">STEP 1</span>
+        <span class="step-card-status"><%= step1_done ? "✅ 完了" : "⚠️ 未設定" %></span>
+      </div>
+      <h3 class="step-card-title">📍 本日必要な配置場所を選ぶ</h3>
+      <p class="step-card-count">本日必要: <strong><%= @posts.count %></strong> / 登録済み: <%= @total_posts_for_rotation %> カ所</p>
+      <%= link_to "配置場所を登録する →", posts_path, class: "btn btn-outline step-card-link" %>
+    </div>
+
+    <div class="step-card <%= @today_staffs.count.positive? ? "step-card-done" : "step-card-pending" %>">
+      <div class="step-card-head">
+        <span class="daily-setup-step">STEP 2</span>
+        <span class="step-card-status"><%= @today_staffs.count.positive? ? "✅ 完了" : "⚠️ 未設定" %></span>
+      </div>
+      <h3 class="step-card-title">👤 本日出勤するスタッフを選ぶ</h3>
+      <p class="step-card-count">本日出勤: <strong><%= @today_staffs.count %></strong> / 登録済み: <%= @total_staffs %> 名</p>
+      <%= link_to "スタッフを登録する →", staffs_path, class: "btn btn-outline step-card-link" %>
+    </div>
+  </div>
+
   <!-- 自動割り当ての方針選択フォーム -->
   <div class="policy-card">
     <%= form_with url: rotation_path, method: :post, local: true do |f| %>
       <div class="policy-form-row">
         <div class="policy-select-col">
           <label for="policy_select" class="form-label">
-            ⚙️ 自動割り当ての方針選択:
+            ⚙️ STEP 3: 自動割り当ての方針選択:
           </label>
           <div class="policy-select-row">
             <%= f.select :policy, [
@@ -160,7 +186,7 @@
     <div class="cta-banner">
       <div>
         <h3>
-          <span>✅ 配置案が確定したら時間割を作成</span>
+          <span>✅ STEP 4: 配置案が確定したら時間割を作成</span>
         </h3>
         <p>
           上記のポスト配置（およびドラッグ変更した内容）をもとに、循環グループ（🔄バッジの名前）ごとに1日のタイムスケジュール（コマ割り時間割）を作り分けます。単独配置のポストはポストごとに1つの時間割になります。
