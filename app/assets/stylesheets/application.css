@@ -593,6 +593,17 @@ table { font-family: inherit; }
 .group-section-details[open] > summary::before { content: "▼ "; }
 .group-section-details[open] > summary { border-bottom: 1px solid var(--gray-200); }
 
+.posts-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--gray-200);
+}
+.posts-pagination-status { font-size: 0.85rem; color: var(--gray-500); }
+.posts-pagination [aria-disabled="true"] { opacity: 0.4; pointer-events: none; }
+
 .table-wrapper { overflow-x: auto; }
 
 .data-table {

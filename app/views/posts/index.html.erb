@@ -25,10 +25,12 @@
       # いるせいで一覧から消えて見え、「このグループには未登録」と
       # 勘違いしてしまう事故が起きるため。
       # 単独交代・固定配置・例外専用（候補グループが1つも無い）ポストは
-      # 「単独／固定」セクションにまとめる。
+      # まとめて1つの欄で表示する。件数が多くなりがちなので、この欄だけは
+      # 折りたたまず個別の配置場所をそのまま表示し、20件を超える場合は
+      # ページネーションする。
       group_ids = @posts.flat_map { |post| candidate_group_codes_for(post) }.uniq
       posts_by_group = group_ids.index_with { |code| @posts.select { |post| candidate_group_codes_for(post).include?(code) } }
-      single_posts = @posts.select { |post| candidate_group_codes_for(post).empty? }
+      catchall_posts = @posts.select { |post| candidate_group_codes_for(post).empty? }
     %>
 
     <% posts_by_group.each do |group_code, posts_in_group| %>
@@ -74,37 +76,6 @@
       </div>
     <% end %>
 
-    <% if single_posts.any? %>
-      <% active_count = single_posts.count { |post| post.exception_only? || post.active_on?(Date.current) } %>
-      <div class="group-section">
-        <div class="group-section-header">
-          <div class="group-section-label">
-            <span class="badge badge-secondary">👤 単独交代／📌 固定配置／🔁 例外専用</span>
-            <span class="text-muted"><%= single_posts.size %> カ所</span>
-          </div>
-        </div>
-        <details class="group-section-details">
-          <summary>配置場所の一覧を表示</summary>
-          <div class="table-wrapper">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>配置場所名</th>
-                  <th class="text-center">必要人数</th>
-                  <th class="text-center">目標スコア</th>
-                  <th>配置タイプ</th>
-                  <th class="text-center">本日の必要状況</th>
-                  <th>本日使う候補グループ</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                <%= render partial: "post", collection: single_posts, as: :post, locals: { display_group_code: nil } %>
-              </tbody>
-            </table>
-          </div>
-        </details>
-      </div>
-    <% end %>
+    <%= render "catchall_section", posts: catchall_posts, badge_label: "👤 単独交代／📌 固定配置／🔁 例外専用", param_name: :single_page %>
   <% end %>
 </div>
