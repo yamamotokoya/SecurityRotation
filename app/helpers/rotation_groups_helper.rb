@@ -38,9 +38,29 @@ module RotationGroupsHelper
     COLOR_PALETTE[group_index % COLOR_PALETTE.size]
   end
 
+  # グループコード自体からカラー設定を取得（配置場所一覧で、候補グループ
+  # ごとにポストをまとめて表示する際に使う）
+  def color_config_for_group_code(group_code, group_ids)
+    return DEFAULT_COLOR if group_code.nil?
+
+    group_index = group_ids.index(group_code) || 0
+    COLOR_PALETTE[group_index % COLOR_PALETTE.size]
+  end
+
   # 表示用のグループ名（rotation_group_code の値）を取得
   def group_name_for_post(post)
     group_key_for(post)
+  end
+
+  # ★ 追加: 配置場所一覧の表示用。あるポストが「本日使用中」のグループだけ
+  # でなく、候補登録(PostRotationOption)している循環グループも含めた
+  # 所属先コード一覧を返す。候補はあるが現在未選択のグループの一覧にも
+  # 表示されるようにすることで、「候補に入れたはずなのに一覧から消えて
+  # いて、未登録だと勘違いする」事故を防ぐ。
+  def candidate_group_codes_for(post)
+    codes = post.post_rotation_options.select { |o| o.rotation_type == "multi_post" }.map(&:group_code)
+    codes << post.rotation_group_code if post.rotation_type == "multi_post"
+    codes.compact.uniq
   end
 
   # エラー防止のための後方互換用メソッド

@@ -18,15 +18,21 @@
     </div>
   <% else %>
     <%
-      # 🆕 循環グループ（rotation_group_code）ごとにまとめて表示する。
-      # 単独交代・固定配置・例外専用ポストは「単独／固定」セクションにまとめる。
-      group_ids = extract_group_ids(@posts)
-      posts_by_group = @posts.group_by { |post| group_name_for_post(post) }
-      single_posts = posts_by_group.delete(nil) || []
+      # 🆕 循環グループごとにまとめて表示する。「本日使用中」のグループだけ
+      # でなく、候補登録(PostRotationOption)しているだけの循環グループにも
+      # そのポストを表示する(=1つのポストが複数のグループ欄に出てくる)。
+      # そうしないと、候補には入れてあるのに現在は別グループが選択されて
+      # いるせいで一覧から消えて見え、「このグループには未登録」と
+      # 勘違いしてしまう事故が起きるため。
+      # 単独交代・固定配置・例外専用（候補グループが1つも無い）ポストは
+      # 「単独／固定」セクションにまとめる。
+      group_ids = @posts.flat_map { |post| candidate_group_codes_for(post) }.uniq
+      posts_by_group = group_ids.index_with { |code| @posts.select { |post| candidate_group_codes_for(post).include?(code) } }
+      single_posts = @posts.select { |post| candidate_group_codes_for(post).empty? }
     %>
 
     <% posts_by_group.each do |group_code, posts_in_group| %>
-      <% color_config = color_config_for_post(posts_in_group.first, group_ids) %>
+      <% color_config = color_config_for_group_code(group_code, group_ids) %>
       <% group_active = posts_in_group.all? { |post| post.active_on?(Date.current) } %>
       <div class="table-card" style="margin-bottom: 20px; border-left: 6px solid <%= color_config[:main] %>;">
         <div style="padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--gray-200);">
@@ -57,7 +63,7 @@
               </tr>
             </thead>
             <tbody>
-              <%= render posts_in_group %>
+              <%= render partial: "post", collection: posts_in_group, as: :post, locals: { display_group_code: group_code } %>
             </tbody>
           </table>
         </div>
@@ -83,7 +89,7 @@
               </tr>
             </thead>
             <tbody>
-              <%= render single_posts %>
+              <%= render partial: "post", collection: single_posts, as: :post, locals: { display_group_code: nil } %>
             </tbody>
           </table>
         </div>

@@ -2,7 +2,7 @@ class PostsController < ApplicationController
   before_action :set_post, only: %i[show edit update destroy toggle_activation select_rotation_option]
 
   def index
-    @posts = Post.all
+    @posts = Post.includes(:post_rotation_options).all
   end
 
   def show

@@ -1,6 +1,10 @@
-<tr id="<%= dom_id post %>">
+<% is_active_group_row = display_group_code.present? && post.rotation_type == "multi_post" && post.rotation_group_code == display_group_code %>
+<tr id="<%= [dom_id(post), display_group_code&.parameterize].compact.join('-') %>">
   <td>
     <strong><%= post.name %></strong>
+    <% if display_group_code.present? && !is_active_group_row %>
+      <span class="badge badge-secondary" style="font-size: 0.7em;" title="候補グループとして登録済みですが、本日はこのグループを使用していません">🔘 候補（未選択）</span>
+    <% end %>
   </td>
   <td class="text-center"><%= post.required_count %>名</td>
   <td class="text-center"><%= post.min_score || 0 %>点</td>
