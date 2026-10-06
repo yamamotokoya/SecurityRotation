@@ -1,8 +1,12 @@
 class RotationGroupsController < ApplicationController
   before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff swap_staff_schedules set_staff_override edit_sequence update_sequence]
 
+  # ★ 修正: 単独交代・固定配置のポストにも内部管理用に専用のRotationGroupが
+  # 自動的に作られるが、これらはユーザーが「グループ」として意識して管理する
+  # 対象ではない(配置場所一覧の方で個別に管理する)。一覧には本来の循環
+  # グループ(multi_post)だけを表示する。
   def index
-    @rotation_groups = RotationGroup.all
+    @rotation_groups = RotationGroup.multi_post
   end
 
   def show

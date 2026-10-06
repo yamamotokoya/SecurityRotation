@@ -301,9 +301,12 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_not RotationGroup.exists?(group_id)
 
     # 空になった古いグループは消えるが、代わりに単独グループとして
-    # ローテーショングループ一覧に出てくること
+    # 裏側では引き続き管理される（ローテーショングループ一覧には循環
+    # グループだけを表示するため、一覧画面には出てこない）
+    assert RotationGroup.exists?(name: @post.name)
+
     get rotation_groups_url
     assert_response :success
-    assert_select "td strong", text: @post.name
+    assert_select "td strong", text: @post.name, count: 0
   end
 end

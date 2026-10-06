@@ -41,11 +41,22 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "index shows the post count (not each post individually), linking to the group's detail page" do
+    @group.update!(rotation_type: "multi_post")
+
     get rotation_groups_url
     assert_response :success
 
     assert_select "a[href=?]", rotation_group_path(@group), text: /#{@group.posts.size}カ所/
     assert_select "a[href=?]", edit_post_path(@post, return_to: rotation_groups_path), count: 0
+  end
+
+  test "index only lists circulation (multi_post) groups, not the dedicated single_post/fixed ones" do
+    assert_equal "single_post", @group.rotation_type, "前提: セットアップのグループは単独交代のまま"
+
+    get rotation_groups_url
+    assert_response :success
+
+    assert_select "td strong", text: @group.name, count: 0
   end
 
   test "board shows every rotation group's matrix on one page" do
@@ -171,6 +182,8 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "index links to the settings screen (staff/time), not the old post-checkbox edit form" do
+    @group.update!(rotation_type: "multi_post")
+
     get rotation_groups_url
     assert_response :success
 

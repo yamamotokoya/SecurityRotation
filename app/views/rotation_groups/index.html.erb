@@ -43,7 +43,6 @@
               </td>
               <td class="text-center"><%= rotation_group.staffs.count %></td>
               <td class="nowrap">
-                <%= link_to "時間割を見る", rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>
                 <% if rotation_group.posts.size > 1 %>
                   <%= link_to "巡回順序", edit_sequence_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
                 <% end %>
