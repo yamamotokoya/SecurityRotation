@@ -37,7 +37,7 @@
               </td>
               <td>
                 <% if candidate_posts.any? %>
-                  <%= link_to "#{candidate_posts.size}カ所 詳細 →", rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>
+                  <%= link_to "#{candidate_posts.size}カ所 詳細 →", overview_rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>
                 <% else %>
                   <span class="text-muted">なし</span>
                 <% end %>

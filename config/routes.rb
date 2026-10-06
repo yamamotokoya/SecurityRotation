@@ -37,6 +37,7 @@ Rails.application.routes.draw do
       patch :set_staff_override # 特定のスタッフ・時間帯だけ配置場所を例外的に固定/解除
       get :edit_sequence   # 循環の並び順（休憩を挟んだ巡回順）編集画面
       patch :update_sequence
+      get :overview # ★ 追加：時間割マトリクスではなく、パターンの基本情報・担当ポストだけを簡単に確認する画面
     end
     collection do
       post :generate_by_code # 自動配置画面からの一括生成（rotation_group_codeごとにグループを作り分ける）

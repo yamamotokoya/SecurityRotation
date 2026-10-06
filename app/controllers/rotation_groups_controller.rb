@@ -1,5 +1,5 @@
 class RotationGroupsController < ApplicationController
-  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff swap_staff_schedules set_staff_override edit_sequence update_sequence]
+  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff swap_staff_schedules set_staff_override edit_sequence update_sequence overview]
 
   # ★ 修正: 単独交代・固定配置のポストにも内部管理用に専用のRotationGroupが
   # 自動的に作られるが、これらはユーザーが「グループ」として意識して管理する
@@ -13,6 +13,16 @@ class RotationGroupsController < ApplicationController
     @board = build_board(@rotation_group)
     @ng_pairs_json = ng_pairs_json
     @unassigned_staffs = Staff.attending_and_unassigned_on(Date.today)
+  end
+
+  # ★ 追加：ローテーショングループ一覧の「詳細」から遷移する、パターンの
+  # 基本情報(種別・時間設定)と担当ポストだけを確認できる簡易画面。
+  # show(時間割マトリクス)は、まだ一度も時間割を生成していないパターンだと
+  # 何も表示できず分かりにくいため、「ただ担当ポストを確認したいだけ」の
+  # 用途にはこちらを使う。候補登録ベースのcandidate_postsを使うので、
+  # 本日アクティブかどうかに関係なく正しい構成が見える。
+  def overview
+    @candidate_posts = @rotation_group.candidate_posts.order(:name)
   end
 
   # ★ 追加：全グループの時間割マトリクスを1画面にまとめて表示する

@@ -47,7 +47,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     get rotation_groups_url
     assert_response :success
 
-    assert_select "a[href=?]", rotation_group_path(@group), text: /1カ所/
+    assert_select "a[href=?]", overview_rotation_group_path(@group), text: /1カ所/
     assert_select "a[href=?]", edit_post_path(@post, return_to: rotation_groups_path), count: 0
   end
 
