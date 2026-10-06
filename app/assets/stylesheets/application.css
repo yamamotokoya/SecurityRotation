@@ -551,6 +551,48 @@ table { font-family: inherit; }
   overflow: hidden;
 }
 
+/* ==================================================================
+   配置場所一覧：グループごとの圧縮表示（ヘッダーは常時表示、
+   個別ポストの一覧はdetails/summaryで畳んでおく）
+================================================================== */
+.group-section {
+  background: #fff;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.group-section-header {
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.group-section-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.group-section-details > summary {
+  cursor: pointer;
+  padding: 10px 16px;
+  border-top: 1px solid var(--gray-200);
+  color: var(--color-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  list-style: none;
+}
+.group-section-details > summary::-webkit-details-marker { display: none; }
+.group-section-details > summary::before { content: "▶ "; }
+.group-section-details[open] > summary::before { content: "▼ "; }
+.group-section-details[open] > summary { border-bottom: 1px solid var(--gray-200); }
+
 .table-wrapper { overflow-x: auto; }
 
 .data-table {

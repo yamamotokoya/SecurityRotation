@@ -34,11 +34,12 @@
     <% posts_by_group.each do |group_code, posts_in_group| %>
       <% color_config = color_config_for_group_code(group_code, group_ids) %>
       <% group_active = posts_in_group.all? { |post| post.active_on?(Date.current) } %>
-      <div class="table-card" style="margin-bottom: 20px; border-left: 6px solid <%= color_config[:main] %>;">
-        <div style="padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--gray-200);">
-          <div style="display: flex; align-items: center; gap: 8px;">
+      <% active_count = posts_in_group.count { |post| post.active_on?(Date.current) } %>
+      <div class="group-section" style="border-left: 6px solid <%= color_config[:main] %>;">
+        <div class="group-section-header">
+          <div class="group-section-label">
             <span class="badge" style="background-color: <%= color_config[:main] %>; color: #fff;">🔄 <%= group_code %></span>
-            <span class="text-muted">循環グループ（<%= posts_in_group.size %>カ所）</span>
+            <span class="text-muted">本日必要 <%= active_count %> / <%= posts_in_group.size %> カ所</span>
           </div>
           <%= form_with url: toggle_group_activation_posts_path, method: :post, local: true do %>
             <%= hidden_field_tag :group_code, group_code %>
@@ -49,50 +50,60 @@
             <% end %>
           <% end %>
         </div>
-        <div class="table-wrapper">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>配置場所名</th>
-                <th class="text-center">必要人数</th>
-                <th class="text-center">目標スコア</th>
-                <th>配置タイプ</th>
-                <th class="text-center">本日の必要状況</th>
-                <th>本日使う候補グループ</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              <%= render partial: "post", collection: posts_in_group, as: :post, locals: { display_group_code: group_code } %>
-            </tbody>
-          </table>
-        </div>
+        <details class="group-section-details">
+          <summary>配置場所の一覧を表示</summary>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>配置場所名</th>
+                  <th class="text-center">必要人数</th>
+                  <th class="text-center">目標スコア</th>
+                  <th>配置タイプ</th>
+                  <th class="text-center">本日の必要状況</th>
+                  <th>本日使う候補グループ</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <%= render partial: "post", collection: posts_in_group, as: :post, locals: { display_group_code: group_code } %>
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
     <% end %>
 
     <% if single_posts.any? %>
-      <div class="table-card">
-        <div style="padding: 12px 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--gray-200);">
-          <span class="badge badge-secondary">👤 単独交代／📌 固定配置／🔁 例外専用</span>
+      <% active_count = single_posts.count { |post| post.exception_only? || post.active_on?(Date.current) } %>
+      <div class="group-section">
+        <div class="group-section-header">
+          <div class="group-section-label">
+            <span class="badge badge-secondary">👤 単独交代／📌 固定配置／🔁 例外専用</span>
+            <span class="text-muted"><%= single_posts.size %> カ所</span>
+          </div>
         </div>
-        <div class="table-wrapper">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>配置場所名</th>
-                <th class="text-center">必要人数</th>
-                <th class="text-center">目標スコア</th>
-                <th>配置タイプ</th>
-                <th class="text-center">本日の必要状況</th>
-                <th>本日使う候補グループ</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              <%= render partial: "post", collection: single_posts, as: :post, locals: { display_group_code: nil } %>
-            </tbody>
-          </table>
-        </div>
+        <details class="group-section-details">
+          <summary>配置場所の一覧を表示</summary>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>配置場所名</th>
+                  <th class="text-center">必要人数</th>
+                  <th class="text-center">目標スコア</th>
+                  <th>配置タイプ</th>
+                  <th class="text-center">本日の必要状況</th>
+                  <th>本日使う候補グループ</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <%= render partial: "post", collection: single_posts, as: :post, locals: { display_group_code: nil } %>
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
     <% end %>
   <% end %>
