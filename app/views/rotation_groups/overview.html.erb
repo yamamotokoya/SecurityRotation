@@ -51,9 +51,12 @@
                 <td><strong><%= post.name %></strong></td>
                 <td class="text-center"><%= post.required_count %>名</td>
                 <td class="text-center"><%= post.min_score || 0 %>点</td>
+                <% is_selected = post.rotation_type == "multi_post" && post.rotation_group_code == @rotation_group.name %>
                 <td class="text-center">
-                  <% if post.rotation_type == "multi_post" && post.rotation_group_code == @rotation_group.name %>
+                  <% if is_selected && post.active_on?(Date.current) %>
                     <span class="badge" style="background-color: var(--color-success); color: #fff;">🟢 本日使用中</span>
+                  <% elsif is_selected %>
+                    <span class="badge badge-secondary" title="このパターンが選択されていますが、本日は不要に設定されています">⚪ 選択中（本日不要）</span>
                   <% else %>
                     <span class="badge badge-secondary">候補（未選択）</span>
                   <% end %>
