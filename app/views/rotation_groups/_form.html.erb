@@ -101,21 +101,8 @@
     </div>
   </div>
 
-  <!-- 3. 担当スタッフ選択 -->
-  <div class="form-card">
-    <h3>担当スタッフの選択</h3>
-    <p class="form-help">このグループに割り振るスタッフにチェックを入れてください。</p>
-    
-    <div class="checkbox-grid">
-     <!-- 145行目を修正 -->
-    <%= f.collection_check_boxes :staff_ids, (local_assigns[:staffs] || @staffs || []), :id, :name do |b| %>
-    <label class="checkbox-card">
-        <%= b.check_box %>
-        <span class="checkbox-name"><%= b.text %>さん</span>
-    </label>
-    <% end %>
-     </div>
-  </div>
+  <!-- 担当スタッフは自動配置画面の一括生成が本日の出勤状況に応じて
+       自動的に割り振るため、このグループ作成・編集画面では選択しない。 -->
 
   <!-- 4. 操作ボタン -->
   <div class="form-actions">

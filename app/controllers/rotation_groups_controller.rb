@@ -91,12 +91,10 @@ class RotationGroupsController < ApplicationController
   def new
     @rotation_group = RotationGroup.new
     @posts = Post.for_rotation
-    @staffs = Staff.all
   end
 
   def edit
     @posts = Post.for_rotation
-    @staffs = Staff.all
   end
 
   def create
@@ -116,7 +114,6 @@ class RotationGroupsController < ApplicationController
       redirect_to @rotation_group, notice: "グループ情報を更新しました。"
     else
       @posts = Post.for_rotation
-      @staffs = Staff.all
       render :edit, status: :unprocessable_entity
     end
   end
@@ -447,8 +444,7 @@ class RotationGroupsController < ApplicationController
       :end_time,
       :slot_duration_minutes,
       :rotation_type,
-      post_ids: [],
-      staff_ids: []
+      post_ids: []
     )
   end
 
