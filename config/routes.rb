@@ -5,7 +5,7 @@ Rails.application.routes.draw do
       patch :select_rotation_option # ★ 追加：登録済みの候補グループへ切り替え
     end
     collection do
-      post :toggle_group_activation # ★ 追加：循環グループ単位で本日の必要/不要を一括切り替え
+      post :toggle_group_activation # ★ 追加：循環グループ(循環パターン)単位で本日の必要/不要を一括切り替え（切り替え時にパターンの統一も行う）
     end
   end
   resources :staffs do
