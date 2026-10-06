@@ -27,6 +27,7 @@
         </thead>
         <tbody>
           <% @rotation_groups.each do |rotation_group| %>
+            <% candidate_posts = rotation_group.candidate_posts.to_a %>
             <tr>
               <td><strong><%= rotation_group.name %></strong></td>
               <td><%= rotation_group.rotation_type_text %></td>
@@ -35,15 +36,15 @@
                 （基本<%= rotation_group.slot_duration_minutes %>分交代）
               </td>
               <td>
-                <% if rotation_group.posts.any? %>
-                  <%= link_to "#{rotation_group.posts.size}カ所 詳細 →", rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>
+                <% if candidate_posts.any? %>
+                  <%= link_to "#{candidate_posts.size}カ所 詳細 →", rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>
                 <% else %>
                   <span class="text-muted">なし</span>
                 <% end %>
               </td>
               <td class="text-center"><%= rotation_group.staffs.count %></td>
               <td class="nowrap">
-                <% if rotation_group.posts.size > 1 %>
+                <% if candidate_posts.size > 1 %>
                   <%= link_to "巡回順序", edit_sequence_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
                 <% end %>
                 <%= link_to "設定", edit_settings_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>

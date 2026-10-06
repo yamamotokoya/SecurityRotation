@@ -26,6 +26,24 @@ class RotationGroup < ApplicationRecord
   validates :name, presence: true
   validates :slot_duration_minutes, presence: true, numericality: { greater_than: 0 }
 
+  # ★ 追加: 本日実際にこのグループを使用中(RotationGroupPost)の配置場所
+  # だけでなく、このグループを候補(PostRotationOption)として登録している
+  # だけの配置場所も含めた「このパターンに属する配置場所」一覧を返す。
+  #
+  # ローテーショングループ一覧は「どのパターンが今日アクティブか」ではなく
+  # パターンそのものの定義(どの配置場所で構成されるか)を確認したい画面
+  # なので、postsアソシエーション(＝本日アクティブな分だけ)をそのまま
+  # 使うと、配置場所が重なる別パターンが今日アクティブな場合にこちらの
+  # 「担当ポスト」が空に見えてしまう(詳細・巡回順序リンクも消え、
+  # パターンの設定を一切確認できなくなる)。候補登録ベースで判定する。
+  def candidate_posts
+    return posts unless multi_post?
+
+    active_ids = Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: name).select(:id)
+    option_post_ids = PostRotationOption.where(rotation_type: "multi_post", group_code: name).select(:post_id)
+    Post.for_rotation.where(id: active_ids).or(Post.for_rotation.where(id: option_post_ids))
+  end
+
   class << self
     # あるポストが現在選択している(rotation_type / rotation_group_code)
     # RotationGroupを返す。無ければ既定値で新規作成する。既存のレコードを
