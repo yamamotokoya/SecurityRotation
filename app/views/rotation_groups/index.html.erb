@@ -36,11 +36,7 @@
               </td>
               <td>
                 <% if rotation_group.posts.any? %>
-                  <% rotation_group.posts.each do |post| %>
-                    <%= link_to post.name, edit_post_path(post, return_to: rotation_groups_path),
-                          title: "「#{post.name}」の配置タイプ・所属グループを編集",
-                          class: "chip" %>
-                  <% end %>
+                  <%= link_to "#{rotation_group.posts.size}カ所 詳細 →", rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>
                 <% else %>
                   <span class="text-muted">なし</span>
                 <% end %>

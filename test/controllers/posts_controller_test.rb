@@ -304,6 +304,6 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     # ローテーショングループ一覧に出てくること
     get rotation_groups_url
     assert_response :success
-    assert_select "a", text: @post.name
+    assert_select "td strong", text: @post.name
   end
 end

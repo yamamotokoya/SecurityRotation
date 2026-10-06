@@ -40,11 +40,12 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert slots.all? { |s| s.staff_id.present? }, "全てのスロットにスタッフが割り当たっていること"
   end
 
-  test "index links each group's posts to that post's edit screen" do
+  test "index shows the post count (not each post individually), linking to the group's detail page" do
     get rotation_groups_url
     assert_response :success
 
-    assert_select "a[href=?]", edit_post_path(@post, return_to: rotation_groups_path), text: @post.name
+    assert_select "a[href=?]", rotation_group_path(@group), text: /#{@group.posts.size}カ所/
+    assert_select "a[href=?]", edit_post_path(@post, return_to: rotation_groups_path), count: 0
   end
 
   test "board shows every rotation group's matrix on one page" do

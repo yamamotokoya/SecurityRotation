@@ -18,6 +18,14 @@
   <td class="text-center">
     <% if post.exception_only? %>
       <span class="text-muted" title="例外専用ポストは本日の必要/不要の対象外です">—</span>
+    <% elsif display_group_code.present? && !is_active_group_row %>
+      <%
+        # 本日の必要/不要はポスト単位の状態で、候補グループ単位の状態では
+        # ない。未選択の候補グループ欄にも操作可能なボタンを出すと、本日
+        # 使用中の別グループ欄と見た目上「連動」して切り替わるように
+        # 見えて紛らわしいため、ここでは押せないラベル表示のみにする。
+      %>
+      <span class="text-muted" title="本日の必要/不要は、本日使用中のグループ側で切り替えてください">—</span>
     <% elsif post.active_on?(Date.current) %>
       <%= button_to "🟢 必要 (不要に変更)", toggle_activation_post_path(post), method: :post, class: "status-pill status-pill-on" %>
     <% else %>
