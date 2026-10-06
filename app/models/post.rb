@@ -50,6 +50,19 @@ class Post < ApplicationRecord
     end
   end
 
+  # ★ 追加: 本日使用中の循環パターンを切り替える(rotation_group_codeが
+  # 変わる)とき、切り替え前のパターンがまだ候補(PostRotationOption)として
+  # 明示的に登録されていなければ、ここで登録しておく。
+  #
+  # これをしないと、「元々multi_post/パターンAだったポストが、候補登録
+  # (post_rotation_options)を経ずにパターンBへ直接切り替わった」場合に、
+  # パターンAはこのポストのどこにも記録が残らなくなる(配置場所一覧の
+  # グループ分けは post_rotation_options ＋ 現在のrotation_group_codeだけを
+  # 見ているため)。切り替えた瞬間にパターンAが配置場所一覧から消えて
+  # しまい、「パターンを切り替えたら元のパターンが消えた」ように見える
+  # 不具合の原因だった。
+  before_save :preserve_previous_pattern_as_candidate, if: :will_save_change_to_rotation_group_code?
+
   def rotation_type_text
     case rotation_type
     when "multi_post" then "🔄 循環グループ"
@@ -57,5 +70,15 @@ class Post < ApplicationRecord
     when "fixed" then "📌 固定配置"
     else "未設定"
     end
+  end
+
+  private
+
+  def preserve_previous_pattern_as_candidate
+    old_type = rotation_type_was
+    old_code = rotation_group_code_was
+    return unless old_type == "multi_post" && old_code.present?
+
+    post_rotation_options.find_or_create_by!(rotation_type: "multi_post", group_code: old_code)
   end
 end
