@@ -262,26 +262,7 @@ end
   # - それ以外(単独交代・固定配置・コード未入力の循環グループ)→
   #   ポスト自身の名前を持つ単独グループ(一覧にも「単独」として表示される)
   def target_rotation_group_for(post)
-    type = post.rotation_type.presence || "multi_post"
-    code = post.rotation_group_code.presence
-    name = (type == "multi_post" && code.present?) ? code : post.name
-
-    group = RotationGroup.find_or_create_by!(name: name) do |g|
-      g.rotation_type = type
-      g.start_time = Time.zone.parse("08:00")
-      g.end_time = Time.zone.parse("17:00")
-      g.slot_duration_minutes = 30
-    end
-
-    # ★ 追加: find_or_create_by!のブロックは新規作成時にしか実行されない。
-    # 同じ名前のRotationGroupが既に存在する場合(例: 以前は単独交代の専用
-    # グループだった配置場所を、同じ名前のまま循環グループへ変更した場合)、
-    # rotation_typeが古いまま据え置かれてしまい、ローテーショングループ
-    # 一覧で「循環グループのみ表示」フィルタから漏れて表示されなくなる
-    # 不具合があった。既存レコードを再利用する場合も必ず最新の種別に
-    # 同期させる。
-    group.update!(rotation_type: type) unless group.rotation_type == type
-    group
+    RotationGroup.for_post!(post)
   end
 
   def post_params

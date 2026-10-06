@@ -26,6 +26,37 @@ class RotationGroup < ApplicationRecord
   validates :name, presence: true
   validates :slot_duration_minutes, presence: true, numericality: { greater_than: 0 }
 
+  class << self
+    # あるポストが現在選択している(rotation_type / rotation_group_code)
+    # RotationGroupを返す。無ければ既定値で新規作成する。既存のレコードを
+    # 再利用する場合も、rotation_typeは必ず最新の値に同期させる(同名の
+    # グループが以前は別の種別だった場合に古い値が残り、一覧の種別
+    # フィルタから漏れて表示されなくなる不具合があったため)。
+    #
+    # ★ 重要: 「本日必要かどうか」(PostActivation)とは無関係に呼び出せる。
+    # グループの所属設定はポストの日々の必要/不要とは別の関心事であり、
+    # 本日たまたま不要なポストの所属グループまで消してしまうと、配置場所
+    # 一覧(候補グループ表示)とローテーショングループ一覧の表示が食い違う
+    # 原因になる。
+    def for_post!(post)
+      return nil if post.exception_only?
+
+      type = post.rotation_type.presence || "single_post"
+      code = post.rotation_group_code.presence
+      name = (type == "multi_post" && code.present?) ? code : post.name
+
+      group = find_or_create_by!(name: name) do |g|
+        g.rotation_type = type
+        g.start_time = Time.zone.parse("08:00")
+        g.end_time = Time.zone.parse("17:00")
+        g.slot_duration_minutes = 30
+      end
+      group.update!(rotation_type: type) unless group.rotation_type == type
+      group.post_ids |= [ post.id ] unless group.post_ids.include?(post.id)
+      group
+    end
+  end
+
   # ★ 追加: 循環の並び順（「ポストA→ポストB→休憩→ポストC」のように、
   # 休憩を好きな位置に挟んだ巡回順を指定したい場合に使う）。
   # rotation_sequence列にJSON配列で
