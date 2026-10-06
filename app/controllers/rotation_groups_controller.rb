@@ -291,7 +291,7 @@ class RotationGroupsController < ApplicationController
   # 好きな位置に挟んだ巡回順）を編集する画面。
   def edit_sequence
     @sequence_items = @rotation_group.normalized_sequence_items
-    @posts_by_id = @rotation_group.posts.index_by(&:id)
+    @posts_by_id = @rotation_group.candidate_posts.index_by(&:id)
   end
 
   def update_sequence
@@ -308,7 +308,7 @@ class RotationGroupsController < ApplicationController
       end
     else
       @sequence_items = @rotation_group.normalized_sequence_items
-      @posts_by_id = @rotation_group.posts.index_by(&:id)
+      @posts_by_id = @rotation_group.candidate_posts.index_by(&:id)
       render :edit_sequence, status: :unprocessable_entity
     end
   end

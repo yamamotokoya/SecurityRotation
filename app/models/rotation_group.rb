@@ -98,7 +98,13 @@ class RotationGroup < ApplicationRecord
   # ・並び順にまだ登場していない担当ポストは末尾に追加する
   # ・並び順が未設定(空)の場合は、担当ポストの登録順がそのまま使われる
   #   ＝ 従来通り「登録順×必要人数」で自動的に並ぶ動作と完全に一致する
-  def normalized_sequence_items(current_posts = posts.to_a)
+  #
+  # ★ 引数省略時のデフォルトはcandidate_posts(候補登録ベース)を使う。
+  # 巡回順序編集画面はパターンの定義を確認・編集する画面であり、本日
+  # アクティブかどうかに関係なく正しい構成を見せる必要があるため
+  # (実際の時間割生成時はRotationScheduleGenerator側で本日アクティブな
+  # postsを明示的に渡しているので、ここは影響しない)。
+  def normalized_sequence_items(current_posts = candidate_posts.to_a)
     current_post_ids = current_posts.map(&:id)
 
     items = sequence_items.select do |item|
