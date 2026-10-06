@@ -22,6 +22,15 @@ class RotationsController < ApplicationController
 
     @assignments = session[:assignments] || {}
 
+    # ★ 追加: 自動割り当て実行後に、配置場所一覧・スタッフ一覧で本日の
+    # 必要/出勤状況を変更すると、@assignments(session)はその変更前の
+    # ままになる。新しく「本日必要」になったポストは@assignmentsにキーが
+    # 無いため、カード上は「配置0名・不足あり」と表示され、まるで割り当てに
+    # 失敗したかのように見えてしまう(実際はまだ一度も割り当てを試みて
+    # いないだけ)。再実行が必要なことが伝わるよう、ズレを検知しておく。
+    @assignments_stale = @assignments.present? &&
+      @posts.any? { |post| !@assignments.key?(post.id.to_s) }
+
     if defined?(NgPair)
       pairs = NgPair.all.map do |p|
         { a: p.staff_id, b: p.ng_staff_id, reason: p.reason }
