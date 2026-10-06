@@ -198,12 +198,21 @@ class RotationScheduleGenerator
       _type, cluster_key = key
       name = cluster_key.start_with?("SINGLE_POST_") ? data[:posts].first.name : cluster_key
 
-      RotationGroup.find_or_create_by!(name: name) do |g|
+      group = RotationGroup.find_or_create_by!(name: name) do |g|
         g.rotation_type = data[:type]
         g.start_time = Time.zone.parse("08:00")
         g.end_time = Time.zone.parse("17:00")
         g.slot_duration_minutes = 30
       end
+
+      # ★ 追加: find_or_create_by!のブロックは新規作成時にしか実行されない。
+      # 同名のRotationGroupが既に別の種別(例: 以前は単独交代の専用グループ)
+      # として存在していた場合、rotation_typeが古いまま据え置かれ、実際には
+      # 複数ポストを抱える循環グループなのに「循環グループのみ表示」の
+      # 一覧フィルタから漏れて表示されなくなっていた。既存レコードを
+      # 再利用する場合も必ず今回のクラスタの種別に同期させる。
+      group.update!(rotation_type: data[:type]) unless group.rotation_type == data[:type]
+      group
     end
   end
 
