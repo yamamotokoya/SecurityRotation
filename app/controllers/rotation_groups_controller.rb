@@ -129,6 +129,10 @@ class RotationGroupsController < ApplicationController
       @rotation_group.update!(rotation_type: params[:rotation_type])
     end
 
+    # ★ 追加: 新たに時間割を作成する操作なので、前回の例外配置は持ち越さない
+    # (call_grouped_by_codeの一括生成と同じ考え方)
+    @rotation_group.schedule_overrides.destroy_all
+
     assignments = session[:assignments]
     generator = RotationScheduleGenerator.new(@rotation_group, assignments: assignments)
 

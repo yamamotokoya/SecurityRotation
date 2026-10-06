@@ -67,6 +67,13 @@ class RotationScheduleGenerator
       rotation_group.post_ids = data[:posts].map(&:id)
       rotation_group.staff_ids = data[:staffs].map(&:id)
 
+      # ★ 追加: 一括生成は「新しい時間割を作成する」操作なので、前回の時間割に
+      # 差し込んだ例外配置（ScheduleOverride）は持ち越さず、まずは通常の巡回
+      # 順序だけの時間割を作る。例外が必要なら、新しい時間割に対して改めて
+      # 設定し直してもらう（そこから先の個別の調整＝update_settingsや
+      # add_staffなどでの再生成では、設定し直した例外は引き続き維持される）。
+      rotation_group.schedule_overrides.destroy_all
+
       { group: rotation_group, success: new(rotation_group).call }
     end
 
