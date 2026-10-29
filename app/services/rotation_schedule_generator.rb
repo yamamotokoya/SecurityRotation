@@ -325,12 +325,25 @@ class RotationScheduleGenerator
     current = Time.zone.local(base_date.year, base_date.month, base_date.day, group_start.hour, group_start.min)
     end_t   = Time.zone.local(base_date.year, base_date.month, base_date.day, group_end.hour, group_end.min)
 
+    # ★ 追加: 夜勤などで終業が始業以前(日をまたぐ)の設定だと、同じ日付で
+    # 比較しているため下のループが1回も回らずコマが0件になる。日またぎの
+    # 本対応は未実装のため、気付けるようにログだけ残す(画面側の警告は
+    # RotationGroup#crosses_midnight? を使って保存時に出している)。
+    if @group.crosses_midnight?
+      Rails.logger.warn("[RotationScheduleGenerator] 日をまたぐ勤務時間(#{group_start.strftime('%H:%M')}〜#{group_end.strftime('%H:%M')})には未対応のため、時間割のコマが作られません: rotation_group_id=#{@group.id}")
+    end
+
     rules = @group.rotation_group_time_rules.to_a
 
     while current < end_t
       active_rule = rules.find do |r|
         r_start = Time.zone.local(base_date.year, base_date.month, base_date.day, r.start_time.hour, r.start_time.min)
-        r_end   = Time.zone.local(base_date.year, base_date.month, base_date.day, r.end_time.hour, r.end_time.min)
+        # ★ 修正: end_time は nullable(マイグレーションで明示的にNULL許可)なのに
+        # r.end_time.hour を呼んでいたため、終了時刻なしの例外ルールが1件でも
+        # あると NoMethodError で時間割の生成・表示が落ちていた。終了時刻なしは
+        # 「その開始時刻から終業まで」適用されるものとして扱う
+        # (削除した旧 ScheduleGeneratorService も同じ解釈だった)。
+        r_end = r.end_time ? Time.zone.local(base_date.year, base_date.month, base_date.day, r.end_time.hour, r.end_time.min) : end_t
         current >= r_start && current < r_end
       end
 

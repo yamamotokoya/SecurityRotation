@@ -106,7 +106,7 @@ class RotationGroupsController < ApplicationController
 
     if @rotation_group.save
       sync_post_group_membership!(@rotation_group)
-      redirect_to @rotation_group, notice: "グループを作成しました。"
+      redirect_to @rotation_group, notice: "グループを作成しました。", alert: overnight_alert(@rotation_group)
     else
       render :new, status: :unprocessable_entity
     end
@@ -115,7 +115,7 @@ class RotationGroupsController < ApplicationController
   def update
     if @rotation_group.update(rotation_group_params)
       sync_post_group_membership!(@rotation_group)
-      redirect_to @rotation_group, notice: "グループ情報を更新しました。"
+      redirect_to @rotation_group, notice: "グループ情報を更新しました。", alert: overnight_alert(@rotation_group)
     else
       @posts = Post.for_rotation
       render :edit, status: :unprocessable_entity
@@ -181,7 +181,7 @@ class RotationGroupsController < ApplicationController
                 else            "基本設定を更新しました。"
       end
 
-      redirect_to params[:return_to].presence || @rotation_group, notice: notice
+      redirect_to params[:return_to].presence || @rotation_group, notice: notice, alert: overnight_alert(@rotation_group)
     else
       render :edit_settings, status: :unprocessable_entity
     end
@@ -371,6 +371,15 @@ class RotationGroupsController < ApplicationController
     Post.where(rotation_group_code: rotation_group.name)
         .where.not(id: rotation_group.post_ids)
         .find_each { |post| post.update!(rotation_type: "single_post", rotation_group_code: nil) }
+  end
+
+  # ★ 追加: 夜勤など終業が始業以前(日をまたぐ)の設定は保存はできるが、
+  # 時間割のコマが0件になってしまう(日またぎは未対応)。黙って空の時間割に
+  # ならないよう、保存直後に警告を出す。
+  def overnight_alert(rotation_group)
+    return unless rotation_group.crosses_midnight?
+
+    "終了時刻(#{rotation_group.end_time.strftime('%H:%M')})が開始時刻(#{rotation_group.start_time.strftime('%H:%M')})以前になっています。日をまたぐ勤務時間にはまだ対応していないため、時間割が作られません。"
   end
 
   # ★ 追加：1グループぶんの時間割マトリクス表示に必要なデータをまとめて構築する

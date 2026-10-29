@@ -197,4 +197,51 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
 
     assert RotationGroup.exists?(unrelated_empty_group.id), "無関係な空グループは消されないこと"
   end
+
+  # --- calculate_time_slots ---
+
+  def build_time_group(start_at, end_at, duration: 60)
+    RotationGroup.create!(
+      name: "検証コマ計算#{SecureRandom.hex(4)}",
+      start_time: Time.zone.parse(start_at),
+      end_time: Time.zone.parse(end_at),
+      slot_duration_minutes: duration,
+      rotation_type: "single_post"
+    )
+  end
+
+  def slot_labels(group)
+    RotationScheduleGenerator.new(group).send(:calculate_time_slots).map do |s, e|
+      "#{s.strftime('%H:%M')}-#{e.strftime('%H:%M')}"
+    end
+  end
+
+  test "time rule with nil end_time applies from its start until the end of the day" do
+    group = build_time_group("08:00", "12:00")
+    group.rotation_group_time_rules.create!(start_time: Time.zone.parse("10:00"), end_time: nil, slot_duration_minutes: 30)
+
+    # 以前は r.end_time.hour で NoMethodError になっていた
+    assert_equal %w[08:00-09:00 09:00-10:00 10:00-10:30 10:30-11:00 11:00-11:30 11:30-12:00], slot_labels(group)
+  end
+
+  test "time rule with end_time still applies only within its range" do
+    group = build_time_group("08:00", "12:00")
+    group.rotation_group_time_rules.create!(start_time: Time.zone.parse("09:00"), end_time: Time.zone.parse("10:00"), slot_duration_minutes: 30)
+
+    assert_equal %w[08:00-09:00 09:00-09:30 09:30-10:00 10:00-11:00 11:00-12:00], slot_labels(group)
+  end
+
+  # 夜勤など終業が始業より前(日をまたぐ)設定は、現状はコマが0件になる。
+  # 本対応(翌日扱いでのコマ計算)は未実装のため、ここでは「検知できること」
+  # と「現状の挙動(0件)」を記録しておく。本対応時はこのテストを書き換える。
+  test "overnight shift is detected and currently yields no slots" do
+    group = build_time_group("22:00", "06:00")
+
+    assert group.crosses_midnight?
+    assert_equal [], slot_labels(group)
+  end
+
+  test "day shift is not treated as overnight" do
+    assert_not build_time_group("08:00", "17:00").crosses_midnight?
+  end
 end

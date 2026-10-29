@@ -26,6 +26,16 @@ class RotationGroup < ApplicationRecord
   validates :name, presence: true
   validates :slot_duration_minutes, presence: true, numericality: { greater_than: 0 }
 
+  # ★ 追加: 終業時刻が始業時刻以前(夜勤などで日をまたぐ、または同時刻)の
+  # 設定かどうか。RotationScheduleGenerator#calculate_time_slots は始業・
+  # 終業を同じ日付の時刻として比較しているため、この設定だとコマが0件に
+  # なり時間割が空になる。日またぎの本対応までは、保存時に警告を出すために使う。
+  def crosses_midnight?
+    return false if start_time.nil? || end_time.nil?
+
+    end_time.strftime("%H:%M") <= start_time.strftime("%H:%M")
+  end
+
   # ★ 追加: 循環の並び順（「ポストA→ポストB→休憩→ポストC」のように、
   # 休憩を好きな位置に挟んだ巡回順を指定したい場合に使う）。
   # rotation_sequence列にJSON配列で

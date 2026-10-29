@@ -1,13 +1,18 @@
 # Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
 
+# ★ 修正: Post は rotation_type の presence/inclusion を検証しているのに
+# fixture に入っていなかったため、@post を使う create/update テストが
+# バリデーションエラー(422)で落ちていた。最も基本的な single_post を入れる。
 one:
   name: FixturePostOne
   required_count: 1
   min_score: 1
   notes: MyText
+  rotation_type: single_post
 
 two:
   name: FixturePostTwo
   required_count: 1
   min_score: 1
   notes: MyText
+  rotation_type: single_post

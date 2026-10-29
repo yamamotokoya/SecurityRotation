@@ -211,6 +211,24 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ @staff1.id, @staff2.id ].sort, @group.staff_ids.sort
   end
 
+  test "saving an overnight shift (end before start) warns that no schedule will be made" do
+    patch update_settings_rotation_group_url(@group), params: {
+      rotation_group: { start_time: "22:00", end_time: "06:00", slot_duration_minutes: 60 }
+    }
+
+    assert_redirected_to rotation_group_url(@group)
+    assert_match(/日をまたぐ勤務時間にはまだ対応していない/, flash[:alert])
+  end
+
+  test "saving a normal day shift shows no overnight warning" do
+    patch update_settings_rotation_group_url(@group), params: {
+      rotation_group: { start_time: "08:00", end_time: "12:00", slot_duration_minutes: 60 }
+    }
+
+    assert_redirected_to rotation_group_url(@group)
+    assert_nil flash[:alert]
+  end
+
   test "deleting a group disbands its posts so they don't silently reform the same group" do
     other_post = Post.create!(name: "正門出口", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園エリア")
     group = RotationGroup.create!(

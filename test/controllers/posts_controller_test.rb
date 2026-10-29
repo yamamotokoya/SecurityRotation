@@ -17,10 +17,12 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
 
   test "should create post" do
     assert_difference("Post.count") do
-      post posts_url, params: { post: { min_score: @post.min_score, name: @post.name, notes: @post.notes, required_count: @post.required_count } }
+      post posts_url, params: { post: { min_score: @post.min_score, name: @post.name, notes: @post.notes, required_count: @post.required_count, rotation_type: @post.rotation_type } }
     end
 
-    assert_redirected_to post_url(Post.last)
+    # ★ 修正: 作成・更新後は詳細画面ではなく配置場所一覧へ戻る仕様に
+    # なっているため、scaffold 時代の期待値(post_url)から合わせる
+    assert_redirected_to posts_url
   end
 
   test "should show post" do
@@ -40,8 +42,8 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should update post" do
-    patch post_url(@post), params: { post: { min_score: @post.min_score, name: @post.name, notes: @post.notes, required_count: @post.required_count } }
-    assert_redirected_to post_url(@post)
+    patch post_url(@post), params: { post: { min_score: @post.min_score, name: @post.name, notes: @post.notes, required_count: @post.required_count, rotation_type: @post.rotation_type } }
+    assert_redirected_to posts_url
   end
 
   test "should destroy post" do

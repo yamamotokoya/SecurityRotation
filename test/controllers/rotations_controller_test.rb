@@ -1,14 +1,23 @@
 require "test_helper"
 
 class RotationsControllerTest < ActionDispatch::IntegrationTest
-  test "should get show" do
-    get rotations_show_url
+  # ★ 修正: scaffold が生成したまま(rotations_show_url / rotations_create_url
+  # という存在しないヘルパーを使っていた)だったため、実際のルート
+  # (root と単数リソース rotation の show / create)に合わせて書き直す。
+  test "root shows the rotation screen" do
+    get root_url
     assert_response :success
   end
 
-  test "should get create" do
-    get rotations_create_url
+  test "should get show" do
+    get rotation_url
     assert_response :success
+  end
+
+  test "create runs auto assignment and redirects back to the rotation screen" do
+    post rotation_url, params: { policy: "target_just" }
+    assert_redirected_to rotation_path
+    assert_match(/目標スコアぴったり/, flash[:notice])
   end
 
   test "a post switched from multi_post to single_post shows up as standalone, not still under its old circulating group" do
