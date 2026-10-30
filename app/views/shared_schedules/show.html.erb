@@ -1,0 +1,70 @@
+<% content_for :title, "#{japanese_date_label(@work_day.date)}の時間割" %>
+
+<div class="shared-page">
+  <div class="shared-header">
+    <h1 class="page-title">🗓 <%= japanese_date_label(@work_day.date) %>の時間割</h1>
+    <button type="button" class="btn btn-outline btn-sm no-print" onclick="window.print()">🖨 印刷</button>
+  </div>
+
+  <% if @groups.empty? %>
+    <div class="empty-state">
+      <div class="empty-icon">📅</div>
+      <h3>この日の時間割はまだ作成されていません</h3>
+    </div>
+  <% else %>
+    <%= form_with url: shared_schedule_path(params[:token]), method: :get, class: "shared-staff-picker no-print" do |f| %>
+      <label for="staff_id" class="form-label">👤 自分の名前を選ぶと、自分の1日の流れだけを表示します</label>
+      <%= f.select :staff_id, options_for_select(@staffs.map { |s| [ s.name, s.id ] }, @selected_staff&.id),
+            { include_blank: "（全員の時間割を表示）" }, class: "form-control", id: "staff_id", onchange: "this.form.requestSubmit()" %>
+    <% end %>
+
+    <% if @selected_staff %>
+      <div class="shared-personal">
+        <h2><%= @selected_staff.name %> さんの1日</h2>
+        <ol class="shared-timeline">
+          <% @selected_slots.each do |slot| %>
+            <li class="shared-timeline-item <%= slot.color_class %>">
+              <span class="shared-timeline-time"><%= slot.start_time.strftime("%H:%M") %>〜<%= slot.end_time.strftime("%H:%M") %></span>
+              <span class="shared-timeline-place"><%= slot.display_name.presence || "—" %></span>
+            </li>
+          <% end %>
+        </ol>
+        <p class="no-print"><%= link_to "全員の時間割を見る", shared_schedule_path(params[:token]) %></p>
+      </div>
+    <% else %>
+      <% @groups.each do |group, group_slots| %>
+        <%
+          staff_columns = group_slots.map(&:staff).uniq.sort_by { |s| s.name.to_s }
+          times = group_slots.map { |s| [ s.start_time.strftime("%H:%M"), s.end_time.strftime("%H:%M") ] }.uniq.sort
+          slot_map = group_slots.index_by { |s| [ s.staff_id, s.start_time.strftime("%H:%M") ] }
+        %>
+        <section class="shared-group">
+          <h2><%= group.name %></h2>
+          <div class="matrix-scroll-wrapper">
+            <table class="matrix-table shared-matrix-table">
+              <thead>
+                <tr>
+                  <th class="sticky-col">時間</th>
+                  <% staff_columns.each do |staff| %>
+                    <th><%= staff.name %></th>
+                  <% end %>
+                </tr>
+              </thead>
+              <tbody>
+                <% times.each do |start_time, end_time| %>
+                  <tr>
+                    <td class="sticky-col shared-time"><%= start_time %>〜<%= end_time %></td>
+                    <% staff_columns.each do |staff| %>
+                      <% slot = slot_map[[ staff.id, start_time ]] %>
+                      <td class="<%= slot&.color_class %>"><%= slot&.display_name %></td>
+                    <% end %>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

@@ -5,7 +5,28 @@
   <div class="header-actions">
     <%= link_to "自動配置画面へ", rotation_path, class: "btn btn-outline btn-sm" %>
     <%= link_to "グループの管理・編集はこちら", rotation_groups_path, class: "btn btn-outline btn-sm" %>
+    <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">🖨 印刷</button>
   </div>
+</div>
+
+<%# ★ 追加: 隊員向けの閲覧専用リンク(ログイン不要)。LINEなどで送れるよう、
+    URLをそのままコピーできるようにする %>
+<% share_token = Current.work_day.share_token %>
+<div class="share-box no-print">
+  <div class="share-box-head">
+    <strong>📤 隊員への共有リンク</strong>
+    <span class="text-muted">ログイン不要で<%= work_day_word %>の時間割を見られます（氏名と持ち場のみ表示）</span>
+  </div>
+  <% if share_token %>
+    <div class="share-box-row">
+      <input type="text" readonly class="form-control share-url" id="share-url" value="<%= shared_schedule_url(share_token) %>" onclick="this.select()" aria-label="共有リンク">
+      <button type="button" class="btn btn-primary btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('share-url').value).then(() => { this.textContent = 'コピーしました' })">コピー</button>
+      <%= button_to "再発行", share_link_path, class: "btn btn-outline btn-sm",
+            form: { class: "inline-form", data: { turbo_confirm: "リンクを作り直します。以前送ったリンクは見られなくなりますがよろしいですか？" } } %>
+    </div>
+  <% else %>
+    <%= button_to "共有リンクを発行", share_link_path, class: "btn btn-primary btn-sm", form_class: "inline-form" %>
+  <% end %>
 </div>
 
 <div class="hint-banner" style="max-width: 1000px; margin-left: auto; margin-right: auto;">

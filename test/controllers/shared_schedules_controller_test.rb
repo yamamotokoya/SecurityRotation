@@ -1,0 +1,76 @@
+require "test_helper"
+
+class SharedSchedulesControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @group = RotationGroup.create!(name: "共有検証グループ", rotation_type: "single_post",
+      start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("09:00"), slot_duration_minutes: 30)
+    @post = Post.create!(name: "正門", required_count: 1, rotation_type: "single_post")
+    @group.posts << @post
+    @staff = Staff.create!(name: "共有太郎", employee_number: "SECRET-0042", score_adjustment: 3)
+    @other = Staff.create!(name: "共有花子", employee_number: "SECRET-0043")
+    @group.set_staffs_on!(Date.current, [ @staff.id, @other.id ])
+    RotationScheduleGenerator.new(@group, date: Date.current).call
+  end
+
+  def issue_link
+    sign_in_as users(:one)
+    post share_link_path
+    sign_out
+    WorkDay.find_by!(date: Date.current).share_token
+  end
+
+  test "管理者が発行したリンクは、ログインしていなくても見られる" do
+    token = issue_link
+    assert token.present?
+
+    get shared_schedule_path(token)
+    assert_response :success
+    assert_match "共有検証グループ", response.body
+    assert_match "共有太郎", response.body
+    assert_match "正門", response.body
+  end
+
+  test "共有ページに社員番号やスコアは表示しない" do
+    get shared_schedule_path(issue_link)
+    assert_no_match "SECRET-0042", response.body
+    assert_no_match "スコア", response.body
+  end
+
+  test "名前を選ぶと、その人の1日の流れだけを表示する" do
+    get shared_schedule_path(issue_link, staff_id: @staff.id)
+    assert_response :success
+    assert_select "h2", text: "共有太郎 さんの1日"
+    assert_select ".shared-timeline-item", count: 2
+    assert_select ".shared-timeline-time", text: "08:00〜08:30"
+  end
+
+  test "再発行すると古いリンクは見られなくなる" do
+    old_token = issue_link
+    new_token = issue_link
+    assert_not_equal old_token, new_token
+
+    get shared_schedule_path(old_token)
+    assert_response :not_found
+
+    get shared_schedule_path(new_token)
+    assert_response :success
+  end
+
+  test "存在しないトークンは404" do
+    get shared_schedule_path("nonexistent")
+    assert_response :not_found
+  end
+
+  test "発行していない日付の時間割は共有されない(別の日付のリンクで今日分が見えない)" do
+    sign_in_as users(:one)
+    patch work_date_path, params: { shift: "next" }
+    post share_link_path
+    tomorrow_token = WorkDay.find_by!(date: Date.current.tomorrow).share_token
+    sign_out
+
+    get shared_schedule_path(tomorrow_token)
+    assert_response :success
+    assert_match "この日の時間割はまだ作成されていません", response.body
+    assert_nil WorkDay.find_by(date: Date.current)&.share_token
+  end
+end

@@ -6,6 +6,14 @@
 # (以前 session[:assignments] に入れていたものと同じ形)。
 class WorkDay < ApplicationRecord
   validates :date, presence: true, uniqueness: true
+  validates :share_token, uniqueness: true, allow_nil: true
+
+  # ★ 追加: 隊員向けの閲覧専用リンクのトークンを発行する。既に発行済みなら
+  # 作り直すので、古いリンクは見られなくなる(誤って送った相手への公開を
+  # 止めたいときの再発行に使う)。
+  def issue_share_token!
+    update!(share_token: SecureRandom.base58(24))
+  end
 
   # 指定日の WorkDay を返す。無ければ空の状態で作成する。
   def self.for(date)

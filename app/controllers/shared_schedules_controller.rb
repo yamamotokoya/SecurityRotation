@@ -1,0 +1,22 @@
+# ★ 追加: 隊員向けの閲覧専用ページ(/s/:token)。ログイン不要で、その日の
+# 時間割を見るだけ。日替わりの応援隊員にもアカウントを作らずに送れる。
+# 表示するのは氏名と持ち場だけで、社員番号・スコア・NG理由などは出さない。
+class SharedSchedulesController < ApplicationController
+  allow_unauthenticated_access
+  skip_before_action :set_work_date
+  layout "shared"
+
+  def show
+    @work_day = WorkDay.find_by(share_token: params[:token].to_s) if params[:token].present?
+    unless @work_day
+      render file: Rails.public_path.join("404.html"), status: :not_found, layout: false
+      return
+    end
+
+    slots = ScheduleSlot.where(work_date: @work_day.date).includes(:staff, :post, :rotation_group).order(:start_time)
+    @groups = slots.group_by(&:rotation_group).sort_by { |group, _| group.name }
+    @staffs = slots.map(&:staff).uniq.sort_by { |staff| staff.name.to_s }
+    @selected_staff = @staffs.find { |staff| staff.id == params[:staff_id].to_i }
+    @selected_slots = slots.select { |slot| slot.staff_id == @selected_staff.id } if @selected_staff
+  end
+end

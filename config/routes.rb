@@ -3,6 +3,9 @@ Rails.application.routes.draw do
   resource :session, only: %i[new create destroy]
   # ★ 追加: 編集する日付の切り替え
   resource :work_date, only: :update
+  # ★ 追加: 隊員向けの閲覧専用リンク。管理者が発行し、隊員はログイン不要で見られる
+  resource :share_link, only: :create
+  get "s/:token", to: "shared_schedules#show", as: :shared_schedule
   resources :posts do
     member do
       post :toggle_activation # ★ 追加：個別の本日の必要/不要切り替え
