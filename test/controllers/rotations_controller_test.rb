@@ -1,6 +1,8 @@
 require "test_helper"
 
 class RotationsControllerTest < ActionDispatch::IntegrationTest
+  setup { sign_in_as users(:one) }
+
   # ★ 修正: scaffold が生成したまま(rotations_show_url / rotations_create_url
   # という存在しないヘルパーを使っていた)だったため、実際のルート
   # (root と単数リソース rotation の show / create)に合わせて書き直す。

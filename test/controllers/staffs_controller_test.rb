@@ -1,6 +1,8 @@
 require "test_helper"
 
 class StaffsControllerTest < ActionDispatch::IntegrationTest
+  setup { sign_in_as users(:one) }
+
   setup do
     @staff = staffs(:one)
   end

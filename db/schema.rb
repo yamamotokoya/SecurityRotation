@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_30_073753) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_30_035259) do
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
@@ -123,6 +123,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_30_073753) do
     t.index ["staff_id"], name: "index_schedule_slots_on_staff_id"
   end
 
+  create_table "sessions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "ip_address"
+    t.datetime "updated_at", null: false
+    t.string "user_agent"
+    t.integer "user_id", null: false
+    t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
   create_table "staffs", force: :cascade do |t|
     t.string "branch_name"
     t.datetime "created_at", null: false
@@ -133,6 +142,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_30_073753) do
     t.string "staff_type"
     t.datetime "updated_at", null: false
     t.index ["employee_number"], name: "index_staffs_on_employee_number", unique: true
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "email_address", null: false
+    t.string "password_digest", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
   create_table "work_histories", force: :cascade do |t|
@@ -158,5 +175,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_30_073753) do
   add_foreign_key "schedule_slots", "posts"
   add_foreign_key "schedule_slots", "rotation_groups"
   add_foreign_key "schedule_slots", "staffs"
+  add_foreign_key "sessions", "users"
   add_foreign_key "work_histories", "staffs"
 end

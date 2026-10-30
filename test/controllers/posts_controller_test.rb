@@ -1,6 +1,8 @@
 require "test_helper"
 
 class PostsControllerTest < ActionDispatch::IntegrationTest
+  setup { sign_in_as users(:one) }
+
   setup do
     @post = posts(:one)
   end

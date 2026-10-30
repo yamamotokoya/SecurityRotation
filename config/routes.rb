@@ -1,4 +1,6 @@
 Rails.application.routes.draw do
+  # ★ 追加: 管理者ログイン(パスワード再設定はメール送信の設定が無いため未提供)
+  resource :session, only: %i[new create destroy]
   resources :posts do
     member do
       post :toggle_activation # ★ 追加：個別の本日の必要/不要切り替え

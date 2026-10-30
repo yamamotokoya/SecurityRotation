@@ -194,6 +194,19 @@ table { font-family: inherit; }
   color: var(--color-primary-dark);
 }
 
+/* ★ 追加: ログアウトはbutton_to(フォーム)なので、リンクと同じ見た目に揃える */
+.nav-logout-form {
+  margin: 0;
+}
+
+.nav-link.nav-link-logout {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--gray-500);
+}
+
 /* ==================================================================
    フラッシュメッセージ
 ================================================================== */

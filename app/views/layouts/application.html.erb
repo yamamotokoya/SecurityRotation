@@ -30,13 +30,16 @@
         <%= link_to rotation_path, class: "navbar-brand" do %>
           🛡️ Security Rotation
         <% end %>
+        <% if authenticated? %>
         <div class="navbar-links">
           <%= link_to "自動配置画面", rotation_path, class: "nav-link#{' nav-link-active' if current_page?(rotation_path)}" %>
           <%= link_to "🗓 本日の時間割", board_rotation_groups_path, class: "nav-link nav-link-accent#{' nav-link-active' if current_page?(board_rotation_groups_path)}" %>
           <%= link_to "スタッフ一覧", staffs_path, class: "nav-link#{' nav-link-active' if current_page?(staffs_path)}" %>
           <%= link_to "配置場所一覧", posts_path, class: "nav-link#{' nav-link-active' if current_page?(posts_path)}" %>
           <%= link_to "ローテーショングループ一覧", rotation_groups_path, class: "nav-link#{' nav-link-active' if current_page?(rotation_groups_path)}" %>
+          <%= button_to "ログアウト", session_path, method: :delete, class: "nav-link nav-link-logout", form_class: "nav-logout-form" %>
         </div>
+        <% end %>
       </div>
     </nav>
 

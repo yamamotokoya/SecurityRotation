@@ -1,6 +1,8 @@
 require "test_helper"
 
 class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
+  setup { sign_in_as users(:one) }
+
   setup do
     @post = Post.create!(name: "検証用ポスト", required_count: 1, rotation_type: "single_post")
     @post.post_activations.create!(active_date: Date.current)
