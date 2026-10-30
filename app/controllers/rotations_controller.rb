@@ -23,6 +23,12 @@ class RotationsController < ApplicationController
     @work_day = Current.work_day
     @assignments = @work_day.assignments
 
+    # ★ 追加: ポストカード・待機エリアで使うスタッフとスコアをまとめて読み込む
+    # (ポストごと・人ごとにSQLを発行しないため)
+    shown_staff_ids = @assignments.values.flatten.map(&:to_i) + @work_day.unassigned_staff_ids.map(&:to_i)
+    @staffs_by_id = Staff.where(id: shown_staff_ids).index_by(&:id)
+    @score_book = ScoreBook.new(@staffs_by_id.values, Current.work_date)
+
     # ★ 追加: 自動割り当て実行後に、配置場所一覧・スタッフ一覧で本日の
     # 必要/出勤状況を変更すると、@assignments(session)はその変更前の
     # ままになる。新しく「本日必要」になったポストは@assignmentsにキーが
@@ -45,6 +51,7 @@ class RotationsController < ApplicationController
   def create
     staffs = Staff.attending_on(Current.work_date).to_a
     posts = Post.for_rotation.active_on(Current.work_date).to_a
+    @score_book = ScoreBook.new(staffs, Current.work_date)
 
     policy = params[:policy] || "target_just"
 
@@ -142,7 +149,7 @@ class RotationsController < ApplicationController
   end
 
   def staff_score(staff)
-    staff.respond_to?(:today_score) ? staff.today_score : (staff.score_adjustment || 0)
+    @score_book.score(staff)
   end
 
   def allocate_target_just(posts, staffs)

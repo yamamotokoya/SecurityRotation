@@ -1,6 +1,6 @@
 <% assigned_ids = @assignments[post.id.to_s] || [] %>
-<% assigned_staffs = Staff.where(id: assigned_ids) %>
-<% total_score = assigned_staffs.sum { |s| s.respond_to?(:today_score) ? s.today_score : (s.score_adjustment || 0) } %>
+<% assigned_staffs = assigned_ids.filter_map { |id| @staffs_by_id[id.to_i] } %>
+<% total_score = assigned_staffs.sum { |s| @score_book.score(s) } %>
 <% score_ok = total_score >= (post.min_score || 0) %>
 <% count_ok = assigned_staffs.size >= post.required_count %>
 <% status_color = (score_ok && count_ok) ? "#16a34a" : "#dc2626" %>
@@ -35,7 +35,7 @@
 
     <ul data-controller="drag" data-drag-id="<%= post.id %>" class="slot-list-container" style="margin-top: 5px;">
       <% assigned_staffs.each do |staff| %>
-        <% score_val = staff.respond_to?(:today_score) ? staff.today_score : (staff.score_adjustment || 0) %>
+        <% score_val = @score_book.score(staff) %>
         <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item">
           ⠿ <strong><%= staff.name %></strong> （スコア: <%= score_val %>点）
         </li>

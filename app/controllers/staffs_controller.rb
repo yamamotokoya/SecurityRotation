@@ -4,6 +4,9 @@ class StaffsController < ApplicationController
   # GET /staffs or /staffs.json
   def index
     @staffs = Staff.all
+    # 一覧の各行で出勤状況・スコアを1人ずつ問い合わせないよう、まとめて読み込む
+    @attending_ids = Staff.attending_on(Current.work_date).ids.to_set
+    @score_book = ScoreBook.new(@staffs.to_a, Current.work_date)
   end
 
   # GET /staffs/1 or /staffs/1.json

@@ -6,6 +6,7 @@ class RotationScheduleGenerator
     @date = date
     @staffs = rotation_group.staffs_on(date).to_a
     @posts = rotation_group.posts.to_a
+    @score_book = ScoreBook.new(@staffs, date)
 
     # ★ 修正: assignments(session[:assignments])は自動配置画面での一括配置時の
     # 「全ポスト分」の生データで、update_settings/update_time_slot/add_staffなど
@@ -65,7 +66,7 @@ class RotationScheduleGenerator
       return []
     end
 
-    cluster_data = build_cluster_data(posts, staffs, assignments || {})
+    cluster_data = build_cluster_data(posts, staffs, assignments || {}, score_book: ScoreBook.new(staffs, date))
 
     results = cluster_data.map do |key, data|
       rotation_group = find_or_create_group_for_cluster(key, data)
@@ -172,7 +173,7 @@ class RotationScheduleGenerator
   class << self
     # posts/staffs/assignments から、rotation_group_code（無い場合はポスト単位）
     # ごとの「担当ポスト・担当スタッフ（必須人数充足＋余剰の均等分配込み）」を計算する
-    def build_cluster_data(posts, staffs, assignments)
+    def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs))
       post_groups = posts.group_by { |p| group_key_for(p) }
 
       already_assigned_ids = assignments.values.flatten.map(&:to_i).uniq
@@ -197,7 +198,7 @@ class RotationScheduleGenerator
         missing_count = data[:required_count] - data[:staffs].size
         next unless missing_count > 0 && unassigned_staffs.any?
 
-        sorted_pool = unassigned_staffs.sort_by { |s| -staff_score(s) }
+        sorted_pool = unassigned_staffs.sort_by { |s| -score_book.score(s) }
         added = sorted_pool.shift(missing_count)
         data[:staffs].concat(added)
         added.each { |s| unassigned_staffs.delete(s) }
@@ -230,18 +231,6 @@ class RotationScheduleGenerator
       end
     end
 
-    def staff_score(staff)
-      if staff.respond_to?(:today_score) && staff.today_score.present?
-        staff.today_score
-      elsif staff.respond_to?(:score_adjustment) && staff.score_adjustment.present?
-        staff.score_adjustment
-      elsif staff.respond_to?(:score) && staff.score.present?
-        staff.score
-      else
-        0
-      end
-    end
-
     # クラスタに対応する RotationGroup を見つける（無ければ既定値で新規作成）。
     # 名前は multi_post グループなら rotation_group_code、単独ポストならその
     # ポスト名を使う。
@@ -259,7 +248,7 @@ class RotationScheduleGenerator
     time_slots = calculate_time_slots
     return if time_slots.empty?
 
-    cluster_data = self.class.build_cluster_data(@posts, @staffs, @assignments)
+    cluster_data = self.class.build_cluster_data(@posts, @staffs, @assignments, score_book: @score_book)
 
     cluster_data.each_value do |data|
       create_slots_for_group(data[:type], data[:posts], data[:staffs], time_slots)
@@ -293,7 +282,7 @@ class RotationScheduleGenerator
     return if staffs.empty?
 
     # スコア順に並べておく（表示・ローテーションの基準化）
-    staffs = staffs.sort_by { |s| -get_staff_score(s) }
+    staffs = staffs.sort_by { |s| -@score_book.score(s) }
 
     # 役割配列（勤務枠 ＋ 余剰休憩枠）の構築
     role_sequence = build_role_sequence(posts)
@@ -344,10 +333,6 @@ class RotationScheduleGenerator
         )
       end
     end
-  end
-
-  def get_staff_score(staff)
-    self.class.staff_score(staff)
   end
 
   def create_slot(staff, post, start_time, end_time, slot_type)

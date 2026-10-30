@@ -171,14 +171,14 @@
 
       <!-- 待機エリア -->
       <% unassigned_ids = @work_day.unassigned_staff_ids %>
-      <% unassigned_staffs = Staff.where(id: unassigned_ids) %>
+      <% unassigned_staffs = unassigned_ids.filter_map { |id| @staffs_by_id[id.to_i] } %>
       <div class="standby-pool">
         <h3>💤 待機（余剰メンバー）</h3>
         <p class="standby-pool-count">現在: <%= unassigned_staffs.size %>名</p>
 
         <ul data-controller="drag" data-drag-id="unassigned" class="standby-pool-list">
           <% unassigned_staffs.each do |staff| %>
-            <% score_val = staff.respond_to?(:today_score) ? staff.today_score : (staff.score_adjustment || 0) %>
+            <% score_val = @score_book.score(staff) %>
             <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item slot-item-rest">
               ⠿ <strong><%= staff.name %></strong> （スコア: <%= score_val %>点）
             </li>

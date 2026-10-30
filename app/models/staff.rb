@@ -29,13 +29,18 @@ class Staff < ApplicationRecord
 
   # 指定日時点の「慣れ度スコア」を計算するメソッド
   def score_on(date)
+    last_work = staff_type == "社員" ? nil : work_histories.where("work_date < ?", date).maximum(:work_date)
+    self.class.score_from(staff_type:, last_work:, date:, adjustment: score_adjustment)
+  end
+
+  # 慣れ度スコアの計算式(Staff#score_on と、複数人をまとめて計算する
+  # ScoreBook の両方から使う)。last_work はその日より前の最新出勤日
+  def self.score_from(staff_type:, last_work:, date:, adjustment:)
     # 1. 社員の場合は無条件で 10点
     base_score = if staff_type == "社員"
                    10
                  else
-                   # アルバイトメンバーの場合：過去の最新出勤日を取得
-                   last_work = work_histories.where("work_date < ?", date).maximum(:work_date)
-
+                   # アルバイトメンバーの場合：過去の最新出勤日で決める
                    if last_work.nil?
                      1 # 履歴がない（初日）
                    elsif last_work >= date - 7
@@ -50,7 +55,7 @@ class Staff < ApplicationRecord
                  end
 
     # 2. 自動計算スコア ＋ 手動補正点（nilの場合は0とする）
-    base_score + (score_adjustment || 0)
+    base_score + (adjustment || 0)
   end
 
   # ==============================================================================
