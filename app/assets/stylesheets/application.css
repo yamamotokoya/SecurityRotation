@@ -1605,8 +1605,9 @@ table { font-family: inherit; }
 }
 .template-bar-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .template-bar-row { display: flex; flex-wrap: wrap; gap: 10px 18px; }
-.template-bar-form { display: flex; align-items: center; gap: 6px; margin: 0; }
+.template-bar-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; max-width: 100%; }
 .template-bar-form .form-control { width: auto; min-width: 0; max-width: 100%; }
+.template-bar-form input[type="text"] { flex: 1 1 140px; }
 .template-bar-note { margin: 8px 0 0; font-size: 0.78rem; }
 
 /* ★ 追加: 資格 */

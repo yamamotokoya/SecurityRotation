@@ -4,7 +4,11 @@
 <% total_score = assigned_staffs.sum { |s| @score_book.score(s) } %>
 <% score_ok = total_score >= (post.min_score || 0) %>
 <% count_ok = assigned_staffs.size >= post.required_count %>
-<% status_color = (score_ok && count_ok) ? "#16a34a" : "#dc2626" %>
+<%# ★ 追加: 必要な資格と、今の配置での有資格者の人数(足りなければ判定も「不足あり」) %>
+<% qualification_coverage = @qualification_book.coverage(@requirements_by_post.fetch(post.id, []), assigned_staffs) %>
+<% qualification_ok = qualification_coverage.all? { |req, count| count >= req.required_count } %>
+<% all_ok = score_ok && count_ok && qualification_ok %>
+<% status_color = all_ok ? "#16a34a" : "#dc2626" %>
 
 <div data-post-card="<%= post.id %>" class="post-card" style="--post-status-color: <%= status_color %>; --cluster-color: <%= accent_color %>;">
 
@@ -22,7 +26,7 @@
     </div>
 
     <span class="post-card-status">
-      <%= (score_ok && count_ok) ? "判定: OK" : "判定: 不足あり" %>
+      <%= all_ok ? "判定: OK" : "判定: 不足あり" %>
     </span>
   </div>
 
@@ -35,8 +39,7 @@
     </ul>
   <% end %>
 
-  <%# ★ 追加: 必要な資格と、今の配置での有資格者の人数 %>
-  <% @qualification_book.coverage(@requirements_by_post.fetch(post.id, []), assigned_staffs).each do |req, count| %>
+  <% qualification_coverage.each do |req, count| %>
     <p class="qual-status<%= ' qual-status-short' if count < req.required_count %>">
       🎓 <%= req.qualification.name %>: <%= count %>/<%= req.required_count %>名<%= "（資格者が足りません）" if count < req.required_count %>
     </p>

@@ -23,7 +23,7 @@
             <% @day_templates.each do |template| %>
               <tr>
                 <td>
-                  <%= form_with model: template, local: true, class: "inline-form" do |f| %>
+                  <%= form_with model: template, local: true, class: "template-bar-form" do |f| %>
                     <%= f.text_field :name, class: "form-control", aria: { label: "ひな形の名前" } %>
                     <%= f.submit "名前を変更", class: "btn btn-outline btn-sm" %>
                   <% end %>

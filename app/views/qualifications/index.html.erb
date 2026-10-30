@@ -41,7 +41,7 @@
             <% @qualifications.each do |qualification| %>
               <tr>
                 <td>
-                  <%= form_with model: qualification, local: true, class: "inline-form" do |f| %>
+                  <%= form_with model: qualification, local: true, class: "template-bar-form" do |f| %>
                     <%= f.text_field :name, class: "form-control", aria: { label: "資格名" } %>
                     <%= f.submit "名前を変更", class: "btn btn-outline btn-sm" %>
                   <% end %>

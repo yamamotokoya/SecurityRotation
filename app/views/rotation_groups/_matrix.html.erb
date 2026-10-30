@@ -16,6 +16,9 @@
 
   # ★ 追加: その日に初めて入るポストのコマに「初」を付けるための慣れ度
   experience_book = ScoreBook.new(staff_columns, schedule_slots.first&.work_date || Current.work_date)
+  # 1日に何コマも同じポストへ入るので、「初」はその人がそのポストに入る
+  # 最初のコマにだけ付ける
+  first_time_marked = Set.new
 
   # ★ 追加: 担当ポストに必要な資格を資格ごとに合計し、この時間割のメンバー
   # 全体で有資格者が足りているかを見る(循環グループでは時間ごとの厳密な
@@ -129,7 +132,7 @@
                             data-slot-id="<%= slot.id %>"
                             <% if is_off %>style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>; border-color: <%= color[:bg] %>;"<% end %>>
                           <%= slot.display_name.presence || "（名前なし）" %>
-                          <% if slot.duty? && slot.post && experience_book.first_time?(slot.staff, slot.post) %>
+                          <% if slot.duty? && slot.post && experience_book.first_time?(slot.staff, slot.post) && first_time_marked.add?([ slot.staff_id, slot.post_id ]) %>
                             <span class="exp-badge exp-badge-first" title="このポストは初めて">初</span>
                           <% end %>
                         </li>
