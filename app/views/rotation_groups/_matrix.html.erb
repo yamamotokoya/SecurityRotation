@@ -13,6 +13,9 @@
   # 例外配置の選択肢は、このグループの担当ポストに限らずシステム全体の
   # ポストから選べるようにする（他エリアへの臨時応援なども想定するため）
   override_post_options = Post.order(:name).map { |p| [p.name, p.id] }
+
+  # ★ 追加: その日に初めて入るポストのコマに「初」を付けるための慣れ度
+  experience_book = ScoreBook.new(staff_columns, schedule_slots.first&.work_date || Current.work_date)
 %>
 
 <div class="rotation-show-container" id="rotation-board-<%= rotation_group.id %>" data-ng-pairs="<%= @ng_pairs_json %>">
@@ -110,6 +113,9 @@
                             data-slot-id="<%= slot.id %>"
                             <% if is_off %>style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>; border-color: <%= color[:bg] %>;"<% end %>>
                           <%= slot.display_name.presence || "（名前なし）" %>
+                          <% if slot.duty? && slot.post && experience_book.first_time?(slot.staff, slot.post) %>
+                            <span class="exp-badge exp-badge-first" title="このポストは初めて">初</span>
+                          <% end %>
                         </li>
                       <% end %>
                     </ul>

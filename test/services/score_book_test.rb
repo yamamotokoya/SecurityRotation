@@ -32,4 +32,29 @@ class ScoreBookTest < ActiveSupport::TestCase
 
     assert_equal 1, queries.size
   end
+
+  test "ポストごとの経験は、その日より前に勤務コマがあった日数を数える" do
+    date = Date.new(2026, 10, 30)
+    staff = Staff.create!(name: "経験カウント", staff_type: "アルバイト")
+    other = Staff.create!(name: "未経験", staff_type: "アルバイト")
+    post = posts(:one)
+    group = RotationGroup.create!(name: "経験検証", start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("10:00"), slot_duration_minutes: 30)
+    add = lambda do |work_date, start, slot_type = :duty|
+      group.schedule_slots.create!(staff:, post: slot_type == :duty ? post : nil, work_date:, slot_type:,
+        start_time: Time.zone.parse(start), end_time: Time.zone.parse(start) + 30.minutes)
+    end
+    add.call(date - 5, "08:00")
+    add.call(date - 5, "09:00") # 同じ日に2コマでも1日
+    add.call(date - 2, "08:00")
+    add.call(date - 1, "08:00", :rest) # 休憩は数えない
+    add.call(date, "08:00")             # 当日は数えない
+    add.call(date + 1, "08:00")         # 未来も数えない
+
+    book = ScoreBook.new([ staff, other ], date)
+    assert_equal 2, book.experience(staff, post)
+    assert_not book.first_time?(staff, post)
+    assert book.first_time?(other, post)
+    assert_equal({ post.id => 2 }, book.experiences_for(staff))
+  end
 end

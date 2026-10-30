@@ -1580,6 +1580,21 @@ table { font-family: inherit; }
 /* ==================================================================
    ★ 追加: 印刷用。画面操作用の部品を隠し、時間割の表だけを紙に収める
 ================================================================== */
+/* ★ 追加: ポストごとの慣れ度の札(「🔰初」「3回目」) */
+.exp-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  background: var(--gray-100, #f1f3f5);
+  color: var(--gray-600, #495057);
+  vertical-align: middle;
+}
+.exp-badge-first { background: #fff3bf; color: #8a5a00; }
+.section-subtitle { margin: 0 0 12px; font-size: 1.05rem; }
+
 @media print {
   .navbar,
   .work-date-bar,

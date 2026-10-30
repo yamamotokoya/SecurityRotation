@@ -28,4 +28,37 @@ class ScoreBook
       adjustment: staff.score_adjustment
     )
   end
+
+  # ★ 追加: ポストごとの慣れ度。その日より前に、そのポストで勤務した日数
+  # (フェーズ1から日付ごとに残している勤務コマを実績として数える。
+  # 休憩・待機のコマは数えない)
+  def experience(staff, post)
+    return 0 if staff.nil? || post.nil?
+
+    experience_counts.fetch([ staff.id, post.id ], 0)
+  end
+
+  def first_time?(staff, post)
+    experience(staff, post).zero?
+  end
+
+  # スタッフ1人ぶんの { post_id => 経験日数 }
+  def experiences_for(staff)
+    experience_counts.each_with_object({}) do |((staff_id, post_id), count), h|
+      h[post_id] = count if staff_id == staff.id
+    end
+  end
+
+  private
+
+  def experience_counts
+    @experience_counts ||= ScheduleSlot
+      .duty
+      .where(staff_id: @staffs_by_id.keys)
+      .where.not(post_id: nil)
+      .where("work_date < ?", date)
+      .group(:staff_id, :post_id)
+      .distinct
+      .count(:work_date)
+  end
 end

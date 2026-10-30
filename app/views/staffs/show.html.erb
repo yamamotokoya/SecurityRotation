@@ -23,6 +23,24 @@
     </table>
   </div>
 
+  <%# ★ 追加: ポストごとの慣れ度(これまでに勤務した日数) %>
+  <% experiences = ScoreBook.new([ @staff ], Current.work_date).experiences_for(@staff) %>
+  <div class="card">
+    <h2 class="section-subtitle">📍 配置場所ごとの経験（<%= work_day_word %>より前）</h2>
+    <% if experiences.empty? %>
+      <p class="text-muted">まだ勤務実績がありません。どの配置場所も「🔰初」として扱います。</p>
+    <% else %>
+      <table class="data-table">
+        <thead><tr><th>配置場所</th><th>勤務した日数</th></tr></thead>
+        <tbody>
+          <% Post.where(id: experiences.keys).order(:name).each do |post| %>
+            <tr><td><%= post.name %></td><td><%= experiences[post.id] %>日</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  </div>
+
   <div class="form-actions">
     <%= button_to "🗑 このスタッフを削除する", @staff, method: :delete, class: "btn btn-danger",
           data: { turbo_confirm: "「#{@staff.name}」を削除します。よろしいですか？" } %>
