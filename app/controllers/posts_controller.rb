@@ -72,7 +72,7 @@ end
         group.staffs.to_a.each { |staff| orphaned_staffs << staff unless orphaned_staffs.include?(staff) }
         group.destroy
       else
-        regenerated_names << group.name if RotationScheduleGenerator.new(group, assignments: session[:assignments]).call
+        regenerated_names << group.name if RotationScheduleGenerator.new(group, assignments: Current.work_day.assignments).call
       end
     end
 
@@ -84,14 +84,14 @@ end
   # ★ 追加：本日この配置場所が必要かどうかの切り替えアクション
   # (StaffsController#toggle_attendance と同じ考え方)
   def toggle_activation
-    today_activation = @post.post_activations.find_by(active_date: Date.current)
+    today_activation = @post.post_activations.find_by(active_date: Current.work_date)
 
     if today_activation
       today_activation.destroy
-      flash_msg = "「#{@post.name}」を本日『不要』に変更しました。"
+      flash_msg = "「#{@post.name}」を#{helpers.work_day_word}『不要』に変更しました。"
     else
-      @post.post_activations.create!(active_date: Date.current)
-      flash_msg = "「#{@post.name}」を本日『必要』に変更しました！"
+      @post.post_activations.create!(active_date: Current.work_date)
+      flash_msg = "「#{@post.name}」を#{helpers.work_day_word}『必要』に変更しました！"
     end
 
     redirect_back fallback_location: posts_path, notice: flash_msg
@@ -146,11 +146,11 @@ end
       return
     end
 
-    all_active = posts_in_group.all? { |post| post.rotation_type == "multi_post" && post.rotation_group_code == group_code && post.active_on?(Date.current) }
+    all_active = posts_in_group.all? { |post| post.rotation_type == "multi_post" && post.rotation_group_code == group_code && post.active_on?(Current.work_date) }
 
     if all_active
-      PostActivation.where(post_id: posts_in_group.map(&:id), active_date: Date.current).destroy_all
-      flash_msg = "「#{group_code}」グループ全体を本日『不要』に変更しました。"
+      PostActivation.where(post_id: posts_in_group.map(&:id), active_date: Current.work_date).destroy_all
+      flash_msg = "「#{group_code}」グループ全体を#{helpers.work_day_word}『不要』に変更しました。"
     else
       posts_in_group.each do |post|
         if post.rotation_type == "multi_post" && post.rotation_group_code == group_code
@@ -163,9 +163,9 @@ end
           post.update!(rotation_type: "multi_post", rotation_group_code: group_code)
           sync_rotation_group_membership!(post)
         end
-        post.post_activations.find_or_create_by!(active_date: Date.current)
+        post.post_activations.find_or_create_by!(active_date: Current.work_date)
       end
-      flash_msg = "「#{group_code}」パターンへ揃えて、グループ全体（#{posts_in_group.size}カ所）を本日『必要』に変更しました！"
+      flash_msg = "「#{group_code}」パターンへ揃えて、グループ全体（#{posts_in_group.size}カ所）を#{helpers.work_day_word}『必要』に変更しました！"
     end
 
     redirect_back fallback_location: posts_path, notice: flash_msg
@@ -271,7 +271,7 @@ end
     # スタッフがまだ割り当てられていない新規グループ等ではRotationScheduleGenerator#call
     # がfalseを返すだけで、エラーにはならない。
     affected_groups.uniq.each do |group|
-      RotationScheduleGenerator.new(group, assignments: session[:assignments]).call
+      RotationScheduleGenerator.new(group, assignments: Current.work_day.assignments).call
     end
   end
 

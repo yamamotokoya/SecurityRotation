@@ -20,10 +20,10 @@ class Post < ApplicationRecord
   # 🆕 指定日に「本日必要」として有効化されているポストだけを対象にする。
   # スタッフの Staff.attending_on と同じ考え方で、配置場所の「登録」と
   # 「その日実際に必要かどうか」を分離するために使う。
-  scope :active_on, ->(date = Date.current) { where(id: PostActivation.where(active_date: date).select(:post_id)) }
+  scope :active_on, ->(date = Current.work_date) { where(id: PostActivation.where(active_date: date).select(:post_id)) }
 
   # ★ 追加: 指定日にこのポストが「本日必要」として有効化されているか
-  def active_on?(date = Date.current)
+  def active_on?(date = Current.work_date)
     post_activations.exists?(active_date: date)
   end
 

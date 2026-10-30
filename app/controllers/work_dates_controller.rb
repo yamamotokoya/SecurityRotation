@@ -1,0 +1,25 @@
+# ★ 追加: 編集する日付(配置・出勤・時間割の対象日)の切り替え。
+# 選んだ日付はログイン中の利用者のセッションにだけ保存し、
+# 割り当てや時間割のデータ自体は日付ごとにDBへ保存される。
+class WorkDatesController < ApplicationController
+  def update
+    date = case params[:shift]
+    when "prev"  then Current.work_date - 1
+    when "next"  then Current.work_date + 1
+    when "today" then Date.current
+    else
+      begin
+        Date.iso8601(params[:date].to_s)
+      rescue Date::Error
+        nil
+      end
+    end
+
+    if date
+      session[:work_date] = date.iso8601
+      redirect_back fallback_location: rotation_path
+    else
+      redirect_back fallback_location: rotation_path, alert: "日付の指定が正しくありません。"
+    end
+  end
+end

@@ -12,7 +12,7 @@ class RotationGroupsController < ApplicationController
   def show
     @board = build_board(@rotation_group)
     @ng_pairs_json = ng_pairs_json
-    @unassigned_staffs = Staff.attending_and_unassigned_on(Date.today)
+    @unassigned_staffs = Staff.attending_and_unassigned_on(Current.work_date)
   end
 
   # ★ 追加：ローテーショングループ一覧の「詳細」から遷移する、パターンの
@@ -37,11 +37,11 @@ class RotationGroupsController < ApplicationController
   # 1つも含まないグループはこの画面には出さない
   # (rotation_groups#index の方はグループ管理用なので引き続き全件出す)。
   def board
-    active_post_ids = Post.active_on(Date.current).ids
+    active_post_ids = Post.active_on(Current.work_date).ids
     active_group_ids = RotationGroupPost.where(post_id: active_post_ids).distinct.pluck(:rotation_group_id)
     @boards = RotationGroup.where(id: active_group_ids).order(:name).map { |group| build_board(group) }
     @ng_pairs_json = ng_pairs_json
-    @unassigned_staffs = Staff.attending_and_unassigned_on(Date.today)
+    @unassigned_staffs = Staff.attending_and_unassigned_on(Current.work_date)
   end
 
   # ★ 追加：時間割画面の「未配属の出勤メンバー」欄からドラッグ&ドロップで
@@ -54,7 +54,7 @@ class RotationGroupsController < ApplicationController
     end
 
     @rotation_group.staff_ids |= [ staff.id ]
-    RotationScheduleGenerator.new(@rotation_group, assignments: session[:assignments]).call
+    RotationScheduleGenerator.new(@rotation_group, assignments: Current.work_day.assignments).call
 
     render json: { status: "success" }
   end
@@ -147,7 +147,7 @@ class RotationGroupsController < ApplicationController
     # (call_grouped_by_codeの一括生成と同じ考え方)
     @rotation_group.schedule_overrides.destroy_all
 
-    assignments = session[:assignments]
+    assignments = Current.work_day.assignments
     generator = RotationScheduleGenerator.new(@rotation_group, assignments: assignments)
 
     if generator.call
@@ -162,7 +162,7 @@ class RotationGroupsController < ApplicationController
   # それぞれ時間割を作成する。既存の同名グループがあれば、その時間設定
   # （交代時間・始業/終業時刻）は維持したまま中身だけ作り直す。
   def generate_by_code
-    results = RotationScheduleGenerator.call_grouped_by_code(assignments: session[:assignments])
+    results = RotationScheduleGenerator.call_grouped_by_code(assignments: Current.work_day.assignments)
 
     if results.empty?
       redirect_to rotation_path, alert: "配置場所またはスタッフが登録されていないため、時間割を作成できませんでした。"
@@ -422,7 +422,7 @@ class RotationGroupsController < ApplicationController
   def regenerate_schedule
     return nil unless @rotation_group.schedule_slots.exists?
 
-    RotationScheduleGenerator.new(@rotation_group, assignments: session[:assignments]).call
+    RotationScheduleGenerator.new(@rotation_group, assignments: Current.work_day.assignments).call
   end
 
   # ★ 追加：例外配置を差し込んだ配置場所・時間帯について、再生成後の実際の

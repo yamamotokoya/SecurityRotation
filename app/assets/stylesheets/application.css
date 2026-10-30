@@ -1434,3 +1434,44 @@ table { font-family: inherit; }
   border: 1px solid var(--gray-300);
   border-radius: 4px;
 }
+
+/* ==================================================================
+   ★ 追加: 編集中の日付バー
+================================================================== */
+.work-date-bar {
+  background-color: var(--gray-100);
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.work-date-bar.work-date-bar-other {
+  background-color: #fff4d6;
+  border-bottom-color: #f0c36d;
+}
+
+.work-date-bar-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 8px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.work-date-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.inline-form {
+  display: inline;
+  margin: 0;
+}
+
+.work-date-input {
+  width: auto;
+  padding: 4px 8px;
+}

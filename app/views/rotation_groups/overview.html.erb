@@ -41,7 +41,7 @@
               <th>配置場所名</th>
               <th class="text-center">必要人数</th>
               <th class="text-center">目標スコア</th>
-              <th class="text-center">本日このパターンが有効</th>
+              <th class="text-center"><%= work_day_word %>このパターンが有効</th>
               <th>操作</th>
             </tr>
           </thead>
@@ -53,10 +53,10 @@
                 <td class="text-center"><%= post.min_score || 0 %>点</td>
                 <% is_selected = post.rotation_type == "multi_post" && post.rotation_group_code == @rotation_group.name %>
                 <td class="text-center">
-                  <% if is_selected && post.active_on?(Date.current) %>
-                    <span class="badge" style="background-color: var(--color-success); color: #fff;">🟢 本日使用中</span>
+                  <% if is_selected && post.active_on?(Current.work_date) %>
+                    <span class="badge" style="background-color: var(--color-success); color: #fff;">🟢 <%= work_day_word %>使用中</span>
                   <% elsif is_selected %>
-                    <span class="badge badge-secondary" title="このパターンが選択されていますが、本日は不要に設定されています">⚪ 選択中（本日不要）</span>
+                    <span class="badge badge-secondary" title="このパターンが選択されていますが、本日は不要に設定されています">⚪ 選択中（<%= work_day_word %>不要）</span>
                   <% else %>
                     <span class="badge badge-secondary">候補（未選択）</span>
                   <% end %>

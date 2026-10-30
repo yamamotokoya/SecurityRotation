@@ -143,14 +143,14 @@ class StaffsController < ApplicationController
   # ★ 追加：本日の出勤/休み切り替えアクション
   def toggle_attendance
     @staff = Staff.find(params[:id])
-    today_work = @staff.work_histories.find_by(work_date: Date.today)
+    today_work = @staff.work_histories.find_by(work_date: Current.work_date)
 
     if today_work
       today_work.destroy
-      flash_msg = "「#{@staff.name}」さんを本日の『休み』に変更しました。"
+      flash_msg = "「#{@staff.name}」さんを#{helpers.work_day_word}の『休み』に変更しました。"
     else
-      @staff.work_histories.create!(work_date: Date.today)
-      flash_msg = "「#{@staff.name}」さんを本日の『出勤』に変更しました！"
+      @staff.work_histories.create!(work_date: Current.work_date)
+      flash_msg = "「#{@staff.name}」さんを#{helpers.work_day_word}の『出勤』に変更しました！"
     end
 
     # 元のページ（スタッフ一覧画面）に戻る

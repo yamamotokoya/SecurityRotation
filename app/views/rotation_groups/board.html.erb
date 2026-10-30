@@ -1,7 +1,7 @@
-<% content_for :title, "#{japanese_date_label(Date.today)}の時間割" %>
+<% content_for :title, "#{japanese_date_label(Current.work_date)}の時間割" %>
 
 <div style="max-width: 1000px; margin: 20px auto 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-  <h1 class="page-title" style="margin: 0;">🗓 <%= japanese_date_label(Date.today) %>の時間割</h1>
+  <h1 class="page-title" style="margin: 0;">🗓 <%= japanese_date_label(Current.work_date) %>の時間割</h1>
   <div class="header-actions">
     <%= link_to "自動配置画面へ", rotation_path, class: "btn btn-outline btn-sm" %>
     <%= link_to "グループの管理・編集はこちら", rotation_groups_path, class: "btn btn-outline btn-sm" %>

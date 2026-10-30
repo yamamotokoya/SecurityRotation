@@ -1,7 +1,7 @@
 <div id="rotation-board" data-ng-pairs="<%= @ng_pairs_json %>" class="rotation-show-container">
 
   <div class="page-header">
-    <h2 class="page-title">🛡️ 本日の自動ローテーション配置表 (<%= Date.today.strftime("%Y/%m/%d") %>)</h2>
+    <h2 class="page-title">🛡️ <%= work_day_word %>の自動ローテーション配置表 (<%= Current.work_date.strftime("%Y/%m/%d") %>)</h2>
     <div>
       <%= link_to "⚠️ NGペア設定", ng_pairs_path, class: "btn btn-outline" %>
     </div>
@@ -17,8 +17,8 @@
         <span class="daily-setup-step">STEP 1</span>
         <span class="step-card-status"><%= step1_done ? "✅ 完了" : "⚠️ 未設定" %></span>
       </div>
-      <h3 class="step-card-title">📍 本日必要な配置場所を選ぶ</h3>
-      <p class="step-card-count">本日必要: <strong><%= @posts.count %></strong> / 登録済み: <%= @total_posts_for_rotation %> カ所</p>
+      <h3 class="step-card-title">📍 <%= work_day_word %>必要な配置場所を選ぶ</h3>
+      <p class="step-card-count"><%= work_day_word %>必要: <strong><%= @posts.count %></strong> / 登録済み: <%= @total_posts_for_rotation %> カ所</p>
       <%= link_to "配置場所を登録する →", posts_path, class: "btn btn-outline step-card-link" %>
     </div>
 
@@ -27,15 +27,15 @@
         <span class="daily-setup-step">STEP 2</span>
         <span class="step-card-status"><%= @today_staffs.count.positive? ? "✅ 完了" : "⚠️ 未設定" %></span>
       </div>
-      <h3 class="step-card-title">👤 本日出勤するスタッフを選ぶ</h3>
-      <p class="step-card-count">本日出勤: <strong><%= @today_staffs.count %></strong> / 登録済み: <%= @total_staffs %> 名</p>
+      <h3 class="step-card-title">👤 <%= work_day_word %>出勤するスタッフを選ぶ</h3>
+      <p class="step-card-count"><%= work_day_word %>出勤: <strong><%= @today_staffs.count %></strong> / 登録済み: <%= @total_staffs %> 名</p>
       <%= link_to "スタッフを登録する →", staffs_path, class: "btn btn-outline step-card-link" %>
     </div>
   </div>
 
   <% if @assignments_stale %>
     <div class="alert alert-warning" style="margin-bottom: 16px;">
-      ⚠️ STEP1/STEP2の内容が前回の自動割り当てから変更されています（本日必要な配置場所や出勤スタッフが変わりました）。下の内容は古いままなので、STEP3の「⚡ 実行」を再度押して割り当てをやり直してください。
+      ⚠️ STEP1/STEP2の内容が前回の自動割り当てから変更されています（<%= work_day_word %>必要な配置場所や出勤スタッフが変わりました）。下の内容は古いままなので、STEP3の「⚡ 実行」を再度押して割り当てをやり直してください。
     </div>
   <% end %>
 
@@ -53,7 +53,7 @@
               ["⚖️ ペア重視（ベテラン＋新人の交互配置）", "balanced_pair"],
               ["🛡️ とにかくベテラン温存", "reserve_veteran"],
               ["🔥 重要ポスト最優先（ベテラン集中投入）", "reserve_rookie"]
-            ], { selected: session[:last_policy] || "target_just" }, { id: "policy_select" } %>
+            ], { selected: @work_day.policy || "target_just" }, { id: "policy_select" } %>
 
             <%= f.submit "⚡ 実行" %>
           </div>
@@ -93,7 +93,7 @@
   </script>
 
   <p class="attendance-summary">
-    本日の出勤スタッフ数: <strong><%= @today_staffs.count %> 名</strong> ／ 配置場所数: <strong><%= @posts.count %> カ所</strong>
+    <%= work_day_word %>の出勤スタッフ数: <strong><%= @today_staffs.count %> 名</strong> ／ 配置場所数: <strong><%= @posts.count %> カ所</strong>
   </p>
 
   <!-- 🎨 ローテーショングループの凡例（ガイド） -->
@@ -170,7 +170,7 @@
       <% end %>
 
       <!-- 待機エリア -->
-      <% unassigned_ids = session[:unassigned_staff_ids] || [] %>
+      <% unassigned_ids = @work_day.unassigned_staff_ids %>
       <% unassigned_staffs = Staff.where(id: unassigned_ids) %>
       <div class="standby-pool">
         <h3>💤 待機（余剰メンバー）</h3>

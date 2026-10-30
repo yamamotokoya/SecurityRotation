@@ -21,22 +21,28 @@ class Staff < ApplicationRecord
   # 取込時の誤読による意図しない重複を防ぐための保険)
   validates :employee_number, uniqueness: true, allow_nil: true
 
-  # 本日の「慣れ度スコア」を計算するメソッド
+  # ★ 修正: 編集中の日付(Current.work_date、リクエスト外では今日)時点の
+  # 「慣れ度スコア」。前日に翌日分を準備するときは、翌日時点で計算する。
   def today_score
+    score_on(Current.work_date)
+  end
+
+  # 指定日時点の「慣れ度スコア」を計算するメソッド
+  def score_on(date)
     # 1. 社員の場合は無条件で 10点
     base_score = if staff_type == "社員"
                    10
                  else
                    # アルバイトメンバーの場合：過去の最新出勤日を取得
-                   last_work = work_histories.where("work_date < ?", Date.today).maximum(:work_date)
+                   last_work = work_histories.where("work_date < ?", date).maximum(:work_date)
 
                    if last_work.nil?
                      1 # 履歴がない（初日）
-                   elsif last_work >= 7.days.ago.to_date
+                   elsif last_work >= date - 7
                      8 # 直近7日以内に勤務あり
-                   elsif last_work >= 30.days.ago.to_date
+                   elsif last_work >= date - 30
                      5 # 直近30日以内に勤務あり
-                   elsif last_work >= 180.days.ago.to_date
+                   elsif last_work >= date - 180
                      3 # 半年以内に勤務あり
                    else
                      1 # 半年以上ぶり
@@ -90,14 +96,14 @@ class Staff < ApplicationRecord
     staff.staff_type = "アルバイト" if staff.staff_type.blank?
     staff.save!
 
-    staff.work_histories.find_or_create_by!(work_date: Date.today)
+    staff.work_histories.find_or_create_by!(work_date: Current.work_date)
     staff
   end
 
   # ★ 追加: 指定日に「出勤」登録されているスタッフだけを対象にする
   # (WorkHistoryが無いスタッフを含めてしまうと、自動配置では出勤者のみで
   # 構成したのに時間割生成では欠勤者まで混ざってしまう、という不整合が起きるため)
-  def self.attending_on(date = Date.today)
+  def self.attending_on(date = Current.work_date)
     where(id: WorkHistory.where(work_date: date).select(:staff_id))
   end
 
@@ -105,7 +111,7 @@ class Staff < ApplicationRecord
   # スタッフ(削除されたポストの唯一の所属グループが消えた場合などに発生)。
   # 時間割画面の「未配属の出勤メンバー」欄に表示し、ドラッグ&ドロップで
   # 任意のグループへ加入させられるようにする。
-  def self.attending_and_unassigned_on(date = Date.today)
+  def self.attending_and_unassigned_on(date = Current.work_date)
     attending_on(date).where.not(id: RotationGroupStaff.select(:staff_id))
   end
 

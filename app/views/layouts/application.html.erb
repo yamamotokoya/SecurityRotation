@@ -33,7 +33,7 @@
         <% if authenticated? %>
         <div class="navbar-links">
           <%= link_to "自動配置画面", rotation_path, class: "nav-link#{' nav-link-active' if current_page?(rotation_path)}" %>
-          <%= link_to "🗓 本日の時間割", board_rotation_groups_path, class: "nav-link nav-link-accent#{' nav-link-active' if current_page?(board_rotation_groups_path)}" %>
+          <%= link_to "🗓 #{work_day_word}の時間割", board_rotation_groups_path, class: "nav-link nav-link-accent#{' nav-link-active' if current_page?(board_rotation_groups_path)}" %>
           <%= link_to "スタッフ一覧", staffs_path, class: "nav-link#{' nav-link-active' if current_page?(staffs_path)}" %>
           <%= link_to "配置場所一覧", posts_path, class: "nav-link#{' nav-link-active' if current_page?(posts_path)}" %>
           <%= link_to "ローテーショングループ一覧", rotation_groups_path, class: "nav-link#{' nav-link-active' if current_page?(rotation_groups_path)}" %>
@@ -42,6 +42,25 @@
         <% end %>
       </div>
     </nav>
+
+    <% if authenticated? %>
+      <%# ★ 追加: 編集中の日付。前日に翌日分を準備するときに取り違えないよう、
+          今日以外を編集しているときは色を変えて目立たせる %>
+      <div class="work-date-bar<%= ' work-date-bar-other' unless Current.work_date == Date.current %>">
+        <div class="work-date-bar-inner">
+          <span class="work-date-label">📅 編集中の日付: <strong><%= japanese_date_label(Current.work_date) %></strong>
+            <% unless Current.work_date == Date.current %>（<%= work_day_word %>）<% end %></span>
+          <div class="work-date-controls">
+            <%= button_to "◀ 前日", work_date_path, method: :patch, params: { shift: "prev" }, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
+            <%= button_to "今日", work_date_path, method: :patch, params: { shift: "today" }, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
+            <%= button_to "翌日 ▶", work_date_path, method: :patch, params: { shift: "next" }, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
+            <%= form_with url: work_date_path, method: :patch, class: "inline-form" do |f| %>
+              <%= f.date_field :date, value: Current.work_date, class: "form-control work-date-input", onchange: "this.form.requestSubmit()", "aria-label": "日付を選択" %>
+            <% end %>
+          </div>
+        </div>
+      </div>
+    <% end %>
 
     <% if notice || alert %>
       <div class="flash-wrapper">

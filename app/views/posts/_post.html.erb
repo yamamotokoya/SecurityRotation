@@ -26,7 +26,7 @@
         # 見えて紛らわしいため、ここでは押せないラベル表示のみにする。
       %>
       <span class="text-muted" title="本日の必要/不要は、本日使用中のグループ側で切り替えてください">—</span>
-    <% elsif post.active_on?(Date.current) %>
+    <% elsif post.active_on?(Current.work_date) %>
       <%= button_to "🟢 必要 (不要に変更)", toggle_activation_post_path(post), method: :post, class: "status-pill status-pill-on" %>
     <% else %>
       <%= button_to "⚪ 不要 (必要に変更)", toggle_activation_post_path(post), method: :post, class: "status-pill status-pill-off" %>

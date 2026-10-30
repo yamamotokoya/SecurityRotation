@@ -1,0 +1,61 @@
+require "test_helper"
+
+class WorkDatesControllerTest < ActionDispatch::IntegrationTest
+  setup { sign_in_as users(:one) }
+
+  test "翌日・前日・今日・日付指定で編集中の日付を切り替えられる" do
+    patch work_date_path, params: { shift: "next" }
+    get rotation_path
+    assert_select "h2.page-title", text: /明日の自動ローテーション配置表 \(#{Regexp.escape(Date.current.tomorrow.strftime('%Y/%m/%d'))}\)/
+
+    patch work_date_path, params: { shift: "prev" }
+    patch work_date_path, params: { shift: "prev" }
+    get rotation_path
+    assert_select "h2.page-title", text: /昨日の自動ローテーション配置表/
+
+    patch work_date_path, params: { date: "2026-12-24" }
+    get rotation_path
+    assert_select "h2.page-title", text: /12月24日\(木\)の自動ローテーション配置表/
+
+    patch work_date_path, params: { shift: "today" }
+    get rotation_path
+    assert_select "h2.page-title", text: /本日の自動ローテーション配置表/
+  end
+
+  test "不正な日付は無視して元の日付のまま" do
+    patch work_date_path, params: { date: "not-a-date" }
+    assert_equal "日付の指定が正しくありません。", flash[:alert]
+    get rotation_path
+    assert_select "h2.page-title", text: /本日の自動ローテーション配置表/
+  end
+
+  test "自動割り当ての結果は日付ごとに保存され、別の日付の結果を上書きしない" do
+    staff = Staff.create!(name: "日付検証", employee_number: "wd-1", staff_type: "社員")
+    post_record = Post.create!(name: "日付検証ポスト", required_count: 1, rotation_type: "single_post")
+    post_record.post_activations.create!(active_date: Date.current)
+    staff.work_histories.create!(work_date: Date.current)
+
+    post rotation_path, params: { policy: "target_just" }
+    today = WorkDay.find_by!(date: Date.current)
+    assert_equal [ staff.id ], today.assignments[post_record.id.to_s]
+
+    # 明日はポストも出勤者も未登録なので、今日の割り当ては残ったまま
+    patch work_date_path, params: { shift: "next" }
+    post rotation_path, params: { policy: "balanced_pair" }
+    tomorrow = WorkDay.find_by!(date: Date.current.tomorrow)
+    assert_empty tomorrow.assignments
+    assert_equal "balanced_pair", tomorrow.policy
+    assert_equal [ staff.id ], today.reload.assignments[post_record.id.to_s]
+  end
+
+  test "明日の出勤登録は今日の出勤状況に影響しない" do
+    staff = Staff.create!(name: "出勤検証", employee_number: "wd-2")
+
+    patch work_date_path, params: { shift: "next" }
+    post toggle_attendance_staff_path(staff)
+    assert_match(/明日の『出勤』/, flash[:notice])
+
+    assert staff.work_histories.exists?(work_date: Date.current.tomorrow)
+    assert_not staff.work_histories.exists?(work_date: Date.current)
+  end
+end

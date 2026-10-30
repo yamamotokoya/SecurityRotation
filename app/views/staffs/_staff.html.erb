@@ -1,4 +1,4 @@
-<% is_working = staff.work_histories.exists?(work_date: Date.today) %>
+<% is_working = staff.work_histories.exists?(work_date: Current.work_date) %>
 
 <tr>
   <td><%= staff.employee_number %></td>

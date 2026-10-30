@@ -9,10 +9,10 @@ class RotationsController < ApplicationController
       slot_duration_minutes: 30
     )
 
-    @posts = Post.for_rotation.active_on(Date.current)
+    @posts = Post.for_rotation.active_on(Current.work_date)
 
     # 本日「出勤」登録されているスタッフのみを対象にする（未登録なら対象0人）
-    @today_staffs = Staff.attending_on(Date.today)
+    @today_staffs = Staff.attending_on(Current.work_date)
 
     # ★ 追加: STEP1「本日必要な配置場所」・STEP2「出勤スタッフ」の完了状況を
     # この画面にカードで表示するための母数。実際の登録・切り替え作業は
@@ -20,7 +20,8 @@ class RotationsController < ApplicationController
     @total_posts_for_rotation = Post.for_rotation.count
     @total_staffs = Staff.count
 
-    @assignments = session[:assignments] || {}
+    @work_day = Current.work_day
+    @assignments = @work_day.assignments
 
     # ★ 追加: 自動割り当て実行後に、配置場所一覧・スタッフ一覧で本日の
     # 必要/出勤状況を変更すると、@assignments(session)はその変更前の
@@ -42,11 +43,10 @@ class RotationsController < ApplicationController
   end
 
   def create
-    staffs = Staff.attending_on(Date.today).to_a
-    posts = Post.for_rotation.active_on(Date.current).to_a
+    staffs = Staff.attending_on(Current.work_date).to_a
+    posts = Post.for_rotation.active_on(Current.work_date).to_a
 
     policy = params[:policy] || "target_just"
-    session[:last_policy] = policy
 
     assignments, available_staffs = case policy
     when "target_just"
@@ -61,8 +61,8 @@ class RotationsController < ApplicationController
       allocate_target_just(posts, staffs)
     end
 
-    session[:unassigned_staff_ids] = available_staffs.map(&:id)
-    session[:assignments] = assignments
+    # ★ 修正: 割り当て結果はセッションではなく、編集中の日付の WorkDay に保存する
+    Current.work_day.update!(assignments: assignments, unassigned_staff_ids: available_staffs.map(&:id), policy: policy)
 
     policy_names = {
       "target_just"     => "🎯 目標スコアぴったり",
@@ -74,7 +74,7 @@ class RotationsController < ApplicationController
     redirect_to rotation_path, notice: "「#{policy_names[policy]}」方針で自動割り当てを実行しました！"
   end
 
-  # ★ 完全セッション対応の移動・入れ替え処理
+  # ★ 移動・入れ替え処理(編集中の日付の WorkDay を更新する)
   def update
     staff_id        = (params[:staff_id] || params[:slot_id]).to_i
     target_staff_id = params[:target_slot_id].presence&.to_i
@@ -86,9 +86,10 @@ class RotationsController < ApplicationController
       return
     end
 
-    # セッションデータ読み込み＆型整理（ポストIDは文字列、スタッフIDは数値）
-    assignments = (session[:assignments] || {}).transform_keys(&:to_s)
-    unassigned  = (session[:unassigned_staff_ids] || []).map(&:to_i)
+    # 保存済みデータ読み込み＆型整理（ポストIDは文字列、スタッフIDは数値）
+    work_day    = Current.work_day
+    assignments = work_day.assignments.transform_keys(&:to_s)
+    unassigned  = work_day.unassigned_staff_ids.map(&:to_i)
 
     assignments.each do |post_id, staff_ids|
       assignments[post_id] = Array(staff_ids).map(&:to_i)
@@ -126,9 +127,7 @@ class RotationsController < ApplicationController
       add_staff.call(staff_id, to_id)
     end
 
-    # セッション更新保存
-    session[:assignments] = assignments
-    session[:unassigned_staff_ids] = unassigned
+    work_day.update!(assignments: assignments, unassigned_staff_ids: unassigned)
 
     render json: { status: "success" }
   rescue => e

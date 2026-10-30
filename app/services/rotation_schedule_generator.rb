@@ -45,11 +45,11 @@ class RotationScheduleGenerator
   def self.call_grouped_by_code(assignments: nil)
     # 🆕 「登録済みのポスト」ではなく「本日必要として有効化されているポスト」
     # だけを対象にする(Staff.attending_on と同じ考え方)
-    posts = Post.for_rotation.active_on(Date.today).to_a
+    posts = Post.for_rotation.active_on(Current.work_date).to_a
     # 自動配置は本日出勤しているスタッフだけで構成しているため、時間割生成の
     # 補充・余剰要員プールも同じ母集団に揃える(そうしないと欠勤者が
     # 「必須人数を満たすための補充」や「休憩要員」として紛れ込んでしまう)
-    staffs = Staff.attending_on(Date.today).to_a
+    staffs = Staff.attending_on(Current.work_date).to_a
 
     if posts.empty? || staffs.empty?
       # ★ 追加: 本日必要なポスト/出勤スタッフが1件も無い場合でも、掃除だけは
