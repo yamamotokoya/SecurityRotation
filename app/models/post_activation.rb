@@ -6,4 +6,14 @@ class PostActivation < ApplicationRecord
 
   validates :active_date, presence: true
   validates :post_id, uniqueness: { scope: :active_date }
+
+  # ★ 追加: 指定日の「必要」設定を、post_ids の内容にまるごと置き換える
+  # (ひな形の適用・指定日からのコピーで使う)
+  def self.replace_on!(date, post_ids)
+    transaction do
+      where(active_date: date).where.not(post_id: post_ids).delete_all
+      existing = where(active_date: date).pluck(:post_id)
+      Post.where(id: post_ids - existing).find_each { |post| create!(post:, active_date: date) }
+    end
+  end
 end

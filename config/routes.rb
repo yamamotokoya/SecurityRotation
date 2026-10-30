@@ -31,6 +31,13 @@ Rails.application.routes.draw do
 
   resource :rotation, only: [:show, :create, :update]
   resources :qualifications, only: %i[index create update destroy] # ★ 追加: 資格
+  # ★ 追加: 必要な配置場所の組み合わせのひな形と、指定日からのコピー
+  resources :day_templates, only: %i[index create update destroy] do
+    collection do
+      post :apply
+      post :copy_from_date
+    end
+  end
 
   root "rotations#show" # トップページを配置画面に変更
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html

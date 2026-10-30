@@ -9,7 +9,7 @@
 #   end
 
 # ★ 追加: 開発環境用のデモデータ(ログイン用の管理者・配置場所・スタッフ・
-# 今日と明日の出勤/必要設定)。本番では作らない。
+# 今日と明日の出勤/必要設定・資格・ひな形)。本番では作らない。
 #   bin/rails db:seed
 # ログイン: dev-admin@example.com / devpassword123
 if Rails.env.development?
@@ -39,4 +39,12 @@ if Rails.env.development?
   end
   staffs.first(6).each { |staff| staff.work_histories.find_or_create_by!(work_date: Date.current) }
   staffs.last(5).each { |staff| staff.work_histories.find_or_create_by!(work_date: Date.current.tomorrow) }
+
+  # ★ 追加(フェーズ2): 資格と、モニター室に必要な有資格者、ひな形
+  license = Qualification.find_or_create_by!(name: "施設警備2級")
+  Qualification.find_or_create_by!(name: "交通誘導2級")
+  [ staffs[0], staffs[3] ].each { |staff| staff.staff_qualifications.find_or_create_by!(qualification: license) }
+  posts.last.post_qualification_requirements.find_or_create_by!(qualification: license) { |req| req.required_count = 1 }
+  DayTemplate.find_or_create_by!(name: "平日") { |template| template.post_ids = posts.map(&:id) }
+  DayTemplate.find_or_create_by!(name: "駐車場なし") { |template| template.post_ids = posts.reject { |p| p.name == "駐車場" }.map(&:id) }
 end

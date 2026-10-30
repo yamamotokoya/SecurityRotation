@@ -13,6 +13,7 @@ class Post < ApplicationRecord
   accepts_nested_attributes_for :post_rotation_options, allow_destroy: true, reject_if: :all_blank
   # ★ 追加: 必要な資格と有資格者の人数
   has_many :post_qualification_requirements, dependent: :destroy
+  has_many :day_template_posts, dependent: :destroy
   accepts_nested_attributes_for :post_qualification_requirements, allow_destroy: true,
     reject_if: ->(attrs) { attrs["qualification_id"].blank? && attrs["id"].blank? }
 

@@ -1,0 +1,43 @@
+<% content_for :title, "ひな形" %>
+
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">📋 ひな形</h1>
+      <p class="page-subtitle">
+        「平日」「イベント日」のような、その日に必要な配置場所の組み合わせです。
+        保存と適用は<%= link_to "配置場所一覧", posts_path %>の上部で行います。
+      </p>
+    </div>
+    <%= link_to "配置場所一覧へ", posts_path, class: "btn btn-outline" %>
+  </div>
+
+  <% if @day_templates.empty? %>
+    <p class="text-muted">まだひな形がありません。配置場所一覧で必要な配置場所を選び、「今の内容をひな形に保存」を押すと作れます。</p>
+  <% else %>
+    <div class="table-card">
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead><tr><th>名前</th><th>必要な配置場所</th><th>操作</th></tr></thead>
+          <tbody>
+            <% @day_templates.each do |template| %>
+              <tr>
+                <td>
+                  <%= form_with model: template, local: true, class: "inline-form" do |f| %>
+                    <%= f.text_field :name, class: "form-control", aria: { label: "ひな形の名前" } %>
+                    <%= f.submit "名前を変更", class: "btn btn-outline btn-sm" %>
+                  <% end %>
+                </td>
+                <td><%= template.posts.map(&:name).sort.join("、").presence || "（なし）" %></td>
+                <td>
+                  <%= button_to "削除", day_template_path(template), method: :delete, class: "link-danger",
+                        form: { class: "inline-form", data: { turbo_confirm: "ひな形「#{template.name}」を削除します。よろしいですか？" } } %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% end %>
+</div>

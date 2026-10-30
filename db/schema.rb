@@ -10,7 +10,24 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_30_065038) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_30_065301) do
+  create_table "day_template_posts", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "day_template_id", null: false
+    t.integer "post_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["day_template_id", "post_id"], name: "index_day_template_posts_on_day_template_id_and_post_id", unique: true
+    t.index ["day_template_id"], name: "index_day_template_posts_on_day_template_id"
+    t.index ["post_id"], name: "index_day_template_posts_on_post_id"
+  end
+
+  create_table "day_templates", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_day_templates_on_name", unique: true
+  end
+
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
@@ -205,6 +222,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_065038) do
     t.index ["staff_id"], name: "index_work_histories_on_staff_id"
   end
 
+  add_foreign_key "day_template_posts", "day_templates"
+  add_foreign_key "day_template_posts", "posts"
   add_foreign_key "ng_pairs", "staffs"
   add_foreign_key "ng_pairs", "staffs", column: "ng_staff_id"
   add_foreign_key "post_activations", "posts"
