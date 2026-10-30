@@ -69,14 +69,14 @@ end
         # 所属していなかったスタッフは行き場を失う(グループ推測での自動再配置は
         # 前回の二重配置事故の原因になったため行わない)。誰が行き場を失ったかを
         # 削除完了メッセージではっきり伝える。
-        group.staffs.to_a.each { |staff| orphaned_staffs << staff unless orphaned_staffs.include?(staff) }
+        group.staffs_on(Current.work_date).to_a.each { |staff| orphaned_staffs << staff unless orphaned_staffs.include?(staff) }
         group.destroy
       else
         regenerated_names << group.name if RotationScheduleGenerator.new(group, assignments: Current.work_day.assignments).call
       end
     end
 
-    orphaned_staffs.select! { |staff| staff.rotation_groups.none? }
+    orphaned_staffs.select! { |staff| !RotationGroupStaff.exists?(staff: staff, work_date: Current.work_date) }
 
     redirect_to posts_url, notice: destroy_notice(disbanded_names, regenerated_names, orphaned_staffs)
   end
@@ -239,7 +239,8 @@ end
     # (循環グループから抜けた/別グループへ移した場合の「脱退」に相当)
     RotationGroupPost.where(post_id: post.id).where.not(rotation_group_id: target_group.id).find_each do |stale_link|
       stale_group = stale_link.rotation_group
-      stale_group.schedule_slots.where(post_id: post.id).destroy_all
+      # ★ 修正: 掃除するのは編集中の日付以降のコマだけ(過去の時間割は記録として残す)
+      stale_group.schedule_slots.where(post_id: post.id, work_date: Current.work_date..).destroy_all
       stale_group.post_ids -= [ post.id ]
 
       # ★ 修正: 循環パターン(multi_post)は、今日たまたま誰も使っていない
@@ -249,7 +250,11 @@ end
       # 定義として残り続けるべきなので、multi_postは空になっても削除しない
       # (単独交代・固定配置の専用グループは、そのポスト1つと一体の存在で
       # 独立した「パターン」ではないため、従来通り空になれば削除する)。
-      if stale_group.posts.empty? && !stale_group.multi_post?
+      # 担当ポストが無くなったグループに残った休憩・待機のコマも、編集中の
+      # 日付以降の分は消す(過去の時間割が残るグループは記録として削除しない)
+      stale_group.schedule_slots.where(work_date: Current.work_date..).destroy_all if stale_group.posts.empty?
+
+      if stale_group.posts.empty? && !stale_group.multi_post? && !stale_group.schedule_slots.exists?
         stale_group.destroy
       else
         affected_groups << stale_group
@@ -282,9 +287,12 @@ end
   def unlink_from_all_rotation_groups!(post)
     RotationGroupPost.where(post_id: post.id).find_each do |link|
       group = link.rotation_group
-      group.schedule_slots.where(post_id: post.id).destroy_all
+      group.schedule_slots.where(post_id: post.id, work_date: Current.work_date..).destroy_all
       group.post_ids -= [ post.id ]
-      group.destroy if group.posts.empty?
+      next unless group.posts.empty?
+
+      group.schedule_slots.where(work_date: Current.work_date..).destroy_all
+      group.destroy unless group.schedule_slots.exists?
     end
   end
 

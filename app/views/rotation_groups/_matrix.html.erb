@@ -8,7 +8,7 @@
 
   # 🆕 基本は巡回順序通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
   # 固定している場合の一覧（コマごとの編集フォームの初期値・強調表示に使う）
-  overrides_by_staff_time = rotation_group.schedule_overrides.each_with_object({}) { |o, h| h[[o.staff_id, o.start_time.strftime("%H:%M")]] = o }
+  overrides_by_staff_time = rotation_group.overrides_on(Current.work_date).each_with_object({}) { |o, h| h[[o.staff_id, o.start_time.strftime("%H:%M")]] = o }
 
   # 例外配置の選択肢は、このグループの担当ポストに限らずシステム全体の
   # ポストから選べるようにする（他エリアへの臨時応援なども想定するため）

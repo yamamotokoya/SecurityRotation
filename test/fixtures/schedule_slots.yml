@@ -3,6 +3,7 @@
 one:
   rotation_group: one
   staff: one
+  work_date: <%= Date.current %>
   post: one
   slot_type: 1
   start_time: 2026-07-31 16:27:51
@@ -11,6 +12,7 @@ one:
 two:
   rotation_group: two
   staff: two
+  work_date: <%= Date.current %>
   post: two
   slot_type: 1
   start_time: 2026-07-31 16:27:51

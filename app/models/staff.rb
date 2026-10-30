@@ -112,7 +112,7 @@ class Staff < ApplicationRecord
   # 時間割画面の「未配属の出勤メンバー」欄に表示し、ドラッグ&ドロップで
   # 任意のグループへ加入させられるようにする。
   def self.attending_and_unassigned_on(date = Current.work_date)
-    attending_on(date).where.not(id: RotationGroupStaff.select(:staff_id))
+    attending_on(date).where.not(id: RotationGroupStaff.where(work_date: date).select(:staff_id))
   end
 
   # ★ 追加: 指定した他のスタッフとNG関係にあるかチェック

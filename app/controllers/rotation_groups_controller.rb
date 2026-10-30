@@ -39,6 +39,9 @@ class RotationGroupsController < ApplicationController
   def board
     active_post_ids = Post.active_on(Current.work_date).ids
     active_group_ids = RotationGroupPost.where(post_id: active_post_ids).distinct.pluck(:rotation_group_id)
+    # ★ 追加: 過去の日付では「必要」設定が変わっていても、その日に実際に
+    # 作成済みの時間割があるグループは表示する
+    active_group_ids |= ScheduleSlot.where(work_date: Current.work_date).distinct.pluck(:rotation_group_id)
     @boards = RotationGroup.where(id: active_group_ids).order(:name).map { |group| build_board(group) }
     @ng_pairs_json = ng_pairs_json
     @unassigned_staffs = Staff.attending_and_unassigned_on(Current.work_date)
@@ -53,7 +56,7 @@ class RotationGroupsController < ApplicationController
       return
     end
 
-    @rotation_group.staff_ids |= [ staff.id ]
+    @rotation_group.add_staff_on!(Current.work_date, staff)
     RotationScheduleGenerator.new(@rotation_group, assignments: Current.work_day.assignments).call
 
     render json: { status: "success" }
@@ -73,8 +76,8 @@ class RotationGroupsController < ApplicationController
       return
     end
 
-    a_slots = @rotation_group.schedule_slots.where(staff_id: staff_a_id).index_by { |s| s.start_time.strftime("%H:%M") }
-    b_slots = @rotation_group.schedule_slots.where(staff_id: staff_b_id).index_by { |s| s.start_time.strftime("%H:%M") }
+    a_slots = @rotation_group.slots_on(Current.work_date).where(staff_id: staff_a_id).index_by { |s| s.start_time.strftime("%H:%M") }
+    b_slots = @rotation_group.slots_on(Current.work_date).where(staff_id: staff_b_id).index_by { |s| s.start_time.strftime("%H:%M") }
 
     if a_slots.empty? || b_slots.empty?
       render json: { status: "error", message: "対象のスタッフの時間割が見つかりません。" }, status: :not_found
@@ -145,7 +148,7 @@ class RotationGroupsController < ApplicationController
 
     # ★ 追加: 新たに時間割を作成する操作なので、前回の例外配置は持ち越さない
     # (call_grouped_by_codeの一括生成と同じ考え方)
-    @rotation_group.schedule_overrides.destroy_all
+    @rotation_group.overrides_on(Current.work_date).destroy_all
 
     assignments = Current.work_day.assignments
     generator = RotationScheduleGenerator.new(@rotation_group, assignments: assignments)
@@ -267,13 +270,13 @@ class RotationGroupsController < ApplicationController
       return
     end
 
-    existing = @rotation_group.schedule_overrides.find_by(staff_id: staff_id, start_time: start_time)
+    existing = @rotation_group.overrides_on(Current.work_date).find_by(staff_id: staff_id, start_time: start_time)
 
     if raw_value.nil?
       @rotation_group.schedule_overrides.destroy(existing) if existing
     else
       attrs = raw_value == "rest" ? { slot_type: :rest, post_id: nil } : { slot_type: :duty, post_id: raw_value.to_i }
-      existing ? existing.update!(attrs) : @rotation_group.schedule_overrides.create!(attrs.merge(staff_id: staff_id, start_time: start_time))
+      existing ? existing.update!(attrs) : @rotation_group.schedule_overrides.create!(attrs.merge(staff_id: staff_id, start_time: start_time, work_date: Current.work_date))
     end
 
     label = "#{start_time.strftime('%H:%M')}〜のコマ"
@@ -394,9 +397,14 @@ class RotationGroupsController < ApplicationController
 
   # ★ 追加：1グループぶんの時間割マトリクス表示に必要なデータをまとめて構築する
   # (show / board 両方から使う)
-  def build_board(rotation_group)
-    posts = rotation_group.posts.to_a
-    schedule_slots = rotation_group.schedule_slots.includes(:staff, :post).order(:start_time)
+  #
+  # ★ 修正: コマは編集中の日付(date)の分だけを表示する。配置場所の行は、
+  # 現在の担当ポストに加えて「その日のコマに載っている配置場所」も含める
+  # (過去の日付を見たとき、その後グループから外れた配置場所のコマが
+  # 表示から漏れないようにするため)。
+  def build_board(rotation_group, date = Current.work_date)
+    schedule_slots = rotation_group.slots_on(date).includes(:staff, :post).order(:start_time)
+    posts = (rotation_group.posts.to_a + schedule_slots.filter_map(&:post)).uniq
 
     generator = RotationScheduleGenerator.new(rotation_group)
     time_slots = generator.send(:calculate_time_slots).map do |s_time, e_time|
@@ -420,7 +428,7 @@ class RotationGroupsController < ApplicationController
   # 時間割にすでにコマが作成済みの場合のみ、現在の基本設定・例外ルールで作り直す。
   # 戻り値: 再作成した場合は成功可否(true/false)、そもそも未作成の場合は nil
   def regenerate_schedule
-    return nil unless @rotation_group.schedule_slots.exists?
+    return nil unless @rotation_group.slots_on(Current.work_date).exists?
 
     RotationScheduleGenerator.new(@rotation_group, assignments: Current.work_day.assignments).call
   end
@@ -433,7 +441,7 @@ class RotationGroupsController < ApplicationController
     return nil unless post
 
     required = post.required_count.presence || 1
-    actual = @rotation_group.schedule_slots.where(post_id: post_id, start_time: start_time, slot_type: :duty).count
+    actual = @rotation_group.slots_on(Current.work_date).where(post_id: post_id, start_time: start_time, slot_type: :duty).count
     return nil if actual == required
 
     time_label = start_time.strftime("%H:%M")

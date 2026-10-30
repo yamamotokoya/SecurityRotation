@@ -43,6 +43,7 @@ class ScheduleSlotsController < ApplicationController
   #   9:00-9:30にもう1人いる田中と重複してしまうようなケースを防ぐ）
   def double_booking?(slot_a, slot_b)
     return true if slot_a.rotation_group_id != slot_b.rotation_group_id
+    return true if slot_a.work_date != slot_b.work_date
 
     excluded_ids = [slot_a.id, slot_b.id]
     staff_already_at?(slot_b.start_time, slot_a.staff_id, excluded_ids) ||
@@ -50,7 +51,7 @@ class ScheduleSlotsController < ApplicationController
   end
 
   def staff_already_at?(start_time, staff_id, excluded_ids)
-    ScheduleSlot.where(rotation_group_id: @schedule_slot.rotation_group_id, start_time: start_time, staff_id: staff_id)
+    ScheduleSlot.where(rotation_group_id: @schedule_slot.rotation_group_id, work_date: @schedule_slot.work_date, start_time: start_time, staff_id: staff_id)
                 .where.not(id: excluded_ids)
                 .exists?
   end

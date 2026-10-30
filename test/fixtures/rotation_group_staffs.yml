@@ -3,7 +3,9 @@
 one:
   rotation_group: one
   staff: one
+  work_date: <%= Date.current %>
 
 two:
   rotation_group: two
   staff: two
+  work_date: <%= Date.current %>

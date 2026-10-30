@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_30_035511) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_30_035741) do
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
@@ -67,7 +67,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_035511) do
     t.integer "rotation_group_id", null: false
     t.integer "staff_id", null: false
     t.datetime "updated_at", null: false
-    t.index ["rotation_group_id", "staff_id"], name: "index_rotation_group_staffs_on_rotation_group_id_and_staff_id", unique: true
+    t.date "work_date", null: false
+    t.index ["rotation_group_id", "staff_id", "work_date"], name: "index_rotation_group_staffs_on_group_staff_date", unique: true
     t.index ["rotation_group_id"], name: "index_rotation_group_staffs_on_rotation_group_id"
     t.index ["staff_id"], name: "index_rotation_group_staffs_on_staff_id"
   end
@@ -102,8 +103,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_035511) do
     t.integer "staff_id", null: false
     t.time "start_time", null: false
     t.datetime "updated_at", null: false
+    t.date "work_date", null: false
     t.index ["post_id"], name: "index_schedule_overrides_on_post_id"
-    t.index ["rotation_group_id", "staff_id", "start_time"], name: "index_schedule_overrides_on_group_staff_time", unique: true
+    t.index ["rotation_group_id", "staff_id", "work_date", "start_time"], name: "index_schedule_overrides_on_group_staff_date_time", unique: true
     t.index ["rotation_group_id"], name: "index_schedule_overrides_on_rotation_group_id"
     t.index ["staff_id"], name: "index_schedule_overrides_on_staff_id"
   end
@@ -118,7 +120,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_035511) do
     t.integer "staff_id", null: false
     t.time "start_time", null: false
     t.datetime "updated_at", null: false
+    t.date "work_date", null: false
     t.index ["post_id"], name: "index_schedule_slots_on_post_id"
+    t.index ["rotation_group_id", "work_date"], name: "index_schedule_slots_on_rotation_group_id_and_work_date"
     t.index ["rotation_group_id"], name: "index_schedule_slots_on_rotation_group_id"
     t.index ["staff_id"], name: "index_schedule_slots_on_staff_id"
   end

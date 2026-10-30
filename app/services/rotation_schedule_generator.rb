@@ -1,7 +1,10 @@
 class RotationScheduleGenerator
-  def initialize(rotation_group, assignments: nil)
+  # date: 時間割を作る日付。コマ・例外配置・メンバーはこの日付の分だけを
+  # 読み書きし、他の日付の時間割には触れない。
+  def initialize(rotation_group, date: Current.work_date, assignments: nil)
     @group = rotation_group
-    @staffs = rotation_group.staffs.to_a
+    @date = date
+    @staffs = rotation_group.staffs_on(date).to_a
     @posts = rotation_group.posts.to_a
 
     # ★ 修正: assignments(session[:assignments])は自動配置画面での一括配置時の
@@ -20,7 +23,7 @@ class RotationScheduleGenerator
     # 基本は巡回順序通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
     # したい場合に使う永続的な例外ルール（ScheduleOverride）。
     # スタッフID・時間帯(HH:MM)で引けるようにしておく。
-    @overrides = rotation_group.schedule_overrides.each_with_object({}) do |o, h|
+    @overrides = rotation_group.overrides_on(date).each_with_object({}) do |o, h|
       h[[ o.staff_id, o.start_time.strftime("%H:%M") ]] = o
     end
   end
@@ -29,7 +32,7 @@ class RotationScheduleGenerator
     return false if @staffs.empty? || @posts.empty?
 
     ScheduleSlot.transaction do
-      @group.schedule_slots.destroy_all
+      @group.slots_on(@date).destroy_all
       generate_all_slots
     end
     true
@@ -42,14 +45,14 @@ class RotationScheduleGenerator
   # 最新の内容で作り直す（無ければ既定値で新規作成）。
   # 自動配置画面での「一括生成」から呼び出される想定。
   # 戻り値: [{ group:, success: }, ...]
-  def self.call_grouped_by_code(assignments: nil)
+  def self.call_grouped_by_code(date: Current.work_date, assignments: nil)
     # 🆕 「登録済みのポスト」ではなく「本日必要として有効化されているポスト」
     # だけを対象にする(Staff.attending_on と同じ考え方)
-    posts = Post.for_rotation.active_on(Current.work_date).to_a
+    posts = Post.for_rotation.active_on(date).to_a
     # 自動配置は本日出勤しているスタッフだけで構成しているため、時間割生成の
     # 補充・余剰要員プールも同じ母集団に揃える(そうしないと欠勤者が
     # 「必須人数を満たすための補充」や「休憩要員」として紛れ込んでしまう)
-    staffs = Staff.attending_on(Current.work_date).to_a
+    staffs = Staff.attending_on(date).to_a
 
     if posts.empty? || staffs.empty?
       # ★ 追加: 本日必要なポスト/出勤スタッフが1件も無い場合でも、掃除だけは
@@ -57,7 +60,7 @@ class RotationScheduleGenerator
       # 「本日不要」に切り替えた結果アクティブなポストが0件になったケースで、
       # 前回のグループ・時間割が一切消えずに残ってしまっていた。
       protected_group_ids = protect_dormant_post_groups!(Post.for_rotation.to_a)
-      unlink_stale_post_group_memberships(Post.for_rotation.to_a, protected_group_ids)
+      unlink_stale_post_group_memberships(Post.for_rotation.to_a, protected_group_ids, from_date: date)
       return []
     end
 
@@ -66,16 +69,16 @@ class RotationScheduleGenerator
     results = cluster_data.map do |key, data|
       rotation_group = find_or_create_group_for_cluster(key, data)
       rotation_group.post_ids = data[:posts].map(&:id)
-      rotation_group.staff_ids = data[:staffs].map(&:id)
+      rotation_group.set_staffs_on!(date, data[:staffs].map(&:id))
 
       # ★ 追加: 一括生成は「新しい時間割を作成する」操作なので、前回の時間割に
       # 差し込んだ例外配置（ScheduleOverride）は持ち越さず、まずは通常の巡回
       # 順序だけの時間割を作る。例外が必要なら、新しい時間割に対して改めて
       # 設定し直してもらう（そこから先の個別の調整＝update_settingsや
       # add_staffなどでの再生成では、設定し直した例外は引き続き維持される）。
-      rotation_group.schedule_overrides.destroy_all
+      rotation_group.overrides_on(date).destroy_all
 
-      { group: rotation_group, success: new(rotation_group).call }
+      { group: rotation_group, success: new(rotation_group, date: date).call }
     end
 
     # ★ 追加: 本日「不要」なポストも、現在選択しているグループ自体の存在・
@@ -92,7 +95,7 @@ class RotationScheduleGenerator
     # ため、そのポストの担当グループ・古いコマを掃除する対象にもならず、
     # 前回有効だった頃のグループ・時間割が消えずに残ってしまうのを防ぐ
     # (ただし上のprotected_group_idsに含まれる、選択中のグループ自体は除く)。
-    unlink_stale_post_group_memberships(Post.for_rotation.to_a, (results.map { |r| r[:group].id } + protected_group_ids).uniq)
+    unlink_stale_post_group_memberships(Post.for_rotation.to_a, (results.map { |r| r[:group].id } + protected_group_ids).uniq, from_date: date)
 
     results
   end
@@ -110,7 +113,10 @@ class RotationScheduleGenerator
   # になり、新旧どちらのグループの時間割にもそのポストが重複して表示されて
   # しまっていた。今回のクラスタ分けで確定した所属先(current_group_ids)以外に
   # 残っている古いリンク・古いコマを掃除する。
-  def self.unlink_stale_post_group_memberships(posts, current_group_ids)
+  #
+  # ★ 修正: 古いコマの掃除は from_date 以降の日付に限る。過去の日付の時間割は
+  # 記録として残す(表示側は、その日のコマに載っている配置場所も含めて表示する)。
+  def self.unlink_stale_post_group_memberships(posts, current_group_ids, from_date: Current.work_date)
     stale_links = RotationGroupPost
       .where(post_id: posts.map(&:id))
       .where.not(rotation_group_id: current_group_ids)
@@ -120,7 +126,7 @@ class RotationScheduleGenerator
     affected_group_ids = stale_links.map(&:rotation_group_id).uniq
 
     stale_links.each do |stale_link|
-      stale_link.rotation_group.schedule_slots.where(post_id: stale_link.post_id).destroy_all
+      stale_link.rotation_group.schedule_slots.where(post_id: stale_link.post_id, work_date: from_date..).destroy_all
       stale_link.rotation_group.post_ids -= [ stale_link.post_id ]
     end
 
@@ -136,7 +142,13 @@ class RotationScheduleGenerator
     # のみ＝ affected_group_ids に限定しているので、元々ポスト0件だった
     # 無関係な手動作成グループを誤って消すことはない)
     RotationGroup.where(id: affected_group_ids).find_each do |group|
-      group.destroy if group.posts.empty? && !group.multi_post?
+      next unless group.posts.empty?
+
+      # ★ 修正: 担当ポストが無くなったグループに残った休憩・待機のコマ
+      # (post_idを持たない)も、from_date以降の分は消す。過去の日付の
+      # 時間割(コマ)が残っているグループは、記録を消さないよう削除しない。
+      group.schedule_slots.where(work_date: from_date..).destroy_all
+      group.destroy if !group.multi_post? && !group.schedule_slots.exists?
     end
   end
 
@@ -325,6 +337,7 @@ class RotationScheduleGenerator
     return unless staff
 
     @group.schedule_slots.create!(
+      work_date: @date,
       staff: staff,
       post: post,
       start_time: start_time,

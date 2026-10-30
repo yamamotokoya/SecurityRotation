@@ -26,6 +26,37 @@ class RotationGroup < ApplicationRecord
   validates :name, presence: true
   validates :slot_duration_minutes, presence: true, numericality: { greater_than: 0 }
 
+  # ★ 追加: 時間割(コマ)・例外配置・メンバーは日付ごとに持つ(work_date)。
+  # 担当ポスト(posts)・時間設定・巡回順序は「パターンの定義」として日付を
+  # またいで共有する。
+  def slots_on(date)
+    schedule_slots.where(work_date: date)
+  end
+
+  def overrides_on(date)
+    schedule_overrides.where(work_date: date)
+  end
+
+  def staffs_on(date)
+    staffs.where(rotation_group_staffs: { work_date: date })
+  end
+
+  # 指定日のメンバーを staff_ids の顔ぶれに揃える(他の日付のメンバーには触れない)
+  def set_staffs_on!(date, staff_ids)
+    staff_ids = staff_ids.map(&:to_i).uniq
+    transaction do
+      memberships = rotation_group_staffs.where(work_date: date)
+      memberships.where.not(staff_id: staff_ids).delete_all
+      (staff_ids - memberships.pluck(:staff_id)).each do |staff_id|
+        rotation_group_staffs.create!(staff_id: staff_id, work_date: date)
+      end
+    end
+  end
+
+  def add_staff_on!(date, staff)
+    rotation_group_staffs.find_or_create_by!(staff: staff, work_date: date)
+  end
+
   # ★ 追加: 終業時刻が始業時刻以前(夜勤などで日をまたぐ、または同時刻)の
   # 設定かどうか。RotationScheduleGenerator#calculate_time_slots は始業・
   # 終業を同じ日付の時刻として比較しているため、この設定だとコマが0件に

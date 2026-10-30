@@ -244,4 +244,51 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
   test "day shift is not treated as overnight" do
     assert_not build_time_group("08:00", "17:00").crosses_midnight?
   end
+
+  test "翌日の時間割を一括生成しても、今日の時間割・メンバーは消えない" do
+    RotationGroup.destroy_all
+    Post.destroy_all
+    today = Date.current
+    tomorrow = today.tomorrow
+
+    post = Post.create!(name: "日付別ゲート", required_count: 1, rotation_type: "single_post")
+    post.post_activations.create!(active_date: today)
+    post.post_activations.create!(active_date: tomorrow)
+
+    today_staff = staffs(:one)
+    today_staff.work_histories.find_or_create_by!(work_date: today)
+    tomorrow_staff = staffs(:two)
+    tomorrow_staff.work_histories.find_or_create_by!(work_date: tomorrow)
+
+    RotationScheduleGenerator.call_grouped_by_code(date: today)
+    group = RotationGroup.find_by!(name: "日付別ゲート")
+    today_slot_ids = group.slots_on(today).ids
+    assert today_slot_ids.any?
+
+    RotationScheduleGenerator.call_grouped_by_code(date: tomorrow)
+
+    assert_equal today_slot_ids.sort, group.slots_on(today).ids.sort, "今日のコマはそのまま残ること"
+    assert_equal [ today_staff.id ], group.slots_on(today).pluck(:staff_id).uniq
+    assert_equal [ tomorrow_staff.id ], group.slots_on(tomorrow).pluck(:staff_id).uniq
+    assert_equal [ today_staff.id ], group.staffs_on(today).ids
+    assert_equal [ tomorrow_staff.id ], group.staffs_on(tomorrow).ids
+  end
+
+  test "単一グループの再生成は、その日付のコマだけを作り直す" do
+    group = RotationGroup.create!(name: "再生成検証", rotation_type: "single_post",
+      start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("10:00"), slot_duration_minutes: 60)
+    group.posts << posts(:one)
+    yesterday = Date.current.yesterday
+    group.set_staffs_on!(yesterday, [ staffs(:one).id ])
+    group.set_staffs_on!(Date.current, [ staffs(:two).id ])
+
+    assert RotationScheduleGenerator.new(group, date: yesterday).call
+    yesterday_ids = group.slots_on(yesterday).ids
+
+    assert RotationScheduleGenerator.new(group, date: Date.current).call
+    assert RotationScheduleGenerator.new(group, date: Date.current).call
+
+    assert_equal yesterday_ids.sort, group.slots_on(yesterday).ids.sort
+    assert_equal [ staffs(:two).id ], group.slots_on(Date.current).pluck(:staff_id).uniq
+  end
 end

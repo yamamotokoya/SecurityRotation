@@ -349,4 +349,22 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
   def dom_id_for_board(group)
     "rotation-board-#{group.id}"
   end
+
+  test "時間割ボードは編集中の日付のコマだけを表示し、過去の日付の時間割も見られる" do
+    yesterday = Date.current.yesterday
+    @group.slots_on(Date.current).destroy_all
+    @group.schedule_slots.create!(staff: @staff1, post: @group.posts.first, start_time: Time.zone.parse("08:00"),
+      end_time: Time.zone.parse("08:30"), slot_type: :duty, work_date: yesterday)
+
+    patch work_date_path, params: { date: yesterday.iso8601 }
+    get board_rotation_groups_path
+    assert_response :success
+    assert_select "h1.page-title", text: /#{yesterday.month}月#{yesterday.day}日/
+    assert_match @staff1.name, response.body
+
+    patch work_date_path, params: { shift: "today" }
+    get rotation_group_path(@group)
+    assert_response :success
+    assert_no_match(/#{Regexp.escape(@staff1.name)}/, response.body)
+  end
 end

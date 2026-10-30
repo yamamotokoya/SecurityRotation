@@ -3,6 +3,9 @@ class ScheduleSlot < ApplicationRecord
   belongs_to :staff
   belongs_to :post, optional: true
 
+  # ★ 追加: 日付(work_date)の指定が無ければ、編集中の日付として扱う
+  attribute :work_date, :date, default: -> { Current.work_date }
+
   enum :slot_type, { duty: 0, rest: 1, standby: 2 }
 
   def display_name
