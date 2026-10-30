@@ -136,8 +136,18 @@ class RotationGroupsController < ApplicationController
   end
 
   def destroy
-    disband_member_posts!(@rotation_group)
-    @rotation_group.destroy
+    RotationGroup.transaction do
+      disband_member_posts!(@rotation_group)
+      # ★ 修正: 配置場所一覧は各ポストの候補パターン(PostRotationOption)でも
+      # グループ分けするため、候補に残っているとグループを消しても一覧に
+      # 出続けてしまう。この循環パターンの候補もあわせて外す
+      # (disband_member_posts!で単独交代に戻した際に、Post側のコールバックが
+      # 元のパターンを候補として登録するので、それより後に消す)。
+      if @rotation_group.multi_post?
+        PostRotationOption.where(rotation_type: "multi_post", group_code: @rotation_group.name).destroy_all
+      end
+      @rotation_group.destroy
+    end
     redirect_to rotation_groups_url, notice: "グループを削除しました。担当していたポストは単独交代に戻しました。"
   end
 
@@ -350,7 +360,14 @@ class RotationGroupsController < ApplicationController
   # 不具合があった。削除前に、担当していた各ポストを単独交代へ戻して
   # (このグループとの紐付けを切って)から削除する。
   def disband_member_posts!(rotation_group)
-    rotation_group.posts.find_each do |post|
+    # ★ 修正: 担当ポストとしてリンクされていなくても、このパターンを現在
+    # 選択中のポストは単独交代に戻す(残すと次の一括生成でグループが復活する)
+    posts = rotation_group.posts.to_a
+    if rotation_group.multi_post?
+      posts |= Post.where(rotation_type: "multi_post", rotation_group_code: rotation_group.name).to_a
+    end
+
+    posts.each do |post|
       post.update!(rotation_type: "single_post")
 
       RotationGroup.find_or_create_by!(name: post.name) do |g|

@@ -350,6 +350,23 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     "rotation-board-#{group.id}"
   end
 
+  test "循環グループを削除すると、配置場所の候補パターンからも消え、配置場所一覧に残らない" do
+    member = Post.create!(name: "削除検証の門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "削除する巡回")
+    candidate_only = Post.create!(name: "削除検証の裏口", required_count: 1, rotation_type: "single_post")
+    candidate_only.post_rotation_options.create!(rotation_type: "multi_post", group_code: "削除する巡回")
+    group = RotationGroup.for_post!(member)
+
+    delete rotation_group_path(group)
+
+    assert_not RotationGroup.exists?(group.id)
+    assert_equal "single_post", member.reload.rotation_type
+    assert_not PostRotationOption.exists?(group_code: "削除する巡回")
+
+    get posts_path
+    assert_response :success
+    assert_no_match "削除する巡回", response.body
+  end
+
   test "時間割ボードは編集中の日付のコマだけを表示し、過去の日付の時間割も見られる" do
     yesterday = Date.current.yesterday
     @group.slots_on(Date.current).destroy_all
