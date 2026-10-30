@@ -56,7 +56,8 @@ class RotationScheduleGenerator
       # 必ず行う。ここで早期returnしてしまうと、前日まで有効だったポストを
       # 「本日不要」に切り替えた結果アクティブなポストが0件になったケースで、
       # 前回のグループ・時間割が一切消えずに残ってしまっていた。
-      unlink_stale_post_group_memberships(Post.for_rotation.to_a, [])
+      protected_group_ids = protect_dormant_post_groups!(Post.for_rotation.to_a)
+      unlink_stale_post_group_memberships(Post.for_rotation.to_a, protected_group_ids)
       return []
     end
 
@@ -77,13 +78,30 @@ class RotationScheduleGenerator
       { group: rotation_group, success: new(rotation_group).call }
     end
 
-    # ★ 追加: ここは today(本日必要な)posts ではなく、for_rotation の全ポストを
+    # ★ 追加: 本日「不要」なポストも、現在選択しているグループ自体の存在・
+    # 所属は維持する(本日の必要/不要とグループへの所属設定は別の関心事の
+    # ため)。これをしないと、配置場所一覧(候補グループ表示)には出ている
+    # のに、本日たまたま不要なだけで一時的に空になったグループが下の
+    # 掃除処理で削除されてしまい、ローテーショングループ一覧には出てこない
+    # ……という表示の食い違いが起きる。
+    dormant_posts = Post.for_rotation.where.not(id: posts.map(&:id)).to_a
+    protected_group_ids = protect_dormant_post_groups!(dormant_posts)
+
+    # ★ 修正: ここは today(本日必要な)posts ではなく、for_rotation の全ポストを
     # 渡す。本日「不要」に切り替えたポストは今回のクラスタ分けに含まれない
     # ため、そのポストの担当グループ・古いコマを掃除する対象にもならず、
-    # 前回有効だった頃のグループ・時間割が消えずに残ってしまうのを防ぐ。
-    unlink_stale_post_group_memberships(Post.for_rotation.to_a, results.map { |r| r[:group].id })
+    # 前回有効だった頃のグループ・時間割が消えずに残ってしまうのを防ぐ
+    # (ただし上のprotected_group_idsに含まれる、選択中のグループ自体は除く)。
+    unlink_stale_post_group_memberships(Post.for_rotation.to_a, (results.map { |r| r[:group].id } + protected_group_ids).uniq)
 
     results
+  end
+
+  # 本日「不要」なポストでも、現在選択中のグループ自体は作成・維持する
+  # (無ければ既定値で新規作成、既存なら種別とメンバーシップだけ同期)。
+  # 戻り値: 保護対象のRotationGroup IDの配列
+  def self.protect_dormant_post_groups!(dormant_posts)
+    dormant_posts.filter_map { |post| RotationGroup.for_post!(post)&.id }.uniq
   end
 
   # ★ 追加: あるポストの rotation_type / rotation_group_code を変更して
@@ -107,14 +125,18 @@ class RotationScheduleGenerator
     end
 
     # 担当ポストが1つも残らなくなったグループ(＝全ポストが他クラスタへ
-    # 移った結果、空になったグループ)は、そのままだと「時間割データが
-    # まだありません」という空の欄がグループ一覧・時間割画面に残り続け、
-    # あたかもまだ単独で時間割を作れるかのように誤解を招く。丸ごと削除する。
+    # 移った結果、空になったグループ)は削除する。ただし循環パターン
+    # (multi_post)は、他のパターンへ切り替えて今日は使われていないだけで、
+    # 交代時間・巡回順序などの設定ごと消してしまうと別の日に同じパターンへ
+    # 戻すときに作り直しが必要になる。パターン同士は独立しており、今は
+    # 空でも定義としては残り続けるべきなので削除しない(単独交代・固定配置の
+    # 専用グループは、そのポスト1つと一体の存在で独立した「パターン」では
+    # ないため、従来通り空になれば削除する)。
     # (この時点で空になったのは、まさに今回の掃除で全ポストを外したグループ
     # のみ＝ affected_group_ids に限定しているので、元々ポスト0件だった
     # 無関係な手動作成グループを誤って消すことはない)
     RotationGroup.where(id: affected_group_ids).find_each do |group|
-      group.destroy if group.posts.empty?
+      group.destroy if group.posts.empty? && !group.multi_post?
     end
   end
 
@@ -194,16 +216,11 @@ class RotationScheduleGenerator
     # クラスタに対応する RotationGroup を見つける（無ければ既定値で新規作成）。
     # 名前は multi_post グループなら rotation_group_code、単独ポストならその
     # ポスト名を使う。
-    def find_or_create_group_for_cluster(key, data)
-      _type, cluster_key = key
-      name = cluster_key.start_with?("SINGLE_POST_") ? data[:posts].first.name : cluster_key
-
-      RotationGroup.find_or_create_by!(name: name) do |g|
-        g.rotation_type = data[:type]
-        g.start_time = Time.zone.parse("08:00")
-        g.end_time = Time.zone.parse("17:00")
-        g.slot_duration_minutes = 30
-      end
+    # クラスタ内の各ポストはgroup_key_for(post)で同じキーに属している
+    # (=rotation_type/rotation_group_codeが揃っている)ので、代表の1件
+    # (先頭)からRotationGroup.for_post!で所属先を解決できる。
+    def find_or_create_group_for_cluster(_key, data)
+      RotationGroup.for_post!(data[:posts].first)
     end
   end
 

@@ -1,0 +1,74 @@
+<% content_for :title, @rotation_group.name %>
+
+<div class="page-container">
+  <div style="margin-bottom: 15px;">
+    <%= link_to "← ローテーショングループ一覧へ", rotation_groups_path, class: "btn btn-outline btn-sm" %>
+  </div>
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">🔄 <%= @rotation_group.name %></h1>
+      <p class="page-subtitle">
+        <%= @rotation_group.rotation_type_text %>／
+        <%= @rotation_group.start_time.strftime("%H:%M") %>〜<%= @rotation_group.end_time.strftime("%H:%M") %>
+        （基本<%= @rotation_group.slot_duration_minutes %>分交代）
+      </p>
+    </div>
+    <div class="header-actions">
+      <% if @candidate_posts.size > 1 %>
+        <%= link_to "巡回順序", edit_sequence_rotation_group_path(@rotation_group, return_to: rotation_groups_path), class: "btn btn-outline" %>
+      <% end %>
+      <%= link_to "設定", edit_settings_rotation_group_path(@rotation_group, return_to: rotation_groups_path), class: "btn btn-outline" %>
+      <%= link_to "🗓 時間割を見る", rotation_group_path(@rotation_group), class: "btn btn-outline" %>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div style="padding: 12px 16px; border-bottom: 1px solid var(--gray-200);">
+      <span class="text-muted">担当ポスト <%= @candidate_posts.size %> カ所（本日アクティブかどうかに関係なく、このパターンに登録されている配置場所をすべて表示しています）</span>
+    </div>
+    <% if @candidate_posts.empty? %>
+      <div class="empty-state">
+        <div class="empty-icon">📍</div>
+        <h3>まだ担当ポストが登録されていません</h3>
+        <p><%= link_to "配置場所一覧", posts_path %>から、このグループ（<%= @rotation_group.name %>）を候補として登録してください。</p>
+      </div>
+    <% else %>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>配置場所名</th>
+              <th class="text-center">必要人数</th>
+              <th class="text-center">目標スコア</th>
+              <th class="text-center">本日このパターンが有効</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @candidate_posts.each do |post| %>
+              <tr>
+                <td><strong><%= post.name %></strong></td>
+                <td class="text-center"><%= post.required_count %>名</td>
+                <td class="text-center"><%= post.min_score || 0 %>点</td>
+                <% is_selected = post.rotation_type == "multi_post" && post.rotation_group_code == @rotation_group.name %>
+                <td class="text-center">
+                  <% if is_selected && post.active_on?(Date.current) %>
+                    <span class="badge" style="background-color: var(--color-success); color: #fff;">🟢 本日使用中</span>
+                  <% elsif is_selected %>
+                    <span class="badge badge-secondary" title="このパターンが選択されていますが、本日は不要に設定されています">⚪ 選択中（本日不要）</span>
+                  <% else %>
+                    <span class="badge badge-secondary">候補（未選択）</span>
+                  <% end %>
+                </td>
+                <td class="nowrap">
+                  <%= link_to "編集", edit_post_path(post, return_to: overview_rotation_group_path(@rotation_group)), class: "btn btn-outline btn-sm" %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </div>
+</div>

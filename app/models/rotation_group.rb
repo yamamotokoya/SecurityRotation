@@ -36,6 +36,55 @@ class RotationGroup < ApplicationRecord
     end_time.strftime("%H:%M") <= start_time.strftime("%H:%M")
   end
 
+  # ★ 追加: 本日実際にこのグループを使用中(RotationGroupPost)の配置場所
+  # だけでなく、このグループを候補(PostRotationOption)として登録している
+  # だけの配置場所も含めた「このパターンに属する配置場所」一覧を返す。
+  #
+  # ローテーショングループ一覧は「どのパターンが今日アクティブか」ではなく
+  # パターンそのものの定義(どの配置場所で構成されるか)を確認したい画面
+  # なので、postsアソシエーション(＝本日アクティブな分だけ)をそのまま
+  # 使うと、配置場所が重なる別パターンが今日アクティブな場合にこちらの
+  # 「担当ポスト」が空に見えてしまう(詳細・巡回順序リンクも消え、
+  # パターンの設定を一切確認できなくなる)。候補登録ベースで判定する。
+  def candidate_posts
+    return posts unless multi_post?
+
+    active_ids = Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: name).select(:id)
+    option_post_ids = PostRotationOption.where(rotation_type: "multi_post", group_code: name).select(:post_id)
+    Post.for_rotation.where(id: active_ids).or(Post.for_rotation.where(id: option_post_ids))
+  end
+
+  class << self
+    # あるポストが現在選択している(rotation_type / rotation_group_code)
+    # RotationGroupを返す。無ければ既定値で新規作成する。既存のレコードを
+    # 再利用する場合も、rotation_typeは必ず最新の値に同期させる(同名の
+    # グループが以前は別の種別だった場合に古い値が残り、一覧の種別
+    # フィルタから漏れて表示されなくなる不具合があったため)。
+    #
+    # ★ 重要: 「本日必要かどうか」(PostActivation)とは無関係に呼び出せる。
+    # グループの所属設定はポストの日々の必要/不要とは別の関心事であり、
+    # 本日たまたま不要なポストの所属グループまで消してしまうと、配置場所
+    # 一覧(候補グループ表示)とローテーショングループ一覧の表示が食い違う
+    # 原因になる。
+    def for_post!(post)
+      return nil if post.exception_only?
+
+      type = post.rotation_type.presence || "single_post"
+      code = post.rotation_group_code.presence
+      name = (type == "multi_post" && code.present?) ? code : post.name
+
+      group = find_or_create_by!(name: name) do |g|
+        g.rotation_type = type
+        g.start_time = Time.zone.parse("08:00")
+        g.end_time = Time.zone.parse("17:00")
+        g.slot_duration_minutes = 30
+      end
+      group.update!(rotation_type: type) unless group.rotation_type == type
+      group.post_ids |= [ post.id ] unless group.post_ids.include?(post.id)
+      group
+    end
+  end
+
   # ★ 追加: 循環の並び順（「ポストA→ポストB→休憩→ポストC」のように、
   # 休憩を好きな位置に挟んだ巡回順を指定したい場合に使う）。
   # rotation_sequence列にJSON配列で
@@ -59,7 +108,13 @@ class RotationGroup < ApplicationRecord
   # ・並び順にまだ登場していない担当ポストは末尾に追加する
   # ・並び順が未設定(空)の場合は、担当ポストの登録順がそのまま使われる
   #   ＝ 従来通り「登録順×必要人数」で自動的に並ぶ動作と完全に一致する
-  def normalized_sequence_items(current_posts = posts.to_a)
+  #
+  # ★ 引数省略時のデフォルトはcandidate_posts(候補登録ベース)を使う。
+  # 巡回順序編集画面はパターンの定義を確認・編集する画面であり、本日
+  # アクティブかどうかに関係なく正しい構成を見せる必要があるため
+  # (実際の時間割生成時はRotationScheduleGenerator側で本日アクティブな
+  # postsを明示的に渡しているので、ここは影響しない)。
+  def normalized_sequence_items(current_posts = candidate_posts.to_a)
     current_post_ids = current_posts.map(&:id)
 
     items = sequence_items.select do |item|

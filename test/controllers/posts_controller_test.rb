@@ -284,7 +284,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_empty double_booked, "同じ時間帯に同じスタッフが複数の枠に配置されていないこと"
   end
 
-  test "removing the last post from a group deletes the now-empty group immediately" do
+  test "removing the last post from a cycling pattern keeps the (now empty) pattern instead of deleting it" do
     group = RotationGroup.create!(
       name: "東園エリア",
       start_time: Time.zone.parse("08:00"),
@@ -300,15 +300,20 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
       post: { name: @post.name, required_count: @post.required_count, rotation_type: "single_post", rotation_group_code: "" }
     }
 
-    assert_not RotationGroup.exists?(group_id)
+    # ★ 循環パターン(multi_post)は、他のパターンへ切り替えて今日は誰も
+    # 使っていないだけで削除されると、交代時間や巡回順序などの設定ごと
+    # 消えてしまい、同じパターンへ戻すたびに作り直しが必要になる。
+    # パターン同士は独立しており、空になっても定義は残り続けること。
+    assert RotationGroup.exists?(group_id), "空になった循環パターンは削除されず残り続けること"
+    assert_empty RotationGroup.find(group_id).posts
 
-    # 空になった古いグループは消えるが、代わりに単独グループとして
-    # 裏側では引き続き管理される（ローテーショングループ一覧には循環
-    # グループだけを表示するため、一覧画面には出てこない）
+    # 単独交代に戻ったポストは、別途その名前の専用グループで裏側管理される
     assert RotationGroup.exists?(name: @post.name)
 
     get rotation_groups_url
     assert_response :success
     assert_select "td strong", text: @post.name, count: 0
+    # 空になった「東園エリア」自体は循環パターンとして一覧に残り続けること
+    assert_select "td strong", text: "東園エリア"
   end
 end

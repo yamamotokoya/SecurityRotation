@@ -35,8 +35,17 @@
 
     <% posts_by_group.each do |group_code, posts_in_group| %>
       <% color_config = color_config_for_group_code(group_code, group_ids) %>
-      <% group_active = posts_in_group.all? { |post| post.active_on?(Date.current) } %>
-      <% active_count = posts_in_group.count { |post| post.active_on?(Date.current) } %>
+      <%
+        # ★ 修正: posts_in_groupには「本日このグループ(パターン)を使用中」
+        # のポストだけでなく、候補登録しているだけ(本日は別パターンを
+        # 使用中)のポストも含まれる。「グループ全体が必要」ボタンは、押すと
+        # 候補登録している配置場所もすべてこのパターンへ揃えてから必要に
+        # する(toggle_group_activationアクション参照)ので、ヘッダーの
+        # カウント・ボタンのON/OFF状態も「候補も含めた全件」を母数にする。
+        active_members = posts_in_group.select { |post| post.rotation_type == "multi_post" && post.rotation_group_code == group_code }
+        active_count = active_members.count { |post| post.active_on?(Date.current) }
+        group_active = active_count == posts_in_group.size
+      %>
       <div class="group-section" style="border-left: 6px solid <%= color_config[:main] %>;">
         <div class="group-section-header">
           <div class="group-section-label">
@@ -48,7 +57,7 @@
             <% if group_active %>
               <%= submit_tag "🟢 グループ全体が必要 (グループごと不要に変更)", class: "status-pill status-pill-on" %>
             <% else %>
-              <%= submit_tag "⚪ グループの一部/全部が不要 (グループごと必要に変更)", class: "status-pill status-pill-off" %>
+              <%= submit_tag "⚪ 一部/全部が未選択・不要 (このパターンに揃えて必要に変更)", class: "status-pill status-pill-off" %>
             <% end %>
           <% end %>
         </div>

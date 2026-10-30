@@ -115,10 +115,18 @@ end
     redirect_back fallback_location: posts_path, notice: "「#{@post.name}」の循環グループを「#{option.label}」に切り替えました。"
   end
 
-  # ★ 追加：循環グループ単位で、そのグループに属する配置場所すべての
-  # 本日の必要/不要をまとめて切り替える。グループ内の一部だけ状態が
-  # バラバラな場合は、まず全員「必要」に揃える(個別にtoggle_activationで
-  # 不要にした場合の巻き戻しにも使える)。
+  # ★ 修正：循環グループ(循環パターン)単位で、本日の必要/不要をまとめて
+  # 切り替える。「必要にする」側は、このパターンを候補登録しているだけで
+  # 今は別パターンが有効になっている配置場所も含めて、まとめてこの
+  # パターンへ切り替えてから必要にする。
+  #
+  # 1つの配置場所が複数の循環パターン(例: パターン1/パターン2/パターン3)
+  # を候補登録できるようになっているが、「今日はパターン1、別の日は
+  # パターン2を使う」という切り替えを配置場所ごとに個別のドロップダウンで
+  # やるのは煩雑で、一部だけ切り替え忘れると「配置場所が重なる2つの
+  # パターンでグループの挙動が噛み合わない」状態になってしまっていた。
+  # このボタン1つで「パターンを選ぶ」と「必要にする」を同時に行えるように
+  # する(「今日はパターン1が必要」＝「パターン1に揃えて必要にする」)。
   def toggle_group_activation
     group_code = params[:group_code].presence
     unless group_code
@@ -126,20 +134,38 @@ end
       return
     end
 
-    posts_in_group = Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: group_code).to_a
+    candidate_posts = Post.for_rotation
+      .joins(:post_rotation_options)
+      .where(post_rotation_options: { rotation_type: "multi_post", group_code: group_code })
+      .distinct.to_a
+    active_posts = Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: group_code).to_a
+    posts_in_group = (candidate_posts + active_posts).uniq
+
     if posts_in_group.empty?
       redirect_back fallback_location: posts_path, alert: "「#{group_code}」に該当する配置場所が見つかりません。"
       return
     end
 
-    all_active = posts_in_group.all? { |post| post.active_on?(Date.current) }
+    all_active = posts_in_group.all? { |post| post.rotation_type == "multi_post" && post.rotation_group_code == group_code && post.active_on?(Date.current) }
 
     if all_active
       PostActivation.where(post_id: posts_in_group.map(&:id), active_date: Date.current).destroy_all
       flash_msg = "「#{group_code}」グループ全体を本日『不要』に変更しました。"
     else
-      posts_in_group.each { |post| post.post_activations.find_or_create_by!(active_date: Date.current) }
-      flash_msg = "「#{group_code}」グループ全体（#{posts_in_group.size}カ所）を本日『必要』に変更しました！"
+      posts_in_group.each do |post|
+        if post.rotation_type == "multi_post" && post.rotation_group_code == group_code
+          # ★ 既にこのパターンを使用中でも、RotationGroupレコード自体が
+          # まだ無い場合がある(例: ポストのrotation_group_codeを直接設定
+          # しただけで、まだ一度もsync_rotation_group_membership!を
+          # 経由していないケース)。必ず存在・同期させておく。
+          RotationGroup.for_post!(post)
+        else
+          post.update!(rotation_type: "multi_post", rotation_group_code: group_code)
+          sync_rotation_group_membership!(post)
+        end
+        post.post_activations.find_or_create_by!(active_date: Date.current)
+      end
+      flash_msg = "「#{group_code}」パターンへ揃えて、グループ全体（#{posts_in_group.size}カ所）を本日『必要』に変更しました！"
     end
 
     redirect_back fallback_location: posts_path, notice: flash_msg
@@ -216,7 +242,14 @@ end
       stale_group.schedule_slots.where(post_id: post.id).destroy_all
       stale_group.post_ids -= [ post.id ]
 
-      if stale_group.posts.empty?
+      # ★ 修正: 循環パターン(multi_post)は、今日たまたま誰も使っていない
+      # (配置場所が1つも無い)だけで削除してしまうと、交代時間・巡回順序
+      # などパターンの設定ごと消えてしまい、別の日に同じパターンへ戻した
+      # ときに作り直しが必要になる。パターン同士は独立していて、今は空でも
+      # 定義として残り続けるべきなので、multi_postは空になっても削除しない
+      # (単独交代・固定配置の専用グループは、そのポスト1つと一体の存在で
+      # 独立した「パターン」ではないため、従来通り空になれば削除する)。
+      if stale_group.posts.empty? && !stale_group.multi_post?
         stale_group.destroy
       else
         affected_groups << stale_group
@@ -262,16 +295,7 @@ end
   # - それ以外(単独交代・固定配置・コード未入力の循環グループ)→
   #   ポスト自身の名前を持つ単独グループ(一覧にも「単独」として表示される)
   def target_rotation_group_for(post)
-    type = post.rotation_type.presence || "multi_post"
-    code = post.rotation_group_code.presence
-    name = (type == "multi_post" && code.present?) ? code : post.name
-
-    RotationGroup.find_or_create_by!(name: name) do |g|
-      g.rotation_type = type
-      g.start_time = Time.zone.parse("08:00")
-      g.end_time = Time.zone.parse("17:00")
-      g.slot_duration_minutes = 30
-    end
+    RotationGroup.for_post!(post)
   end
 
   def post_params
