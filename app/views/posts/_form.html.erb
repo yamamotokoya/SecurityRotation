@@ -156,6 +156,41 @@
     <% end %>
   </div>
 
+  <%# ★ 追加: 必要な資格と有資格者の人数 %>
+  <div class="form-card">
+    <h3>🎓 必要な資格（任意）</h3>
+    <p class="form-help">
+      この配置場所に「この資格を持つ人が何名必要か」を設定します。自動配置では、この人数を満たすよう
+      資格を持つ人を優先して入れます。循環グループでは、グループのメンバー全体で人数を数えます。
+    </p>
+
+    <% qualification_options = Qualification.order(:name).pluck(:name, :id) %>
+    <% if qualification_options.empty? %>
+      <p class="text-muted">資格はまだ登録されていません（<%= link_to "資格の画面", qualifications_path %>で追加できます）。</p>
+    <% else %>
+      <%= f.fields_for :post_qualification_requirements do |req_f| %>
+        <div class="form-row align-items-center mb-3">
+          <div class="form-group col">
+            <%= req_f.label :qualification_id, "資格", class: "form-label" %>
+            <%= req_f.select :qualification_id, qualification_options, { include_blank: "選択してください" }, { class: "form-control" } %>
+          </div>
+          <div class="form-group col">
+            <%= req_f.label :required_count, "必要な人数", class: "form-label" %>
+            <%= req_f.number_field :required_count, min: 1, class: "form-control" %>
+          </div>
+          <% if req_f.object.persisted? %>
+            <div class="form-group col-auto pt-4">
+              <label class="checkbox-card delete-checkbox">
+                <%= req_f.check_box :_destroy %>
+                <span>削除する</span>
+              </label>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  </div>
+
   <div class="form-actions">
     <%= f.submit "保存する", class: "btn btn-primary btn-large" %>
     <%= link_to "キャンセル", posts_path, class: "btn btn-secondary" %>

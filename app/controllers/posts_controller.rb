@@ -177,6 +177,8 @@ end
   # あらかじめ用意しておく(fields_forは既存レコード分しか描画しないため)
   def build_blank_rotation_options(post)
     2.times { post.post_rotation_options.build }
+    # ★ 追加: 必要な資格の入力欄も1行ぶん空欄を用意する
+    post.post_qualification_requirements.build(required_count: 1)
   end
 
   def set_post
@@ -315,7 +317,8 @@ end
       :rotation_group_code,
       :rotation_group_id,
       :exception_only,
-      post_rotation_options_attributes: [ :id, :rotation_type, :group_code, :_destroy ]
+      post_rotation_options_attributes: [ :id, :rotation_type, :group_code, :_destroy ],
+      post_qualification_requirements_attributes: [ :id, :qualification_id, :required_count, :_destroy ]
     )
   end
 end

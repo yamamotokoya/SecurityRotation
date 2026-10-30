@@ -29,6 +29,8 @@ class RotationsController < ApplicationController
     shown_staff_ids = @assignments.values.flatten.map(&:to_i) + @work_day.unassigned_staff_ids.map(&:to_i)
     @staffs_by_id = Staff.where(id: shown_staff_ids).index_by(&:id)
     @score_book = ScoreBook.new(@staffs_by_id.values, Current.work_date)
+    @qualification_book = QualificationBook.new(@staffs_by_id.values)
+    @requirements_by_post = QualificationBook.requirements_by_post(@posts.map(&:id))
 
     # ★ 追加: 自動割り当て実行後に、配置場所一覧・スタッフ一覧で本日の
     # 必要/出勤状況を変更すると、@assignments(session)はその変更前の

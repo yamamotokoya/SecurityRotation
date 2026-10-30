@@ -1595,6 +1595,23 @@ table { font-family: inherit; }
 .exp-badge-first { background: #fff3bf; color: #8a5a00; }
 .section-subtitle { margin: 0 0 12px; font-size: 1.05rem; }
 
+/* ★ 追加: 資格 */
+.checkbox-list { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.checkbox-inline { display: inline-flex; align-items: center; gap: 4px; font-weight: 400; }
+.qual-badge {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  background: #e7f5ff;
+  color: #1864ab;
+  vertical-align: middle;
+}
+.qual-status { font-size: 0.85rem; }
+.qual-status-short { color: var(--color-danger, #dc2626); font-weight: 600; }
+
 /* ★ 追加: 自動配置で選んだ理由と、ポストごとの警告 */
 .assign-reason {
   display: block;

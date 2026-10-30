@@ -12,6 +12,9 @@ class Staff < ApplicationRecord
   has_many :ng_pairs, dependent: :destroy
   has_many :ng_pairs_as_ng_staff, class_name: "NgPair", foreign_key: :ng_staff_id, dependent: :destroy
   has_many :schedule_overrides, dependent: :destroy
+  # ★ 追加: 持っている資格
+  has_many :staff_qualifications, dependent: :destroy
+  has_many :qualifications, through: :staff_qualifications
 
   # 空文字はNULLとして扱う(DBのユニークインデックスは空文字同士を重複とみなすため)
   before_validation { self.employee_number = nil if employee_number.blank? }

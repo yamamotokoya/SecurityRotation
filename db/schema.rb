@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_30_064912) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_30_065038) do
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
@@ -28,6 +28,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_064912) do
     t.datetime "updated_at", null: false
     t.index ["post_id", "active_date"], name: "index_post_activations_on_post_id_and_active_date", unique: true
     t.index ["post_id"], name: "index_post_activations_on_post_id"
+  end
+
+  create_table "post_qualification_requirements", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "post_id", null: false
+    t.integer "qualification_id", null: false
+    t.integer "required_count", default: 1, null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id", "qualification_id"], name: "index_post_qualification_requirements_on_post_and_qualification", unique: true
+    t.index ["post_id"], name: "index_post_qualification_requirements_on_post_id"
+    t.index ["qualification_id"], name: "index_post_qualification_requirements_on_qualification_id"
   end
 
   create_table "post_rotation_options", force: :cascade do |t|
@@ -50,6 +61,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_064912) do
     t.string "rotation_group_code"
     t.string "rotation_type"
     t.datetime "updated_at", null: false
+  end
+
+  create_table "qualifications", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_qualifications_on_name", unique: true
   end
 
   create_table "rotation_group_posts", force: :cascade do |t|
@@ -136,6 +154,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_064912) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
+  create_table "staff_qualifications", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "qualification_id", null: false
+    t.integer "staff_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["qualification_id"], name: "index_staff_qualifications_on_qualification_id"
+    t.index ["staff_id", "qualification_id"], name: "index_staff_qualifications_on_staff_id_and_qualification_id", unique: true
+    t.index ["staff_id"], name: "index_staff_qualifications_on_staff_id"
+  end
+
   create_table "staffs", force: :cascade do |t|
     t.string "branch_name"
     t.datetime "created_at", null: false
@@ -180,6 +208,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_064912) do
   add_foreign_key "ng_pairs", "staffs"
   add_foreign_key "ng_pairs", "staffs", column: "ng_staff_id"
   add_foreign_key "post_activations", "posts"
+  add_foreign_key "post_qualification_requirements", "posts"
+  add_foreign_key "post_qualification_requirements", "qualifications"
   add_foreign_key "post_rotation_options", "posts"
   add_foreign_key "rotation_group_posts", "posts"
   add_foreign_key "rotation_group_posts", "rotation_groups"
@@ -193,5 +223,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_064912) do
   add_foreign_key "schedule_slots", "rotation_groups"
   add_foreign_key "schedule_slots", "staffs"
   add_foreign_key "sessions", "users"
+  add_foreign_key "staff_qualifications", "qualifications"
+  add_foreign_key "staff_qualifications", "staffs"
   add_foreign_key "work_histories", "staffs"
 end

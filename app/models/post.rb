@@ -11,6 +11,10 @@ class Post < ApplicationRecord
   has_many :post_activations, dependent: :destroy
   has_many :post_rotation_options, dependent: :destroy
   accepts_nested_attributes_for :post_rotation_options, allow_destroy: true, reject_if: :all_blank
+  # ★ 追加: 必要な資格と有資格者の人数
+  has_many :post_qualification_requirements, dependent: :destroy
+  accepts_nested_attributes_for :post_qualification_requirements, allow_destroy: true,
+    reject_if: ->(attrs) { attrs["qualification_id"].blank? && attrs["id"].blank? }
 
   # 🆕 例外専用の配置場所（普段のローテーションには含めず、時間割マトリクスの
   # ScheduleOverride機能から特定のスタッフ・時間帯にだけ差し込むためだけに

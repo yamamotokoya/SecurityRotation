@@ -168,6 +168,6 @@ class StaffsController < ApplicationController
 
     # Only allow a list of trusted parameters through.
     def staff_params
-      params.expect(staff: [ :employee_number, :name, :staff_type, :branch_name, :score_adjustment, :notes ])
+      params.expect(staff: [ :employee_number, :name, :staff_type, :branch_name, :score_adjustment, :notes, qualification_ids: [] ])
     end
 end

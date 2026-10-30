@@ -16,6 +16,7 @@
         <tr><th>区分</th><td><%= @staff.staff_type %></td></tr>
         <tr><th>所属先</th><td><%= @staff.branch_name %></td></tr>
         <tr><th><%= work_day_word %>スコア</th><td><%= @staff.today_score %>点</td></tr>
+        <tr><th>資格</th><td><%= @staff.qualifications.order(:name).pluck(:name).join("、").presence || "なし" %></td></tr>
         <% if @staff.notes.present? %>
           <tr><th>備考</th><td><%= @staff.notes %></td></tr>
         <% end %>

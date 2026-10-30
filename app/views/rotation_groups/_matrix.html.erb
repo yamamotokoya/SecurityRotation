@@ -16,6 +16,18 @@
 
   # ★ 追加: その日に初めて入るポストのコマに「初」を付けるための慣れ度
   experience_book = ScoreBook.new(staff_columns, schedule_slots.first&.work_date || Current.work_date)
+
+  # ★ 追加: 担当ポストに必要な資格を資格ごとに合計し、この時間割のメンバー
+  # 全体で有資格者が足りているかを見る(循環グループでは時間ごとの厳密な
+  # 保証まではしないため、メンバー全体の人数で判定する)
+  qualification_book = QualificationBook.new(staff_columns)
+  qualification_shortages = QualificationBook.requirements_by_post(schedule_slots.filter_map(&:post_id).uniq).values.flatten
+    .group_by(&:qualification)
+    .filter_map do |qualification, reqs|
+      needed = reqs.sum(&:required_count)
+      have = staff_columns.count { |s| qualification_book.qualified?(s, qualification.id) }
+      "#{qualification.name} #{have}/#{needed}名" if have < needed
+    end
 %>
 
 <div class="rotation-show-container" id="rotation-board-<%= rotation_group.id %>" data-ng-pairs="<%= @ng_pairs_json %>">
@@ -30,6 +42,10 @@
         </span>
       </div>
     </div>
+
+    <% if schedule_slots.any? && qualification_shortages.any? %>
+      <p class="qual-status qual-status-short">⚠️ 資格者が足りません: <%= qualification_shortages.join("、") %></p>
+    <% end %>
 
     <div class="header-actions">
       <% if posts.size > 1 %>

@@ -30,6 +30,7 @@ Rails.application.routes.draw do
   resources :ng_pairs, only: [:index, :create, :destroy]
 
   resource :rotation, only: [:show, :create, :update]
+  resources :qualifications, only: %i[index create update destroy] # ★ 追加: 資格
 
   root "rotations#show" # トップページを配置画面に変更
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html

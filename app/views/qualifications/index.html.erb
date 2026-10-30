@@ -1,0 +1,62 @@
+<% content_for :title, "資格" %>
+
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">🎓 資格</h1>
+      <p class="page-subtitle">
+        スタッフが持つ資格と、配置場所ごとに必要な有資格者の人数に使います。
+        資格はスタッフの編集画面で、必要な人数は配置場所の編集画面で設定します。
+      </p>
+    </div>
+    <%= link_to "スタッフ一覧へ", staffs_path, class: "btn btn-outline" %>
+  </div>
+
+  <div class="form-card">
+    <h3>＋ 資格を追加</h3>
+    <%= form_with model: @qualification, local: true do |f| %>
+      <div class="form-row" style="align-items: flex-end;">
+        <div class="form-group col">
+          <%= f.label :name, "資格名", class: "form-label" %>
+          <%= f.text_field :name, class: "form-control", placeholder: "例: 施設警備2級", required: true %>
+        </div>
+        <div class="form-group">
+          <%= f.submit "追加する", class: "btn btn-primary" %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+
+  <h3 class="section-heading">登録済みの資格</h3>
+  <% if @qualifications.empty? %>
+    <p class="text-muted">まだ資格がありません。</p>
+  <% else %>
+    <div class="table-card">
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr><th>資格名</th><th>持っている人</th><th>必要な配置場所</th><th>操作</th></tr>
+          </thead>
+          <tbody>
+            <% @qualifications.each do |qualification| %>
+              <tr>
+                <td>
+                  <%= form_with model: qualification, local: true, class: "inline-form" do |f| %>
+                    <%= f.text_field :name, class: "form-control", aria: { label: "資格名" } %>
+                    <%= f.submit "名前を変更", class: "btn btn-outline btn-sm" %>
+                  <% end %>
+                </td>
+                <td><%= @staff_counts[qualification.id] || 0 %>名</td>
+                <td><%= @post_counts[qualification.id] || 0 %>カ所</td>
+                <td>
+                  <%= button_to "削除", qualification_path(qualification), method: :delete, class: "link-danger",
+                        form: { class: "inline-form", data: { turbo_confirm: "資格「#{qualification.name}」を削除します。スタッフの保有情報と配置場所の必要人数の設定も消えます。よろしいですか？" } } %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% end %>
+</div>

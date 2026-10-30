@@ -18,6 +18,8 @@ class StaffAllocator
     @policy = POLICIES.include?(policy) ? policy : "target_just"
     @score_book = ScoreBook.new(staffs, date)
     @ng_pairs = NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set
+    @qualification_book = QualificationBook.new(staffs)
+    @requirements = QualificationBook.requirements_by_post(posts.map(&:id))
   end
 
   def call
@@ -34,7 +36,15 @@ class StaffAllocator
 
   def score(staff) = @score_book.score(staff)
 
+  def requirements_for(post) = @requirements.fetch(post.id, [])
+
+  # ★ 追加: 資格が必要なポストを先に処理する(有資格者が他のポストに
+  # 先に使われてしまわないように)。それ以外の順番は各方針のまま
   def ordered_posts
+    policy_order.each_with_index.sort_by { |post, i| [ requirements_for(post).empty? ? 1 : 0, i ] }.map(&:first)
+  end
+
+  def policy_order
     case @policy
     when "target_just"
       @posts.sort_by { |p| - ((p.min_score || 0).to_f / [ p.required_count, 1 ].max) }
@@ -60,35 +70,51 @@ class StaffAllocator
       end
       ng_note = "NGペアを避けて選択" if candidates.size < @available.size
 
-      candidates, narrow_note = narrow_candidates(post, current, candidates, req_count)
+      candidates, narrow_notes = narrow_candidates(post, current, candidates, req_count)
       chosen, reason = choose(post, current, candidates, req_count)
 
-      note(post, chosen, [ reason, narrow_note, ng_note ].compact)
+      note(post, chosen, [ reason, *narrow_notes, ng_note ].compact)
       current << chosen
       @available.delete(chosen)
     end
 
+    # (有資格者が足りているかは、手動で動かした後も正しく出るよう、
+    # 自動配置画面のポストカードがその場で数えて表示する)
     @assignments[post.id.to_s] = current.map(&:id)
   end
 
   # 方針に関係なく守りたい条件で、候補を絞り込む。絞り込むと誰も
   # 残らない場合は絞り込まずに選び、警告を残す。
-  # 戻り値: [候補, 絞り込んだ理由(無ければnil)]
+  # 戻り値: [候補, 絞り込んだ理由の配列]
   def narrow_candidates(post, current, candidates, req_count)
     remaining = req_count - current.size
+    notes = []
+
+    # 必要な有資格者の人数を満たす(残りの枠が、まだ足りない有資格者の
+    # 人数と同じになったら、有資格者だけから選ぶ)
+    requirements_for(post).each do |req|
+      short = req.required_count - current.count { |s| @qualification_book.qualified?(s, req.qualification_id) }
+      next if short <= 0 || remaining > short
+
+      qualified = candidates.select { |s| @qualification_book.qualified?(s, req.qualification_id) }
+      next if qualified.empty?
+
+      candidates = qualified
+      notes << "資格者（#{req.qualification.name}）が必要なため選択"
+    end
 
     # 2人以上のポストを、そのポストが初めての人だけで組ませない
     # (最後の1枠で、それまでの全員が初めてなら経験者を選ぶ)
     if req_count >= 2 && remaining == 1 && current.all? { |s| @score_book.first_time?(s, post) }
       experienced = candidates.reject { |s| @score_book.first_time?(s, post) }
       if experienced.any?
-        return [ experienced, "初めての人だけにならないよう経験者を選択" ]
+        return [ experienced, notes << "初めての人だけにならないよう経験者を選択" ]
       elsif candidates.all? { |s| @score_book.first_time?(s, post) }
         warn(post, "このポストの経験者がいないため、初めての人だけの組み合わせです")
       end
     end
 
-    [ candidates, nil ]
+    [ candidates, notes ]
   end
 
   # 方針ごとの選び方。戻り値: [選んだ人, 理由]
