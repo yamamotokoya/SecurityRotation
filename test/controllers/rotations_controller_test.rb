@@ -39,4 +39,24 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "span", text: "🔄 東園エリア", count: 0
     assert_select "span", text: "👤 単独", minimum: 1
   end
+
+  test "自動配置の理由を保存し、手動で動かした人は「手動で変更」になる" do
+    target = Post.create!(name: "理由検証ポスト", required_count: 1, rotation_type: "single_post")
+    target.post_activations.create!(active_date: Date.current)
+    staff = Staff.create!(name: "理由検証さん", staff_type: "アルバイト")
+    staff.work_histories.create!(work_date: Date.current)
+
+    post rotation_path, params: { policy: "reserve_veteran" }
+    work_day = WorkDay.find_by!(date: Date.current)
+    holder = work_day.assignments[target.id.to_s].first
+    assert work_day.assignment_notes.dig(target.id.to_s, "reasons", holder.to_s).present?
+
+    patch rotation_path, params: { staff_id: holder, from_id: target.id.to_s, to_id: "unassigned" }, as: :json
+    patch rotation_path, params: { staff_id: holder, from_id: "unassigned", to_id: target.id.to_s }, as: :json
+    assert_equal [ "手動で変更" ], work_day.reload.assignment_notes.dig(target.id.to_s, "reasons", holder.to_s)
+
+    get rotation_path
+    assert_response :success
+    assert_match "手動で変更", response.body
+  end
 end

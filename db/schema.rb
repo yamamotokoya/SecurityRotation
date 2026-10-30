@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_30_044224) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_30_064912) do
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
@@ -157,6 +157,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_044224) do
   end
 
   create_table "work_days", force: :cascade do |t|
+    t.json "assignment_notes", default: {}, null: false
     t.json "assignments", default: {}, null: false
     t.datetime "created_at", null: false
     t.date "date", null: false

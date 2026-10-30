@@ -22,6 +22,7 @@ class RotationsController < ApplicationController
 
     @work_day = Current.work_day
     @assignments = @work_day.assignments
+    @assignment_notes = @work_day.assignment_notes
 
     # ★ 追加: ポストカード・待機エリアで使うスタッフとスコアをまとめて読み込む
     # (ポストごと・人ごとにSQLを発行しないため)
@@ -51,25 +52,15 @@ class RotationsController < ApplicationController
   def create
     staffs = Staff.attending_on(Current.work_date).to_a
     posts = Post.for_rotation.active_on(Current.work_date).to_a
-    @score_book = ScoreBook.new(staffs, Current.work_date)
 
     policy = params[:policy] || "target_just"
 
-    assignments, available_staffs = case policy
-    when "target_just"
-      allocate_target_just(posts, staffs)
-    when "balanced_pair"
-      allocate_balanced_pair(posts, staffs)
-    when "reserve_veteran"
-      allocate_reserve_veteran(posts, staffs)
-    when "reserve_rookie"
-      allocate_reserve_rookie(posts, staffs)
-    else
-      allocate_target_just(posts, staffs)
-    end
+    # ★ 修正: 割り当て処理は StaffAllocator に移し、選んだ理由も記録する
+    result = StaffAllocator.new(posts:, staffs:, policy:, date: Current.work_date).call
 
     # ★ 修正: 割り当て結果はセッションではなく、編集中の日付の WorkDay に保存する
-    Current.work_day.update!(assignments: assignments, unassigned_staff_ids: available_staffs.map(&:id), policy: policy)
+    Current.work_day.update!(assignments: result.assignments, unassigned_staff_ids: result.unassigned.map(&:id),
+                             policy: policy, assignment_notes: result.notes)
 
     policy_names = {
       "target_just"     => "🎯 目標スコアぴったり",
@@ -134,7 +125,20 @@ class RotationsController < ApplicationController
       add_staff.call(staff_id, to_id)
     end
 
-    work_day.update!(assignments: assignments, unassigned_staff_ids: unassigned)
+    # ★ 追加: 動かした人の配置理由は「手動で変更」に置き換え、動かした
+    # ポストの自動配置時の警告は、もう当てはまらないかもしれないので消す
+    notes = work_day.assignment_notes.deep_dup
+    moves = { staff_id => to_id }
+    moves[target_staff_id] = from_id if target_staff_id.present? && target_staff_id != staff_id
+    moves.each do |s_id, p_id|
+      notes.each_value { |n| n["reasons"]&.delete(s_id.to_s) }
+      next if p_id == "unassigned" || p_id.blank?
+
+      (notes[p_id] ||= { "reasons" => {}, "warnings" => [] })["reasons"][s_id.to_s] = [ "手動で変更" ]
+    end
+    [ from_id, to_id ].each { |p_id| notes[p_id]["warnings"] = [] if notes[p_id] }
+
+    work_day.update!(assignments: assignments, unassigned_staff_ids: unassigned, assignment_notes: notes)
 
     render json: { status: "success" }
   rescue => e
@@ -143,128 +147,6 @@ class RotationsController < ApplicationController
   end
 
   private
-
-  def can_assign?(already_assigned_staffs, candidate_staff)
-    already_assigned_staffs.none? { |assigned| candidate_staff.ng_with?(assigned) }
-  end
-
-  def staff_score(staff)
-    @score_book.score(staff)
-  end
-
-  def allocate_target_just(posts, staffs)
-    assignments = posts.each_with_object({}) { |p, h| h[p.id.to_s] = [] }
-    available = staffs.dup
-
-    sorted_posts = posts.sort_by { |p| - ((p.min_score || 0).to_f / [p.required_count, 1].max) }
-
-    sorted_posts.each do |post|
-      req_count = post.required_count
-      target_score = post.min_score || 0
-      next if req_count <= 0 || available.empty?
-
-      current_assigned = []
-      req_count.times do
-        break if available.empty?
-        current_score = current_assigned.sum { |s| staff_score(s) }
-        needed_score = target_score - current_score
-        remaining_slots = req_count - current_assigned.size
-
-        valid_candidates = available.select { |s| can_assign?(current_assigned, s) }
-        break if valid_candidates.empty?
-        if needed_score > 0
-          ideal_score = needed_score.to_f / remaining_slots
-          suitable = valid_candidates.select { |s| staff_score(s) >= ideal_score }
-          chosen = suitable.min_by { |s| staff_score(s) } || valid_candidates.max_by { |s| staff_score(s) }
-        else
-          chosen = valid_candidates.min_by { |s| staff_score(s) }
-        end
-
-        current_assigned << chosen
-        available.delete(chosen)
-      end
-      assignments[post.id.to_s] = current_assigned.map(&:id)
-    end
-
-    [assignments, available]
-  end
-
-  def allocate_balanced_pair(posts, staffs)
-    assignments = posts.each_with_object({}) { |p, h| h[p.id.to_s] = [] }
-    available = staffs.dup
-
-    posts.each do |post|
-      req_count = post.required_count
-      next if req_count <= 0 || available.empty?
-
-      current_assigned = []
-      req_count.times do
-        break if available.empty?
-
-        valid_candidates = available.select { |s| can_assign?(current_assigned, s) }
-        break if valid_candidates.empty?
-
-        chosen = current_assigned.size.even? ? valid_candidates.max_by { |s| staff_score(s) } : valid_candidates.min_by { |s| staff_score(s) }
-        current_assigned << chosen
-        available.delete(chosen)
-      end
-      assignments[post.id.to_s] = current_assigned.map(&:id)
-    end
-
-    [assignments, available]
-  end
-
-  def allocate_reserve_veteran(posts, staffs)
-    assignments = posts.each_with_object({}) { |p, h| h[p.id.to_s] = [] }
-    available = staffs.dup
-
-    posts.each do |post|
-      req_count = post.required_count
-      next if req_count <= 0 || available.empty?
-
-      current_assigned = []
-      req_count.times do
-        break if available.empty?
-
-        valid_candidates = available.select { |s| can_assign?(current_assigned, s) }
-        break if valid_candidates.empty?
-
-        chosen = valid_candidates.min_by { |s| staff_score(s) }
-        current_assigned << chosen
-        available.delete(chosen)
-      end
-      assignments[post.id.to_s] = current_assigned.map(&:id)
-    end
-
-    [assignments, available]
-  end
-
-  def allocate_reserve_rookie(posts, staffs)
-    assignments = posts.each_with_object({}) { |p, h| h[p.id.to_s] = [] }
-    available = staffs.dup
-
-    sorted_posts = posts.sort_by { |p| - (p.min_score || 0) }
-
-    sorted_posts.each do |post|
-      req_count = post.required_count
-      next if req_count <= 0 || available.empty?
-
-      current_assigned = []
-      req_count.times do
-        break if available.empty?
-
-        valid_candidates = available.select { |s| can_assign?(current_assigned, s) }
-        break if valid_candidates.empty?
-
-        chosen = valid_candidates.max_by { |s| staff_score(s) }
-        current_assigned << chosen
-        available.delete(chosen)
-      end
-      assignments[post.id.to_s] = current_assigned.map(&:id)
-    end
-
-    [assignments, available]
-  end
 
   def format_time(time_obj)
     return "" if time_obj.nil?

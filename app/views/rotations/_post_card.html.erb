@@ -1,4 +1,5 @@
 <% assigned_ids = @assignments[post.id.to_s] || [] %>
+<% post_notes = @assignment_notes[post.id.to_s] || {} %>
 <% assigned_staffs = assigned_ids.filter_map { |id| @staffs_by_id[id.to_i] } %>
 <% total_score = assigned_staffs.sum { |s| @score_book.score(s) } %>
 <% score_ok = total_score >= (post.min_score || 0) %>
@@ -25,6 +26,15 @@
     </span>
   </div>
 
+  <% post_warnings = post_notes["warnings"] || [] %>
+  <% if post_warnings.any? %>
+    <ul class="assign-warnings">
+      <% post_warnings.each do |w| %>
+        <li>⚠️ <%= w %></li>
+      <% end %>
+    </ul>
+  <% end %>
+
   <p class="post-card-meta">
     必要人数: <%= post.required_count %>名（現在 <%= assigned_staffs.size %>名）<br>
     目標スコア: <%= post.min_score || 0 %>点（現在 <strong><%= total_score %>点</strong>）
@@ -38,6 +48,10 @@
         <% score_val = @score_book.score(staff) %>
         <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item">
           ⠿ <strong><%= staff.name %></strong> <%= experience_badge(@score_book, staff, post) %> （スコア: <%= score_val %>点）
+          <% reasons = post_notes.dig("reasons", staff.id.to_s) %>
+          <% if reasons.present? %>
+            <small class="assign-reason"><%= reasons.join("／") %></small>
+          <% end %>
         </li>
       <% end %>
     </ul>
