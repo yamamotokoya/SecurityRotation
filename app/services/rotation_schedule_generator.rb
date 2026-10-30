@@ -60,6 +60,7 @@ class RotationScheduleGenerator
       # 「本日不要」に切り替えた結果アクティブなポストが0件になったケースで、
       # 前回のグループ・時間割が一切消えずに残ってしまっていた。
       protected_group_ids = protect_dormant_post_groups!(Post.for_rotation.to_a)
+      clear_schedule_on!(protected_group_ids, date)
       unlink_stale_post_group_memberships(Post.for_rotation.to_a, protected_group_ids, from_date: date)
       return []
     end
@@ -90,6 +91,12 @@ class RotationScheduleGenerator
     dormant_posts = Post.for_rotation.where.not(id: posts.map(&:id)).to_a
     protected_group_ids = protect_dormant_post_groups!(dormant_posts)
 
+    # ★ 修正: 保護したグループのうち、今回の生成対象にならなかったもの
+    # (＝担当ポストがすべてこの日「不要」なグループ)は、この日付の時間割を
+    # 空にする。残しておくと、時間割作成後に配置場所を「不要」へ減らして
+    # 作り直しても、前回のコマが残ってその配置場所が時間割に出続けてしまう。
+    clear_schedule_on!(protected_group_ids - results.map { |r| r[:group].id }, date)
+
     # ★ 修正: ここは today(本日必要な)posts ではなく、for_rotation の全ポストを
     # 渡す。本日「不要」に切り替えたポストは今回のクラスタ分けに含まれない
     # ため、そのポストの担当グループ・古いコマを掃除する対象にもならず、
@@ -105,6 +112,16 @@ class RotationScheduleGenerator
   # 戻り値: 保護対象のRotationGroup IDの配列
   def self.protect_dormant_post_groups!(dormant_posts)
     dormant_posts.filter_map { |post| RotationGroup.for_post!(post)&.id }.uniq
+  end
+
+  # 指定グループの、その日付のコマ・例外配置・メンバーだけを消す
+  # (グループ自体と他の日付の時間割は残す)
+  def self.clear_schedule_on!(group_ids, date)
+    return if group_ids.empty?
+
+    ScheduleSlot.where(rotation_group_id: group_ids, work_date: date).destroy_all
+    ScheduleOverride.where(rotation_group_id: group_ids, work_date: date).destroy_all
+    RotationGroupStaff.where(rotation_group_id: group_ids, work_date: date).destroy_all
   end
 
   # ★ 追加: あるポストの rotation_type / rotation_group_code を変更して

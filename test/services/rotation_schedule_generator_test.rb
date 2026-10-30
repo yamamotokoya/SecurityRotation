@@ -274,6 +274,37 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     assert_equal [ tomorrow_staff.id ], group.staffs_on(tomorrow).ids
   end
 
+  test "時間割作成後に配置場所を不要にして作り直すと、その配置場所のコマはその日付から消える" do
+    RotationGroup.destroy_all
+    Post.destroy_all
+    today = Date.current
+    yesterday = today.yesterday
+
+    kept = Post.create!(name: "残す門", required_count: 1, rotation_type: "single_post")
+    dropped = Post.create!(name: "減らす門", required_count: 1, rotation_type: "single_post")
+    [ today, yesterday ].each do |date|
+      kept.post_activations.create!(active_date: date)
+      dropped.post_activations.create!(active_date: date)
+    end
+    [ staffs(:one), staffs(:two) ].each do |staff|
+      [ today, yesterday ].each { |date| staff.work_histories.find_or_create_by!(work_date: date) }
+    end
+
+    RotationScheduleGenerator.call_grouped_by_code(date: yesterday)
+    RotationScheduleGenerator.call_grouped_by_code(date: today)
+    dropped_group = RotationGroup.find_by!(name: "減らす門")
+    yesterday_ids = dropped_group.slots_on(yesterday).ids
+    assert dropped_group.slots_on(today).exists?
+
+    dropped.post_activations.where(active_date: today).destroy_all
+    RotationScheduleGenerator.call_grouped_by_code(date: today)
+
+    assert_not dropped_group.slots_on(today).exists?, "不要にした配置場所の今日のコマは消えること"
+    assert_empty dropped_group.staffs_on(today)
+    assert_equal yesterday_ids.sort, dropped_group.slots_on(yesterday).ids.sort, "昨日の時間割は残ること"
+    assert RotationGroup.find_by!(name: "残す門").slots_on(today).exists?
+  end
+
   test "単一グループの再生成は、その日付のコマだけを作り直す" do
     group = RotationGroup.create!(name: "再生成検証", rotation_type: "single_post",
       start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("10:00"), slot_duration_minutes: 60)
