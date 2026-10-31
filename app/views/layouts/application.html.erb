@@ -38,6 +38,7 @@
           <%= link_to "資格", qualifications_path, class: "nav-link#{' nav-link-active' if current_page?(qualifications_path)}" %>
           <%= link_to "配置場所一覧", posts_path, class: "nav-link#{' nav-link-active' if current_page?(posts_path)}" %>
           <%= link_to "ローテーショングループ一覧", rotation_groups_path, class: "nav-link#{' nav-link-active' if current_page?(rotation_groups_path)}" %>
+          <%= button_to "🔰 使い方", reopen_onboarding_path, class: "nav-link nav-link-logout", form_class: "nav-logout-form" %>
           <%= button_to "ログアウト", session_path, method: :delete, class: "nav-link nav-link-logout", form_class: "nav-logout-form" %>
         </div>
         <% end %>

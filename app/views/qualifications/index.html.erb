@@ -12,6 +12,8 @@
     <%= link_to "スタッフ一覧へ", staffs_path, class: "btn btn-outline" %>
   </div>
 
+  <%= onboarding_hint(:qualifications) %>
+
   <div class="form-card">
     <h3>＋ 資格を追加</h3>
     <%= form_with model: @qualification, local: true do |f| %>

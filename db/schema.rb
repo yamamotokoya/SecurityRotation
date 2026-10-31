@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_30_065301) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_31_103214) do
   create_table "day_template_posts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "day_template_id", null: false
@@ -24,6 +24,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_065301) do
   create_table "day_templates", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "name", null: false
+    t.boolean "sample", default: false, null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_day_templates_on_name", unique: true
   end
@@ -77,12 +78,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_065301) do
     t.integer "required_count"
     t.string "rotation_group_code"
     t.string "rotation_type"
+    t.boolean "sample", default: false, null: false
     t.datetime "updated_at", null: false
   end
 
   create_table "qualifications", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "name", null: false
+    t.boolean "sample", default: false, null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_qualifications_on_name", unique: true
   end
@@ -187,6 +190,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_065301) do
     t.string "employee_number"
     t.string "name"
     t.text "notes"
+    t.boolean "sample", default: false, null: false
     t.integer "score_adjustment"
     t.string "staff_type"
     t.datetime "updated_at", null: false
@@ -196,6 +200,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_30_065301) do
   create_table "users", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "email_address", null: false
+    t.datetime "onboarding_dismissed_at"
     t.string "password_digest", null: false
     t.datetime "updated_at", null: false
     t.index ["email_address"], name: "index_users_on_email_address", unique: true

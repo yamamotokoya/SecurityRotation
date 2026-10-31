@@ -1,0 +1,57 @@
+# はじめて使う人向けの「はじめにやること」。各項目が済んでいるかは、
+# 登録済みのデータから毎回計算する(チェック状態を別に保存しない)。
+# 3番目以降は、編集中の日付ごとの進み具合になる。
+class OnboardingChecklist
+  Item = Struct.new(:key, :title, :description, :done, :path_name, keyword_init: true) do
+    alias_method :done?, :done
+  end
+
+  attr_reader :date, :work_day, :day_word
+
+  # day_word: 画面の表記に合わせた日付の呼び方(「本日」「明日」など。
+  # ApplicationHelper#work_day_word の結果を渡す)
+  def initialize(date: Current.work_date, work_day: Current.work_day, day_word: "本日")
+    @date = date
+    @work_day = work_day
+    @day_word = day_word
+  end
+
+  def items
+    @items ||= [
+      item(:posts, "配置場所を登録する", "警備するポスト（持ち場）と、必要な人数・交代のしかたを登録します",
+        Post.for_rotation.exists?, :posts_path),
+      item(:staffs, "スタッフを登録する", "1人ずつ登録するほか、CSVでまとめて取り込めます",
+        Staff.exists?, :staffs_path),
+      item(:activations, "#{day_word}必要な配置場所を選ぶ", "配置場所一覧で、#{day_word}使うポストを「🟢 必要」にします",
+        Post.for_rotation.active_on(date).exists?, :posts_path),
+      item(:attendance, "#{day_word}出勤するスタッフを選ぶ", "スタッフ一覧で、#{day_word}出勤する人を「🟢 出勤中」にします",
+        Staff.attending_on(date).exists?, :staffs_path),
+      item(:assignment, "自動配置を実行する", "自動配置画面の STEP 3 で方針を選び「⚡ 実行」を押します",
+        work_day.assignments.present?, :rotation_path),
+      item(:schedule, "時間割を作る", "配置を確認したら、STEP 4 の「⚡ この配置で時間割を作成」を押します",
+        schedule_exists?, :rotation_path),
+      # 時間割が無いのにリンクだけ発行済み(サンプルを消した後など)は済にしない
+      item(:share, "隊員に共有リンクを送る", "時間割ボードで共有リンクを発行し、LINEなどで隊員に送ります",
+        schedule_exists? && work_day.share_token.present?, :board_rotation_groups_path)
+    ]
+  end
+
+  def done_count = items.count(&:done?)
+  def total = items.size
+  def complete? = done_count == total
+
+  # 次にやる項目(全部済んでいれば nil)
+  def next_item = items.find { |i| !i.done? }
+
+  private
+
+  def schedule_exists?
+    return @schedule_exists if defined?(@schedule_exists)
+
+    @schedule_exists = ScheduleSlot.where(work_date: date).exists?
+  end
+
+  def item(key, title, description, done, path_name)
+    Item.new(key:, title:, description:, done: done ? true : false, path_name:)
+  end
+end

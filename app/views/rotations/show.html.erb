@@ -7,6 +7,10 @@
     </div>
   </div>
 
+  <% if show_onboarding? %>
+    <%= render "onboarding/checklist" %>
+  <% end %>
+
   <!-- STEP 1・STEP 2: 配置場所登録・出勤スタッフ登録は別ページで行い、
        終わったらこの画面に戻ってくる（戻り先の各一覧ページには「自動配置
        画面に戻る」リンクを設置） -->

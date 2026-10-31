@@ -1,0 +1,60 @@
+<%# ★ 追加: はじめて使う人向けの「はじめにやること」。済んだ項目には
+    自動で ✅ が付く(判定は OnboardingChecklist) %>
+<% checklist = onboarding_checklist %>
+<section class="onboarding-card" id="onboarding" aria-labelledby="onboarding-title">
+  <div class="onboarding-head">
+    <h3 id="onboarding-title">
+      <%= checklist.complete? ? "🎉 準備ができました" : "🔰 はじめにやること" %>
+      <span class="onboarding-count"><%= checklist.done_count %>/<%= checklist.total %> 完了</span>
+    </h3>
+    <%= button_to "非表示にする", dismiss_onboarding_path, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
+  </div>
+
+  <div class="onboarding-progress" role="progressbar" aria-valuemin="0" aria-valuemax="<%= checklist.total %>" aria-valuenow="<%= checklist.done_count %>">
+    <span style="width: <%= (checklist.done_count * 100 / checklist.total) %>%;"></span>
+  </div>
+
+  <% if checklist.complete? %>
+    <p class="onboarding-lead">
+      これで1日分の時間割ができました。翌日以降は、上の日付バーで日付を切り替えて、3〜7 をくり返します。
+    </p>
+  <% end %>
+
+  <ol class="onboarding-list">
+    <% next_item = checklist.next_item %>
+    <% checklist.items.each do |item| %>
+      <li class="onboarding-item<%= ' onboarding-item-done' if item.done? %><%= ' onboarding-item-next' if item == next_item %>">
+        <span class="onboarding-mark" aria-hidden="true"><%= item.done? ? "✅" : "⬜" %></span>
+        <div class="onboarding-body">
+          <strong><%= item.title %></strong>
+          <span class="sr-only"><%= item.done? ? "（完了）" : "（未完了）" %></span>
+          <% unless item.done? %>
+            <small><%= item.description %></small>
+          <% end %>
+        </div>
+        <% if item == next_item %>
+          <%= link_to "次はここ →", public_send(item.path_name), class: "btn btn-primary btn-sm" %>
+        <% elsif !item.done? %>
+          <%= link_to "開く", public_send(item.path_name), class: "btn btn-outline btn-sm" %>
+        <% end %>
+      </li>
+    <% end %>
+  </ol>
+
+  <% if SampleData.loadable? %>
+    <div class="onboarding-sample">
+      <p>まずは試してみたい場合は、サンプルの配置場所・スタッフを入れると、すぐに時間割づくりを体験できます。あとでまとめて消せます。</p>
+      <%= button_to "🧪 サンプルデータを入れる", load_sample_onboarding_path, class: "btn btn-primary btn-sm", form_class: "inline-form" %>
+    </div>
+  <% elsif SampleData.loaded? %>
+    <div class="onboarding-sample">
+      <p>サンプルデータが入っています。自分の現場のデータを登録したら、消してください。</p>
+      <%= button_to "サンプルデータを消す", clear_sample_onboarding_path, method: :delete, class: "btn btn-outline btn-sm",
+            form: { class: "inline-form", data: { turbo_confirm: "サンプルの配置場所・スタッフ・資格・ひな形と、それを使った時間割を消します。自分で登録したデータは残ります。よろしいですか？" } } %>
+    </div>
+  <% end %>
+
+  <p class="onboarding-more">
+    慣れてきたら：<%= link_to "資格", qualifications_path %>（ポストに必要な資格）・<%= link_to "ひな形", day_templates_path %>（よく使う配置場所の組み合わせ）・<%= link_to "NGペア", ng_pairs_path %>（同じポストに入れない組み合わせ）
+  </p>
+</section>

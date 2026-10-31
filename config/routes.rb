@@ -31,6 +31,13 @@ Rails.application.routes.draw do
 
   resource :rotation, only: [:show, :create, :update]
   resources :qualifications, only: %i[index create update destroy] # ★ 追加: 資格
+  # ★ 追加: はじめにやることのチェックリストと、サンプルデータ
+  resource :onboarding, only: [], controller: "onboarding" do
+    post :dismiss
+    post :reopen
+    post :load_sample
+    delete :clear_sample
+  end
   # ★ 追加: 必要な配置場所の組み合わせのひな形と、指定日からのコピー
   resources :day_templates, only: %i[index create update destroy] do
     collection do
