@@ -7,7 +7,7 @@ image: security_rotation
 # Deploy to these servers.
 servers:
   web:
-    - 192.168.0.1
+    - 133.18.160.152 # KAGOYA CLOUD VPS (試験導入用)
   # job:
   #   hosts:
   #     - 192.168.0.1
@@ -23,6 +23,13 @@ servers:
 # proxy:
 #   ssl: true
 #   host: app.example.com
+
+# ★ 追加: KAGOYA の Ubuntu イメージは root での SSH ログインを受け付けないため、
+# 既定ユーザー ubuntu (パスワード不要の sudo 可・docker グループ所属) で接続する。
+# 鍵は KAGOYA で発行したログイン用認証キー。
+ssh:
+  user: ubuntu
+  keys: [ "~/.ssh/kagoya_vps.key" ]
 
 # Where you keep your container images.
 registry:
