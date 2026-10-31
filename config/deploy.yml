@@ -20,9 +20,11 @@ servers:
 #
 # Don't use this when deploying to multiple web servers (then you have to terminate SSL at your load balancer).
 #
-# proxy:
-#   ssl: true
-#   host: app.example.com
+# ★ 追加: app.rotepon.com で公開し、Let's Encrypt の証明書を自動で取得・更新する
+# (rotepon.com 本体は、宣伝用のページに使えるよう空けておく)
+proxy:
+  ssl: true
+  host: app.rotepon.com
 
 # ★ 追加: KAGOYA の Ubuntu イメージは root での SSH ログインを受け付けないため、
 # 既定ユーザー ubuntu (パスワード不要の sudo 可・docker グループ所属) で接続する。
