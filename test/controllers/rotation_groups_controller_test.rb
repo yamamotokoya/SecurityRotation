@@ -384,4 +384,21 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_no_match(/#{Regexp.escape(@staff1.name)}/, response.body)
   end
+
+  test "別のグループと入れ替えた時間以外の空欄には、別のグループで入っている配置場所を出す" do
+    other_post = Post.create!(name: "駐車場検証", required_count: 1, rotation_type: "single_post")
+    other = RotationGroup.create!(name: "駐車場検証G", start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("10:00"), slot_duration_minutes: 30)
+    helper = Staff.create!(name: "応援三郎", employee_number: "verify-3")
+    other_slot = other.schedule_slots.create!(staff: helper, post: other_post, slot_type: :duty, work_date: Date.current,
+      start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("08:30"))
+    other.schedule_slots.create!(staff: helper, post: other_post, slot_type: :duty, work_date: Date.current,
+      start_time: Time.zone.parse("08:30"), end_time: Time.zone.parse("09:00"))
+    mine = @group.slots_on(Date.current).find_by!(staff: @staff1, start_time: Time.zone.parse("08:00"))
+
+    patch swap_schedule_slot_path(mine), params: { target_slot_id: other_slot.id }, as: :json
+    assert_response :success
+
+    get rotation_group_path(@group)
+    assert_select ".staff-slot-elsewhere", text: /駐車場検証.*駐車場検証G/m
+  end
 end

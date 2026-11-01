@@ -1,0 +1,87 @@
+import { Controller } from "@hotwired/stimulus"
+
+// 時間割マトリクスで、名札(または列見出しの名前)を1回押して選び、相手を押すと
+// 入れ替える。ドラッグは長い距離や細かい位置合わせが難しく、スマホでも
+// 使いにくいので、押すだけで入れ替えられるようにする。
+// 全グループの表を並べた画面では表ごとにこのコントローラーが付くので、
+// 選んだものはモジュールの変数に持ち、別の表の相手とも入れ替えられるようにする。
+let selected = null // { kind: "slot" | "staff", element }
+
+export default class extends Controller {
+  pickSlot(event) {
+    this.pick("slot", event.currentTarget)
+  }
+
+  pickStaff(event) {
+    this.pick("staff", event.currentTarget)
+  }
+
+  pick(kind, element) {
+    if (selected?.element === element) {
+      this.clear()
+      return
+    }
+    if (!selected || selected.kind !== kind) {
+      this.clear()
+      selected = { kind, element }
+      element.classList.add("tap-swap-selected")
+      this.showGuide(kind === "slot" ? "入れ替える相手の名札を押してください" : "入れ替える相手の名前を押してください")
+      return
+    }
+
+    const source = selected.element
+    this.clear()
+    if (kind === "slot") {
+      this.send(`/schedule_slots/${source.dataset.slotId}/swap`, { target_slot_id: element.dataset.slotId })
+    } else {
+      const groupId = this.groupIdOf(source)
+      this.send(`/rotation_groups/${groupId}/swap_staff_schedules`, {
+        staff_a_id: source.dataset.staffId,
+        staff_b_id: element.dataset.staffId,
+        target_group_id: this.groupIdOf(element)
+      })
+    }
+  }
+
+  groupIdOf(element) {
+    return element.closest("[data-rotation-group-id]")?.dataset.rotationGroupId
+  }
+
+  async send(url, body) {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
+    try {
+      const response = await fetch(url, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+        body: JSON.stringify(body)
+      })
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}))
+        alert(data.message || "入れ替えに失敗しました。")
+        return
+      }
+      window.location.reload()
+    } catch (error) {
+      console.error("Tap swap error:", error)
+      alert("入れ替えに失敗しました。")
+    }
+  }
+
+  showGuide(message) {
+    const guide = document.createElement("div")
+    guide.className = "tap-swap-guide"
+    guide.setAttribute("role", "status")
+    guide.textContent = `${message}（もう一度押すと取り消し）`
+    document.body.appendChild(guide)
+  }
+
+  clear() {
+    selected?.element.classList.remove("tap-swap-selected")
+    selected = null
+    document.querySelectorAll(".tap-swap-guide").forEach((el) => el.remove())
+  }
+
+  disconnect() {
+    if (selected && this.element.contains(selected.element)) this.clear()
+  }
+}

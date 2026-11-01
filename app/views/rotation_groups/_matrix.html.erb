@@ -21,6 +21,12 @@
   # 最初のコマにだけ付ける
   first_time_marked = Set.new
 
+  # ★ 追加: 別のグループのコマと入れ替えた人は、この表では入れ替えた時間
+  # 以外が空欄になる。空欄の時間には、その人が別のグループで入っている
+  # 配置場所を薄く出し、「配置が無い」と誤解されないようにする
+  elsewhere_slots = ScheduleSlot.where(work_date: schedule_slots.first&.work_date || Current.work_date, staff_id: staff_columns.map(&:id))
+    .where.not(rotation_group_id: rotation_group.id).includes(:post, :rotation_group).group_by(&:staff_id)
+
   # ★ 追加: 担当ポストに必要な資格を資格ごとに合計し、この時間割のメンバー
   # 全体で有資格者が足りているかを見る(循環グループでは時間ごとの厳密な
   # 保証まではしないため、メンバー全体の人数で判定する)
@@ -34,7 +40,8 @@
     end
 %>
 
-<div class="rotation-show-container" id="rotation-board-<%= rotation_group.id %>" data-ng-pairs="<%= @ng_pairs_json %>">
+<div class="rotation-show-container" id="rotation-board-<%= rotation_group.id %>" data-ng-pairs="<%= @ng_pairs_json %>"
+     data-controller="tap-swap">
   <!-- ヘッダー情報 ＆ 操作ボタン -->
   <div class="header-card">
     <div class="header-main">
@@ -80,6 +87,7 @@
                 <% color = staff_column_color(idx) %>
                 <th class="staff-header"
                     data-staff-id="<%= staff.id %>"
+                    data-action="click->tap-swap#pickStaff"
                     title="ドラッグして他のスタッフ（別のグループの人も可）とローテーションを丸ごと入れ替え"
                     style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>;">
                   ⠿ <%= staff.name %>
@@ -133,6 +141,7 @@
                         <li class="slot-item staff-slot-item<%= ' staff-slot-item-off' if is_off %>"
                             data-staff-id="<%= slot.staff_id %>"
                             data-slot-id="<%= slot.id %>"
+                            data-action="click->tap-swap#pickSlot"
                             <% if is_off %>style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>; border-color: <%= color[:bg] %>;"<% end %>>
                           <%= slot.display_name.presence || "（名前なし）" %>
                           <% if slot.duty? && slot.post && experience_book.first_time?(slot.staff, slot.post) && first_time_marked.add?([ slot.staff_id, slot.post_id ]) %>
@@ -141,6 +150,13 @@
                         </li>
                       <% end %>
                     </ul>
+
+                    <% if slot.nil? && (other = elsewhere_slots[staff.id]&.find { |o| o.start_time.strftime("%H:%M") < end_time && o.end_time.strftime("%H:%M") > start_time }) %>
+                      <div class="staff-slot-elsewhere" title="「<%= other.rotation_group.name %>」の時間割に入っています">
+                        <%= other.display_name.presence || "（名前なし）" %>
+                        <small>（<%= other.rotation_group.name %>）</small>
+                      </div>
+                    <% end %>
 
                     <details class="override-editor<%= ' override-active' if override %>">
                       <summary title="この時間だけ例外の配置場所に変更"><%= override ? "🔁" : "✎" %></summary>
