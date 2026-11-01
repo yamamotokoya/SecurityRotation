@@ -20,9 +20,9 @@
     <span class="text-muted">ログイン不要で<%= work_day_word %>の時間割を見られます（氏名と持ち場のみ表示）</span>
   </div>
   <% if share_token %>
-    <div class="share-box-row">
-      <input type="text" readonly class="form-control share-url" id="share-url" value="<%= shared_schedule_url(share_token) %>" onclick="this.select()" aria-label="共有リンク">
-      <button type="button" class="btn btn-primary btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('share-url').value).then(() => { this.textContent = 'コピーしました' })">コピー</button>
+    <div class="share-box-row" data-controller="copy">
+      <input type="text" readonly class="form-control share-url" id="share-url" value="<%= shared_schedule_url(share_token) %>" onclick="this.select()" aria-label="共有リンク" data-copy-target="source">
+      <button type="button" class="btn btn-primary btn-sm" data-copy-target="button" data-action="copy#copy" aria-live="polite">コピー</button>
       <%= button_to "再発行", share_link_path, class: "btn btn-outline btn-sm",
             form: { class: "inline-form", data: { turbo_confirm: "リンクを作り直します。以前送ったリンクは見られなくなりますがよろしいですか？" } } %>
     </div>
