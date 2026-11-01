@@ -19,4 +19,10 @@ class SharedSchedulesController < ApplicationController
     @selected_staff = @staffs.find { |staff| staff.id == params[:staff_id].to_i }
     @selected_slots = slots.select { |slot| slot.staff_id == @selected_staff.id } if @selected_staff
   end
+
+  private
+
+  # 隊員のスマホは古い機種も多い。このページは HTML と CSS だけで、JavaScript を
+  # 使わないので、Rails 標準のブラウザ制限(Safari 17.2 以上など)をかけない
+  def modern_browser_required? = false
 end

@@ -73,4 +73,17 @@ class SharedSchedulesControllerTest < ActionDispatch::IntegrationTest
     assert_match "この日の時間割はまだ作成されていません", response.body
     assert_nil WorkDay.find_by(date: Date.current)&.share_token
   end
+
+  test "古い iPhone の Safari でも共有ページを開ける(管理画面は新しいブラウザに限る)" do
+    token = issue_link
+    old_safari = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_3_1 like Mac OS X) AppleWebKit/605.1.15 " \
+                 "(KHTML, like Gecko) Version/16.3 Mobile/15E148 Safari/604.1"
+
+    get shared_schedule_path(token), headers: { "User-Agent" => old_safari }
+    assert_response :success
+    assert_includes response.body, "共有太郎"
+
+    get new_session_path, headers: { "User-Agent" => old_safari }
+    assert_response :not_acceptable
+  end
 end
