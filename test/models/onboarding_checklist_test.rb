@@ -35,4 +35,11 @@ class OnboardingChecklistTest < ActiveSupport::TestCase
     assert checklist(@date).items.find { |i| i.key == :activations }.done?
     assert_not checklist(@date + 1).items.find { |i| i.key == :activations }.done?
   end
+
+  test "自動配置画面の項目は、同じ画面の STEP 3・STEP 4 へ移動する" do
+    anchors = checklist.items.to_h { |i| [ i.key, i.anchor ] }
+    assert_equal "step3", anchors[:assignment]
+    assert_equal "step4", anchors[:schedule]
+    assert_nil anchors[:posts]
+  end
 end

@@ -44,7 +44,7 @@
   <% end %>
 
   <!-- 自動割り当ての方針選択フォーム -->
-  <div class="policy-card">
+  <div class="policy-card" id="step3">
     <%= form_with url: rotation_path, method: :post, local: true do |f| %>
       <div class="policy-form-row">
         <div class="policy-select-col">
@@ -193,7 +193,7 @@
     </div>
 
     <!-- 2. ✅ 時間割生成カード -->
-    <div class="cta-banner">
+    <div class="cta-banner" id="step4">
       <div>
         <h3>
           <span>✅ STEP 4: 配置案が確定したら時間割を作成</span>

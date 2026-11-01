@@ -32,10 +32,11 @@
             <small><%= item.description %></small>
           <% end %>
         </div>
+        <% href = item.anchor ? "##{item.anchor}" : public_send(item.path_name) %>
         <% if item == next_item %>
-          <%= link_to "次はここ →", public_send(item.path_name), class: "btn btn-primary btn-sm" %>
+          <%= link_to "次はここ →", href, class: "btn btn-primary btn-sm" %>
         <% elsif !item.done? %>
-          <%= link_to "開く", public_send(item.path_name), class: "btn btn-outline btn-sm" %>
+          <%= link_to "開く", href, class: "btn btn-outline btn-sm" %>
         <% end %>
       </li>
     <% end %>

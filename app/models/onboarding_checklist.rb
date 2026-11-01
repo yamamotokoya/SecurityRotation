@@ -2,7 +2,7 @@
 # 登録済みのデータから毎回計算する(チェック状態を別に保存しない)。
 # 3番目以降は、編集中の日付ごとの進み具合になる。
 class OnboardingChecklist
-  Item = Struct.new(:key, :title, :description, :done, :path_name, keyword_init: true) do
+  Item = Struct.new(:key, :title, :description, :done, :path_name, :anchor, keyword_init: true) do
     alias_method :done?, :done
   end
 
@@ -27,9 +27,9 @@ class OnboardingChecklist
       item(:attendance, "#{day_word}出勤するスタッフを選ぶ", "スタッフ一覧で、#{day_word}出勤する人を「🟢 出勤中」にします",
         Staff.attending_on(date).exists?, :staffs_path),
       item(:assignment, "自動配置を実行する", "自動配置画面の STEP 3 で方針を選び「⚡ 実行」を押します",
-        work_day.assignments.present?, :rotation_path),
+        work_day.assignments.present?, :rotation_path, anchor: "step3"),
       item(:schedule, "時間割を作る", "配置を確認したら、STEP 4 の「⚡ この配置で時間割を作成」を押します",
-        schedule_exists?, :rotation_path),
+        schedule_exists?, :rotation_path, anchor: "step4"),
       # 時間割が無いのにリンクだけ発行済み(サンプルを消した後など)は済にしない
       item(:share, "隊員に共有リンクを送る", "時間割ボードで共有リンクを発行し、LINEなどで隊員に送ります",
         schedule_exists? && work_day.share_token.present?, :board_rotation_groups_path)
@@ -51,7 +51,8 @@ class OnboardingChecklist
     @schedule_exists = ScheduleSlot.where(work_date: date).exists?
   end
 
-  def item(key, title, description, done, path_name)
-    Item.new(key:, title:, description:, done: done ? true : false, path_name:)
+  # anchor: 自動配置画面の中の行き先(チェックリストと同じ画面なので、ページ内を移動する)
+  def item(key, title, description, done, path_name, anchor: nil)
+    Item.new(key:, title:, description:, done: done ? true : false, path_name:, anchor:)
   end
 end

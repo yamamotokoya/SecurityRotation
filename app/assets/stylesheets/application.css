@@ -1596,6 +1596,20 @@ table { font-family: inherit; }
 .section-subtitle { margin: 0 0 12px; font-size: 1.05rem; }
 
 /* ★ 追加: はじめにやること(チェックリスト)と、各画面のヒント */
+/* チェックリストの「次はここ」で移動したとき、上部に固定のナビに隠れないように */
+#step3,
+#step4 {
+  scroll-margin-top: 120px;
+}
+
+/* スマホ幅ではナビが折り返して背が高くなる */
+@media (max-width: 640px) {
+  #step3,
+  #step4 {
+    scroll-margin-top: 210px;
+  }
+}
+
 .onboarding-card {
   margin: 0 0 20px;
   padding: 16px 18px;
