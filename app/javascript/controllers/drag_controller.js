@@ -59,14 +59,18 @@ export default class extends Controller {
         // 2人のその日のローテーションを丸ごと入れ替える
         if (this.modeValue === "swap_staff") {
           const draggedStaffId = evt.item.dataset.staffId
-          const targetStaffId = this.targetSlotItem?.dataset.staffId
+          const targetItem = this.targetSlotItem
+          const targetStaffId = targetItem?.dataset.staffId
           this.targetSlotItem = null
           this.lastHighlighted = null
 
-          if (!targetStaffId || targetStaffId === draggedStaffId) return
+          if (!targetStaffId) return
 
           const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
-          const groupId = this.element.dataset.dragGroup?.replace("rotation-header-", "")
+          // 別のグループの表の名前に重ねたときは、そのグループの人と入れ替える
+          const groupId = this.element.dataset.rotationGroupId
+          const targetGroupId = targetItem.closest("[data-rotation-group-id]")?.dataset.rotationGroupId || groupId
+          if (targetStaffId === draggedStaffId && targetGroupId === groupId) return
 
           try {
             const response = await fetch(`/rotation_groups/${groupId}/swap_staff_schedules`, {
@@ -75,7 +79,7 @@ export default class extends Controller {
                 "Content-Type": "application/json",
                 "X-CSRF-Token": csrfToken
               },
-              body: JSON.stringify({ staff_a_id: draggedStaffId, staff_b_id: targetStaffId })
+              body: JSON.stringify({ staff_a_id: draggedStaffId, staff_b_id: targetStaffId, target_group_id: targetGroupId })
             })
 
             if (!response.ok) {
@@ -97,7 +101,7 @@ export default class extends Controller {
           if (evt.from === evt.to) return // 未配属欄の中で並べ替えただけ
 
           const staffId = evt.item.dataset.staffId
-          const targetGroupId = evt.to.dataset.dragGroup?.replace("rotation-matrix-", "")
+          const targetGroupId = evt.to.dataset.rotationGroupId
           const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
 
           if (targetGroupId) {

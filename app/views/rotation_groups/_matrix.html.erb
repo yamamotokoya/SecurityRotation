@@ -1,6 +1,7 @@
 <%
   custom_starts = custom_duration_starts(time_slots, rotation_group.slot_duration_minutes)
-  drag_group_name = "rotation-matrix-#{rotation_group.id}"
+  # 全グループの表で同じ名前にして、別のグループの表とも名札を入れ替えられるようにする
+  drag_group_name = "rotation-matrix"
 
   # 列 = スタッフ。実際に時間割上に登場するスタッフだけを、名前順で列にする
   staff_columns = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
@@ -71,14 +72,15 @@
         <table class="matrix-table staff-matrix-table">
           <thead>
             <tr data-controller="drag"
-                data-drag-group="rotation-header-<%= rotation_group.id %>"
+                data-drag-group="rotation-header"
+                data-rotation-group-id="<%= rotation_group.id %>"
                 data-drag-mode-value="swap_staff">
               <th class="sticky-col header-staff">時間</th>
               <% staff_columns.each_with_index do |staff, idx| %>
                 <% color = staff_column_color(idx) %>
                 <th class="staff-header"
                     data-staff-id="<%= staff.id %>"
-                    title="ドラッグして他のスタッフとローテーションを丸ごと入れ替え"
+                    title="ドラッグして他のスタッフ（別のグループの人も可）とローテーションを丸ごと入れ替え"
                     style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>;">
                   ⠿ <%= staff.name %>
                 </th>
@@ -125,6 +127,7 @@
                         data-controller="drag"
                         data-drag-id="<%= cell_drag_id %>"
                         data-drag-group="<%= drag_group_name %>"
+                        data-rotation-group-id="<%= rotation_group.id %>"
                         data-drag-mode-value="schedule_slot">
                       <% if slot %>
                         <li class="slot-item staff-slot-item<%= ' staff-slot-item-off' if is_off %>"

@@ -64,44 +64,15 @@ class RotationGroupsController < ApplicationController
 
   # ★ 追加：時間割マトリクスの列見出し（スタッフ名）をドラッグ&ドロップした
   # ときに、個々のコマではなく2人のその日のローテーションを丸ごと入れ替える。
-  # 各時間帯ごとに担当者(staff_id)だけを入れ替えるので、配置場所・時間帯・
-  # 種別といった枠自体はそのまま。2人だけで完結する入れ替えのため、
-  # ScheduleSlotsController#swap と違って二重配置になる心配は無い。
+  # staff_a はこのグループ、staff_b は target_group_id のグループ(省略時は同じ
+  # グループ)の人。中身は StaffDaySwap。
   def swap_staff_schedules
-    staff_a_id = params[:staff_a_id].to_i
-    staff_b_id = params[:staff_b_id].to_i
-
-    if staff_a_id.zero? || staff_b_id.zero? || staff_a_id == staff_b_id
-      render json: { status: "error", message: "入れ替え対象のスタッフが正しくありません。" }, status: :bad_request
-      return
-    end
-
-    a_slots = @rotation_group.slots_on(Current.work_date).where(staff_id: staff_a_id).index_by { |s| s.start_time.strftime("%H:%M") }
-    b_slots = @rotation_group.slots_on(Current.work_date).where(staff_id: staff_b_id).index_by { |s| s.start_time.strftime("%H:%M") }
-
-    if a_slots.empty? || b_slots.empty?
-      render json: { status: "error", message: "対象のスタッフの時間割が見つかりません。" }, status: :not_found
-      return
-    end
-
-    ScheduleSlot.transaction do
-      (a_slots.keys | b_slots.keys).each do |time|
-        a_slot = a_slots[time]
-        b_slot = b_slots[time]
-
-        if a_slot && b_slot
-          a_slot.update!(staff_id: staff_b_id)
-          b_slot.update!(staff_id: staff_a_id)
-        elsif a_slot
-          a_slot.update!(staff_id: staff_b_id)
-        elsif b_slot
-          b_slot.update!(staff_id: staff_a_id)
-        end
-      end
-    end
+    target_group = params[:target_group_id].present? ? RotationGroup.find(params[:target_group_id]) : @rotation_group
+    StaffDaySwap.new(date: Current.work_date, staff_a_id: params[:staff_a_id], group_a: @rotation_group,
+                     staff_b_id: params[:staff_b_id], group_b: target_group).call
 
     render json: { status: "success" }
-  rescue ActiveRecord::RecordInvalid => e
+  rescue StaffDaySwap::Error, ActiveRecord::RecordInvalid => e
     render json: { status: "error", message: e.message }, status: :unprocessable_entity
   end
 

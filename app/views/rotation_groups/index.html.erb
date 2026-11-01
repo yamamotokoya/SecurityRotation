@@ -12,6 +12,29 @@
     </div>
   </div>
 
+  <%# ★ 追加: はじめての人向けの説明。慣れたら閉じておけるよう開閉式にする %>
+  <details class="help-card" <%= "open" if show_onboarding? || @rotation_groups.empty? %>>
+    <summary>❓ ローテーショングループとは</summary>
+    <div class="help-card-body">
+      <p>
+        <strong>いくつかの配置場所を、何人かで順番に交代しながら回る「まとまり」</strong>です。
+        たとえば「正門」と「東口」を3人で30分ごとに回すなら、それが1つのグループ（「正門・東口」）になります。
+      </p>
+      <ul>
+        <li><strong>自分で作る必要はありません。</strong>配置場所の登録で配置タイプを「🔄 循環グループ」にし、一緒に回る配置場所を同じ循環グループに入れておくと、自動配置画面で「⚡ この配置で時間割を作成」を押したときにグループが作られます。</li>
+        <li>「👤 単独交代」「📌 固定配置」の配置場所も、裏では1カ所だけのグループとして時間割を作ります。この一覧に出るのは、複数の配置場所を回る循環グループだけです。</li>
+        <li>この画面ですること:
+          <ul>
+            <li><strong>設定</strong>: 始業・終業の時刻と、何分ごとに交代するか</li>
+            <li><strong>巡回順序</strong>: 配置場所をどの順番で回るか（例: 正門 → 東口 → 休憩）</li>
+          </ul>
+          時間割を作ったあとに変えると、そのグループの時間割が作り直されます。
+        </li>
+        <li>メンバーの入れ替えは、<%= link_to "本日の時間割", board_rotation_groups_path %>で名札や名前をドラッグして行います。</li>
+      </ul>
+    </div>
+  </details>
+
   <div class="table-card">
     <div class="table-wrapper">
       <table class="data-table">

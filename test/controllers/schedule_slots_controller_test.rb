@@ -32,4 +32,36 @@ class ScheduleSlotsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal staffs(:two).id, a.reload.staff_id
   end
+
+  test "別のグループのコマとも、時間帯が同じなら入れ替えられる" do
+    a = slot(staffs(:one), @nine)
+    b = rotation_groups(:two).schedule_slots.create!(staff: staffs(:two), post: posts(:two), start_time: @nine,
+      end_time: @ten, slot_type: :duty, work_date: Date.current)
+
+    patch swap_schedule_slot_path(a), params: { target_slot_id: b.id }, as: :json
+    assert_response :success
+    assert_equal staffs(:two).id, a.reload.staff_id
+    assert_equal staffs(:one).id, b.reload.staff_id
+  end
+
+  test "別のグループのコマで、時間帯がずれていれば入れ替えない" do
+    a = slot(staffs(:one), @nine)
+    b = rotation_groups(:two).schedule_slots.create!(staff: staffs(:two), post: posts(:two), start_time: @nine + 30.minutes,
+      end_time: @ten + 30.minutes, slot_type: :duty, work_date: Date.current)
+
+    patch swap_schedule_slot_path(a), params: { target_slot_id: b.id }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal staffs(:one).id, a.reload.staff_id
+  end
+
+  test "別のグループで同じ時間に入っている人とは、二重になる入れ替えをしない" do
+    a = slot(staffs(:one), @nine)
+    b = rotation_groups(:two).schedule_slots.create!(staff: staffs(:two), post: posts(:two), start_time: @nine,
+      end_time: @ten, slot_type: :duty, work_date: Date.current)
+    # staffs(:two) は 9 時台にこのグループの別のコマにもいる
+    slot(staffs(:two), @nine)
+
+    patch swap_schedule_slot_path(a), params: { target_slot_id: b.id }, as: :json
+    assert_response :unprocessable_entity
+  end
 end
