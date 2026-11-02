@@ -1,5 +1,6 @@
 # 個人で申し込めるようにするための、会社のプランと支払いの状態。
-# 今ある会社(サービスの持ち主)は complimentary(上限なし・支払いなし)にする。
+# 今ある会社(サービスの持ち主)は complimentary(上限なし・支払いなし)にし、
+# 今いるユーザーはメールアドレスの確認を済んだことにする(管理者が手で作った人のため)。
 class AddPlanAndBillingToOrganizations < ActiveRecord::Migration[8.1]
   def change
     change_table :organizations, bulk: true do |t|
@@ -14,7 +15,10 @@ class AddPlanAndBillingToOrganizations < ActiveRecord::Migration[8.1]
     add_column :users, :email_verified_at, :datetime
 
     reversible do |dir|
-      dir.up { execute "UPDATE organizations SET plan = 'complimentary'" }
+      dir.up do
+        execute "UPDATE organizations SET plan = 'complimentary'"
+        execute "UPDATE users SET email_verified_at = CURRENT_TIMESTAMP"
+      end
     end
   end
 end

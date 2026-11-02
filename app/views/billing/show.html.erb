@@ -9,31 +9,24 @@
     <div class="flash flash-notice">✅ <span>お支払いの登録を受け付けました。反映まで少し時間がかかることがあります。</span></div>
   <% end %>
 
-  <div class="card">
-    <table class="data-table" style="border: none;">
-      <tbody>
-        <tr>
-          <th style="width: 160px;">今のプラン</th>
-          <td>
-            <% if @organization.complimentary? %>
-              上限なし（お支払いは不要です）
-            <% elsif @organization.paid? %>
-              月<%= Organization::MONTHLY_PRICE_YEN %>円のプラン（人数の上限なし）
-            <% elsif @organization.in_trial? %>
-              お試し中（すべての機能を使えます。あと<%= @organization.trial_days_left %>日）
-            <% else %>
-              無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）
-            <% end %>
-          </td>
-        </tr>
-        <% if @organization.paid? && @organization.current_period_end %>
-          <tr><th>次の支払い日</th><td><%= l(@organization.current_period_end.to_date, format: "%Y年%-m月%-d日") %></td></tr>
-        <% end %>
-        <% if @organization.subscription_status == "past_due" %>
-          <tr><th>お知らせ</th><td class="text-danger">お支払いができませんでした。カードを確かめてください。</td></tr>
-        <% end %>
-      </tbody>
-    </table>
+  <div class="card billing-status">
+    <p><strong>今のプラン:</strong>
+      <% if @organization.complimentary? %>
+        上限なし（お支払いは不要です）
+      <% elsif @organization.paid? %>
+        月<%= Organization::MONTHLY_PRICE_YEN %>円のプラン（人数の上限なし）
+      <% elsif @organization.in_trial? %>
+        お試し中（すべての機能を使えます。あと<%= @organization.trial_days_left %>日）
+      <% else %>
+        無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）
+      <% end %>
+    </p>
+    <% if @organization.paid? && @organization.current_period_end %>
+      <p><strong>次の支払い日:</strong> <%= @organization.current_period_end.strftime("%Y年%-m月%-d日") %></p>
+    <% end %>
+    <% if @organization.subscription_status == "past_due" %>
+      <p class="text-danger">お支払いができませんでした。カードを確かめてください。</p>
+    <% end %>
   </div>
 
   <% unless @organization.complimentary? %>
