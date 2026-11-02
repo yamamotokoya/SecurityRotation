@@ -1,5 +1,7 @@
 one:
   name: 会社1
+  plan: complimentary
 
 other:
   name: 別の会社
+  plan: complimentary

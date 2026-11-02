@@ -129,8 +129,11 @@ class Staff < ApplicationRecord
   # 例: 設定テーブルを作って { emp_num: "スタッフID", name: "氏名" } などを保存できるように改善
   # ==============================================================================
 
+  # 取り込んだ人数と、無料プランの上限で出勤にできなかった人数
+  ImportResult = Data.define(:count, :skipped)
+
   def self.import(file)
-    return 0 if file.nil?
+    return ImportResult.new(count: 0, skipped: 0) if file.nil?
 
     file_content = File.read(file.path)
     file_content = file_content.force_encoding("UTF-8").sub("\xEF\xBB\xBF", "")
@@ -140,6 +143,7 @@ class Staff < ApplicationRecord
     end
 
     count = 0
+    skipped = 0
     CSV.parse(file_content, headers: true) do |row|
       row_hash = row.to_h.transform_keys { |k| k&.to_s&.strip }
 
@@ -151,10 +155,14 @@ class Staff < ApplicationRecord
 
       staff = upsert_from_roster_row!(employee_number: emp_num, name: name, branch_name: branch)
       count += 1 if staff
+      skipped += 1 if staff&.attendance_skipped
     end
 
-    count # 取り込んだ件数を返す
+    ImportResult.new(count:, skipped:)
   end
+
+  # 名簿の取り込みで、無料プランの上限のため出勤を付けなかったとき true
+  attr_accessor :attendance_skipped
 
   # ★ 追加: 名簿（CSV／写真取込）の1行分をスタッフ台帳に反映し、本日の出勤登録も行う
   # employee_numberが空の行は取り込まない
@@ -168,7 +176,12 @@ class Staff < ApplicationRecord
     staff.save!
     staff.join_current_site!
 
-    staff.work_histories.find_or_create_by!(work_date: Current.work_date)
+    # 無料プランで1日の上限に達していれば、名簿にだけ入れて出勤は付けない
+    if staff.work_histories.exists?(work_date: Current.work_date) || AttendanceLimit.new.allows_adding?
+      staff.work_histories.find_or_create_by!(work_date: Current.work_date)
+    else
+      staff.attendance_skipped = true
+    end
     staff
   end
 

@@ -4,6 +4,11 @@ class SitesController < ApplicationController
   before_action :set_site_record, only: %i[update destroy]
 
   def create
+    unless Current.user.organization.can_add_site?
+      return redirect_to organization_path,
+        alert: "個人プランで使える現場は#{Organization::PERSONAL_SITE_LIMIT}つまでです。複数の現場は会社向けプラン（準備中）で使えるようになります。"
+    end
+
     site = Current.user.organization.sites.new(params.expect(site: [ :name ]))
     if site.save
       session[:site_id] = site.id

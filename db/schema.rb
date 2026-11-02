@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_02_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_02_100000) do
   create_table "day_template_posts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "day_template_id", null: false
@@ -45,8 +45,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_090000) do
 
   create_table "organizations", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.datetime "current_period_end"
     t.string "name", null: false
+    t.string "plan", default: "personal", null: false
+    t.boolean "show_share_footer", default: true, null: false
+    t.string "stripe_customer_id"
+    t.string "stripe_subscription_id"
+    t.string "subscription_status"
+    t.datetime "trial_ends_at"
     t.datetime "updated_at", null: false
+    t.index ["stripe_customer_id"], name: "index_organizations_on_stripe_customer_id", unique: true
+    t.index ["stripe_subscription_id"], name: "index_organizations_on_stripe_subscription_id", unique: true
   end
 
   create_table "post_activations", force: :cascade do |t|
@@ -246,6 +255,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_02_090000) do
   create_table "users", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "email_address", null: false
+    t.datetime "email_verified_at"
     t.datetime "onboarding_dismissed_at"
     t.integer "organization_id", null: false
     t.string "password_digest", null: false

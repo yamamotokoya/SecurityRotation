@@ -74,9 +74,10 @@ class StaffsController < ApplicationController
 
   def import
     if params[:file].present?
-      count = Staff.import(params[:file])
-      if count > 0
-        redirect_to staffs_path, notice: "🎉 #{count}件の派遣名簿（CSV）を取り込み、出勤履歴を更新しました！"
+      result = Staff.import(params[:file])
+      if result.count > 0
+        flash[:alert] = attendance_skipped_message(result.skipped) if result.skipped > 0
+        redirect_to staffs_path, notice: "🎉 #{result.count}件の派遣名簿（CSV）を取り込み、出勤履歴を更新しました！"
       else
         redirect_to staffs_path, alert: "⚠️ CSVから有効なデータが検出されませんでした。1行目の見出しが「社員番号」「氏名」「所属先」になっているか確認してください。"
       end
@@ -130,6 +131,7 @@ class StaffsController < ApplicationController
   def photo_save
     rows = params.fetch(:rows, {}).values
     count = 0
+    skipped = 0
 
     ActiveRecord::Base.transaction do
       rows.each do |row|
@@ -141,10 +143,12 @@ class StaffsController < ApplicationController
           branch_name: row[:branch_name]
         )
         count += 1 if staff
+        skipped += 1 if staff&.attendance_skipped
       end
     end
 
     session.delete(:photo_extracted_rows)
+    flash[:alert] = attendance_skipped_message(skipped) if skipped > 0
 
     if count > 0
       redirect_to staffs_path, notice: "🎉 #{count}件の名簿を写真から取り込み、出勤履歴を更新しました！"
@@ -159,6 +163,10 @@ class StaffsController < ApplicationController
   def toggle_attendance
     @staff = Staff.in_current_site.find(params[:id])
     today_work = @staff.work_histories.find_by(work_date: Current.work_date)
+
+    if today_work.nil? && !AttendanceLimit.new.allows_adding?
+      return redirect_back fallback_location: staffs_path, alert: AttendanceLimit.message
+    end
 
     if today_work
       today_work.destroy
@@ -178,6 +186,10 @@ class StaffsController < ApplicationController
   end
 
   private
+    def attendance_skipped_message(skipped)
+      "#{skipped}人は名簿にだけ入れ、出勤にはしていません。#{AttendanceLimit.message}"
+    end
+
     # Use callbacks to share common setup or constraints between actions.
     def set_staff
       @staff = Staff.in_current_site.find(params.expect(:id))
