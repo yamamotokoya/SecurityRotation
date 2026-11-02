@@ -28,8 +28,10 @@ namespace :users do
   task :create, [ :email_address ] => :environment do |_t, args|
     email = args[:email_address].presence || abort("メールアドレスを指定してください: bin/rails \"users:create[admin@example.com]\"")
 
-    user = User.create!(email_address: email, password: ask_new_password)
-    puts "管理者 #{user.email_address} を作成しました。"
+    # 会社が1つも無ければ(新しいサーバー)、会社「自社」と現場「現場1」を作る
+    organization = Organization.first || Organization.create!(name: "自社").tap { |o| o.sites.create!(name: "現場1") }
+    user = User.create!(email_address: email, password: ask_new_password, organization:, role: "admin")
+    puts "管理者 #{user.email_address} を作成しました（会社: #{organization.name}）。"
   rescue ActiveRecord::RecordInvalid => e
     abort "作成できませんでした: #{e.record.errors.full_messages.join(', ')}"
   end
