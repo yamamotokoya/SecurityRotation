@@ -113,5 +113,11 @@
     <% end %>
 
     <%= yield %>
+
+    <footer class="site-footer no-print">
+      <%= link_to "利用規約", terms_path %>
+      <%= link_to "プライバシーポリシー", privacy_path %>
+      <%= link_to "特定商取引法に基づく表記", tokushoho_path %>
+    </footer>
   </body>
 </html>

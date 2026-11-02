@@ -1880,3 +1880,36 @@ table { font-family: inherit; }
 .account-notice a {
   margin-left: 8px;
 }
+
+/* 利用規約などの文章のページ */
+.legal-page {
+  max-width: 760px;
+  line-height: 1.8;
+}
+
+.legal-page h2 {
+  font-size: 1.1rem;
+  margin: 24px 0 8px;
+}
+
+.legal-page ol,
+.legal-page ul {
+  padding-left: 1.5em;
+}
+
+/* 画面の一番下のリンク(利用規約など) */
+.site-footer {
+  max-width: 1100px;
+  margin: 40px auto 24px;
+  padding: 0 20px;
+  font-size: 0.8rem;
+  color: var(--gray-500, #6b7280);
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.site-footer a {
+  color: inherit;
+}

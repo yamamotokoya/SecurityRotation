@@ -1,1 +1,25 @@
-<p>下書き</p>
+<% content_for :title, "特定商取引法に基づく表記" %>
+
+<div class="page-container legal-page">
+  <h1 class="page-title">特定商取引法に基づく表記</h1>
+  <%= render "draft_notice" %>
+
+  <div class="table-card">
+    <table class="data-table">
+      <tbody>
+        <tr><th>販売事業者</th><td>【氏名または屋号】</td></tr>
+        <tr><th>運営責任者</th><td>【氏名】</td></tr>
+        <tr><th>所在地</th><td>【住所。個人の場合、「請求があれば遅滞なく開示します」と書ける条件を確かめてください】</td></tr>
+        <tr><th>電話番号</th><td>【電話番号。上と同じく、請求があれば開示とする場合はその旨】</td></tr>
+        <tr><th>メールアドレス</th><td>【お問い合わせ先メールアドレス】</td></tr>
+        <tr><th>販売価格</th><td>月額<%= Organization::MONTHLY_PRICE_YEN %>円（税込）。1日の出勤スタッフが<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料です</td></tr>
+        <tr><th>商品代金以外の必要料金</th><td>インターネットの接続にかかる通信料は利用者の負担です</td></tr>
+        <tr><th>支払い方法</th><td>クレジットカード（決済サービス Stripe）</td></tr>
+        <tr><th>支払い時期</th><td>お試し期間が終わった日、またはお試し期間が終わったあとに登録した日に初回の支払いがあり、以後は毎月同じ日に自動で支払われます</td></tr>
+        <tr><th>提供時期</th><td>お支払いの登録が済んだ時点から、すぐに使えます</td></tr>
+        <tr><th>解約・返金</th><td>いつでも「お支払い」の画面から解約できます。解約しても、支払い済みの期間の終わりまで使えます。サービスの性質上、日割りでの返金はしません</td></tr>
+        <tr><th>動作環境</th><td>最新版の Chrome・Safari・Edge（隊員向けの共有ページは古いスマホのブラウザでも見られます）</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
