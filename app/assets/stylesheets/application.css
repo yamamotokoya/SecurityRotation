@@ -1913,3 +1913,16 @@ table { font-family: inherit; }
 .site-footer a {
   color: inherit;
 }
+
+/* 共有ページの一番下の紹介(小さく目立たせない) */
+.shared-footer {
+  margin: 32px 0 16px;
+  font-size: 0.75rem;
+  color: var(--gray-500, #6b7280);
+  text-align: center;
+}
+
+.shared-footer a {
+  color: inherit;
+  text-decoration: underline;
+}

@@ -67,4 +67,13 @@
       <% end %>
     <% end %>
   <% end %>
+
+  <%# 時間割を受け取った隊員から、ほかの現場の責任者へ広がるきっかけ。会社向けプランでは消せる %>
+  <% if @work_day.site.organization.show_share_footer %>
+    <p class="shared-footer no-print">
+      この時間割は
+      <% if signup_enabled? %><%= link_to "ローテポン", signup_url %><% else %>ローテポン<% end %>
+      で作成しています（現場の責任者向け・小さい現場は無料）
+    </p>
+  <% end %>
 </div>

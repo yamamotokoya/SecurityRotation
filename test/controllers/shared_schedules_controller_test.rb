@@ -86,4 +86,21 @@ class SharedSchedulesControllerTest < ActionDispatch::IntegrationTest
     get new_session_path, headers: { "User-Agent" => old_safari }
     assert_response :not_acceptable
   end
+
+  test "一番下に紹介が出て、会社の設定で消せる。申し込みを閉じている間はリンクを付けない" do
+    work_day = WorkDay.for(Date.current).tap(&:issue_share_token!)
+
+    get shared_schedule_url(work_day.share_token)
+    assert_select ".shared-footer a[href=?]", signup_url
+
+    Rails.env.stub(:production?, true) do
+      get shared_schedule_url(work_day.share_token)
+      assert_select ".shared-footer", text: /ローテポン/
+      assert_select ".shared-footer a", false
+    end
+
+    organizations(:one).update!(show_share_footer: false)
+    get shared_schedule_url(work_day.share_token)
+    assert_select ".shared-footer", false
+  end
 end
