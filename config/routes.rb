@@ -1,4 +1,17 @@
 Rails.application.routes.draw do
+  # 開発中に送ったメールを見る
+  mount LetterOpenerWeb::Engine, at: "/letter_opener" if Rails.env.development?
+
+  # 個人での申し込み・メールアドレスの確認・パスワードの再設定
+  get "signup", to: "registrations#new", as: :signup
+  post "signup", to: "registrations#create"
+  resource :email_verification, only: :create
+  get "email_verification/:token", to: "email_verifications#show", as: :verify_email
+  resources :passwords, param: :token, only: %i[new create edit update]
+  # 利用規約・プライバシーポリシー・特定商取引法に基づく表記
+  get "terms", to: "pages#terms"
+  get "privacy", to: "pages#privacy"
+  get "tokushoho", to: "pages#tokushoho"
   # ★ 追加: 管理者ログイン(パスワード再設定はメール送信の設定が無いため未提供)
   resource :session, only: %i[new create destroy]
   # ★ 追加: 編集する日付の切り替え

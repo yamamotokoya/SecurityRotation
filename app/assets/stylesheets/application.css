@@ -1852,3 +1852,31 @@ table { font-family: inherit; }
   width: auto;
   max-width: 260px;
 }
+
+/* 申し込み画面のボット避けの入力欄(人には見せない) */
+.honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* 画面上部のお知らせの帯(メールの確認・お試しの残り日数・無料プラン) */
+.account-notice {
+  padding: 8px 20px;
+  font-size: 0.9rem;
+  text-align: center;
+  background-color: #eef4ff;
+  border-bottom: 1px solid #c9dafc;
+}
+
+.account-notice-warning {
+  background-color: #fff4d6;
+  border-bottom-color: #f0c36d;
+}
+
+.account-notice .inline-form button,
+.account-notice a {
+  margin-left: 8px;
+}

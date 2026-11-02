@@ -9,10 +9,16 @@ class User < ApplicationRecord
   # admin: 会社の管理者(全現場・会社の設定)/ manager: 現場の責任者(担当の現場だけ)
   enum :role, { admin: "admin", manager: "manager" }, validate: true
 
+  # メールアドレスの確認のリンク。アドレスを変えると古いリンクは使えなくなる
+  generates_token_for :email_verification, expires_in: 3.days do
+    email_address
+  end
+
   normalizes :email_address, with: ->(e) { e.strip.downcase }
   validates :email_address, presence: true, uniqueness: true
 
   def role_text = admin? ? "管理者" : "現場の責任者"
+  def email_verified? = email_verified_at.present?
 
   # このユーザーが見て触れる現場
   def accessible_sites

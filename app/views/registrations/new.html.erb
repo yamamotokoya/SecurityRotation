@@ -1,0 +1,54 @@
+<% content_for :title, "無料で始める" %>
+
+<div class="page-container" style="max-width: 480px;">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">🛡️ 無料で始める</h1>
+      <p class="page-subtitle">
+        配置場所と出勤者から、ローテーションの時間割を自動で作ります。
+        最初の<%= Organization::TRIAL_DAYS %>日間はすべての機能を無料で使えます。そのあとも、1日の出勤が<%= Organization::FREE_ATTENDANCE_LIMIT %>人までの現場なら無料のままです（それより多い現場は月<%= Organization::MONTHLY_PRICE_YEN %>円）。
+        カードの登録は要りません。
+      </p>
+    </div>
+  </div>
+
+  <%= form_with model: @signup, url: signup_path, scope: :signup do |f| %>
+    <% if @signup.errors.any? %>
+      <div class="flash flash-alert" role="alert">
+        ⚠️ <span><%= @signup.errors.full_messages.join("。") %></span>
+      </div>
+    <% end %>
+
+    <div class="form-card">
+      <div class="form-group">
+        <%= f.label :site_name, "現場名", class: "form-label" %>
+        <%= f.text_field :site_name, required: true, autofocus: true, placeholder: "例: ○○ビル", class: "form-control" %>
+      </div>
+      <div class="form-group">
+        <%= f.label :email_address, "メールアドレス", class: "form-label" %>
+        <%= f.email_field :email_address, required: true, autocomplete: "username", class: "form-control" %>
+      </div>
+      <div class="form-group">
+        <%= f.label :password, "パスワード（8文字以上）", class: "form-label" %>
+        <%= f.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "form-control" %>
+      </div>
+      <%# ボット避け。人には見えない %>
+      <div class="honeypot" aria-hidden="true">
+        <%= f.label :website, "ウェブサイト（空のままにしてください）" %>
+        <%= f.text_field :website, tabindex: -1, autocomplete: "off" %>
+      </div>
+      <div class="form-group">
+        <label class="checkbox-inline">
+          <%= f.check_box :terms_agreed, required: true %>
+          <%= link_to "利用規約", terms_path, target: "_blank" %>と<%= link_to "プライバシーポリシー", privacy_path, target: "_blank" %>に同意します
+        </label>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <%= f.submit "無料で始める", class: "btn btn-primary btn-large" %>
+    </div>
+  <% end %>
+
+  <p class="text-muted" style="margin-top: 16px;">すでに登録済みの方は <%= link_to "ログイン", new_session_path %></p>
+</div>

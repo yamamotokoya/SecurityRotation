@@ -8,6 +8,7 @@ class ApplicationController < ActionController::Base
 
   before_action :set_work_date
   before_action :set_site
+  helper_method :signup_enabled?
 
   private
 
@@ -41,6 +42,9 @@ class ApplicationController < ActionController::Base
       render plain: "担当の現場がありません。会社の管理者に、担当の現場を設定してもらってください。", status: :forbidden
     end
   end
+
+  # 個人での申し込みを受け付けるか。本番ではメール・支払いのキーを入れてから SIGNUP_ENABLED を付けて開く
+  def signup_enabled? = !Rails.env.production? || ENV["SIGNUP_ENABLED"].present?
 
   # 現場が1つも無くても開ける画面(会社の設定など)は true にする
   def allowed_without_site? = false

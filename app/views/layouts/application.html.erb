@@ -79,6 +79,13 @@
       </div>
     <% end %>
 
+    <% if authenticated? && !Current.user.email_verified? %>
+      <div class="account-notice account-notice-warning">
+        📧 <%= Current.user.email_address %> に送った確認のメールのリンクを開いてください。
+        <%= button_to "確認のメールを送り直す", email_verification_path, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
+      </div>
+    <% end %>
+
     <% if notice || alert %>
       <div class="flash-wrapper">
         <% if notice %>

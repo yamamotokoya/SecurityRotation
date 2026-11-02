@@ -64,6 +64,8 @@ end
 group :development do
   # Use console on exceptions pages [https://github.com/rails/web-console]
   gem "web-console"
+  # 送ったメールを /letter_opener で見る(実際には送らない)
+  gem "letter_opener_web"
 end
 
 group :test do
@@ -77,3 +79,6 @@ group :test do
 end
 
 gem "csv"
+
+# 月額の支払い(Stripe Checkout・カスタマーポータル・Webhook)
+gem "stripe"

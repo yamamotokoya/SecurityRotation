@@ -2,7 +2,7 @@
 
 <div class="page-container" style="max-width: 420px;">
   <div class="page-header">
-    <h1 class="page-title">🔐 管理者ログイン</h1>
+    <h1 class="page-title">🔐 ログイン</h1>
   </div>
 
   <%= form_with url: session_path do |form| %>
@@ -19,6 +19,15 @@
 
     <div class="form-actions">
       <%= form.submit "ログイン", class: "btn btn-primary btn-large" %>
+    </div>
+  <% end %>
+
+  <p style="margin-top: 16px;"><%= link_to "パスワードを忘れたとき", new_password_path %></p>
+  <% if signup_enabled? %>
+    <div class="form-card" style="margin-top: 16px;">
+      <strong>はじめての方</strong>
+      <p class="form-help">1日の出勤が<%= Organization::FREE_ATTENDANCE_LIMIT %>人までの現場なら、ずっと無料で使えます。</p>
+      <%= link_to "無料で始める", signup_path, class: "btn btn-primary" %>
     </div>
   <% end %>
 </div>
