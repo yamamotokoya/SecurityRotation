@@ -86,15 +86,15 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     get board_rotation_groups_url
     assert_response :success
 
-    expected_label = ApplicationController.helpers.japanese_date_label(Date.today)
+    expected_label = ApplicationController.helpers.japanese_date_label(Date.current)
     assert_select "h1", text: /#{Regexp.escape(expected_label)}の時間割/
   end
 
   test "generate_by_code redirects to the combined board page" do
     # call_grouped_by_code は本日出勤しているスタッフのみを対象にするため、出勤登録しておく
     # (@postの本日必要フラグはsetupで既に有効化済み)
-    @staff1.work_histories.create!(work_date: Date.today)
-    @staff2.work_histories.create!(work_date: Date.today)
+    @staff1.work_histories.create!(work_date: Date.current)
+    @staff2.work_histories.create!(work_date: Date.current)
 
     post generate_by_code_rotation_groups_url
 
@@ -151,7 +151,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "GROUP_JOIN", solo_post.rotation_group_code
 
     # 一括生成をかけ直しても、別グループに切り出されず同じグループのままであること
-    @staff1.work_histories.find_or_create_by!(work_date: Date.today)
+    @staff1.work_histories.find_or_create_by!(work_date: Date.current)
     RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
 
     group.reload
@@ -262,7 +262,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_nil other_post.rotation_group_code
 
     # 自動配置画面でも「循環グループ」としては表示されないこと
-    @staff1.work_histories.find_or_create_by!(work_date: Date.today)
+    @staff1.work_histories.find_or_create_by!(work_date: Date.current)
     post rotation_path, params: { policy: "target_just" }
     get rotation_path
     assert_response :success
@@ -271,7 +271,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
 
   test "add_staff adds an unassigned staff to the group and regenerates its schedule" do
     orphan = Staff.create!(name: "検証孤立太郎", employee_number: "add-staff-1")
-    orphan.work_histories.find_or_create_by!(work_date: Date.today)
+    orphan.work_histories.find_or_create_by!(work_date: Date.current)
 
     post add_staff_rotation_group_url(@group), params: { staff_id: orphan.id }
     assert_response :success
@@ -288,7 +288,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
 
   test "board and show list attending staff who belong to no group" do
     orphan = Staff.create!(name: "検証孤立花子", employee_number: "add-staff-2")
-    orphan.work_histories.find_or_create_by!(work_date: Date.today)
+    orphan.work_histories.find_or_create_by!(work_date: Date.current)
 
     get board_rotation_groups_url
     assert_response :success

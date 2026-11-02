@@ -456,7 +456,7 @@ class RotationGroupsController < ApplicationController
     hour, min = match[1].to_i, match[2].to_i
     return nil unless hour.between?(0, 23) && min.between?(0, 59)
 
-    base_date = Date.today
+    base_date = Date.current
     Time.zone.local(base_date.year, base_date.month, base_date.day, hour, min)
   end
 

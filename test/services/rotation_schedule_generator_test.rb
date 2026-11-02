@@ -11,10 +11,10 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     my_post.post_activations.create!(active_date: Date.current)
 
     attending = staffs(:one)
-    attending.work_histories.find_or_create_by!(work_date: Date.today)
+    attending.work_histories.find_or_create_by!(work_date: Date.current)
 
     not_attending = staffs(:two)
-    not_attending.work_histories.where(work_date: Date.today).destroy_all
+    not_attending.work_histories.where(work_date: Date.current).destroy_all
 
     results = RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
 
@@ -29,7 +29,7 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
   end
 
   test "call_grouped_by_code returns an empty array when nobody is attending today" do
-    WorkHistory.where(work_date: Date.today).destroy_all
+    WorkHistory.where(work_date: Date.current).destroy_all
 
     assert_equal [], RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
   end
@@ -41,9 +41,9 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     post.post_activations.create!(active_date: Date.current)
 
     staff1 = staffs(:one)
-    staff1.work_histories.find_or_create_by!(work_date: Date.today)
+    staff1.work_histories.find_or_create_by!(work_date: Date.current)
     staff2 = staffs(:two)
-    staff2.work_histories.find_or_create_by!(work_date: Date.today)
+    staff2.work_histories.find_or_create_by!(work_date: Date.current)
 
     RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
     old_group = RotationGroup.find_by!(name: "検証ゲート")
@@ -70,8 +70,8 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     post_b = Post.create!(name: "検証B門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "GROUP_X")
     [ post_a, post_b ].each { |p| p.post_activations.create!(active_date: Date.current) }
 
-    staffs(:one).work_histories.find_or_create_by!(work_date: Date.today)
-    staffs(:two).work_histories.find_or_create_by!(work_date: Date.today)
+    staffs(:one).work_histories.find_or_create_by!(work_date: Date.current)
+    staffs(:two).work_histories.find_or_create_by!(work_date: Date.current)
 
     RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
     group_x = RotationGroup.find_by!(name: "GROUP_X")
@@ -102,10 +102,10 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     unrelated_post = Post.create!(name: "無関係な別の門", required_count: 1, rotation_type: "single_post")
 
     original_member = staffs(:one)
-    original_member.work_histories.find_or_create_by!(work_date: Date.today)
+    original_member.work_histories.find_or_create_by!(work_date: Date.current)
 
     newly_added = staffs(:two)
-    newly_added.work_histories.find_or_create_by!(work_date: Date.today)
+    newly_added.work_histories.find_or_create_by!(work_date: Date.current)
 
     group = RotationGroup.create!(
       name: "検証門",
@@ -141,7 +141,7 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     top_staff  = Staff.create!(name: "検証太郎", staff_type: "社員", score_adjustment: 3)
     mid_staff  = Staff.create!(name: "検証次郎", staff_type: "社員", score_adjustment: 2)
     low_staff  = Staff.create!(name: "検証三郎", staff_type: "社員", score_adjustment: 1)
-    [ top_staff, mid_staff, low_staff ].each { |s| s.work_histories.find_or_create_by!(work_date: Date.today) }
+    [ top_staff, mid_staff, low_staff ].each { |s| s.work_histories.find_or_create_by!(work_date: Date.current) }
 
     group = RotationGroup.create!(
       name: "SEQ_TEST",
@@ -183,7 +183,7 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     Post.destroy_all
     post = Post.create!(name: "検証ゲート", required_count: 1, rotation_type: "single_post")
     post.post_activations.create!(active_date: Date.current)
-    staffs(:one).work_histories.find_or_create_by!(work_date: Date.today)
+    staffs(:one).work_histories.find_or_create_by!(work_date: Date.current)
 
     # このポストとは無関係に、まだ配置場所を割り当てていない準備中のグループ
     unrelated_empty_group = RotationGroup.create!(

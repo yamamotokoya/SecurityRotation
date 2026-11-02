@@ -24,7 +24,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
 
   test "a post switched from multi_post to single_post shows up as standalone, not still under its old circulating group" do
     staff = Staff.create!(name: "検証太郎", employee_number: "disp-1")
-    staff.work_histories.create!(work_date: Date.today)
+    staff.work_histories.create!(work_date: Date.current)
 
     post = Post.create!(name: "東園巡回", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園エリア")
 

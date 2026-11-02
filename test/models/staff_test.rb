@@ -8,7 +8,7 @@ class StaffTest < ActiveSupport::TestCase
     assert_equal "名簿太郎", staff.name
     assert_equal "名簿支社", staff.branch_name
     assert_equal "アルバイト", staff.staff_type
-    assert staff.work_histories.exists?(work_date: Date.today)
+    assert staff.work_histories.exists?(work_date: Date.current)
   end
 
   test "upsert_from_roster_row! updates an existing staff instead of duplicating" do
@@ -46,10 +46,10 @@ class StaffTest < ActiveSupport::TestCase
 
   test "attending_on only returns staffs with a work history on that date" do
     attending = staffs(:one)
-    attending.work_histories.create!(work_date: Date.today)
+    attending.work_histories.create!(work_date: Date.current)
     not_attending = staffs(:two)
 
-    result = Staff.attending_on(Date.today)
+    result = Staff.attending_on(Date.current)
 
     assert_includes result, attending
     assert_not_includes result, not_attending
@@ -57,10 +57,10 @@ class StaffTest < ActiveSupport::TestCase
 
   test "attending_and_unassigned_on only returns attending staffs with no rotation group" do
     unassigned = Staff.create!(name: "検証未配属", employee_number: "unassigned-verify-1")
-    unassigned.work_histories.create!(work_date: Date.today)
+    unassigned.work_histories.create!(work_date: Date.current)
 
     assigned = Staff.create!(name: "検証配属済", employee_number: "unassigned-verify-2")
-    assigned.work_histories.create!(work_date: Date.today)
+    assigned.work_histories.create!(work_date: Date.current)
     post = Post.create!(name: "検証未配属用ポスト", required_count: 1, rotation_type: "single_post")
     group = RotationGroup.create!(
       name: "検証未配属用グループ",
@@ -71,7 +71,7 @@ class StaffTest < ActiveSupport::TestCase
     group.post_ids = [ post.id ]
     group.staff_ids = [ assigned.id ]
 
-    result = Staff.attending_and_unassigned_on(Date.today)
+    result = Staff.attending_and_unassigned_on(Date.current)
 
     assert_includes result, unassigned
     assert_not_includes result, assigned

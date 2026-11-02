@@ -350,7 +350,7 @@ class RotationScheduleGenerator
 
   def calculate_time_slots
     slots = []
-    base_date = Date.today
+    base_date = Date.current
     group_start = @group.start_time || Time.zone.parse("08:00")
     group_end   = @group.end_time || Time.zone.parse("17:00")
 

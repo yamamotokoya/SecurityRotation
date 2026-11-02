@@ -151,7 +151,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
     staff = Staff.find_by(employee_number: "9002")
     assert_equal "写真太郎", staff.name
-    assert staff.work_histories.exists?(work_date: Date.today)
+    assert staff.work_histories.exists?(work_date: Date.current)
     assert_redirected_to staffs_url
   end
 

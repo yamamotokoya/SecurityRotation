@@ -1,5 +1,8 @@
 class RotationGroup < ApplicationRecord
   include SiteScoped
+
+  attribute :start_time, WallClockTime.new
+  attribute :end_time, WallClockTime.new
   enum :rotation_type, { single_post: 0, multi_post: 1, fixed: 2 }
 
   def rotation_type_text

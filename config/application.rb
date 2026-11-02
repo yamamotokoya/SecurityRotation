@@ -21,7 +21,11 @@ module SecurityRotation
     # These settings can be overridden in specific environments using the files
     # in config/environments, which are processed later.
     #
-    # config.time_zone = "Central Time (US & Canada)"
+    # 「今日」を日本時間で決める(UTC のままだと 0〜9時に前の日扱いになる)
+    config.time_zone = "Tokyo"
+    # 時刻だけの列(コマの開始・終了など)は「08:00」をそのまま保存している。
+    # 時差で変換すると 08:00 が 17:00 になるので、日時の列だけを変換する
+    config.active_record.time_zone_aware_types = [ :datetime ]
     # config.eager_load_paths << Rails.root.join("extras")
   end
 end
