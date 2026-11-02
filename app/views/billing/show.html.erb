@@ -1,0 +1,64 @@
+<% content_for :title, "お支払い" %>
+
+<div class="page-container" style="max-width: 640px;">
+  <div class="page-header">
+    <h1 class="page-title">💳 お支払い</h1>
+  </div>
+
+  <% if params[:checkout] == "success" && !@organization.paid? %>
+    <div class="flash flash-notice">✅ <span>お支払いの登録を受け付けました。反映まで少し時間がかかることがあります。</span></div>
+  <% end %>
+
+  <div class="card">
+    <table class="data-table" style="border: none;">
+      <tbody>
+        <tr>
+          <th style="width: 160px;">今のプラン</th>
+          <td>
+            <% if @organization.complimentary? %>
+              上限なし（お支払いは不要です）
+            <% elsif @organization.paid? %>
+              月<%= Organization::MONTHLY_PRICE_YEN %>円のプラン（人数の上限なし）
+            <% elsif @organization.in_trial? %>
+              お試し中（すべての機能を使えます。あと<%= @organization.trial_days_left %>日）
+            <% else %>
+              無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）
+            <% end %>
+          </td>
+        </tr>
+        <% if @organization.paid? && @organization.current_period_end %>
+          <tr><th>次の支払い日</th><td><%= l(@organization.current_period_end.to_date, format: "%Y年%-m月%-d日") %></td></tr>
+        <% end %>
+        <% if @organization.subscription_status == "past_due" %>
+          <tr><th>お知らせ</th><td class="text-danger">お支払いができませんでした。カードを確かめてください。</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+
+  <% unless @organization.complimentary? %>
+    <div class="form-card">
+      <% if !@configured %>
+        <p class="text-muted">お支払いの受け付けは準備中です。</p>
+      <% elsif @organization.paid? %>
+        <p class="form-help">カードの変更・領収書の確認・解約は、Stripe（決済サービス）の画面で行えます。</p>
+        <%= button_to "お支払いの管理（カード・領収書・解約）", portal_billing_path, class: "btn btn-outline", data: { turbo: false } %>
+      <% else %>
+        <h3>月<%= Organization::MONTHLY_PRICE_YEN %>円（税込）で人数の上限をなくす</h3>
+        <p class="form-help">
+          1日の出勤が<%= Organization::FREE_ATTENDANCE_LIMIT %>人を超える現場でも使えるようになります。
+          <% if @organization.in_trial? %>お試し中に登録しても、お試しが終わる日までは請求されません。<% end %>
+          カードの入力は Stripe（決済サービス）の画面で行い、カード番号はローテポンには保存されません。いつでも解約できます。
+        </p>
+        <% if Current.user.email_verified? %>
+          <%= button_to "お支払いを登録する", checkout_billing_path, class: "btn btn-primary", data: { turbo: false } %>
+        <% else %>
+          <p class="text-danger">先にメールアドレスの確認を済ませてください（画面上部から確認のメールを送り直せます）。</p>
+        <% end %>
+        <% if @organization.stripe_customer_id.present? %>
+          <p style="margin-top: 12px;"><%= button_to "領収書・以前のお支払いを見る", portal_billing_path, class: "btn btn-outline btn-sm", data: { turbo: false } %></p>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

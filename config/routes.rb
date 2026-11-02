@@ -8,6 +8,12 @@ Rails.application.routes.draw do
   resource :email_verification, only: :create
   get "email_verification/:token", to: "email_verifications#show", as: :verify_email
   resources :passwords, param: :token, only: %i[new create edit update]
+  # 月額の支払い(Stripe)
+  resource :billing, only: :show, controller: "billing" do
+    post :checkout
+    post :portal
+  end
+  post "stripe/webhook", to: "stripe_webhooks#create"
   # 利用規約・プライバシーポリシー・特定商取引法に基づく表記
   get "terms", to: "pages#terms"
   get "privacy", to: "pages#privacy"

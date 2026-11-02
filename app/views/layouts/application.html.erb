@@ -40,6 +40,9 @@
           <%= link_to "ローテーショングループ一覧", rotation_groups_path, class: "nav-link#{' nav-link-active' if current_page?(rotation_groups_path)}" %>
           <% if Current.user&.admin? %>
             <%= link_to "🏢 会社の設定", organization_path, class: "nav-link#{' nav-link-active' if current_page?(organization_path)}" %>
+            <% unless Current.user.organization.complimentary? %>
+              <%= link_to "💳 お支払い", billing_path, class: "nav-link#{' nav-link-active' if current_page?(billing_path)}" %>
+            <% end %>
           <% end %>
           <%= button_to "🔰 使い方", reopen_onboarding_path, class: "nav-link nav-link-logout", form_class: "nav-logout-form" %>
           <%= button_to "ログアウト", session_path, method: :delete, class: "nav-link nav-link-logout", form_class: "nav-logout-form" %>
@@ -79,6 +82,18 @@
       </div>
     <% end %>
 
+    <% organization = authenticated? ? Current.user.organization : nil %>
+    <% if organization&.in_trial? %>
+      <div class="account-notice">
+        🎁 すべての機能を無料で試せます（あと<%= organization.trial_days_left %>日）。そのあとも1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料です。
+        <% if Current.user.admin? %><%= link_to "お支払いの登録", billing_path %><% end %>
+      </div>
+    <% elsif organization&.free_tier? %>
+      <div class="account-notice">
+        無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）
+        <% if Current.user.admin? %><%= link_to "月#{Organization::MONTHLY_PRICE_YEN}円で上限なしにする", billing_path %><% end %>
+      </div>
+    <% end %>
     <% if authenticated? && !Current.user.email_verified? %>
       <div class="account-notice account-notice-warning">
         📧 <%= Current.user.email_address %> に送った確認のメールのリンクを開いてください。
