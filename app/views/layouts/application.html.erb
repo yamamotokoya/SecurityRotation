@@ -38,6 +38,9 @@
           <%= link_to "資格", qualifications_path, class: "nav-link#{' nav-link-active' if current_page?(qualifications_path)}" %>
           <%= link_to "配置場所一覧", posts_path, class: "nav-link#{' nav-link-active' if current_page?(posts_path)}" %>
           <%= link_to "ローテーショングループ一覧", rotation_groups_path, class: "nav-link#{' nav-link-active' if current_page?(rotation_groups_path)}" %>
+          <% if Current.user&.admin? %>
+            <%= link_to "🏢 会社の設定", organization_path, class: "nav-link#{' nav-link-active' if current_page?(organization_path)}" %>
+          <% end %>
           <%= button_to "🔰 使い方", reopen_onboarding_path, class: "nav-link nav-link-logout", form_class: "nav-logout-form" %>
           <%= button_to "ログアウト", session_path, method: :delete, class: "nav-link nav-link-logout", form_class: "nav-logout-form" %>
         </div>
@@ -50,6 +53,18 @@
           今日以外を編集しているときは色を変えて目立たせる %>
       <div class="work-date-bar<%= ' work-date-bar-other' unless Current.work_date == Date.current %>">
         <div class="work-date-bar-inner">
+          <% if Current.site %>
+            <% sites = Current.user.accessible_sites.order(:id).to_a %>
+            <% if sites.size > 1 %>
+              <%= form_with url: current_site_path, method: :patch, class: "inline-form site-switcher" do |f| %>
+                <label for="site_id" class="work-date-label">📍 現場:</label>
+                <%= f.select :site_id, sites.map { |s| [ s.name, s.id ] }, { selected: Current.site.id },
+                      class: "form-control work-date-input", onchange: "this.form.requestSubmit()" %>
+              <% end %>
+            <% else %>
+              <span class="work-date-label">📍 現場: <strong><%= Current.site.name %></strong></span>
+            <% end %>
+          <% end %>
           <span class="work-date-label">📅 編集中の日付: <strong><%= japanese_date_label(Current.work_date) %></strong>
             <% unless Current.work_date == Date.current %>（<%= work_day_word %>）<% end %></span>
           <div class="work-date-controls">

@@ -69,6 +69,19 @@ class Staff < ApplicationRecord
     writable_site_record.score_adjustment = value
   end
 
+  # 会社の名簿から消す。コマ・出勤などは現場ごとに絞られているので、
+  # 全現場の分を絞り込みなしで消してから消す
+  def destroy_from_roster!
+    transaction do
+      [ ScheduleSlot, ScheduleOverride, RotationGroupStaff, WorkHistory, SiteStaff ].each do |model|
+        model.unscoped.where(staff_id: id).delete_all
+      end
+      NgPair.unscoped.where(staff_id: id).or(NgPair.unscoped.where(ng_staff_id: id)).delete_all
+      WorkDay.unscoped.find_each { |work_day| work_day.remove_ids!(staff_ids: [ id ]) }
+      destroy!
+    end
+  end
+
   def reload(*)
     @site_records = nil
     super

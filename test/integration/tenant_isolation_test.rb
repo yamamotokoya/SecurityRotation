@@ -92,3 +92,41 @@ class TenantIsolationTest < ActionDispatch::IntegrationTest
     assert_no_match "FixtureRotationGroupOne", response.body
   end
 end
+
+# 空の現場を2つ作り、それぞれでサンプルから時間割まで作っても混ざらないこと
+class TwoSitesFlowTest < ActionDispatch::IntegrationTest
+  test "現場ごとにサンプルを入れて時間割まで作れ、名前が同じでも混ざらない" do
+    sign_in_as users(:one)
+    sites = %w[A現場 B現場].map do |name|
+      post organization_sites_url, params: { site: { name: } }
+      Site.find_by!(name:)
+    end
+
+    sites.each do |site|
+      patch current_site_url, params: { site_id: site.id }
+      post load_sample_onboarding_url
+      post rotation_url, params: { policy: "target_just" }
+      post generate_by_code_rotation_groups_url
+      get board_rotation_groups_url
+      assert_match "正門", response.body
+    end
+
+    a, b = sites
+    groups_a = RotationGroup.unscoped.where(site: a)
+    groups_b = RotationGroup.unscoped.where(site: b)
+    assert groups_a.exists? && groups_b.exists?
+    assert ScheduleSlot.unscoped.where(rotation_group: groups_a).exists?
+    assert ScheduleSlot.unscoped.where(rotation_group: groups_b).exists?
+    # サンプルのスタッフは会社の名簿で1人ずつ、両方の現場に入る
+    assert_equal 1, Staff.unscoped.where(employee_number: "D001").count
+    assert_equal [ a, b ].sort_by(&:id), Staff.unscoped.find_by!(employee_number: "D001").sites.order(:id).to_a
+
+    # A でサンプルを消しても B の時間割とスタッフは残る
+    patch current_site_url, params: { site_id: a.id }
+    delete clear_sample_onboarding_url
+    assert_not Post.unscoped.where(site: a, sample: true).exists?
+    assert Post.unscoped.where(site: b, sample: true).exists?
+    assert Staff.unscoped.exists?(employee_number: "D001")
+    assert ScheduleSlot.unscoped.where(rotation_group: groups_b).exists?
+  end
+end

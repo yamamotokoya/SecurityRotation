@@ -36,7 +36,7 @@ class ApplicationController < ActionController::Base
     return if Current.site || allowed_without_site?
 
     if Current.user.admin?
-      redirect_to organization_settings_path, alert: "現場を1つ以上登録してください。"
+      redirect_to organization_path, alert: "現場を1つ以上登録してください。"
     else
       render plain: "担当の現場がありません。会社の管理者に、担当の現場を設定してもらってください。", status: :forbidden
     end

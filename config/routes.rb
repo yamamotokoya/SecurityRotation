@@ -5,6 +5,12 @@ Rails.application.routes.draw do
   resource :work_date, only: :update
   # 操作する現場の切り替え
   resource :current_site, only: :update
+  # 会社の設定(管理者だけ): 会社名・現場・ユーザー・会社の名簿
+  resource :organization, only: %i[show update] do
+    resources :sites, only: %i[create update destroy]
+    resources :users, only: %i[create update destroy]
+    resources :staffs, only: :destroy, controller: "roster_staffs"
+  end
   # ★ 追加: 隊員向けの閲覧専用リンク。管理者が発行し、隊員はログイン不要で見られる
   resource :share_link, only: :create
   get "s/:token", to: "shared_schedules#show", as: :shared_schedule

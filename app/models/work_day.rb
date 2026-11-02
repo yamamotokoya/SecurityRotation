@@ -16,6 +16,19 @@ class WorkDay < ApplicationRecord
     update!(share_token: SecureRandom.base58(24))
   end
 
+  # 消した配置場所・スタッフを、割り当て・配置理由・待機メンバーから取り除く
+  def remove_ids!(post_ids: [], staff_ids: [])
+    post_keys = post_ids.map(&:to_s)
+    new_assignments = assignments.except(*post_keys).transform_values { |ids| Array(ids).map(&:to_i) - staff_ids }
+    notes = assignment_notes.except(*post_keys).transform_values do |n|
+      n.merge("reasons" => (n["reasons"] || {}).except(*staff_ids.map(&:to_s)))
+    end
+    unassigned = unassigned_staff_ids.map(&:to_i) - staff_ids
+    return if new_assignments == assignments && notes == assignment_notes && unassigned == unassigned_staff_ids
+
+    update!(assignments: new_assignments, assignment_notes: notes, unassigned_staff_ids: unassigned)
+  end
+
   # 指定日の WorkDay を返す。無ければ空の状態で作成する。
   def self.for(date)
     find_or_create_by!(date: date)

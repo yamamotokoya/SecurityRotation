@@ -82,18 +82,7 @@ class SampleData
         group.destroy unless group.schedule_slots.exists?
       end
 
-      WorkDay.find_each { |work_day| remove_ids_from_work_day!(work_day, post_ids, staff_ids) }
+      WorkDay.find_each { |work_day| work_day.remove_ids!(post_ids:, staff_ids:) }
     end
   end
-
-  def self.remove_ids_from_work_day!(work_day, post_ids, staff_ids)
-    post_keys = post_ids.map(&:to_s)
-    assignments = work_day.assignments.except(*post_keys).transform_values { |ids| Array(ids).map(&:to_i) - staff_ids }
-    notes = work_day.assignment_notes.except(*post_keys).transform_values do |n|
-      n.merge("reasons" => (n["reasons"] || {}).except(*staff_ids.map(&:to_s)))
-    end
-    unassigned = work_day.unassigned_staff_ids.map(&:to_i) - staff_ids
-    work_day.update!(assignments:, assignment_notes: notes, unassigned_staff_ids: unassigned)
-  end
-  private_class_method :remove_ids_from_work_day!
 end

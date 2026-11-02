@@ -1828,3 +1828,27 @@ table { font-family: inherit; }
     print-color-adjust: exact;
   }
 }
+
+/* 現場の切り替え(日付バーの左端) */
+.site-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.site-switcher select {
+  max-width: 220px;
+}
+
+/* 会社の設定: ユーザーの役割・担当現場・パスワードを1行に並べる(狭い画面では折り返す) */
+.user-role-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.user-role-form .form-control {
+  width: auto;
+  max-width: 260px;
+}
