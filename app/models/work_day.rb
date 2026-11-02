@@ -5,7 +5,8 @@
 # assignments は { "ポストID(文字列)" => [スタッフID, ...] } の形式
 # (以前 session[:assignments] に入れていたものと同じ形)。
 class WorkDay < ApplicationRecord
-  validates :date, presence: true, uniqueness: true
+  include SiteScoped
+  validates :date, presence: true, uniqueness: { scope: :site_id }
   validates :share_token, uniqueness: true, allow_nil: true
 
   # ★ 追加: 隊員向けの閲覧専用リンクのトークンを発行する。既に発行済みなら

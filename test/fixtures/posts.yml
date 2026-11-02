@@ -4,6 +4,7 @@
 # fixture に入っていなかったため、@post を使う create/update テストが
 # バリデーションエラー(422)で落ちていた。最も基本的な single_post を入れる。
 one:
+  site: one
   name: FixturePostOne
   required_count: 1
   min_score: 1
@@ -11,6 +12,7 @@ one:
   rotation_type: single_post
 
 two:
+  site: one
   name: FixturePostTwo
   required_count: 1
   min_score: 1

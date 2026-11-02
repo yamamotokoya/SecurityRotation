@@ -1,7 +1,7 @@
 class NgPairsController < ApplicationController
   def index
     @ng_pairs = NgPair.includes(:staff, :ng_staff).all
-    @staffs = Staff.all
+    @staffs = Staff.in_current_site
     @ng_pair = NgPair.new
   end
 
@@ -11,7 +11,7 @@ class NgPairsController < ApplicationController
       redirect_to ng_pairs_path, notice: "⚠️ NGペアを登録しました。"
     else
       @ng_pairs = NgPair.includes(:staff, :ng_staff).all
-      @staffs = Staff.all
+      @staffs = Staff.in_current_site
       flash.now[:alert] = @ng_pair.errors.full_messages.join(", ")
       render :index, status: :unprocessable_entity
     end

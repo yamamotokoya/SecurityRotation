@@ -2,8 +2,12 @@
 
 one:
   email_address: one@example.com
+  organization: one
+  role: admin
   password_digest: <%= password_digest %>
 
 two:
   email_address: two@example.com
+  organization: one
+  role: manager
   password_digest: <%= password_digest %>

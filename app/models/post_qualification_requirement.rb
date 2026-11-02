@@ -1,6 +1,9 @@
 # ポストに「この資格を持つ人が何名必要か」。自動配置ではこの人数を満たす
 # よう有資格者を優先して入れ、足りなければ画面で警告する。
 class PostQualificationRequirement < ApplicationRecord
+  include ScopedThroughParent
+  scoped_through :post
+
   belongs_to :post
   belongs_to :qualification
 

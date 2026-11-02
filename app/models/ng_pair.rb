@@ -1,4 +1,5 @@
 class NgPair < ApplicationRecord
+  include SiteScoped
   belongs_to :staff, class_name: "Staff"
   belongs_to :ng_staff, class_name: "Staff"
 

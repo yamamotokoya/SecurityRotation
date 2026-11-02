@@ -7,6 +7,9 @@
 # PostsController#select_rotation_option で選んだ候補の内容を
 # Post#rotation_type / rotation_group_code へコピーして切り替える。
 class PostRotationOption < ApplicationRecord
+  include ScopedThroughParent
+  scoped_through :post
+
   belongs_to :post
 
   validates :rotation_type, presence: true, inclusion: { in: %w[multi_post single_post fixed] }

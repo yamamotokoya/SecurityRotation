@@ -3,7 +3,9 @@ class StaffsController < ApplicationController
 
   # GET /staffs or /staffs.json
   def index
-    @staffs = Staff.all
+    @staffs = Staff.in_current_site.includes(:site_staffs)
+    # 会社の名簿にいて、この現場にはまだいない人(ほかの現場の応援隊員など)
+    @joinable_staffs = Staff.where.not(id: Staff.in_current_site.select(:id)).order(:name)
     # 一覧の各行で出勤状況・スコアを1人ずつ問い合わせないよう、まとめて読み込む
     @attending_ids = Staff.attending_on(Current.work_date).ids.to_set
     @score_book = ScoreBook.new(@staffs.to_a, Current.work_date)
@@ -51,13 +53,23 @@ class StaffsController < ApplicationController
   end
 
   # DELETE /staffs/1 or /staffs/1.json
+  # この現場から外すだけで、会社の名簿には残す(名簿からの削除は会社の設定画面で管理者が行う)
   def destroy
-    @staff.destroy!
+    @staff.leave_current_site!
 
     respond_to do |format|
-      format.html { redirect_to staffs_path, notice: "Staff was successfully destroyed.", status: :see_other }
+      format.html { redirect_to staffs_path, notice: "「#{@staff.name}」さんをこの現場から外しました（会社の名簿には残っています）。", status: :see_other }
       format.json { head :no_content }
     end
+  end
+
+  # 会社の名簿にいる人を、この現場のスタッフに加える
+  def join
+    staff = Staff.find(params[:staff_id])
+    staff.join_current_site!
+    redirect_to staffs_path, notice: "「#{staff.name}」さんをこの現場に加えました。"
+  rescue ActiveRecord::RecordNotFound
+    redirect_to staffs_path, alert: "加えるスタッフを選んでください。"
   end
 
   def import
@@ -145,7 +157,7 @@ class StaffsController < ApplicationController
 
   # ★ 追加：本日の出勤/休み切り替えアクション
   def toggle_attendance
-    @staff = Staff.find(params[:id])
+    @staff = Staff.in_current_site.find(params[:id])
     today_work = @staff.work_histories.find_by(work_date: Current.work_date)
 
     if today_work
@@ -154,6 +166,11 @@ class StaffsController < ApplicationController
     else
       @staff.work_histories.create!(work_date: Current.work_date)
       flash_msg = "「#{@staff.name}」さんを#{helpers.work_day_word}の『出勤』に変更しました！"
+      other_sites = Site.where(id: WorkHistory.unscoped.where(staff: @staff, work_date: Current.work_date)
+        .where.not(site_id: Current.site.id).select(:site_id)).pluck(:name)
+      if other_sites.any?
+        flash[:alert] = "「#{@staff.name}」さんは、同じ日に「#{other_sites.join('」「')}」にも出勤になっています。"
+      end
     end
 
     # 元のページ（スタッフ一覧画面）に戻る
@@ -163,7 +180,7 @@ class StaffsController < ApplicationController
   private
     # Use callbacks to share common setup or constraints between actions.
     def set_staff
-      @staff = Staff.find(params.expect(:id))
+      @staff = Staff.in_current_site.find(params.expect(:id))
     end
 
     # Only allow a list of trusted parameters through.

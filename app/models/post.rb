@@ -1,4 +1,5 @@
 class Post < ApplicationRecord
+  include SiteScoped
   belongs_to :rotation_group, optional: true
   has_many :schedule_slots, dependent: :destroy
   # ★ 追加: rotation_group_posts(ポスト⇄ローテーショングループの中間テーブル)

@@ -1,7 +1,12 @@
 require "csv"
 class Staff < ApplicationRecord
+  include OrganizationScoped
   # 勤務履歴とのリレーション（スタッフが削除されたら勤務履歴も消える設定）
+  # 出勤は現場ごと。慣れ度スコアもその現場での出勤だけで計算する
   has_many :work_histories, dependent: :destroy
+  # このスタッフが働く現場と、その現場での備考・スコア補正
+  has_many :site_staffs, dependent: :destroy
+  has_many :sites, through: :site_staffs
 
   # ★ 追加: 以下も外部キー制約があるのに関連が無く、スタッフ削除時に
   # ActiveRecord::InvalidForeignKey (FOREIGN KEY constraint failed) に
@@ -22,7 +27,52 @@ class Staff < ApplicationRecord
   # ★ 追加: 社員番号の重複登録を防止(CSV/写真取込は upsert_from_roster_row! で
   # 既存レコードを検索してから更新するため元々重複しないが、手動登録フォームや
   # 取込時の誤読による意図しない重複を防ぐための保険)
-  validates :employee_number, uniqueness: true, allow_nil: true
+  validates :employee_number, uniqueness: { scope: :organization_id }, allow_nil: true
+
+  # 新しく登録した人は、登録した現場のスタッフにする。備考・スコア補正の変更もここで保存する
+  after_save :save_site_record
+
+  # 今の現場のスタッフ(会社の名簿のうち、この現場で働く人)
+  scope :in_current_site, -> { where(id: SiteStaff.where(site_id: Current.site&.id).select(:staff_id)) }
+
+  # 今の現場での記録(備考・スコア補正)。この現場のスタッフでなければ nil
+  def site_record
+    return nil unless Current.site
+
+    site_records.fetch(Current.site.id) do
+      site_records[Current.site.id] =
+        site_staffs.loaded? ? site_staffs.detect { |r| r.site_id == Current.site.id } : site_staffs.find_by(site_id: Current.site.id)
+    end
+  end
+
+  def in_current_site? = site_record.present?
+
+  # 会社の名簿にいる人を、今の現場のスタッフにする(応援隊員を別の現場から呼ぶとき)
+  def join_current_site!
+    site_staffs.find_or_create_by!(site: Current.site)
+    site_records.delete(Current.site.id)
+  end
+
+  # 今の現場から外す。会社の名簿には残り、ほかの現場ではそのまま使える
+  def leave_current_site!
+    site_staffs.where(site: Current.site).destroy_all
+    site_records.delete(Current.site.id)
+  end
+
+  def notes = site_record&.notes
+  def score_adjustment = site_record&.score_adjustment
+  def notes=(value)
+    writable_site_record.notes = value
+  end
+
+  def score_adjustment=(value)
+    writable_site_record.score_adjustment = value
+  end
+
+  def reload(*)
+    @site_records = nil
+    super
+  end
 
   # ★ 修正: 編集中の日付(Current.work_date、リクエスト外では今日)時点の
   # 「慣れ度スコア」。前日に翌日分を準備するときは、翌日時点で計算する。
@@ -103,6 +153,7 @@ class Staff < ApplicationRecord
     staff.branch_name = branch_name.to_s.strip if branch_name.present?
     staff.staff_type = "アルバイト" if staff.staff_type.blank?
     staff.save!
+    staff.join_current_site!
 
     staff.work_histories.find_or_create_by!(work_date: Current.work_date)
     staff
@@ -112,7 +163,7 @@ class Staff < ApplicationRecord
   # (WorkHistoryが無いスタッフを含めてしまうと、自動配置では出勤者のみで
   # 構成したのに時間割生成では欠勤者まで混ざってしまう、という不整合が起きるため)
   def self.attending_on(date = Current.work_date)
-    where(id: WorkHistory.where(work_date: date).select(:staff_id))
+    in_current_site.where(id: WorkHistory.where(work_date: date).select(:staff_id))
   end
 
   # ★ 追加: 本日出勤しているが、どのローテーショングループにも所属していない
@@ -122,6 +173,24 @@ class Staff < ApplicationRecord
   def self.attending_and_unassigned_on(date = Current.work_date)
     attending_on(date).where.not(id: RotationGroupStaff.where(work_date: date).select(:staff_id))
   end
+
+  private
+
+  def site_records = (@site_records ||= {})
+
+  def writable_site_record
+    site_record || (site_records[Current.site.id] = SiteStaff.new(site: Current.site))
+  end
+
+  def save_site_record
+    return unless Current.site
+
+    record = writable_site_record
+    record.staff_id = id
+    record.save! if record.new_record? || record.changed?
+  end
+
+  public
 
   # ★ 追加: 指定した他のスタッフとNG関係にあるかチェック
   def ng_with?(other_staff)

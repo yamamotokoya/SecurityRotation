@@ -7,11 +7,13 @@ class SharedSchedulesController < ApplicationController
   layout "shared"
 
   def show
-    @work_day = WorkDay.find_by(share_token: params[:token].to_s) if params[:token].present?
+    # リンクはどの現場のものでも開けるので、まず全現場から探し、その現場に切り替えてから表示する
+    @work_day = WorkDay.unscoped.find_by(share_token: params[:token].to_s) if params[:token].present?
     unless @work_day
       render file: Rails.public_path.join("404.html"), status: :not_found, layout: false
       return
     end
+    Current.site = @work_day.site
 
     slots = ScheduleSlot.where(work_date: @work_day.date).includes(:staff, :post, :rotation_group).order(:start_time)
     @groups = slots.group_by(&:rotation_group).sort_by { |group, _| group.name }

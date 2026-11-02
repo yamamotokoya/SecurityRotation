@@ -1,0 +1,11 @@
+one:
+  organization: one
+  name: 現場1
+
+two:
+  organization: one
+  name: 現場2
+
+other:
+  organization: other
+  name: 別の会社の現場

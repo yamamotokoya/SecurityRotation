@@ -7,6 +7,7 @@ class ApplicationController < ActionController::Base
   stale_when_importmap_changes
 
   before_action :set_work_date
+  before_action :set_site
 
   private
 
@@ -21,5 +22,31 @@ class ApplicationController < ActionController::Base
   rescue Date::Error
     session.delete(:work_date)
     Current.work_date = Date.current
+  end
+
+  # ログイン中の人が触れる現場の中から、今の現場(CurrentSitesControllerで切り替え)を
+  # Current.site に入れる。現場ごと・会社ごとのデータはこれで絞り込まれる。
+  # 触れない現場の ID がセッションに残っていても使わない。
+  def set_site
+    return unless authenticated?
+
+    Current.tenant_required = true
+    sites = Current.user.accessible_sites.order(:id)
+    Current.site = sites.find_by(id: session[:site_id]) || sites.first
+    return if Current.site || allowed_without_site?
+
+    if Current.user.admin?
+      redirect_to organization_settings_path, alert: "現場を1つ以上登録してください。"
+    else
+      render plain: "担当の現場がありません。会社の管理者に、担当の現場を設定してもらってください。", status: :forbidden
+    end
+  end
+
+  # 現場が1つも無くても開ける画面(会社の設定など)は true にする
+  def allowed_without_site? = false
+
+  # 会社の管理者だけが使える画面
+  def require_admin
+    redirect_to root_path, alert: "会社の管理者だけが使えます。" unless Current.user&.admin?
   end
 end

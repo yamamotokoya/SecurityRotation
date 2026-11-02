@@ -1,4 +1,7 @@
 class StaffQualification < ApplicationRecord
+  include ScopedThroughParent
+  scoped_through :staff
+
   belongs_to :staff
   belongs_to :qualification
 

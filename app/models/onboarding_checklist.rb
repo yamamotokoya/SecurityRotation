@@ -21,7 +21,7 @@ class OnboardingChecklist
       item(:posts, "配置場所を登録する", "警備するポスト（持ち場）と、必要な人数・交代のしかたを登録します",
         Post.for_rotation.exists?, :posts_path),
       item(:staffs, "スタッフを登録する", "1人ずつ登録するほか、CSVでまとめて取り込めます",
-        Staff.exists?, :staffs_path),
+        Staff.in_current_site.exists?, :staffs_path),
       item(:activations, "#{day_word}必要な配置場所を選ぶ", "配置場所一覧で、#{day_word}使うポストを「🟢 必要」にします",
         Post.for_rotation.active_on(date).exists?, :posts_path),
       item(:attendance, "#{day_word}出勤するスタッフを選ぶ", "スタッフ一覧で、#{day_word}出勤する人を「🟢 出勤中」にします",

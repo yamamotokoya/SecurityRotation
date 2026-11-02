@@ -3,6 +3,8 @@ Rails.application.routes.draw do
   resource :session, only: %i[new create destroy]
   # ★ 追加: 編集する日付の切り替え
   resource :work_date, only: :update
+  # 操作する現場の切り替え
+  resource :current_site, only: :update
   # ★ 追加: 隊員向けの閲覧専用リンク。管理者が発行し、隊員はログイン不要で見られる
   resource :share_link, only: :create
   get "s/:token", to: "shared_schedules#show", as: :shared_schedule
@@ -21,6 +23,7 @@ Rails.application.routes.draw do
       post :photo_extract # 名簿の写真をAIで読み取り、確認画面へリダイレクト
       get  :photo_confirm # 読み取り結果の確認・修正画面を表示
       post :photo_save    # 確認画面での修正内容をスタッフ台帳に反映
+      post :join          # 会社の名簿にいる人を、この現場に加える
     end
     member do
       post :toggle_attendance # ★ 追加：個別の本日の出勤/休み切り替え

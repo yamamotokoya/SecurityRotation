@@ -18,7 +18,7 @@
         <tr><th><%= work_day_word %>スコア</th><td><%= @staff.today_score %>点</td></tr>
         <tr><th>資格</th><td><%= @staff.qualifications.order(:name).pluck(:name).join("、").presence || "なし" %></td></tr>
         <% if @staff.notes.present? %>
-          <tr><th>備考</th><td><%= @staff.notes %></td></tr>
+          <tr><th>この現場での備考</th><td><%= simple_format(@staff.notes, {}, wrapper_tag: "span") %></td></tr>
         <% end %>
       </tbody>
     </table>
@@ -43,7 +43,7 @@
   </div>
 
   <div class="form-actions">
-    <%= button_to "🗑 このスタッフを削除する", @staff, method: :delete, class: "btn btn-danger",
-          data: { turbo_confirm: "「#{@staff.name}」を削除します。よろしいですか？" } %>
+    <%= button_to "この現場から外す", @staff, method: :delete, class: "btn btn-danger",
+          data: { turbo_confirm: "「#{@staff.name}」さんをこの現場から外します。会社の名簿には残ります。よろしいですか？" } %>
   </div>
 </div>

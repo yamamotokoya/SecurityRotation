@@ -1,4 +1,7 @@
 class RotationGroupTimeRule < ApplicationRecord
+  include ScopedThroughParent
+  scoped_through :rotation_group
+
   belongs_to :rotation_group
 
   validates :start_time, presence: true

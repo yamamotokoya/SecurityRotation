@@ -41,12 +41,47 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to staff_url(@staff)
   end
 
-  test "should destroy staff" do
-    assert_difference("Staff.count", -1) do
-      delete staff_url(@staff)
+  test "削除はこの現場から外すだけで、会社の名簿には残す" do
+    assert_no_difference("Staff.count") do
+      assert_difference("SiteStaff.count", -1) { delete staff_url(@staff) }
     end
 
     assert_redirected_to staffs_url
+    assert_not @staff.reload.in_current_site?
+  end
+
+  test "新しく登録した人は今の現場のスタッフになり、備考とスコア補正はこの現場の記録に入る" do
+    post staffs_url, params: { staff: { employee_number: "N1", name: "新人", staff_type: "アルバイト", notes: "腰痛あり", score_adjustment: 2 } }
+
+    staff = Staff.find_by!(employee_number: "N1")
+    record = staff.site_staffs.find_by!(site: sites(:one))
+    assert_equal "腰痛あり", record.notes
+    assert_equal 2, record.score_adjustment
+  end
+
+  test "会社の名簿から加えると両方の現場に出て、備考は現場ごとに別になる" do
+    # 現場2で登録された人
+    other = Current.set(site: sites(:two)) { Staff.create!(employee_number: "X1", name: "応援 太郎", notes: "現場2のメモ") }
+
+    get staffs_url
+    assert_select "select[name=staff_id] option", text: /応援 太郎/
+
+    post join_staffs_url, params: { staff_id: other.id }
+    assert_redirected_to staffs_url
+    get staffs_url
+    assert_match "応援 太郎", response.body
+
+    patch staff_url(other), params: { staff: { notes: "現場1のメモ" } }
+    assert_equal "現場1のメモ", other.site_staffs.find_by!(site: sites(:one)).notes
+    assert_equal "現場2のメモ", other.site_staffs.find_by!(site: sites(:two)).notes
+  end
+
+  test "同じ日にほかの現場でも出勤していると、出勤にしたときに知らせる" do
+    @staff.site_staffs.create!(site: sites(:two))
+    WorkHistory.create!(staff: @staff, site: sites(:two), work_date: Date.current)
+
+    post toggle_attendance_staff_url(@staff)
+    assert_match "現場2", flash[:alert]
   end
 
   test "photo_extract requires an image" do

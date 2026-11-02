@@ -16,6 +16,6 @@
 
   <td class="nowrap">
     <%= link_to "編集", edit_staff_path(staff), class: "btn btn-outline btn-sm" %>
-    <%= link_to "削除", staff_path(staff), data: { turbo_method: :delete, turbo_confirm: "本当に削除しますか？" }, class: "link-danger" %>
+    <%= link_to "外す", staff_path(staff), data: { turbo_method: :delete, turbo_confirm: "「#{staff.name}」さんをこの現場から外します。会社の名簿には残ります。よろしいですか？" }, class: "link-danger" %>
   </td>
 </tr>

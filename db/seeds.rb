@@ -13,10 +13,14 @@
 #   bin/rails db:seed
 # ログイン: dev-admin@example.com / devpassword123
 if Rails.env.development?
+  organization = Organization.first || Organization.create!(name: "デモ警備")
+  site = organization.sites.first || organization.sites.create!(name: "デモ現場")
   User.find_or_create_by!(email_address: "dev-admin@example.com") do |user|
     user.password = "devpassword123"
+    user.organization = organization
+    user.role = "admin"
   end
 
   # 配置場所・スタッフ・資格・ひな形と、今日と明日の出勤/必要設定
-  SampleData.load!(Date.current, force: true)
+  Current.set(site:) { SampleData.load!(Date.current, force: true) }
 end

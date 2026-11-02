@@ -1,0 +1,11 @@
+one:
+  site: one
+  staff: one
+  score_adjustment: 1
+  notes: MyText
+
+two:
+  site: one
+  staff: two
+  score_adjustment: 1
+  notes: MyText

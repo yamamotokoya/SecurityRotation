@@ -1,6 +1,7 @@
 # Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
 
 one:
+  site: one
   name: FixtureRotationGroupOne
   rotation_type: 1
   slot_duration_minutes: 1
@@ -8,6 +9,7 @@ one:
   end_time: 2026-07-31 16:23:10
 
 two:
+  site: one
   name: FixtureRotationGroupTwo
   rotation_type: 1
   slot_duration_minutes: 1

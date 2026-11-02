@@ -36,7 +36,7 @@
     </div>
 
     <div class="form-group">
-      <%= f.label :score_adjustment, "スコア補正", class: "form-label" %>
+      <%= f.label :score_adjustment, "スコア補正（この現場）", class: "form-label" %>
       <%= f.number_field :score_adjustment, class: "form-control" %>
     </div>
 
@@ -55,8 +55,8 @@
     </div>
 
     <div class="form-group">
-      <%= f.label :notes, "備考", class: "form-label" %>
-      <%= f.textarea :notes, class: "form-control", rows: 3 %>
+      <%= f.label :notes, "この現場での備考", class: "form-label" %>
+      <%= f.textarea :notes, class: "form-control", rows: 3, placeholder: "取り扱いの注意点など（この現場の人だけが見られます）" %>
     </div>
   </div>
 

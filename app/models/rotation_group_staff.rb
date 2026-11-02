@@ -1,4 +1,7 @@
 class RotationGroupStaff < ApplicationRecord
+  include ScopedThroughParent
+  scoped_through :rotation_group
+
   belongs_to :rotation_group
   belongs_to :staff
 

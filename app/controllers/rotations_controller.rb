@@ -18,7 +18,7 @@ class RotationsController < ApplicationController
     # この画面にカードで表示するための母数。実際の登録・切り替え作業は
     # 配置場所一覧・スタッフ一覧の各ページで行い、終わったらこの画面に戻る。
     @total_posts_for_rotation = Post.for_rotation.count
-    @total_staffs = Staff.count
+    @total_staffs = Staff.in_current_site.count
 
     @work_day = Current.work_day
     @assignments = @work_day.assignments

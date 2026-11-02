@@ -57,8 +57,10 @@ class ScheduleSlotsController < ApplicationController
     staff_busy?(slot_b, slot_a.staff_id, excluded_ids) || staff_busy?(slot_a, slot_b.staff_id, excluded_ids)
   end
 
+  # 応援隊員がほかの現場で同じ時間に入っていないかも見るため、現場で絞らずに探す
+  # (スタッフは会社ごとなので、ほかの会社のコマは引っかからない)
   def staff_busy?(slot, staff_id, excluded_ids)
-    ScheduleSlot.where(work_date: slot.work_date, staff_id: staff_id)
+    ScheduleSlot.unscoped.where(work_date: slot.work_date, staff_id: staff_id)
                 .where("start_time < ? AND end_time > ?", slot.end_time, slot.start_time)
                 .where.not(id: excluded_ids)
                 .exists?

@@ -23,11 +23,11 @@ class SampleData
   GROUP_NAMES = (POSTS.map { |p| p[:rotation_group_code] || p[:name] } + POSTS.map { |p| p[:name] }).uniq.freeze
 
   def self.loadable?
-    !Post.exists? && !Staff.exists?
+    !Post.exists? && !Staff.in_current_site.exists?
   end
 
   def self.loaded?
-    Post.where(sample: true).exists? || Staff.where(sample: true).exists?
+    Post.where(sample: true).exists? || Staff.in_current_site.where(sample: true).exists?
   end
 
   # date の日と翌日を「必要」「出勤」にして入れる。入れられないときは false
@@ -40,6 +40,7 @@ class SampleData
       end
       staffs = STAFFS.map do |number, name, type|
         Staff.find_or_create_by!(employee_number: number) { |staff| staff.assign_attributes(name:, staff_type: type, sample: true) }
+          .tap(&:join_current_site!)
       end
 
       [ date, date + 1 ].each do |day|
@@ -64,11 +65,15 @@ class SampleData
   def self.clear!
     ActiveRecord::Base.transaction do
       post_ids = Post.where(sample: true).ids
-      staff_ids = Staff.where(sample: true).ids
+      staff_ids = Staff.in_current_site.where(sample: true).ids
 
       Post.where(id: post_ids).destroy_all
-      Staff.where(id: staff_ids).destroy_all
-      Qualification.where(sample: true).destroy_all
+      # サンプルのスタッフは会社の名簿にいる。ほかの現場でもサンプルを使っていれば、この現場から外すだけにする
+      Staff.where(id: staff_ids).find_each do |staff|
+        staff.leave_current_site!
+        staff.destroy if staff.site_staffs.none?
+      end
+      Qualification.where(sample: true).destroy_all unless Staff.where(sample: true).exists?
       DayTemplate.where(sample: true).destroy_all
 
       # サンプルの配置場所のために作られたグループで、担当ポストもコマも

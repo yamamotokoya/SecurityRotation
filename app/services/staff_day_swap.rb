@@ -86,7 +86,8 @@ class StaffDaySwap
   # 入れ替え後に相手のコマを受け持つと、その人がこの2グループの外で持って
   # いるコマと時間が重ならないか
   def double_booking?
-    outside = ScheduleSlot.where(work_date: @date, staff_id: [ @a, @b ]).where.not(rotation_group: groups).to_a
+    # ほかの現場で入っているコマも重なりとして見る(スタッフは会社ごとなので、ほかの会社のコマは入らない)
+    outside = ScheduleSlot.unscoped.where(work_date: @date, staff_id: [ @a, @b ]).where.not(rotation_group: groups).to_a
     return false if outside.empty?
 
     slots_in_groups.any? do |slot|

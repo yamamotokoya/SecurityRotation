@@ -10,6 +10,8 @@ class ScoreBook
   def initialize(staffs, date = Current.work_date)
     @date = date
     @staffs_by_id = staffs.index_by(&:id)
+    # スコア補正は現場ごとの記録(site_staffs)にあるので、1人ずつ引かないようまとめて読む
+    ActiveRecord::Associations::Preloader.new(records: @staffs_by_id.values, associations: :site_staffs).call
     @last_work_dates = WorkHistory
       .where(staff_id: @staffs_by_id.keys)
       .where("work_date < ?", date)

@@ -11,6 +11,7 @@ module ActiveSupport
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
 
-    # Add more helper methods to be used by all tests here...
+    # 現場ごとのデータは今の現場(Current.site)に付くので、テストでは現場1を使う
+    setup { Current.site = sites(:one) }
   end
 end

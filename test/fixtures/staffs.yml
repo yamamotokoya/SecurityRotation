@@ -1,17 +1,15 @@
 # Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
 
 one:
+  organization: one
   employee_number: MyString1
   name: MyString
   staff_type: MyString
   branch_name: MyString
-  score_adjustment: 1
-  notes: MyText
 
 two:
+  organization: one
   employee_number: MyString2
   name: MyString
   staff_type: MyString
   branch_name: MyString
-  score_adjustment: 1
-  notes: MyText

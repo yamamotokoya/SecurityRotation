@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_31_103214) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_02_090000) do
   create_table "day_template_posts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "day_template_id", null: false
@@ -25,18 +25,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_31_103214) do
     t.datetime "created_at", null: false
     t.string "name", null: false
     t.boolean "sample", default: false, null: false
+    t.integer "site_id", null: false
     t.datetime "updated_at", null: false
-    t.index ["name"], name: "index_day_templates_on_name", unique: true
+    t.index ["site_id", "name"], name: "index_day_templates_on_site_id_and_name", unique: true
+    t.index ["site_id"], name: "index_day_templates_on_site_id"
   end
 
   create_table "ng_pairs", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "ng_staff_id", null: false
     t.string "reason"
+    t.integer "site_id", null: false
     t.integer "staff_id", null: false
     t.datetime "updated_at", null: false
     t.index ["ng_staff_id"], name: "index_ng_pairs_on_ng_staff_id"
+    t.index ["site_id"], name: "index_ng_pairs_on_site_id"
     t.index ["staff_id"], name: "index_ng_pairs_on_staff_id"
+  end
+
+  create_table "organizations", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
   end
 
   create_table "post_activations", force: :cascade do |t|
@@ -79,15 +89,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_31_103214) do
     t.string "rotation_group_code"
     t.string "rotation_type"
     t.boolean "sample", default: false, null: false
+    t.integer "site_id", null: false
     t.datetime "updated_at", null: false
+    t.index ["site_id"], name: "index_posts_on_site_id"
   end
 
   create_table "qualifications", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "name", null: false
+    t.integer "organization_id", null: false
     t.boolean "sample", default: false, null: false
     t.datetime "updated_at", null: false
-    t.index ["name"], name: "index_qualifications_on_name", unique: true
+    t.index ["organization_id", "name"], name: "index_qualifications_on_organization_id_and_name", unique: true
+    t.index ["organization_id"], name: "index_qualifications_on_organization_id"
   end
 
   create_table "rotation_group_posts", force: :cascade do |t|
@@ -128,9 +142,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_31_103214) do
     t.string "name", null: false
     t.text "rotation_sequence"
     t.integer "rotation_type", default: 0, null: false
+    t.integer "site_id", null: false
     t.integer "slot_duration_minutes", default: 30, null: false
     t.time "start_time", default: "2000-01-01 08:00:00", null: false
     t.datetime "updated_at", null: false
+    t.index ["site_id"], name: "index_rotation_groups_on_site_id"
   end
 
   create_table "schedule_overrides", force: :cascade do |t|
@@ -174,6 +190,36 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_31_103214) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
+  create_table "site_memberships", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "site_id", null: false
+    t.datetime "updated_at", null: false
+    t.integer "user_id", null: false
+    t.index ["site_id", "user_id"], name: "index_site_memberships_on_site_id_and_user_id", unique: true
+    t.index ["site_id"], name: "index_site_memberships_on_site_id"
+    t.index ["user_id"], name: "index_site_memberships_on_user_id"
+  end
+
+  create_table "site_staffs", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.text "notes"
+    t.integer "score_adjustment"
+    t.integer "site_id", null: false
+    t.integer "staff_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["site_id", "staff_id"], name: "index_site_staffs_on_site_id_and_staff_id", unique: true
+    t.index ["site_id"], name: "index_site_staffs_on_site_id"
+    t.index ["staff_id"], name: "index_site_staffs_on_staff_id"
+  end
+
+  create_table "sites", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.integer "organization_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organization_id"], name: "index_sites_on_organization_id"
+  end
+
   create_table "staff_qualifications", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "qualification_id", null: false
@@ -189,21 +235,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_31_103214) do
     t.datetime "created_at", null: false
     t.string "employee_number"
     t.string "name"
-    t.text "notes"
+    t.integer "organization_id", null: false
     t.boolean "sample", default: false, null: false
-    t.integer "score_adjustment"
     t.string "staff_type"
     t.datetime "updated_at", null: false
-    t.index ["employee_number"], name: "index_staffs_on_employee_number", unique: true
+    t.index ["organization_id", "employee_number"], name: "index_staffs_on_organization_id_and_employee_number", unique: true
+    t.index ["organization_id"], name: "index_staffs_on_organization_id"
   end
 
   create_table "users", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "email_address", null: false
     t.datetime "onboarding_dismissed_at"
+    t.integer "organization_id", null: false
     t.string "password_digest", null: false
+    t.string "role", default: "manager", null: false
     t.datetime "updated_at", null: false
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
+    t.index ["organization_id"], name: "index_users_on_organization_id"
   end
 
   create_table "work_days", force: :cascade do |t|
@@ -213,33 +262,43 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_31_103214) do
     t.date "date", null: false
     t.string "policy"
     t.string "share_token"
+    t.integer "site_id", null: false
     t.json "unassigned_staff_ids", default: [], null: false
     t.datetime "updated_at", null: false
-    t.index ["date"], name: "index_work_days_on_date", unique: true
     t.index ["share_token"], name: "index_work_days_on_share_token", unique: true
+    t.index ["site_id", "date"], name: "index_work_days_on_site_id_and_date", unique: true
+    t.index ["site_id"], name: "index_work_days_on_site_id"
   end
 
   create_table "work_histories", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.integer "site_id", null: false
     t.integer "staff_id", null: false
     t.datetime "updated_at", null: false
     t.date "work_date"
+    t.index ["site_id", "staff_id", "work_date"], name: "index_work_histories_on_site_id_and_staff_id_and_work_date"
+    t.index ["site_id"], name: "index_work_histories_on_site_id"
     t.index ["staff_id"], name: "index_work_histories_on_staff_id"
   end
 
   add_foreign_key "day_template_posts", "day_templates"
   add_foreign_key "day_template_posts", "posts"
+  add_foreign_key "day_templates", "sites"
+  add_foreign_key "ng_pairs", "sites"
   add_foreign_key "ng_pairs", "staffs"
   add_foreign_key "ng_pairs", "staffs", column: "ng_staff_id"
   add_foreign_key "post_activations", "posts"
   add_foreign_key "post_qualification_requirements", "posts"
   add_foreign_key "post_qualification_requirements", "qualifications"
   add_foreign_key "post_rotation_options", "posts"
+  add_foreign_key "posts", "sites"
+  add_foreign_key "qualifications", "organizations"
   add_foreign_key "rotation_group_posts", "posts"
   add_foreign_key "rotation_group_posts", "rotation_groups"
   add_foreign_key "rotation_group_staffs", "rotation_groups"
   add_foreign_key "rotation_group_staffs", "staffs"
   add_foreign_key "rotation_group_time_rules", "rotation_groups"
+  add_foreign_key "rotation_groups", "sites"
   add_foreign_key "schedule_overrides", "posts"
   add_foreign_key "schedule_overrides", "rotation_groups"
   add_foreign_key "schedule_overrides", "staffs"
@@ -247,7 +306,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_31_103214) do
   add_foreign_key "schedule_slots", "rotation_groups"
   add_foreign_key "schedule_slots", "staffs"
   add_foreign_key "sessions", "users"
+  add_foreign_key "site_memberships", "sites"
+  add_foreign_key "site_memberships", "users"
+  add_foreign_key "site_staffs", "sites"
+  add_foreign_key "site_staffs", "staffs"
+  add_foreign_key "sites", "organizations"
   add_foreign_key "staff_qualifications", "qualifications"
   add_foreign_key "staff_qualifications", "staffs"
+  add_foreign_key "staffs", "organizations"
+  add_foreign_key "users", "organizations"
+  add_foreign_key "work_days", "sites"
+  add_foreign_key "work_histories", "sites"
   add_foreign_key "work_histories", "staffs"
 end

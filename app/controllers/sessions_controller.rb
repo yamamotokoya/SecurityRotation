@@ -16,6 +16,12 @@ class SessionsController < ApplicationController
 
   def destroy
     terminate_session
+    session.delete(:site_id)
     redirect_to new_session_path, status: :see_other
   end
+
+  private
+
+  # 担当の現場が無い人もログアウトはできるようにする
+  def allowed_without_site? = true
 end

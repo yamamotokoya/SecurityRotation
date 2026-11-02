@@ -6,6 +6,9 @@
 # RotationScheduleGenerator が参照し、該当するスタッフ・時間帯のコマだけを
 # 通常の巡回順序の代わりにこの内容（配置場所 or 休憩）へ差し替える。
 class ScheduleOverride < ApplicationRecord
+  include ScopedThroughParent
+  scoped_through :rotation_group
+
   belongs_to :rotation_group
   belongs_to :staff
   belongs_to :post, optional: true

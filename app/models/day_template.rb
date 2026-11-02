@@ -5,11 +5,12 @@
 # 出勤者は毎日変わるため含めない。各ポストの循環パターンの選択は、
 # もともと日付をまたいで共有しているため、これも含めない。
 class DayTemplate < ApplicationRecord
+  include SiteScoped
   has_many :day_template_posts, dependent: :destroy
   has_many :posts, through: :day_template_posts
 
   before_validation { self.name = name.to_s.strip }
-  validates :name, presence: true, uniqueness: true
+  validates :name, presence: true, uniqueness: { scope: :site_id }
 
   # 指定日に必要な配置場所から、ひな形を作る(同じ名前があれば上書き)
   def self.save_from_date!(name, date)

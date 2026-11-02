@@ -2,6 +2,9 @@
 # レコード。スタッフの WorkHistory（出勤登録）と同じ考え方で、
 # ポスト×日付の単位で「今日は必要」を記録する。
 class PostActivation < ApplicationRecord
+  include ScopedThroughParent
+  scoped_through :post
+
   belongs_to :post
 
   validates :active_date, presence: true

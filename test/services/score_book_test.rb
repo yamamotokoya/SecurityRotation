@@ -18,6 +18,22 @@ class ScoreBookTest < ActiveSupport::TestCase
     assert_equal [ 11, 8, 4, 1 ], staffs.map { |s| book.score(s) }
   end
 
+  test "慣れ度とスコア補正は、今の現場での出勤と記録だけで決まる" do
+    date = Date.new(2026, 10, 30)
+    staff = Staff.create!(name: "応援さん", staff_type: "アルバイト", score_adjustment: 2)
+    Current.set(site: sites(:two)) do
+      staff.join_current_site!
+      staff.work_histories.create!(work_date: date - 3) # 現場2では3日前に出勤
+    end
+
+    assert_equal 1 + 2, ScoreBook.new([ staff ], date).score(staff), "現場1では出勤がないので初日扱い"
+    Current.set(site: sites(:two)) do
+      fresh = Staff.find(staff.id)
+      assert_equal 8, ScoreBook.new([ fresh ], date).score(fresh), "現場2では補正なし・直近の出勤あり"
+      assert_equal 8, fresh.score_on(date)
+    end
+  end
+
   test "スタッフ数が増えても勤務履歴の問い合わせは1回" do
     date = Date.current
     staffs = 5.times.map { |i| Staff.create!(name: "まとめ#{i}", staff_type: "アルバイト") }
