@@ -7,7 +7,7 @@
 
   <%= render "form", staff: @staff %>
 
-  <h3 class="section-heading">🚫 NGペア（この現場）</h3>
+  <h3 class="section-heading staff-ng-heading">🚫 NGペア（この現場）</h3>
   <p class="form-help">ここで選んだ人とは、自動配置で同じ配置場所になりません。ほかの人どうしのNGペアは<%= link_to "NGペアの画面", ng_pairs_path %>で見られます。</p>
   <div class="form-card">
     <% if @ng_pairs.any? %>
