@@ -76,4 +76,32 @@ class StaffTest < ActiveSupport::TestCase
     assert_includes result, unassigned
     assert_not_includes result, assigned
   end
+
+  test "employee numbers typed in full-width are saved in half-width" do
+    staff = Staff.create!(employee_number: "　ＡＢ１２３－４ー５−６ ", name: "全角太郎")
+
+    assert_equal "AB123-4-5-6", staff.reload.employee_number
+  end
+
+  test "a blank employee number is saved as nil, and finding by a full-width number finds the half-width one" do
+    assert_nil Staff.create!(employee_number: "　", name: "番号なし").employee_number
+
+    staff = Staff.create!(employee_number: "9001", name: "半角花子")
+    assert_equal staff, Staff.find_by(employee_number: "９００１")
+  end
+
+  test "a full-width number cannot duplicate the same half-width number" do
+    Staff.create!(employee_number: "9002", name: "一人目")
+    duplicate = Staff.new(employee_number: "９００２", name: "二人目")
+
+    assert_not duplicate.valid?
+  end
+
+  test "the roster import treats a full-width number as the same person" do
+    staff = Staff.create!(employee_number: "9003", name: "名簿次郎")
+
+    assert_no_difference("Staff.count") do
+      assert_equal staff, Staff.upsert_from_roster_row!(employee_number: "９００３", name: "名簿次郎")
+    end
+  end
 end

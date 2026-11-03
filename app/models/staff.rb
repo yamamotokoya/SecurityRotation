@@ -22,7 +22,12 @@ class Staff < ApplicationRecord
   has_many :qualifications, through: :staff_qualifications
 
   # 空文字はNULLとして扱う(DBのユニークインデックスは空文字同士を重複とみなすため)
-  before_validation { self.employee_number = nil if employee_number.blank? }
+  # 社員番号は全角で入れても半角にそろえて保存する(「１２３－４」→「123-4」)。
+  # 長音「ー」やマイナス「−」で打ったハイフンも「-」にする。
+  # find_by や where で探すときも同じ変換がかかるので、全角で探しても見つかる
+  normalizes :employee_number, with: ->(value) {
+    value.to_s.unicode_normalize(:nfkc).tr("‐‑‒–—―−ー", "-").strip.presence
+  }, apply_to_nil: false
 
   # ★ 追加: 社員番号の重複登録を防止(CSV/写真取込は upsert_from_roster_row! で
   # 既存レコードを検索してから更新するため元々重複しないが、手動登録フォームや
@@ -169,7 +174,7 @@ class Staff < ApplicationRecord
   def self.upsert_from_roster_row!(employee_number:, name: nil, branch_name: nil)
     return nil if employee_number.blank?
 
-    staff = find_or_initialize_by(employee_number: employee_number.to_s.strip)
+    staff = find_or_initialize_by(employee_number: employee_number.to_s)
     staff.name = name.to_s.strip if name.present?
     staff.branch_name = branch_name.to_s.strip if branch_name.present?
     staff.staff_type = "アルバイト" if staff.staff_type.blank?

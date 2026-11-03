@@ -201,7 +201,7 @@ class StaffsController < ApplicationController
     # 氏名も同じなら同じ人としてこの現場に加え、フォームの備考・スコア補正をこの現場の分として保存する。
     # 氏名が違うときは打ち間違いかもしれないので加えず、名簿の人を見せて選んでもらう
     def handle_roster_match
-      existing = @staff.employee_number.presence && Staff.find_by(employee_number: @staff.employee_number.strip)
+      existing = @staff.employee_number.presence && Staff.find_by(employee_number: @staff.employee_number)
       return false unless existing
 
       if existing.in_current_site?
