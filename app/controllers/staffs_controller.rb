@@ -77,7 +77,7 @@ class StaffsController < ApplicationController
     @staff.leave_current_site!
 
     respond_to do |format|
-      format.html { redirect_to staffs_path, notice: "「#{@staff.name}」さんをこの現場から外しました（会社の名簿には残っています）。", status: :see_other }
+      format.html { redirect_to staffs_path, notice: "「#{@staff.name}」さんをこの現場のスタッフ一覧から削除しました（会社の名簿には残っています）。", status: :see_other }
       format.json { head :no_content }
     end
   end
