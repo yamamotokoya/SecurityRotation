@@ -26,6 +26,41 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to staff_url(Staff.last)
   end
 
+  test "registering someone already in another site's roster adds them to this site instead of failing" do
+    patch current_site_url, params: { site_id: sites(:two).id }
+
+    assert_no_difference("Staff.count") do
+      post staffs_url, params: { staff: { employee_number: @staff.employee_number, name: "My String", notes: "腰痛あり", score_adjustment: "2" } }
+    end
+
+    assert_redirected_to staffs_url
+    record = SiteStaff.find_by!(site: sites(:two), staff: @staff)
+    assert_equal "腰痛あり", record.notes
+    assert_equal 2, record.score_adjustment
+    assert_equal "MyText", SiteStaff.find_by!(site: sites(:one), staff: @staff).notes, "ほかの現場の備考は変わらないこと"
+  end
+
+  test "registering a known employee number with a different name does not add anyone and offers the roster person" do
+    patch current_site_url, params: { site_id: sites(:two).id }
+
+    assert_no_difference([ "Staff.count", "SiteStaff.count" ]) do
+      post staffs_url, params: { staff: { employee_number: @staff.employee_number, name: "別人太郎" } }
+    end
+
+    assert_response :unprocessable_content
+    assert_includes response.body, "会社の名簿ではすでに「#{@staff.name}」さんです"
+    assert_select "form[action=?]", join_staffs_path
+  end
+
+  test "registering someone already in this site says so" do
+    assert_no_difference([ "Staff.count", "SiteStaff.count" ]) do
+      post staffs_url, params: { staff: { employee_number: @staff.employee_number, name: @staff.name } }
+    end
+
+    assert_response :unprocessable_content
+    assert_includes response.body, "この現場にすでに登録されています"
+  end
+
   test "should show staff" do
     get staff_url(@staff)
     assert_response :success

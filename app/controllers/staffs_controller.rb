@@ -27,6 +27,7 @@ class StaffsController < ApplicationController
   # POST /staffs or /staffs.json
   def create
     @staff = Staff.new(staff_params)
+    return if handle_roster_match
 
     respond_to do |format|
       if @staff.save
@@ -196,6 +197,32 @@ class StaffsController < ApplicationController
     end
 
     # Only allow a list of trusted parameters through.
+    # 社員番号が会社の名簿にすでにある人(ほかの現場で登録済みの人)を新規登録しようとしたとき。
+    # 氏名も同じなら同じ人としてこの現場に加え、フォームの備考・スコア補正をこの現場の分として保存する。
+    # 氏名が違うときは打ち間違いかもしれないので加えず、名簿の人を見せて選んでもらう
+    def handle_roster_match
+      existing = @staff.employee_number.presence && Staff.find_by(employee_number: @staff.employee_number.strip)
+      return false unless existing
+
+      if existing.in_current_site?
+        @staff.errors.add(:base, "社員番号「#{existing.employee_number}」の「#{existing.name}」さんは、この現場にすでに登録されています。")
+      elsif same_name?(existing.name, @staff.name)
+        existing.join_current_site!
+        site_params = staff_params.slice(:notes, :score_adjustment).compact_blank
+        existing.update!(site_params) if site_params.present?
+        redirect_to staffs_path, notice: "「#{existing.name}」さんはほかの現場で登録済みだったので、会社の名簿からこの現場に加えました。"
+        return true
+      else
+        @roster_match = existing
+        @staff.errors.add(:base, "社員番号「#{existing.employee_number}」は、会社の名簿ではすでに「#{existing.name}」さんです。")
+      end
+
+      render :new, status: :unprocessable_content
+      true
+    end
+
+    def same_name?(a, b) = a.to_s.gsub(/[[:space:]]/, "") == b.to_s.gsub(/[[:space:]]/, "")
+
     def staff_params
       params.expect(staff: [ :employee_number, :name, :staff_type, :branch_name, :score_adjustment, :notes, qualification_ids: [] ])
     end
