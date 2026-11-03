@@ -30,4 +30,10 @@ class PostTest < ActiveSupport::TestCase
     post.required_count = 0
     assert_not post.valid?
   end
+
+  test "配置場所名が空や空白だけでは保存できない" do
+    post = Post.new(name: "  ", rotation_type: "single_post")
+    assert_not post.valid?
+    assert_includes post.errors.full_messages, "配置場所名を入力してください"
+  end
 end
