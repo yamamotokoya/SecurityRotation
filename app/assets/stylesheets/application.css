@@ -278,6 +278,10 @@ table { font-family: inherit; }
 .btn-outline { border: 1px solid var(--gray-300); color: var(--gray-700); background: #fff; }
 .btn-outline:hover { border-color: var(--gray-400); background-color: var(--gray-50); }
 
+/* 取り消しが効く「外す」などの操作。赤い塗りほど強くせず、枠と文字だけ赤にする */
+.btn-outline-danger { border: 1px solid #fecaca; color: var(--color-danger); background: #fff; }
+.btn-outline-danger:hover { border-color: var(--color-danger); background-color: var(--color-danger-light); color: var(--color-danger-dark); }
+
 .btn-large { padding: 12px 24px; font-size: 1rem; }
 .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
 
@@ -1946,3 +1950,42 @@ table { font-family: inherit; }
 .staff-filter-form .form-control { width: auto; flex: 1 1 150px; min-width: 0; }
 .roster-join-actions { padding: 12px 16px; border-top: 1px solid var(--gray-200); }
 .staff-table label { cursor: pointer; font-weight: inherit; }
+
+/* スタッフ一覧の行 */
+.staff-table td { vertical-align: middle; }
+.staff-number { color: var(--gray-500); font-variant-numeric: tabular-nums; }
+.staff-name { display: block; font-weight: 700; color: var(--gray-900); }
+.staff-kana { display: block; font-size: 0.75rem; color: var(--gray-500); }
+.staff-row-actions { display: flex; align-items: center; gap: 8px; }
+
+/* 出勤の切り替え: 今の状態を大きく、押したときの動きを小さく */
+.attendance-toggle {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 96px; padding: 5px 12px; border: 1px solid var(--gray-200); border-radius: var(--radius-md);
+  background: var(--gray-50); color: var(--gray-500); font: inherit; line-height: 1.25; cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.attendance-toggle-state { font-size: 0.9rem; font-weight: 700; }
+.attendance-toggle-hint { font-size: 0.7rem; opacity: 0.8; }
+.attendance-toggle.is-on { background: var(--color-success-light); border-color: #86efac; color: var(--color-success-dark); }
+.attendance-toggle.is-on:hover { border-color: var(--color-success); }
+.attendance-toggle.is-off:hover { border-color: var(--gray-400); background: #fff; color: var(--gray-700); }
+
+/* スマホでは表を横にスクロールさせず、1人を1枚のカードにして出勤ボタンと操作を見えるところに出す */
+@media (max-width: 640px) {
+  .staff-list-table thead { display: none; }
+  .staff-list-table, .staff-list-table tbody { display: block; }
+  .staff-list-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 12px 16px; border-bottom: 1px solid var(--gray-200); }
+  .staff-list-table tbody tr:hover { background: none; }
+  .staff-list-table td { display: block; padding: 0; border: none; white-space: normal; }
+  /* 名前と出勤ボタンで1行を埋め、番号などは次の行に送る */
+  .staff-list-table .staff-name-cell { order: 1; flex: 1 1 calc(100% - 140px); min-width: 0; }
+  .staff-list-table .staff-attendance-cell { order: 2; flex: 0 0 auto; }
+  .staff-list-table .staff-number,
+  .staff-list-table .staff-meta { order: 3; font-size: 0.8rem; color: var(--gray-500); }
+  .staff-list-table td[data-label]::before { content: attr(data-label) " "; }
+  .staff-list-table .staff-actions-cell { order: 4; flex-basis: 100%; margin-top: 6px; }
+  /* よく使う「編集」を大きく。「外す」は押し間違えにくいよう広げない */
+  .staff-list-table .staff-actions-cell .btn:first-child { flex: 1; justify-content: center; text-align: center; }
+  .staff-list-table td[colspan] { flex-basis: 100%; }
+}

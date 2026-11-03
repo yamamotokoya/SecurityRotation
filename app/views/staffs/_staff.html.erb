@@ -1,25 +1,28 @@
 <% is_working = @attending_ids ? @attending_ids.include?(staff.id) : staff.work_histories.exists?(work_date: Current.work_date) %>
 
 <tr>
-  <td><%= staff.employee_number %></td>
-  <td>
-    <strong><%= staff.name %></strong>
-    <% if staff.name_kana %><br><small class="text-muted"><%= staff.name_kana %></small><% end %>
+  <td class="staff-number" data-label="社員番号"><%= staff.employee_number %></td>
+  <td class="staff-name-cell">
+    <span class="staff-name"><%= staff.name %></span>
+    <% if staff.name_kana %><span class="staff-kana"><%= staff.name_kana %></span><% end %>
   </td>
-  <td><%= staff.staff_type %></td>
-  <td><%= @score_book ? @score_book.score(staff) : staff.today_score %>点</td>
-  <% if @order %><td><%= @order.attendance_count(staff) %>日</td><% end %>
+  <td class="staff-meta"><%= staff.staff_type %></td>
+  <td class="staff-meta" data-label="<%= work_day_word %>スコア"><%= @score_book ? @score_book.score(staff) : staff.today_score %>点</td>
+  <% if @order %><td class="staff-meta" data-label="<%= StaffListOrder::ATTENDANCE_DAYS %>日の出勤"><%= @order.attendance_count(staff) %>日</td><% end %>
 
-  <td class="text-center">
-    <% if is_working %>
-      <%= button_to "🟢 出勤中 (休みに変更)", toggle_attendance_staff_path(staff), method: :post, class: "status-pill status-pill-on" %>
-    <% else %>
-      <%= button_to "⚪ 休み (出勤に変更)", toggle_attendance_staff_path(staff), method: :post, class: "status-pill status-pill-off" %>
+  <td class="text-center staff-attendance-cell">
+    <%# 今の状態を大きく、押したらどうなるかを小さく出す %>
+    <%= button_to toggle_attendance_staff_path(staff), method: :post,
+          class: [ "attendance-toggle", (is_working ? "is-on" : "is-off") ] do %>
+      <span class="attendance-toggle-state"><%= is_working ? "🟢 出勤" : "休み" %></span>
+      <span class="attendance-toggle-hint"><%= is_working ? "押すと休みに" : "押すと出勤に" %></span>
     <% end %>
   </td>
 
-  <td class="nowrap">
-    <%= link_to "編集", edit_staff_path(staff), class: "btn btn-outline btn-sm" %>
-    <%= link_to "外す", staff_path(staff), data: { turbo_method: :delete, turbo_confirm: "「#{staff.name}」さんをこの現場から外します。会社の名簿には残ります。よろしいですか？" }, class: "link-danger" %>
+  <td class="staff-actions-cell">
+    <div class="staff-row-actions">
+      <%= link_to "編集", edit_staff_path(staff), class: "btn btn-outline btn-sm" %>
+      <%= link_to "この現場から外す", staff_path(staff), data: { turbo_method: :delete, turbo_confirm: "「#{staff.name}」さんをこの現場のスタッフから外します。\n会社の名簿には残るので、あとで「名簿から選んで加える」で戻せます。よろしいですか？" }, class: "btn btn-outline-danger btn-sm" %>
+    </div>
   </td>
 </tr>

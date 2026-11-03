@@ -10,7 +10,7 @@ class StaffListFilterTest < ActionDispatch::IntegrationTest
   end
 
   def listed_names
-    css_select("table.data-table tbody tr strong").map(&:text)
+    css_select("table.data-table tbody tr .staff-name").map(&:text)
   end
 
   test "filters by branch" do
