@@ -1944,3 +1944,5 @@ table { font-family: inherit; }
 /* スタッフ一覧の絞り込み */
 .staff-filter-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--gray-200); }
 .staff-filter-form .form-control { width: auto; flex: 1 1 150px; min-width: 0; }
+.roster-join-actions { padding: 12px 16px; border-top: 1px solid var(--gray-200); }
+.staff-table label { cursor: pointer; font-weight: inherit; }

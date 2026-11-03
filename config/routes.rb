@@ -48,6 +48,7 @@ Rails.application.routes.draw do
       post :photo_extract # 名簿の写真をAIで読み取り、確認画面へリダイレクト
       get  :photo_confirm # 読み取り結果の確認・修正画面を表示
       post :photo_save    # 確認画面での修正内容をスタッフ台帳に反映
+      get  :roster        # 会社の名簿から、この現場に加える人を選ぶ画面
       post :join          # 会社の名簿にいる人を、この現場に加える
       patch :default_sort # 一覧の並び順を、この現場の既定にする
     end

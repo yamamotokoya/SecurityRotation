@@ -15,7 +15,8 @@ module StaffsHelper
   end
 
   def staffs_pagination_url(page)
-    staffs_path(request.query_parameters.merge("page" => page))
+    # スタッフ一覧と名簿から加える画面の両方で使うので、今の画面のまま page だけ変える
+    url_for(request.query_parameters.merge("page" => page, only_path: true))
   end
 
   # ★ 追加: そのポストでの慣れ度を「🔰初」「3回目」のような小さな札で表示する

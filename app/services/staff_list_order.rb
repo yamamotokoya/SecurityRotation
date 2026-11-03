@@ -10,9 +10,15 @@ class StaffListOrder
 
   attr_reader :key
 
-  def initialize(staffs, key:, score_book:, date: Current.work_date)
+  # 会社の名簿から加える画面のように、この現場にまだいない人を並べるときの並び順
+  ROSTER_KEYS = %w[name employee_number].freeze
+
+  attr_reader :keys
+
+  def initialize(staffs, key:, score_book: nil, date: Current.work_date, keys: KEYS.keys)
     @staffs = staffs.to_a
-    @key = KEYS.key?(key) ? key : "name"
+    @keys = keys
+    @key = keys.include?(key) ? key : keys.first
     @score_book = score_book
     @date = date
   end

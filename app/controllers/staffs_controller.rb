@@ -4,8 +4,8 @@ class StaffsController < ApplicationController
   # GET /staffs or /staffs.json
   def index
     staffs = Staff.in_current_site.includes(:site_staffs).to_a
-    # 会社の名簿にいて、この現場にはまだいない人(ほかの現場の応援隊員など)
-    @joinable_staffs = Staff.where.not(id: Staff.in_current_site.select(:id)).order(:name)
+    # 会社の名簿にいて、この現場にはまだいない人(ほかの現場の応援隊員など)の人数
+    @joinable_count = joinable_staffs.count
     # 一覧の各行で出勤状況・スコアを1人ずつ問い合わせないよう、まとめて読み込む
     @attending_ids = Staff.attending_on(Current.work_date).ids.to_set
     @filter = StaffListFilter.new(staffs, params)
@@ -83,12 +83,25 @@ class StaffsController < ApplicationController
   end
 
   # 会社の名簿にいる人を、この現場のスタッフに加える
+  # 会社の名簿にいて、この現場にはまだいない人を、絞り込み・並べ替えて選ぶ画面
+  def roster
+    staffs = joinable_staffs.includes(:sites).to_a
+    @roster_count = staffs.size
+    @filter = StaffListFilter.new(staffs, params)
+    @order = StaffListOrder.new(@filter.filtered, key: params[:sort], keys: StaffListOrder::ROSTER_KEYS)
+    @staffs = @order.sorted
+  end
+
+  # 会社の名簿にいる人を、この現場に加える(何人かまとめて選べる)
   def join
-    staff = Staff.find(params[:staff_id])
-    staff.join_current_site!
-    redirect_to staffs_path, notice: "「#{staff.name}」さんをこの現場に加えました。"
-  rescue ActiveRecord::RecordNotFound
-    redirect_to staffs_path, alert: "加えるスタッフを選んでください。"
+    staffs = joinable_staffs.where(id: Array(params[:staff_ids]).push(params[:staff_id]).compact_blank).to_a
+    if staffs.empty?
+      redirect_back_or_to roster_staffs_path, alert: "加えるスタッフを選んでください。"
+    else
+      staffs.each(&:join_current_site!)
+      names = staffs.map { |staff| "「#{staff.name}」さん" }
+      redirect_to staffs_path, notice: "#{names.first(3).join('、')}#{"ほか#{names.size - 3}名" if names.size > 3}をこの現場に加えました。"
+    end
   end
 
   def import
@@ -205,6 +218,9 @@ class StaffsController < ApplicationController
   end
 
   private
+    # 会社の名簿にいて、この現場にはまだいない人
+    def joinable_staffs = Staff.where.not(id: Staff.in_current_site.select(:id))
+
     def attendance_skipped_message(skipped)
       "#{skipped}人は名簿にだけ入れ、出勤にはしていません。#{AttendanceLimit.message}"
     end

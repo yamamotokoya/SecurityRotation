@@ -13,19 +13,15 @@
   <%= onboarding_hint(:staffs) %>
 
   <%# 会社の名簿にいて、この現場にはまだいない人を加える(別の現場の応援隊員など) %>
-  <% if @joinable_staffs.any? %>
-    <div class="form-card">
-      <h3>👥 会社の名簿から追加</h3>
+  <div class="form-card">
+    <h3>👥 会社の名簿から追加</h3>
+    <% if @joinable_count > 0 %>
       <p class="form-help">ほかの現場に登録されている人を、この現場のスタッフにも加えます。名前や資格は共通で、備考とスコア補正は現場ごとに別です。</p>
-      <%= form_with url: join_staffs_path, class: "inline-form" do |f| %>
-        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-          <%= f.select :staff_id, @joinable_staffs.map { |s| [ [ s.name, s.employee_number.presence && "(#{s.employee_number})" ].compact.join(" "), s.id ] },
-                { prompt: "選んでください" }, { class: "form-control", style: "max-width: 320px;", required: true } %>
-          <%= f.submit "この現場に加える", class: "btn btn-primary" %>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
+      <%= link_to "名簿から選んで加える（#{@joinable_count}名）→", roster_staffs_path, class: "btn btn-primary" %>
+    <% else %>
+      <p class="form-help">会社の名簿の人は、全員この現場に入っています。新しい人は「＋ 新規スタッフを登録」か、CSV・写真の取り込みで登録してください。</p>
+    <% end %>
+  </div>
 
   <!-- CSV一括取り込みフォーム -->
   <div class="form-card">

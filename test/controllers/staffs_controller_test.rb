@@ -98,8 +98,8 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     # 現場2で登録された人
     other = Current.set(site: sites(:two)) { Staff.create!(employee_number: "X1", name: "応援 太郎", notes: "現場2のメモ") }
 
-    get staffs_url
-    assert_select "select[name=staff_id] option", text: /応援 太郎/
+    get roster_staffs_url
+    assert_select "table.data-table tbody tr", text: /応援 太郎/
 
     post join_staffs_url, params: { staff_id: other.id }
     assert_redirected_to staffs_url

@@ -1,0 +1,80 @@
+<% content_for :title, "会社の名簿から追加" %>
+
+<div class="page-container">
+  <div style="margin-bottom: 15px;">
+    <%= link_to "← スタッフ一覧に戻る", staffs_path, class: "btn btn-outline btn-sm" %>
+  </div>
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">👥 会社の名簿から追加</h1>
+      <p class="page-subtitle">会社の名簿にいて、この現場にまだいない人です。加えたい人にチェックを付けて「この現場に加える」を押してください。名前や資格は共通で、備考とスコア補正は現場ごとに別です。</p>
+    </div>
+  </div>
+
+  <% pagination = paginate_staffs(@staffs) %>
+  <div class="table-card">
+    <%= form_with url: roster_staffs_path, method: :get, class: "staff-filter-form", role: "search" do |f| %>
+      <%= hidden_field_tag :sort, @order.key %>
+      <%= f.select :branch, @filter.branch_options, { include_blank: "所属先：すべて", selected: @filter.branch }, { class: "form-control", aria: { label: "所属先" } } %>
+      <%= f.search_field :name, value: @filter.name, class: "form-control", placeholder: "名前（一部でも可）", aria: { label: "名前" } %>
+      <%= f.search_field :number, value: @filter.number, class: "form-control", placeholder: "社員番号（一部でも可）", aria: { label: "社員番号" } %>
+      <%= f.submit "絞り込む", name: nil, class: "btn btn-primary btn-sm" %>
+      <% if @filter.active? %>
+        <%= link_to "解除", roster_staffs_path(sort: @order.key), class: "btn btn-outline btn-sm" %>
+      <% end %>
+    <% end %>
+    <div class="staff-sort-bar">
+      <span class="text-muted"><%= @filter.active? ? "#{@roster_count} 名中 #{@staffs.size} 名" : "#{@staffs.size} 名" %></span>
+      <nav class="staff-sort-tabs" aria-label="並び順">
+        <% @order.keys.each do |key| %>
+          <%= link_to StaffListOrder::KEYS[key], roster_staffs_path(request.query_parameters.except("page").merge("sort" => key)),
+                class: [ "staff-sort-tab", ("is-current" if key == @order.key) ], aria: { current: (key == @order.key ? "true" : nil) } %>
+        <% end %>
+      </nav>
+    </div>
+
+    <%= form_with url: join_staffs_path do |f| %>
+      <div class="table-wrapper">
+        <table class="data-table staff-table">
+          <thead>
+            <tr>
+              <th>選ぶ</th>
+              <th>社員番号</th>
+              <th>氏名</th>
+              <th>所属先</th>
+              <th>今いる現場</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% pagination[:items].each do |staff| %>
+              <tr>
+                <td><%= check_box_tag "staff_ids[]", staff.id, false, id: "roster_staff_#{staff.id}", aria: { label: "#{staff.name}さんを選ぶ" } %></td>
+                <td><label for="roster_staff_<%= staff.id %>"><%= staff.employee_number %></label></td>
+                <td>
+                  <label for="roster_staff_<%= staff.id %>"><strong><%= staff.name %></strong></label>
+                  <% if staff.name_kana %><br><small class="text-muted"><%= staff.name_kana %></small><% end %>
+                </td>
+                <td><%= staff.branch_name %></td>
+                <td><%= staff.sites.map(&:name).join("、").presence || "なし" %></td>
+              </tr>
+            <% end %>
+            <% if @staffs.empty? %>
+              <tr>
+                <td colspan="5" class="text-center text-muted">
+                  <%= @filter.active? ? "条件に当てはまる人はいません。" : "会社の名簿の人は、全員この現場に入っています。" %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <% if @staffs.any? %>
+        <div class="roster-join-actions">
+          <%= f.submit "選んだ人をこの現場に加える", class: "btn btn-primary" %>
+        </div>
+      <% end %>
+    <% end %>
+    <%= render "pagination", page: pagination[:page], total_pages: pagination[:total_pages] %>
+  </div>
+</div>
