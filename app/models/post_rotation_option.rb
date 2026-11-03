@@ -12,7 +12,7 @@ class PostRotationOption < ApplicationRecord
 
   belongs_to :post
 
-  validates :rotation_type, presence: true, inclusion: { in: %w[multi_post single_post fixed] }
+  validates :rotation_type, inclusion: { in: %w[multi_post single_post fixed], message: "を選んでください" }
   validates :group_code, presence: true, if: -> { rotation_type == "multi_post" }
   validates :post_id, uniqueness: { scope: [ :rotation_type, :group_code ] }
 

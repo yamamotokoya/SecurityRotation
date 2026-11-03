@@ -2,7 +2,7 @@
   <%= hidden_field_tag :return_to, params[:return_to] %>
   <% if post.errors.any? %>
     <div class="alert alert-danger">
-      <h4><%= pluralize(post.errors.count, "件") %>のエラーがあります:</h4>
+      <h4><%= post.errors.count %>件のエラーがあります:</h4>
       <ul>
         <% post.errors.full_messages.each do |message| %>
           <li><%= message %></li>

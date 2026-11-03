@@ -40,7 +40,7 @@ class Post < ApplicationRecord
   # 空のまま保存されると自動配置が止まっていた。新しく作るときは1名を入れておく
   attribute :required_count, :integer, default: 1
   validate { errors.add(:base, "必要人数は1名以上で入れてください") unless required_count.to_i.positive? }
-  validates :rotation_type, presence: true, inclusion: { in: %w[multi_post single_post fixed] }
+  validates :rotation_type, inclusion: { in: %w[multi_post single_post fixed], message: "を選んでください" }
 
   # ★ 追加: 循環グループ以外に変更したら rotation_group_code は無条件でクリアする。
   # (単独交代フォームでは循環グループ選択欄自体を無効化して送信しないため、

@@ -23,6 +23,9 @@ module SecurityRotation
     #
     # 「今日」を日本時間で決める(UTC のままだと 0〜9時に前の日扱いになる)
     config.time_zone = "Tokyo"
+    # エラーメッセージなどを日本語で出す(文言は rails-i18n と config/locales/ja.yml)
+    config.i18n.default_locale = :ja
+    config.i18n.available_locales = [ :ja, :en ]
     # 時刻だけの列(コマの開始・終了など)は「08:00」をそのまま保存している。
     # 時差で変換すると 08:00 が 17:00 になるので、日時の列だけを変換する
     config.active_record.time_zone_aware_types = [ :datetime ]

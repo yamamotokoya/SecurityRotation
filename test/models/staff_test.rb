@@ -34,7 +34,7 @@ class StaffTest < ActiveSupport::TestCase
     duplicate = Staff.new(employee_number: "7003", name: "重複太郎")
 
     assert_not duplicate.valid?
-    assert_includes duplicate.errors[:employee_number], "has already been taken"
+    assert_includes duplicate.errors[:employee_number], "はすでに存在します"
   end
 
   test "multiple staffs may have a blank employee_number" do
