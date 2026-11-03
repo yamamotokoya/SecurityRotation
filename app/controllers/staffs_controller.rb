@@ -8,6 +8,9 @@ class StaffsController < ApplicationController
     @joinable_staffs = Staff.where.not(id: Staff.in_current_site.select(:id)).order(:name)
     # 一覧の各行で出勤状況・スコアを1人ずつ問い合わせないよう、まとめて読み込む
     @attending_ids = Staff.attending_on(Current.work_date).ids.to_set
+    @filter = StaffListFilter.new(staffs, params)
+    @site_staff_count = staffs.size
+    staffs = @filter.filtered
     @score_book = ScoreBook.new(staffs, Current.work_date)
     # 並び順は、選んだものがなければ現場の既定
     @order = StaffListOrder.new(staffs, key: params[:sort].presence || Current.site.staff_sort, score_book: @score_book)

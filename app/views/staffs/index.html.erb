@@ -56,11 +56,21 @@
   <!-- 一覧テーブル -->
   <% pagination = paginate_staffs(@staffs) %>
   <div class="table-card">
+    <%= form_with url: staffs_path, method: :get, class: "staff-filter-form", role: "search" do |f| %>
+      <%= hidden_field_tag :sort, @order.key %>
+      <%= f.select :branch, @filter.branch_options, { include_blank: "所属先：すべて", selected: @filter.branch }, { class: "form-control", aria: { label: "所属先" } } %>
+      <%= f.search_field :name, value: @filter.name, class: "form-control", placeholder: "名前（一部でも可）", aria: { label: "名前" } %>
+      <%= f.search_field :number, value: @filter.number, class: "form-control", placeholder: "社員番号（一部でも可）", aria: { label: "社員番号" } %>
+      <%= f.submit "絞り込む", name: nil, class: "btn btn-primary btn-sm" %>
+      <% if @filter.active? %>
+        <%= link_to "解除", staffs_path(sort: @order.key), class: "btn btn-outline btn-sm" %>
+      <% end %>
+    <% end %>
     <div class="staff-sort-bar">
-      <span class="text-muted"><%= @staffs.size %> 名</span>
+      <span class="text-muted"><%= @filter.active? ? "#{@site_staff_count} 名中 #{@staffs.size} 名" : "#{@staffs.size} 名" %></span>
       <nav class="staff-sort-tabs" aria-label="並び順">
         <% StaffListOrder::KEYS.each do |key, label| %>
-          <%= link_to staffs_path(sort: key), class: [ "staff-sort-tab", ("is-current" if key == @order.key) ], aria: { current: (key == @order.key ? "true" : nil) } do %>
+          <%= link_to staffs_path(request.query_parameters.except("page").merge("sort" => key)), class: [ "staff-sort-tab", ("is-current" if key == @order.key) ], aria: { current: (key == @order.key ? "true" : nil) } do %>
             <%= label %><%= "（既定）" if key == Current.site.staff_sort %>
           <% end %>
         <% end %>
@@ -84,6 +94,9 @@
         </thead>
         <tbody>
           <%= render pagination[:items] %>
+          <% if @staffs.empty? && @filter.active? %>
+            <tr><td colspan="7" class="text-center text-muted">条件に当てはまるスタッフはいません。</td></tr>
+          <% end %>
         </tbody>
       </table>
     </div>

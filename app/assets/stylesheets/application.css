@@ -1940,3 +1940,7 @@ table { font-family: inherit; }
 .staff-sort-tab.is-current { background: var(--color-primary); border-color: var(--color-primary); color: #fff; font-weight: 700; }
 /* スマホで文字が1字ずつ縦に折り返さないよう、表は横にスクロールして見る */
 .staff-table th, .staff-table td { white-space: nowrap; }
+
+/* スタッフ一覧の絞り込み */
+.staff-filter-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--gray-200); }
+.staff-filter-form .form-control { width: auto; flex: 1 1 150px; min-width: 0; }
