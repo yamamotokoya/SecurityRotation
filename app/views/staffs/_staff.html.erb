@@ -2,9 +2,13 @@
 
 <tr>
   <td><%= staff.employee_number %></td>
-  <td><strong><%= staff.name %></strong></td>
+  <td>
+    <strong><%= staff.name %></strong>
+    <% if staff.name_kana %><br><small class="text-muted"><%= staff.name_kana %></small><% end %>
+  </td>
   <td><%= staff.staff_type %></td>
   <td><%= @score_book ? @score_book.score(staff) : staff.today_score %>点</td>
+  <% if @order %><td><%= @order.attendance_count(staff) %>日</td><% end %>
 
   <td class="text-center">
     <% if is_working %>

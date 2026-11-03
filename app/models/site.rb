@@ -17,6 +17,8 @@ class Site < ApplicationRecord
   end
 
   validates :name, presence: true
+  # スタッフ一覧の既定の並び順
+  validates :staff_sort, inclusion: { in: StaffListOrder::KEYS.keys }
 
   # 現場と、その中のデータ(配置場所・時間割・出勤など)をすべて消す。会社の名簿のスタッフは残す
   def destroy_with_data!

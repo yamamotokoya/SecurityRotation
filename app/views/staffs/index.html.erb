@@ -31,7 +31,7 @@
   <div class="form-card">
     <h3>📥 派遣名簿（CSV）の一括取り込み</h3>
     <%= form_with url: import_staffs_path, multipart: true do |f| %>
-      <div style="display: flex; gap: 10px; align-items: center;">
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
         <%= f.file_field :file, accept: ".csv", required: true %>
         <%= f.submit "名簿を取り込む", class: "btn btn-primary" %>
       </div>
@@ -46,7 +46,7 @@
       読み取り結果は確認画面で修正してから保存されます。
     </p>
     <%= form_with url: photo_extract_staffs_path, multipart: true do |f| %>
-      <div style="display: flex; gap: 10px; align-items: center;">
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
         <%= f.file_field :image, accept: "image/*", required: true %>
         <%= f.submit "写真を読み取る", style: "background-color: #7c3aed; color: #fff;", class: "btn" %>
       </div>
@@ -56,17 +56,28 @@
   <!-- 一覧テーブル -->
   <% pagination = paginate_staffs(@staffs) %>
   <div class="table-card">
-    <div style="padding: 12px 16px; border-bottom: 1px solid var(--gray-200);">
-      <span class="text-muted"><%= @staffs.count %> 名</span>
+    <div class="staff-sort-bar">
+      <span class="text-muted"><%= @staffs.size %> 名</span>
+      <nav class="staff-sort-tabs" aria-label="並び順">
+        <% StaffListOrder::KEYS.each do |key, label| %>
+          <%= link_to staffs_path(sort: key), class: [ "staff-sort-tab", ("is-current" if key == @order.key) ], aria: { current: (key == @order.key ? "true" : nil) } do %>
+            <%= label %><%= "（既定）" if key == Current.site.staff_sort %>
+          <% end %>
+        <% end %>
+      </nav>
+      <% if @order.key != Current.site.staff_sort %>
+        <%= button_to "この並びを既定にする", default_sort_staffs_path, method: :patch, params: { sort: @order.key }, class: "btn btn-outline btn-sm", form: { class: "inline-form" } %>
+      <% end %>
     </div>
     <div class="table-wrapper">
-      <table class="data-table">
+      <table class="data-table staff-table">
         <thead>
           <tr>
             <th>社員番号</th>
             <th>氏名</th>
             <th>区分</th>
             <th><%= work_day_word %>スコア</th>
+            <th><%= StaffListOrder::ATTENDANCE_DAYS %>日の出勤</th>
             <th class="text-center"><%= work_day_word %>の出勤状況</th>
             <th>操作</th>
           </tr>

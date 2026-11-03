@@ -3,12 +3,24 @@ class StaffsController < ApplicationController
 
   # GET /staffs or /staffs.json
   def index
-    @staffs = Staff.in_current_site.includes(:site_staffs)
+    staffs = Staff.in_current_site.includes(:site_staffs).to_a
     # 会社の名簿にいて、この現場にはまだいない人(ほかの現場の応援隊員など)
     @joinable_staffs = Staff.where.not(id: Staff.in_current_site.select(:id)).order(:name)
     # 一覧の各行で出勤状況・スコアを1人ずつ問い合わせないよう、まとめて読み込む
     @attending_ids = Staff.attending_on(Current.work_date).ids.to_set
-    @score_book = ScoreBook.new(@staffs.to_a, Current.work_date)
+    @score_book = ScoreBook.new(staffs, Current.work_date)
+    # 並び順は、選んだものがなければ現場の既定
+    @order = StaffListOrder.new(staffs, key: params[:sort].presence || Current.site.staff_sort, score_book: @score_book)
+    @staffs = @order.sorted
+  end
+
+  # 今の並び順を、この現場のスタッフ一覧の既定にする
+  def default_sort
+    if Current.site.update(staff_sort: params[:sort])
+      redirect_to staffs_path(sort: params[:sort]), notice: "スタッフ一覧の並び順の既定を「#{StaffListOrder::KEYS[params[:sort]]}」にしました。この現場を見る人みんなに効きます。"
+    else
+      redirect_to staffs_path, alert: "並び順を選んでください。"
+    end
   end
 
   # GET /staffs/1 or /staffs/1.json
@@ -227,6 +239,6 @@ class StaffsController < ApplicationController
     def same_name?(a, b) = a.to_s.gsub(/[[:space:]]/, "") == b.to_s.gsub(/[[:space:]]/, "")
 
     def staff_params
-      params.expect(staff: [ :employee_number, :name, :staff_type, :branch_name, :score_adjustment, :notes, qualification_ids: [] ])
+      params.expect(staff: [ :employee_number, :name, :name_kana, :staff_type, :branch_name, :score_adjustment, :notes, qualification_ids: [] ])
     end
 end

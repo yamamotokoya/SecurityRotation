@@ -29,6 +29,12 @@ class Staff < ApplicationRecord
     value.to_s.unicode_normalize(:nfkc).tr("‐‑‒–—―−ー", "-").strip.presence
   }, apply_to_nil: false
 
+  # ふりがなはカタカナや半角で入れても、ひらがなにそろえて保存する(あいうえお順に並べるため)
+  normalizes :name_kana, with: ->(value) {
+    value.to_s.unicode_normalize(:nfkc).tr("ァ-ヶ", "ぁ-ゖ").gsub(/[[:space:]]+/, " ").strip.presence
+  }, apply_to_nil: false
+  validates :name_kana, format: { with: /\A[ぁ-ゖー ]+\z/, message: "はひらがなかカタカナで入れてください" }, allow_nil: true
+
   # ★ 追加: 社員番号の重複登録を防止(CSV/写真取込は upsert_from_roster_row! で
   # 既存レコードを検索してから更新するため元々重複しないが、手動登録フォームや
   # 取込時の誤読による意図しない重複を防ぐための保険)
@@ -154,11 +160,12 @@ class Staff < ApplicationRecord
 
       emp_num = row_hash["社員番号"] || row_hash["社員コード"] || row_hash["employee_number"]
       name    = row_hash["氏名"] || row_hash["名前"] || row_hash["name"]
+      name_kana = row_hash["ふりがな"] || row_hash["フリガナ"] || row_hash["よみがな"] || row_hash["name_kana"]
       # ★ 修正: 表記を「支社名」→「所属先」に変更。旧ヘッダーのCSVも
       # 引き続き取り込めるように「支社名」「支社」も後方互換で受け付ける
       branch  = row_hash["所属先"] || row_hash["支社名"] || row_hash["支社"] || row_hash["branch_name"]
 
-      staff = upsert_from_roster_row!(employee_number: emp_num, name: name, branch_name: branch)
+      staff = upsert_from_roster_row!(employee_number: emp_num, name: name, branch_name: branch, name_kana:)
       count += 1 if staff
       skipped += 1 if staff&.attendance_skipped
     end
@@ -171,12 +178,13 @@ class Staff < ApplicationRecord
 
   # ★ 追加: 名簿（CSV／写真取込）の1行分をスタッフ台帳に反映し、本日の出勤登録も行う
   # employee_numberが空の行は取り込まない
-  def self.upsert_from_roster_row!(employee_number:, name: nil, branch_name: nil)
+  def self.upsert_from_roster_row!(employee_number:, name: nil, branch_name: nil, name_kana: nil)
     return nil if employee_number.blank?
 
     staff = find_or_initialize_by(employee_number: employee_number.to_s)
     staff.name = name.to_s.strip if name.present?
     staff.branch_name = branch_name.to_s.strip if branch_name.present?
+    staff.name_kana = name_kana if name_kana.present?
     staff.staff_type = "アルバイト" if staff.staff_type.blank?
     staff.save!
     staff.join_current_site!
