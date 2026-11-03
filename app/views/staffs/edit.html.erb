@@ -6,4 +6,33 @@
   </div>
 
   <%= render "form", staff: @staff %>
+
+  <h3 class="section-heading">🚫 NGペア（この現場）</h3>
+  <p class="form-help">ここで選んだ人とは、自動配置で同じ配置場所になりません。ほかの人どうしのNGペアは<%= link_to "NGペアの画面", ng_pairs_path %>で見られます。</p>
+  <div class="form-card">
+    <% if @ng_pairs.any? %>
+      <ul class="ng-pair-list">
+        <% @ng_pairs.each do |pair| %>
+          <li>
+            <strong><%= pair.partner_of(@staff).name %></strong>
+            <span class="text-muted"><%= pair.reason.presence || "（理由なし）" %></span>
+            <%= button_to "解除", ng_pair_path(pair), method: :delete, params: { return_to_staff_id: @staff.id }, class: "link-danger",
+                  form: { class: "inline-form", data: { turbo_confirm: "「#{pair.partner_of(@staff).name}」さんとのNGペアを解除しますか？" } } %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="text-muted">NGペアはまだありません。</p>
+    <% end %>
+
+    <% if @ng_candidates.any? %>
+      <%= form_with model: NgPair.new(staff: @staff), url: ng_pairs_path, class: "template-bar-form" do |f| %>
+        <%= hidden_field_tag :return_to_staff_id, @staff.id %>
+        <%= f.hidden_field :staff_id %>
+        <%= f.collection_select :ng_staff_id, @ng_candidates, :id, :name, { prompt: "NGにする相手を選ぶ" }, { required: true, class: "form-control", aria: { label: "NGにする相手" } } %>
+        <%= f.text_field :reason, class: "form-control", placeholder: "理由（任意）", aria: { label: "NGの理由" } %>
+        <%= f.submit "NGペアに追加", class: "btn btn-danger btn-sm" %>
+      <% end %>
+    <% end %>
+  </div>
 </div>

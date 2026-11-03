@@ -1,11 +1,2 @@
 # Read about fixtures at https://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
-
-one:
-  site: one
-  staff: one
-  ng_staff: one
-
-two:
-  site: one
-  staff: two
-  ng_staff: two
+# NG ペアは各テストで作る(自分自身とのペアは作れないため、ひな形のデータは置かない)

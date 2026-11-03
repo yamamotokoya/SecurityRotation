@@ -22,6 +22,9 @@ class StaffsController < ApplicationController
 
   # GET /staffs/1/edit
   def edit
+    @ng_pairs = NgPair.involving(@staff).includes(:staff, :ng_staff)
+    paired_ids = @ng_pairs.flat_map { |pair| [ pair.staff_id, pair.ng_staff_id ] }
+    @ng_candidates = Staff.in_current_site.where.not(id: [ @staff.id, *paired_ids ]).order(:name)
   end
 
   # POST /staffs or /staffs.json

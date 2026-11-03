@@ -1926,3 +1926,8 @@ table { font-family: inherit; }
   color: inherit;
   text-decoration: underline;
 }
+
+/* スタッフの編集画面の NG ペア */
+.ng-pair-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.ng-pair-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--gray-200); }
+.ng-pair-list li:last-child { border-bottom: none; }

@@ -13,7 +13,7 @@ class TenantIsolationTest < ActionDispatch::IntegrationTest
       staff = Staff.create!(name: "#{label}の隊員", employee_number: "#{label}-1", notes: "#{label}の備考")
       group = RotationGroup.create!(name: "#{label}のグループ")
       group.schedule_slots.create!(staff:, post:, start_time: "09:00", end_time: "10:00", work_date: Date.current)
-      NgPair.create!(staff:, ng_staff: staff.dup.tap { |s| s.employee_number = "#{label}-2"; s.save! }, reason: "#{label}のNG")
+      NgPair.create!(staff:, ng_staff: Staff.create!(name: "#{label}の隊員2", employee_number: "#{label}-2"), reason: "#{label}のNG")
       [ post, staff, group ]
     end
   end
