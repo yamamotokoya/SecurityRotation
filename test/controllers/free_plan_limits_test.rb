@@ -24,6 +24,14 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     assert_not Staff.attending_on(Date.current).exists?(staffs(:two).id)
   end
 
+  test "まとめて出勤にするとき、上限を超える人数なら誰も出勤にせず、あと何人までかを出す" do
+    attend!(9)
+    post attend_staffs_url, params: { staff_ids: [ staffs(:one).id, staffs(:two).id ] }
+
+    assert_match "2人を選びましたが、あと1人までしか出勤にできません", flash[:alert]
+    assert_equal 9, Staff.attending_on(Date.current).count
+  end
+
   test "上限に達していても、休みにはできる" do
     attend!(10)
     staff = Staff.attending_on(Date.current).first

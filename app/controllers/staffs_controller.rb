@@ -192,6 +192,30 @@ class StaffsController < ApplicationController
   end
 
   # ★ 追加：本日の出勤/休み切り替えアクション
+  # チェックを付けた人をまとめて出勤にする。休みに戻すのは1人ずつ(toggle_attendance)
+  def attend
+    attending_ids = Staff.attending_on(Current.work_date).select(:id)
+    staffs = Staff.in_current_site.where(id: Array(params[:staff_ids]).compact_blank).where.not(id: attending_ids).to_a
+    return redirect_back(fallback_location: staffs_path, alert: "出勤にする人を選んでください。") if staffs.empty?
+
+    limit = AttendanceLimit.new
+    unless limit.allows_adding?(staffs.size)
+      left = [ limit.limit - limit.attending_count, 0 ].max
+      return redirect_back fallback_location: staffs_path, alert: "#{staffs.size}人を選びましたが、あと#{left}人までしか出勤にできません。#{AttendanceLimit.message}"
+    end
+
+    WorkHistory.transaction do
+      staffs.each { |staff| staff.work_histories.create!(work_date: Current.work_date) }
+    end
+
+    names = staffs.map { |staff| "「#{staff.name}」さん" }
+    flash[:notice] = "#{names.first(3).join('、')}#{"ほか#{names.size - 3}名" if names.size > 3}を#{helpers.work_day_word}の『出勤』にしました。"
+    elsewhere = WorkHistory.unscoped.where(staff: staffs, work_date: Current.work_date).where.not(site_id: Current.site.id)
+      .includes(:staff, :site).map { |work| "「#{work.staff.name}」さん（#{work.site.name}）" }
+    flash[:alert] = "同じ日にほかの現場でも出勤になっている人がいます: #{elsewhere.join('、')}" if elsewhere.any?
+    redirect_back fallback_location: staffs_path
+  end
+
   def toggle_attendance
     @staff = Staff.in_current_site.find(params[:id])
     today_work = @staff.work_histories.find_by(work_date: Current.work_date)

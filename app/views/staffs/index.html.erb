@@ -51,7 +51,7 @@
 
   <!-- 一覧テーブル -->
   <% pagination = paginate_staffs(@staffs) %>
-  <div class="table-card">
+  <div class="table-card staff-list-card" data-controller="bulk-select">
     <%= form_with url: staffs_path, method: :get, class: "staff-filter-form", role: "search" do |f| %>
       <%= hidden_field_tag :sort, @order.key %>
       <%= f.select :branch, @filter.branch_options, { include_blank: "所属先：すべて", selected: @filter.branch }, { class: "form-control", aria: { label: "所属先" } } %>
@@ -79,6 +79,9 @@
       <table class="data-table staff-table staff-list-table">
         <thead>
           <tr>
+            <th class="staff-pick-cell">
+              <input type="checkbox" data-bulk-select-target="all" data-action="bulk-select#toggleAll" aria-label="このページの休みの人を全員選ぶ" title="このページの休みの人を全員選ぶ">
+            </th>
             <th>社員番号</th>
             <th>氏名</th>
             <th>区分</th>
@@ -91,11 +94,17 @@
         <tbody>
           <%= render pagination[:items] %>
           <% if @staffs.empty? && @filter.active? %>
-            <tr><td colspan="7" class="text-center text-muted">条件に当てはまるスタッフはいません。</td></tr>
+            <tr><td colspan="8" class="text-center text-muted">条件に当てはまるスタッフはいません。</td></tr>
           <% end %>
         </tbody>
       </table>
     </div>
+    <%# 行の中には出勤の切り替えなど別のフォームがあるので、チェックは form 属性でこのフォームに結び付ける。
+        長い一覧の途中でも押せるよう、画面の下に付いてくる %>
+    <%= form_with url: attend_staffs_path, id: "bulk-attend-form", class: "bulk-attend-bar" do |f| %>
+      <span class="form-help">チェックした人をまとめて出勤にします。休みに戻すときは、その人の「🟢 出勤」を押してください。</span>
+      <button type="submit" class="btn btn-success btn-sm" data-bulk-select-target="submit">選んだ人を出勤にする<span data-bulk-select-target="count"></span></button>
+    <% end %>
     <%= render "pagination", page: pagination[:page], total_pages: pagination[:total_pages] %>
   </div>
 </div>

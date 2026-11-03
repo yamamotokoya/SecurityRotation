@@ -51,6 +51,7 @@ Rails.application.routes.draw do
       get  :roster        # 会社の名簿から、この現場に加える人を選ぶ画面
       post :join          # 会社の名簿にいる人を、この現場に加える
       patch :default_sort # 一覧の並び順を、この現場の既定にする
+      post :attend        # チェックを付けた人をまとめて出勤にする
     end
     member do
       post :toggle_attendance # ★ 追加：個別の本日の出勤/休み切り替え
