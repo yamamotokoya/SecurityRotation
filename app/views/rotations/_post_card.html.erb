@@ -3,7 +3,7 @@
 <% assigned_staffs = assigned_ids.filter_map { |id| @staffs_by_id[id.to_i] } %>
 <% total_score = assigned_staffs.sum { |s| @score_book.score(s) } %>
 <% score_ok = total_score >= (post.min_score || 0) %>
-<% count_ok = assigned_staffs.size >= post.required_count %>
+<% count_ok = assigned_staffs.size >= post.required_count.to_i %>
 <%# ★ 追加: 必要な資格と、今の配置での有資格者の人数(足りなければ判定も「不足あり」) %>
 <% qualification_coverage = @qualification_book.coverage(@requirements_by_post.fetch(post.id, []), assigned_staffs) %>
 <% qualification_ok = qualification_coverage.all? { |req, count| count >= req.required_count } %>

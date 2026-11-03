@@ -17,6 +17,15 @@ class StaffAllocatorTest < ActiveSupport::TestCase
       start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("08:30"))
   end
 
+  test "必要人数が空のまま残っている配置場所があっても止まらない" do
+    blank = Post.create!(name: "空欄", rotation_type: "single_post")
+    blank.update_column(:required_count, nil)
+
+    assert_nothing_raised do
+      StaffAllocator.new(posts: [ @post, blank ], staffs: [ staff("一") ], policy: "target_just", date: @date).call
+    end
+  end
+
   test "2人のポストを、そのポストが初めての人だけで組ませない" do
     rookie1 = staff("初めて1")
     rookie2 = staff("初めて2")

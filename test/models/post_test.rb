@@ -19,4 +19,15 @@ class PostTest < ActiveSupport::TestCase
 
     assert_equal "東園エリア", post.rotation_group_code
   end
+
+  test "必要人数は新しく作るとき1名が入り、空や0では保存できない" do
+    assert_equal 1, Post.new.required_count
+
+    post = Post.new(name: "門", rotation_type: "single_post", required_count: "")
+    assert_not post.valid?
+    assert_includes post.errors[:base], "必要人数は1名以上で入れてください"
+
+    post.required_count = 0
+    assert_not post.valid?
+  end
 end

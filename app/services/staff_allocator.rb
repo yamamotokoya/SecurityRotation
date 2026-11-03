@@ -47,7 +47,7 @@ class StaffAllocator
   def policy_order
     case @policy
     when "target_just"
-      @posts.sort_by { |p| - ((p.min_score || 0).to_f / [ p.required_count, 1 ].max) }
+      @posts.sort_by { |p| - ((p.min_score || 0).to_f / [ p.required_count.to_i, 1 ].max) }
     when "reserve_rookie"
       @posts.sort_by { |p| - (p.min_score || 0) }
     else

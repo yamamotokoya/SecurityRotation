@@ -37,6 +37,9 @@ class Post < ApplicationRecord
   # multi_post: グループ循環（同じグループコードのポスト間で交代）
   # single_post: 単独配置（1箇所を数名で順番に交代）
   # fixed: 固定配置（終日同じメンバーで固定）
+  # 空のまま保存されると自動配置が止まっていた。新しく作るときは1名を入れておく
+  attribute :required_count, :integer, default: 1
+  validate { errors.add(:base, "必要人数は1名以上で入れてください") unless required_count.to_i.positive? }
   validates :rotation_type, presence: true, inclusion: { in: %w[multi_post single_post fixed] }
 
   # ★ 追加: 循環グループ以外に変更したら rotation_group_code は無条件でクリアする。
