@@ -47,7 +47,8 @@ class RestSummaryDisplayTest < ActionDispatch::IntegrationTest
     assert_select ".staff-rest-minutes", text: "休憩 30分"
   end
 
-  test "交代間隔がほかの班と違って休憩回しを共有できない班は、時間割の画面で案内する" do
+  test "休憩回しを班をまたいで共有する現場では、交代間隔がほかの班と違って共有できない班を案内する" do
+    sites(:one).update!(shared_relief: true)
     group_with("三十分班", "single_post", 2)
     sixty = group_with("六十分班", "single_post", 2)
     sixty.update!(slot_duration_minutes: 60)
@@ -56,5 +57,13 @@ class RestSummaryDisplayTest < ActionDispatch::IntegrationTest
     get board_rotation_groups_url
     assert_select ".rest-unshared li", text: /六十分班（60分交代/
     assert_select ".rest-unshared li", text: /三十分班/
+  end
+
+  test "班の中で休憩を回す現場(初め)では、共有できない班の案内は出さない" do
+    group_with("三十分班", "single_post", 2)
+    group_with("六十分班", "single_post", 2).update!(slot_duration_minutes: 60)
+
+    get board_rotation_groups_url
+    assert_select ".rest-unshared", count: 0
   end
 end

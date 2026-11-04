@@ -2019,3 +2019,4 @@ table { font-family: inherit; }
 .rest-overview { max-width: 1000px; margin: 0 auto 16px; padding: 10px 14px; border: 1px solid var(--gray-200); border-radius: var(--radius-md); background: #fff; font-size: 0.9rem; }
 .rest-unshared { max-width: 1000px; margin: 0 auto 16px; }
 .rest-unshared p, .rest-unshared ul { margin: 4px 0; }
+.relief-mode-form { display: grid; gap: 8px; }

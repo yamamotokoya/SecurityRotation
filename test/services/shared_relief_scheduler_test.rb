@@ -3,6 +3,8 @@ require "test_helper"
 # 休憩回しを班をまたいで共有して、全員の休憩をそろえる
 class SharedReliefSchedulerTest < ActiveSupport::TestCase
   setup do
+    # 班をまたぐ共有は現場ごとの設定(初めは使わない)。ここでは使う現場として確かめる
+    Site.update_all(shared_relief: true)
     @date = Date.current
     @a = active_post("単独A", "single_post")
     @b = active_post("単独B", "single_post")
@@ -112,5 +114,27 @@ class SharedReliefSchedulerTest < ActiveSupport::TestCase
       end
     end
     assert_equal @staffs.size, slots.distinct.count(:staff_id), "全員がどこかの時間割に入っている"
+  end
+
+  test "共有を使って作ったあと現場の設定を切ると、1班だけ作り直しても班ごとに戻り、人が抜けず二重配置にならない" do
+    generate!
+    Site.update_all(shared_relief: false)
+
+    RotationScheduleGenerator.new(RotationGroup.find_by!(name: @a.name), date: @date).call
+
+    assert_empty SharedReliefScheduler.saved(@a.site_id, @date)
+    assert_equal @staffs.size, slots.distinct.count(:staff_id), "全員がどこかの班に入っている"
+    slots.group_by(&:staff_id).each_value do |list|
+      assert_equal 1, list.map(&:rotation_group_id).uniq.size, "1人は1つの班の中だけで回る"
+    end
+    assert_every_seat_filled_once
+  end
+
+  test "現場の設定が初めのまま(使わない)なら共有せず、余った人は班ごとに配る" do
+    Site.update_all(shared_relief: false)
+    generate!
+
+    assert_empty SharedReliefScheduler.saved(@a.site_id, @date)
+    slots.group_by(&:staff_id).each_value { |list| assert_equal 1, list.map(&:rotation_group_id).uniq.size }
   end
 end

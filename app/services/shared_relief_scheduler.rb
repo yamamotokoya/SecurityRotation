@@ -35,14 +35,19 @@ class SharedReliefScheduler
   class << self
     # 時間割を作る班のうち、休憩回しを共有する班を選ぶ。固定配置でない班を、
     # コマの刻みが同じものどうしで束ね、いちばん多い束を使う。
-    # 2班以上そろわなければ共有しない(空の配列)
+    # 現場の設定で共有を使っていないとき(初め)や、2班以上そろわなければ共有しない(空の配列)
     def shared_groups(groups, date)
+      return [] unless enabled?(groups)
+
       eligible = groups.reject(&:fixed?)
       by_grid = eligible.group_by { |group| RotationScheduleGenerator.new(group, date:).time_slots.map { |a, b| [ a.strftime("%H:%M"), b.strftime("%H:%M") ] } }
       by_grid.delete([])
       best = by_grid.values.max_by(&:size) || []
       best.size >= 2 ? best : []
     end
+
+    # 現場の設定(Site#shared_relief)。小さい現場向けで、初めは班の中だけで回す
+    def enabled?(groups) = (groups.filter_map(&:site).first || Current.site)&.shared_relief? || false
 
     # その日の共有の記録(WorkDay#shared_relief)
     def saved(site_id, date) = WorkDay.unscoped.find_by(site_id:, date:)&.shared_relief.presence || {}
@@ -56,6 +61,8 @@ class SharedReliefScheduler
     # その日の時間割のうち、交代間隔や時間がほかの班とそろわず、休憩回しを共有できていない班。
     # 固定配置でない班が2つ以上あるときだけ返す(1班だけなら共有する相手がいない)
     def unshared_groups(groups, date)
+      return [] unless enabled?(groups)
+
       candidates = groups.reject(&:fixed?)
       return [] if candidates.size < 2
 
