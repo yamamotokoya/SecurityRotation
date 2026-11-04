@@ -140,7 +140,8 @@ class RotationGroupsController < ApplicationController
       return redirect_to rotation_path, alert: AttendanceLimit.message + "出勤を#{Organization::FREE_ATTENDANCE_LIMIT}人までにしてから作成してください。"
     end
 
-    results = RotationScheduleGenerator.call_grouped_by_code(assignments: Current.work_day.assignments)
+    results = RotationScheduleGenerator.call_grouped_by_code(assignments: Current.work_day.assignments,
+                                                             standby: Current.work_day.standby_groups)
 
     if results.empty?
       redirect_to rotation_path, alert: "配置場所またはスタッフが登録されていないため、時間割を作成できませんでした。"

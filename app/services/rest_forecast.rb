@@ -19,7 +19,8 @@ class RestForecast
   #   kind: :fill(席が足りない班を埋める) / :rest(その班の休憩要員) / :shared(班をまたぐ休憩回し)
   Destination = Struct.new(:label, :kind, keyword_init: true)
 
-  def initialize(posts, staffs, assignments, date: Current.work_date)
+  # standby: 待機の人を手で班に決めた分({ cluster_id => [スタッフID, ...] })
+  def initialize(posts, staffs, assignments, standby: {}, date: Current.work_date)
     @posts = posts.to_a
     @staffs = staffs.to_a
     @assignments = (assignments || {}).transform_keys(&:to_s).transform_values { |ids| Array(ids).map(&:to_i) }
@@ -27,9 +28,19 @@ class RestForecast
     @score_book = ScoreBook.new(@staffs, date)
     @key_by_post = @posts.to_h { |post| [ post.id, RotationScheduleGenerator.group_key_for(post, date) ] }
     @shared_keys = find_shared_keys
+    shared_ids = @shared_keys.map { |key| RotationScheduleGenerator.cluster_id(key) }
+    @standby = (standby || {}).reject { |cluster, _| shared_ids.include?(cluster) }.transform_values { |ids| Array(ids).map(&:to_i) }
     @destinations = {}
-    @units = units_for(@assignments, track: true)
+    @units = units_for(@assignments, @standby, track: true)
   end
+
+  # 待機の人が今入る班の cluster_id({ スタッフID => cluster_id })。班をまたぐ休憩回しの人は含めない
+  def standby_cluster_ids
+    @destination_keys.filter_map { |staff_id, key| [ staff_id, RotationScheduleGenerator.cluster_id(key) ] unless key == :shared }.to_h
+  end
+
+  # その配置場所が入る班の cluster_id(自動配置画面の待機メンバーの欄の行き先に使う)
+  def cluster_id_for(post) = RotationScheduleGenerator.cluster_id(@key_by_post[post.id])
 
   # 待機の人の行き先(割り当て済みの人や、出勤していない人は nil)
   def destination_for(staff) = @destinations[staff.id]
@@ -42,6 +53,9 @@ class RestForecast
   end
 
   def shared? = @shared_keys.any?
+
+  # その配置場所の班が、休憩回しを班をまたいで共有する班か
+  def shared_post?(post) = @shared_keys.include?(@key_by_post[post.id])
 
   # その配置場所が入る班の見込み(共有する班は、共有するまとまり全体の見込み)
   def for_post(post)
@@ -58,9 +72,9 @@ class RestForecast
   private
 
   # track: true のときは、待機の人の行き先も覚える(提案のために何度も試す計算では覚えない)
-  def units_for(assignments, track: false)
+  def units_for(assignments, standby, track: false)
     cluster_data, surplus = RotationScheduleGenerator.build_cluster_data(@posts, @staffs, assignments, score_book: @score_book,
-                                                                         date: @date, hold_surplus: true)
+                                                                         date: @date, hold_surplus: true, standby:)
     surplus_ids = surplus.map(&:id)
     relievers = RotationScheduleGenerator.distribute_surplus!(cluster_data, surplus, shared_keys: @shared_keys & cluster_data.keys)
     track_destinations(cluster_data, surplus_ids, relievers, assignments) if track
@@ -78,16 +92,16 @@ class RestForecast
     units
   end
 
-  def track_destinations(cluster_data, surplus_ids, relievers, assignments)
+  # 班に入る待機の人のうち、席の不足を埋める人を :fill、残りを :rest(休憩要員)とする
+  def track_destinations(cluster_data, _surplus_ids, relievers, assignments)
     assigned_ids = assignments.values.flatten
     @destination_keys = {}
     cluster_data.each do |key, data|
-      data[:staffs].each do |staff|
-        next if assigned_ids.include?(staff.id)
-
-        kind = surplus_ids.include?(staff.id) ? :rest : :fill
+      from_standby = data[:staffs].reject { |staff| assigned_ids.include?(staff.id) }
+      missing = [ data[:required_count] - (data[:staffs].size - from_standby.size), 0 ].max
+      from_standby.each_with_index do |staff, i|
         @destination_keys[staff.id] = key
-        @destinations[staff.id] = Destination.new(label: label_for(key, data), kind:)
+        @destinations[staff.id] = Destination.new(label: label_for(key, data), kind: i < missing ? :fill : :rest)
       end
     end
     relievers.each do |staff|
@@ -137,17 +151,16 @@ class RestForecast
       from_key = @key_by_post[post_id.to_i]
       ids.map { |staff_id| [ staff_id, post_id, from_key ] }
     end
-    moves += (@staffs.map(&:id) - assigned_ids).map { |staff_id| [ staff_id, nil, nil ] }
+    # 待機の人は、今入っている班の待機メンバーから、別の班の待機メンバーへ移す
+    moves += (@staffs.map(&:id) - assigned_ids).map { |staff_id| [ staff_id, nil, @destination_keys[staff_id] ] }
 
     best = nil
     moves.each do |staff_id, from_post_id, from_key|
       targets.each do |to_key, to_post|
         next if to_key == from_key || (@shared_keys.include?(to_key) && @shared_keys.include?(from_key))
 
-        trial = @assignments.transform_values(&:dup)
-        trial[from_post_id]&.delete(staff_id)
-        (trial[to_post.id.to_s] ||= []) << staff_id
-        units = units_for(trial)
+        trial, trial_standby = trial_move(staff_id, from_post_id, to_key, to_post)
+        units = units_for(trial, trial_standby)
         next if short_of_seats?(units) && !short_of_seats?(@units)
 
         value = spread(units)
@@ -159,6 +172,19 @@ class RestForecast
     Suggestion.new(staff: @staffs.find { |staff| staff.id == best[:staff_id] },
                    from_label: best[:from_key] ? unit_label(best[:from_key]) : "待機",
                    to_label: unit_label(best[:to_key]), before: extremes(@units), after: extremes(best[:units]))
+  end
+
+  # 割り当て済みの人は移す先の配置場所へ、待機の人は移す先の班の待機メンバーへ移した形
+  def trial_move(staff_id, from_post_id, to_key, to_post)
+    trial = @assignments.transform_values(&:dup)
+    trial_standby = @standby.transform_values { |ids| ids - [ staff_id ] }
+    if from_post_id
+      trial[from_post_id].delete(staff_id)
+      (trial[to_post.id.to_s] ||= []) << staff_id
+    else
+      (trial_standby[RotationScheduleGenerator.cluster_id(to_key)] ||= []) << staff_id
+    end
+    [ trial, trial_standby ]
   end
 
   def unit_label(key) = (@shared_keys.include?(key) ? @units[:shared] : @units[key])&.label

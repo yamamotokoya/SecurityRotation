@@ -1,0 +1,17 @@
+<%#
+  班の待機メンバー(時間割を作るとき、その班の休憩要員として順番に交代する人)。
+  名札は、ほかの班の待機メンバーや配置場所へドラッグで移せる。名札に重ねると入れ替わる。
+  locals: cluster_id(班のID), members([[スタッフ, kind], ...]。kind は :rest / :fill)
+%>
+<div class="standby-group">
+  <span class="standby-group-label">💤 待機メンバー（休憩要員・ドラッグで移動）</span>
+  <ul data-controller="drag" data-drag-id="standby:<%= cluster_id %>" data-drag-swap="hover" class="slot-list-container standby-group-list">
+    <% members.each do |staff, kind| %>
+      <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item slot-item-rest">
+        ⠿ <strong><%= staff.name %></strong> （スコア: <%= @score_book.score(staff) %>点）
+        <% if kind == :fill %><span class="standby-destination standby-destination-fill">席が足りないので持ち場に入ります</span><% end %>
+      </li>
+    <% end %>
+  </ul>
+  <% if members.empty? %><p class="standby-group-empty">待機の人はいません。</p><% end %>
+</div>

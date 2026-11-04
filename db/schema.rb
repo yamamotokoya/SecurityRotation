@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_04_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_04_190000) do
   create_table "day_template_posts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "day_template_id", null: false
@@ -269,6 +269,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_04_170000) do
     t.string "share_token"
     t.json "shared_relief", default: {}, null: false
     t.integer "site_id", null: false
+    t.json "standby_groups", default: {}, null: false
     t.json "unassigned_staff_ids", default: [], null: false
     t.datetime "updated_at", null: false
     t.index ["share_token"], name: "index_work_days_on_share_token", unique: true

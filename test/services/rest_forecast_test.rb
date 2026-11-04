@@ -65,4 +65,21 @@ class RestForecastTest < ActiveSupport::TestCase
     assert_equal [ 50, 50, 25 ], [ @a, @b, @cycle.first ].map { |post| result.for_post(post).rate }
     assert_nil result.suggestion
   end
+
+  test "待機メンバーを手で1つの班に寄せて偏ったときは、別の班の待機メンバーへ移す提案を出す" do
+    s = @staffs.map(&:id)
+    a_id = RotationScheduleGenerator.cluster_id([ "single_post", "SINGLE_POST_#{@a.id}" ])
+    b_id = RotationScheduleGenerator.cluster_id([ "single_post", "SINGLE_POST_#{@b.id}" ])
+    # 単独A 1人・単独B 1人・循環 3人が割り当て済み、待機3人を全部単独Bへ寄せた
+    assignments = { @a.id.to_s => [ s[0] ], @b.id.to_s => [ s[1] ], @cycle[0].id.to_s => [ s[2] ], @cycle[1].id.to_s => [ s[3] ], @cycle[2].id.to_s => [ s[4] ] }
+    result = RestForecast.new(posts, @staffs, assignments, standby: { b_id => s[5..7] }, date: @date)
+
+    assert_equal 75, result.for_post(@b).rate
+    assert_equal({ s[5] => b_id, s[6] => b_id, s[7] => b_id }, result.standby_cluster_ids)
+    suggestion = result.suggestion
+    assert suggestion
+    assert_equal "単独B", suggestion.from_label
+    assert_not_equal "単独B", suggestion.to_label
+    assert a_id
+  end
 end

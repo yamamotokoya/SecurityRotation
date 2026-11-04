@@ -18,24 +18,70 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     assert_select ".rest-suggestion", text: /「単独B」から「単独A」へ移すと/
   end
 
-  test "待機の人の名札に、時間割を作るときに入る班が出て、その班のカードにも名前が出る" do
-    date = Date.current
+  def two_singles_with_standby(date)
     a, b = %w[単独A 単独B].map { |name| Post.create!(name:, rotation_type: "single_post").tap { |p| p.post_activations.create!(active_date: date) } }
     staffs = 4.times.map { |i| Staff.create!(name: "待機#{i + 1}").tap { |s| s.work_histories.create!(work_date: date) } }
     # 単独Aと単独Bに1人ずつ、待機が2人 → 1人ずつ休憩要員として入る
     WorkDay.create!(site: sites(:one), date:, assignments: { a.id.to_s => [ staffs[0].id ], b.id.to_s => [ staffs[1].id ] },
                     unassigned_staff_ids: staffs[2..3].map(&:id))
+    [ a, b, staffs ]
+  end
+
+  def standby_id(post) = "standby:single_post:SINGLE_POST_#{post.id}"
+
+  test "班の中で休憩を回すときは、待機の人がそれぞれの班のカードの待機メンバーに出て、待機の欄は出ない" do
+    date = Date.current
+    a, b, staffs = two_singles_with_standby(date)
 
     get rotation_url
-    assert_select ".standby-pool-list li", text: /待機3.*→ 「単独A」の休憩要員/
-    assert_select ".standby-pool-list li", text: /待機4.*→ 「単独B」の休憩要員/
-    assert_select "[data-post-card='#{a.id}'] .standby-members", text: /待機3（休憩要員）/
+    assert_select "[data-post-card='#{a.id}'] ul[data-drag-id='#{standby_id(a)}'] li", text: /待機3/
+    assert_select "[data-post-card='#{b.id}'] ul[data-drag-id='#{standby_id(b)}'] li", text: /待機4/
+    assert_select ".standby-pool", count: 0
     assert_select ".relief-mode-note a[href=?]", posts_path(anchor: "relief-mode")
 
-    # 実際に時間割を作っても、名札に出た班へ入る
+    # 実際に時間割を作っても、カードに出た班へ入る
     RotationScheduleGenerator.call_grouped_by_code(date:, assignments: WorkDay.find_by!(date:).assignments)
     assert_equal [ a.name ], ScheduleSlot.where(work_date: date, staff: staffs[2]).map { |slot| slot.rotation_group.name }.uniq
     assert_equal [ b.name ], ScheduleSlot.where(work_date: date, staff: staffs[3]).map { |slot| slot.rotation_group.name }.uniq
+  end
+
+  test "待機メンバーを別の班へ移したり入れ替えたりでき、時間割もそのとおりに作られる" do
+    date = Date.current
+    a, b, staffs = two_singles_with_standby(date)
+
+    # 待機3を単独Bの待機メンバーへ移す → 単独Bに2人の休憩要員
+    patch rotation_url, params: { staff_id: staffs[2].id, from_id: standby_id(a), to_id: standby_id(b) }, as: :json
+    assert_response :success
+    work_day = WorkDay.find_by!(date:)
+    # 動かしていない待機4は、元の単独Bのまま(1人動かしても、ほかの人は勝手に動かない)
+    assert_equal [ staffs[2].id, staffs[3].id ].sort, work_day.standby_groups["single_post:SINGLE_POST_#{b.id}"].sort
+    assert_nil work_day.standby_groups["single_post:SINGLE_POST_#{a.id}"]
+    assert_includes work_day.unassigned_staff_ids, staffs[2].id
+
+    get rotation_url
+    assert_select "ul[data-drag-id='#{standby_id(b)}'] li", count: 2
+    assert_select "[data-post-card='#{a.id}'] .rest-forecast-none", text: /交代なし/
+
+    # 待機4(単独B)と、単独Aの配置メンバー(待機1)を入れ替える
+    patch rotation_url, params: { staff_id: staffs[3].id, from_id: standby_id(b), to_id: a.id.to_s, target_slot_id: staffs[0].id }, as: :json
+    work_day.reload
+    assert_equal [ staffs[3].id ], work_day.assignments[a.id.to_s]
+    assert_includes work_day.standby_groups["single_post:SINGLE_POST_#{b.id}"], staffs[0].id
+
+    RotationScheduleGenerator.call_grouped_by_code(date:, assignments: work_day.assignments, standby: work_day.standby_groups)
+    in_group = ->(staff) { ScheduleSlot.where(work_date: date, staff:).map { |slot| slot.rotation_group.name }.uniq }
+    assert_equal [ b.name ], in_group.(staffs[0])
+    assert_equal [ b.name ], in_group.(staffs[2])
+    assert_equal [ a.name ], in_group.(staffs[3])
+  end
+
+  test "自動配置をやり直すと、待機メンバーを手で決めた分は白紙に戻る" do
+    date = Date.current
+    a, b, staffs = two_singles_with_standby(date)
+    WorkDay.find_by!(date:).update!(standby_groups: { "single_post:SINGLE_POST_#{b.id}" => [ staffs[2].id ] })
+
+    post rotation_url, params: { policy: "target_just" }
+    assert_equal({}, WorkDay.find_by!(date:).standby_groups)
   end
 
   test "班をまたいで回す現場では、待機の人が休憩回しとして全部の持ち場を回ると分かる" do

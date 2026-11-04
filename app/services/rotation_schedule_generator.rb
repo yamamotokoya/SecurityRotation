@@ -48,7 +48,8 @@ class RotationScheduleGenerator
   # 最新の内容で作り直す（無ければ既定値で新規作成）。
   # 自動配置画面での「一括生成」から呼び出される想定。
   # 戻り値: [{ group:, success: }, ...]
-  def self.call_grouped_by_code(date: Current.work_date, assignments: nil)
+  # standby: 自動配置画面で、待機の人を手で班に決めた分({ "班のID" => [スタッフID, ...] }、cluster_id を参照)
+  def self.call_grouped_by_code(date: Current.work_date, assignments: nil, standby: {})
     # 🆕 「登録済みのポスト」ではなく「本日必要として有効化されているポスト」
     # だけを対象にする(Staff.attending_on と同じ考え方)
     posts = Post.for_rotation.active_on(date).includes(:post_activations).to_a
@@ -71,7 +72,10 @@ class RotationScheduleGenerator
 
     score_book = ScoreBook.new(staffs, date)
     # 余った人はまだ配らずに持っておき、休憩回しを共有する班が決まってから配る
-    cluster_data, surplus = build_cluster_data(posts, staffs, assignments || {}, score_book:, date:, hold_surplus: true)
+    # 休憩回しを共有する班では、待機の人は班をまたいで回るので、手で決めた班は使わない
+    shared_ids = shared_cluster_ids(posts, date)
+    standby = (standby || {}).reject { |cluster, _| shared_ids.include?(cluster) }
+    cluster_data, surplus = build_cluster_data(posts, staffs, assignments || {}, score_book:, date:, hold_surplus: true, standby:)
 
     groups = cluster_data.to_h do |key, data|
       rotation_group = find_or_create_group_for_cluster(key, data)
@@ -198,8 +202,21 @@ class RotationScheduleGenerator
   class << self
     # posts/staffs/assignments から、rotation_group_code（無い場合はポスト単位）
     # ごとの「担当ポスト・担当スタッフ（必須人数充足＋余剰の均等分配込み）」を計算する
+    # 班を文字で表す(自動配置画面で待機の人を班に決めて保存するときに使う)
+    def cluster_id(key) = key.join(":")
+
+    # その日に休憩回しを共有する班の cluster_id(現場の設定が off なら空)
+    def shared_cluster_ids(posts, date)
+      groups = posts.group_by { |post| group_key_for(post, date) }.to_h do |key, group_posts|
+        [ key, RotationGroup.find_by(name: key.first == "multi_post" ? key.last : group_posts.first.name) ]
+      end.compact
+      shared = SharedReliefScheduler.shared_groups(groups.values.compact, date)
+      groups.select { |_, group| shared.include?(group) }.keys.map { |key| cluster_id(key) }
+    end
+
     # hold_surplus: true なら、余った人を班に配らずに [cluster_data, 余った人] を返す
-    def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date, hold_surplus: false)
+    # standby: 待機の人を手で班に決めた分。その班に先に入れ、残りの人だけを自動で振り分ける
+    def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date, hold_surplus: false, standby: {})
       post_groups = posts.group_by { |p| group_key_for(p, date) }
 
       already_assigned_ids = assignments.values.flatten.map(&:to_i).uniq
@@ -219,6 +236,16 @@ class RotationScheduleGenerator
           # 循環グループに入っている配置場所を、この日は単独交代で使う
           solo: group_posts.first.solo_on?(date)
         }
+      end
+
+      # 手で班に決めた待機の人を、その班に入れる(固定配置には休憩要員を入れない)
+      cluster_data.each do |key, data|
+        next if data[:type] == "fixed"
+
+        pinned_ids = Array((standby || {})[cluster_id(key)]).map(&:to_i)
+        pinned = unassigned_staffs.select { |s| pinned_ids.include?(s.id) }
+        data[:staffs].concat(pinned)
+        unassigned_staffs -= pinned
       end
 
       # Step 1: 各グループの「最低必要人数」を満たすようプールから補充

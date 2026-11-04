@@ -167,11 +167,16 @@
               <% end %>
             </span>
           </div>
-          <%= render "standby_members", members: @rest_forecast&.standby_members_for(posts_in_group.first) %>
+
 
           <div class="post-card-grid">
             <%= render partial: "post_card", collection: posts_in_group, as: :post, locals: { accent_color: accent_color } %>
           </div>
+          <%# 班の中で休憩を回すときは、この班の待機メンバーをカードの中に出す %>
+          <% if @rest_forecast && !@rest_forecast.shared_post?(posts_in_group.first) %>
+            <%= render "standby_list", cluster_id: @rest_forecast.cluster_id_for(posts_in_group.first),
+                                       members: @rest_forecast.standby_members_for(posts_in_group.first) %>
+          <% end %>
         </div>
       <% end %>
 
@@ -198,6 +203,10 @@
       <% destinations = unassigned_staffs.index_with { |staff| @rest_forecast&.destination_for(staff) } %>
       <% kind_order = { fill: 0, rest: 1, shared: 2 } %>
       <% unassigned_staffs = unassigned_staffs.sort_by { |staff| d = destinations[staff]; [ d ? kind_order[d.kind] : 3, d&.label.to_s ] } %>
+      <%# 班の中で休憩を回す人は各班のカードに出したので、ここには班をまたぐ休憩回しの人と、
+          どの班にも入らない人だけを出す %>
+      <% unassigned_staffs = unassigned_staffs.select { |staff| @rest_forecast.nil? || destinations[staff].nil? || destinations[staff].kind == :shared } %>
+      <% if unassigned_staffs.any? || @rest_forecast&.shared? %>
       <div class="standby-pool">
         <h3>💤 待機（余剰メンバー）</h3>
         <p class="standby-pool-count">現在: <%= unassigned_staffs.size %>名</p>
@@ -207,7 +216,7 @@
           <% else %>
             時間割を作るとき、待機の人は名札に出ている班へ入り、その班の<strong>休憩要員</strong>として順番に交代します。
           <% end %>
-          ほかの班へ入れたいときは、名札をその班の配置場所へドラッグしてください。
+          ほかの班へ入れたいときは、名札をその班の待機メンバーか配置場所へドラッグしてください。
         </p>
 
         <ul data-controller="drag" data-drag-id="unassigned" class="standby-pool-list">
@@ -228,6 +237,7 @@
           <% end %>
         </ul>
       </div>
+      <% end %>
 
     </div>
 

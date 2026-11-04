@@ -33,7 +33,6 @@
   <%# 単独・固定の配置場所は、そのカードに休憩の見込みを出す(循環グループは班の見出しに出す) %>
   <% if local_assigns[:show_rest_forecast] && (forecast = @rest_forecast&.for_post(post)) %>
     <p class="post-card-rest"><%= render "rest_forecast", unit: forecast %></p>
-    <%= render "standby_members", members: @rest_forecast.standby_members_for(post) %>
   <% end %>
 
   <% post_warnings = post_notes["warnings"] || [] %>
@@ -75,4 +74,9 @@
       <% end %>
     </ul>
   </div>
+
+  <%# 単独の配置場所は、それ自体が1つの班。班の中で休憩を回すときは、待機メンバーをこのカードに出す %>
+  <% if local_assigns[:show_rest_forecast] && @rest_forecast && post.rotation_type_on(Current.work_date) != "fixed" && !@rest_forecast.shared_post?(post) %>
+    <%= render "standby_list", cluster_id: @rest_forecast.cluster_id_for(post), members: @rest_forecast.standby_members_for(post) %>
+  <% end %>
 </div>

@@ -24,9 +24,10 @@ class WorkDay < ApplicationRecord
       n.merge("reasons" => (n["reasons"] || {}).except(*staff_ids.map(&:to_s)))
     end
     unassigned = unassigned_staff_ids.map(&:to_i) - staff_ids
-    return if new_assignments == assignments && notes == assignment_notes && unassigned == unassigned_staff_ids
+    standby = standby_groups.transform_values { |ids| Array(ids).map(&:to_i) - staff_ids }.reject { |_, ids| ids.empty? }
+    return if new_assignments == assignments && notes == assignment_notes && unassigned == unassigned_staff_ids && standby == standby_groups
 
-    update!(assignments: new_assignments, assignment_notes: notes, unassigned_staff_ids: unassigned)
+    update!(assignments: new_assignments, assignment_notes: notes, unassigned_staff_ids: unassigned, standby_groups: standby)
   end
 
   # 指定日の WorkDay を返す。無ければ空の状態で作成する。

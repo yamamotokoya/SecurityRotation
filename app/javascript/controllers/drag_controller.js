@@ -30,10 +30,17 @@ export default class extends Controller {
       ghostClass: "sortable-ghost",
       chosenClass: "sortable-chosen",
 
-      onMove: (evt) => {
+      onMove: (evt, originalEvent) => {
         const related = evt.related
         const itemSelector = this.modeValue === "swap_staff" ? "th[data-staff-id]" : "li[data-slot-id]"
-        if (related && related.matches(itemSelector) && related !== evt.dragged) {
+        // 班の待機メンバーの欄では、ポインターが名札の上にあるときだけ入れ替える
+        // (名札の下の空いたところでも、最後の名札が related になるため)
+        let onItem = true
+        if (evt.to?.dataset.dragSwap === "hover" && originalEvent && related) {
+          const rect = related.getBoundingClientRect()
+          onItem = originalEvent.clientY >= rect.top && originalEvent.clientY <= rect.bottom
+        }
+        if (related && onItem && related.matches(itemSelector) && related !== evt.dragged) {
           if (this.lastHighlighted && this.lastHighlighted !== related) {
             this.lastHighlighted.classList.remove("drop-target-highlight")
           }
@@ -139,7 +146,8 @@ export default class extends Controller {
         this.lastHighlighted = null
 
         // 💡 補正: ドロップ先の枠内に他の要素があれば自動的に交換対象として検出
-        if (!swappedItem && evt.to) {
+        // (班の待機メンバーの欄は人数を増やせるよう、名札に重ねたときだけ入れ替える)
+        if (!swappedItem && evt.to && evt.to.dataset.dragSwap !== "hover") {
           const otherItems = evt.to.querySelectorAll("li[data-slot-id]")
           otherItems.forEach(el => {
             if (el !== evt.item) {
@@ -235,7 +243,7 @@ export default class extends Controller {
 
   updateItemStyles(el, postId) {
     if (!el) return
-    if (postId === "unassigned" || !postId) {
+    if (postId === "unassigned" || !postId || postId.startsWith("standby:")) {
       el.style.border = "1px dashed #adb5bd"
       el.style.backgroundColor = "#f1f3f5"
     } else {
@@ -249,7 +257,8 @@ export default class extends Controller {
 
     postLists.forEach((ul) => {
       const postId = ul.dataset.dragId
-      if (postId === "unassigned" || postId === "unassigned-pool") return
+      // 待機の人どうしは同じ持ち場に立たないので、NGペアの確認はしない
+      if (postId === "unassigned" || postId === "unassigned-pool" || postId?.startsWith("standby:")) return
 
       // 全グループの時間割を1画面に並べる場合、盤面(data-ng-pairs)がグループごとに
       // 複数存在するため、固定IDではなく各リストの直近の盤面から取得する

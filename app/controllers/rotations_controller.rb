@@ -32,7 +32,9 @@ class RotationsController < ApplicationController
     @qualification_book = QualificationBook.new(@staffs_by_id.values)
     @requirements_by_post = QualificationBook.requirements_by_post(@posts.map(&:id))
     # 時間割を作る前に、班ごとの休憩の見込みと、偏りを縮める提案を出す
-    @rest_forecast = RestForecast.new(@posts, @today_staffs, @assignments, date: Current.work_date) if @assignments.present?
+    if @assignments.present?
+      @rest_forecast = RestForecast.new(@posts, @today_staffs, @assignments, standby: @work_day.standby_groups, date: Current.work_date)
+    end
 
     # ★ 追加: 自動割り当て実行後に、配置場所一覧・スタッフ一覧で本日の
     # 必要/出勤状況を変更すると、@assignments(session)はその変更前の
@@ -67,8 +69,9 @@ class RotationsController < ApplicationController
     result = StaffAllocator.new(posts:, staffs:, policy:, date: Current.work_date).call
 
     # ★ 修正: 割り当て結果はセッションではなく、編集中の日付の WorkDay に保存する
+    # 自動配置をやり直したら、待機の人を手で班に決めた分も白紙に戻す
     Current.work_day.update!(assignments: result.assignments, unassigned_staff_ids: result.unassigned.map(&:id),
-                             policy: policy, assignment_notes: result.notes)
+                             policy: policy, assignment_notes: result.notes, standby_groups: {})
 
     policy_names = {
       "target_just"     => "🎯 目標スコアぴったり",
@@ -96,6 +99,12 @@ class RotationsController < ApplicationController
     work_day    = Current.work_day
     assignments = work_day.assignments.transform_keys(&:to_s)
     unassigned  = work_day.unassigned_staff_ids.map(&:to_i)
+    # 班ごとの待機メンバーの欄(data-drag-id="standby:班のID")へ手で入れた分
+    standby     = work_day.standby_groups.transform_values { |ids| Array(ids).map(&:to_i) }
+    standby_key = ->(p_id) { p_id.delete_prefix("standby:") if p_id.start_with?("standby:") }
+    # 手で動かすときは、ほかの待機の人を今カードに出ている班に固定してから動かす
+    # (固定しないと、1人動かしただけで、ほかの人の自動の振り分けまで変わってしまう)
+    pin_current_standby!(work_day, assignments, standby)
 
     assignments.each do |post_id, staff_ids|
       assignments[post_id] = Array(staff_ids).map(&:to_i)
@@ -103,7 +112,10 @@ class RotationsController < ApplicationController
 
     # 削除用ヘルパー関数
     remove_staff = lambda do |s_id, p_id|
-      if p_id == "unassigned" || p_id.blank?
+      if (cluster = standby_key.(p_id))
+        unassigned.delete(s_id)
+        standby[cluster]&.delete(s_id)
+      elsif p_id == "unassigned" || p_id.blank?
         unassigned.delete(s_id)
       elsif assignments[p_id]
         assignments[p_id].delete(s_id)
@@ -112,7 +124,12 @@ class RotationsController < ApplicationController
 
     # 追加用ヘルパー関数
     add_staff = lambda do |s_id, p_id|
-      if p_id == "unassigned" || p_id.blank?
+      # 待機の人はどれか1つの班にだけ入れる
+      standby.each_value { |ids| ids.delete(s_id) }
+      if (cluster = standby_key.(p_id))
+        unassigned << s_id unless unassigned.include?(s_id)
+        (standby[cluster] ||= []) << s_id
+      elsif p_id == "unassigned" || p_id.blank?
         unassigned << s_id unless unassigned.include?(s_id)
       else
         assignments[p_id] ||= []
@@ -140,13 +157,14 @@ class RotationsController < ApplicationController
     moves[target_staff_id] = from_id if target_staff_id.present? && target_staff_id != staff_id
     moves.each do |s_id, p_id|
       notes.each_value { |n| n["reasons"]&.delete(s_id.to_s) }
-      next if p_id == "unassigned" || p_id.blank?
+      next if p_id == "unassigned" || p_id.blank? || standby_key.(p_id)
 
       (notes[p_id] ||= { "reasons" => {}, "warnings" => [] })["reasons"][s_id.to_s] = [ "手動で変更" ]
     end
     [ from_id, to_id ].each { |p_id| notes[p_id]["warnings"] = [] if notes[p_id] }
 
-    work_day.update!(assignments: assignments, unassigned_staff_ids: unassigned, assignment_notes: notes)
+    work_day.update!(assignments: assignments, unassigned_staff_ids: unassigned, assignment_notes: notes,
+                     standby_groups: standby.reject { |_, ids| ids.empty? })
 
     render json: { status: "success" }
   rescue => e
@@ -155,6 +173,17 @@ class RotationsController < ApplicationController
   end
 
   private
+
+  def pin_current_standby!(work_day, assignments, standby)
+    forecast = RestForecast.new(Post.for_rotation.active_on(Current.work_date).includes(:post_activations),
+                                Staff.attending_on(Current.work_date), assignments, standby:, date: Current.work_date)
+    forecast.standby_cluster_ids.each do |staff_id, cluster|
+      next unless work_day.unassigned_staff_ids.map(&:to_i).include?(staff_id)
+      next if standby.values.flatten.include?(staff_id)
+
+      (standby[cluster] ||= []) << staff_id
+    end
+  end
 
   def format_time(time_obj)
     return "" if time_obj.nil?

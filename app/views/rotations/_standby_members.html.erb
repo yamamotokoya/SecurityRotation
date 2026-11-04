@@ -1,7 +1,0 @@
-<%# 時間割を作るとき、待機からこの班へ入る人。members は [[スタッフ, kind], ...] %>
-<% if members.present? %>
-  <p class="standby-members">
-    💤 待機から入る人:
-    <%= safe_join(members.map { |staff, kind| tag.span("#{staff.name}（#{kind == :fill ? '空いた席' : '休憩要員'}）", class: "standby-member") }, "、") %>
-  </p>
-<% end %>
