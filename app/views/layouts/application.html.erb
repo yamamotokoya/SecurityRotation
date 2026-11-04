@@ -37,7 +37,7 @@
           <%= link_to "スタッフ一覧", staffs_path, class: "nav-link#{' nav-link-active' if current_page?(staffs_path)}" %>
           <%= link_to "資格", qualifications_path, class: "nav-link#{' nav-link-active' if current_page?(qualifications_path)}" %>
           <%= link_to "配置場所一覧", posts_path, class: "nav-link#{' nav-link-active' if current_page?(posts_path)}" %>
-          <%= link_to "ローテーショングループ一覧", rotation_groups_path, class: "nav-link#{' nav-link-active' if current_page?(rotation_groups_path)}" %>
+          <%= link_to "循環グループ", rotation_groups_path, class: "nav-link#{' nav-link-active' if current_page?(rotation_groups_path)}" %>
           <% if Current.user&.admin? %>
             <%= link_to "🏢 会社の設定", organization_path, class: "nav-link#{' nav-link-active' if current_page?(organization_path)}" %>
             <% unless Current.user.organization.complimentary? %>

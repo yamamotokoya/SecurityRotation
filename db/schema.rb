@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_03_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_04_090000) do
   create_table "day_template_posts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "day_template_id", null: false
@@ -76,16 +76,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_03_140000) do
     t.index ["post_id", "qualification_id"], name: "index_post_qualification_requirements_on_post_and_qualification", unique: true
     t.index ["post_id"], name: "index_post_qualification_requirements_on_post_id"
     t.index ["qualification_id"], name: "index_post_qualification_requirements_on_qualification_id"
-  end
-
-  create_table "post_rotation_options", force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.string "group_code"
-    t.integer "post_id", null: false
-    t.string "rotation_type", null: false
-    t.datetime "updated_at", null: false
-    t.index ["post_id", "rotation_type", "group_code"], name: "index_post_rotation_options_on_post_and_type_and_code", unique: true
-    t.index ["post_id"], name: "index_post_rotation_options_on_post_id"
   end
 
   create_table "posts", force: :cascade do |t|
@@ -302,7 +292,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_03_140000) do
   add_foreign_key "post_activations", "posts"
   add_foreign_key "post_qualification_requirements", "posts"
   add_foreign_key "post_qualification_requirements", "qualifications"
-  add_foreign_key "post_rotation_options", "posts"
   add_foreign_key "posts", "sites"
   add_foreign_key "qualifications", "organizations"
   add_foreign_key "rotation_group_posts", "posts"

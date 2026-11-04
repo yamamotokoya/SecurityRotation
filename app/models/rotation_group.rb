@@ -30,6 +30,17 @@ class RotationGroup < ApplicationRecord
   validates :name, presence: true
   validates :slot_duration_minutes, presence: true, numericality: { greater_than: 0 }
 
+  # 循環グループの画面で選んだ配置場所(保存前に入れる)。
+  # 選んだ数と、単独交代の配置場所かどうかを確かめるのに使う
+  attr_accessor :chosen_posts
+
+  # グループは名前で探して使い回す(for_post!)ので、同じ現場のほかのグループや
+  # 配置場所と名前が重なると、別のものが混ざってしまう
+  validate :cycle_name_not_taken, if: :multi_post?
+  validate :enough_chosen_posts, if: -> { multi_post? && chosen_posts }
+
+  MIN_CYCLE_POSTS = 2
+
   # ★ 追加: 時間割(コマ)・例外配置・メンバーは日付ごとに持つ(work_date)。
   # 担当ポスト(posts)・時間設定・巡回順序は「パターンの定義」として日付を
   # またいで共有する。
@@ -71,22 +82,13 @@ class RotationGroup < ApplicationRecord
     end_time.strftime("%H:%M") <= start_time.strftime("%H:%M")
   end
 
-  # ★ 追加: 本日実際にこのグループを使用中(RotationGroupPost)の配置場所
-  # だけでなく、このグループを候補(PostRotationOption)として登録している
-  # だけの配置場所も含めた「このパターンに属する配置場所」一覧を返す。
-  #
-  # ローテーショングループ一覧は「どのパターンが今日アクティブか」ではなく
-  # パターンそのものの定義(どの配置場所で構成されるか)を確認したい画面
-  # なので、postsアソシエーション(＝本日アクティブな分だけ)をそのまま
-  # 使うと、配置場所が重なる別パターンが今日アクティブな場合にこちらの
-  # 「担当ポスト」が空に見えてしまう(詳細・巡回順序リンクも消え、
-  # パターンの設定を一切確認できなくなる)。候補登録ベースで判定する。
+  # この循環グループに入っている配置場所(このグループ名を持つもの)。
+  # 時間割を作った日かどうかに関係なく、グループの中身を見せる画面で使う。
+  # 単独交代・固定配置の専用グループでは、リンクしている配置場所をそのまま返す
   def candidate_posts
     return posts unless multi_post?
 
-    active_ids = Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: name).select(:id)
-    option_post_ids = PostRotationOption.where(rotation_type: "multi_post", group_code: name).select(:post_id)
-    Post.for_rotation.where(id: active_ids).or(Post.for_rotation.where(id: option_post_ids))
+    Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: name)
   end
 
   class << self
@@ -161,5 +163,28 @@ class RotationGroup < ApplicationRecord
     missing_posts.each { |post| items << { "type" => "post", "post_id" => post.id } }
 
     items
+  end
+
+  private
+
+  def cycle_name_not_taken
+    return if name.blank?
+
+    if RotationGroup.where(name:).where.not(id:).exists? || Post.where(name:).exists?
+      errors.add(:name, "「#{name}」は、ほかのグループか配置場所で使われています。別の名前にしてください")
+    end
+  end
+
+  def enough_chosen_posts
+    if chosen_posts.size < MIN_CYCLE_POSTS
+      errors.add(:base, "循環グループには、配置場所を#{MIN_CYCLE_POSTS}カ所以上選んでください")
+    end
+    if chosen_posts.any? { |post| post.exception_only? || post.rotation_type == "fixed" }
+      errors.add(:base, "固定配置・例外専用の配置場所は循環グループに入れられません")
+    end
+    taken = chosen_posts.select { |post| post.in_cycle? && post.rotation_group_code != name_in_database }
+    if taken.any?
+      errors.add(:base, "「#{taken.map(&:name).join('」「')}」はほかの循環グループに入っています")
+    end
   end
 end

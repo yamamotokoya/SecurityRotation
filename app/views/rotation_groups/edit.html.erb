@@ -1,6 +1,10 @@
+<% content_for :title, "循環グループの編集" %>
 <div class="page-container">
-  <div class="page-header">
-    <h1 class="page-title">✏️ 「<%= @rotation_group.name %>」を編集</h1>
+  <div style="margin-bottom: 15px;">
+    <%= link_to "← 循環グループ一覧へ", rotation_groups_path, class: "btn btn-outline btn-sm" %>
   </div>
-  <%= render "form", rotation_group: @rotation_group, posts: @posts %>
+  <div class="page-header">
+    <h1 class="page-title">✏️ 循環グループ「<%= @rotation_group.name_in_database %>」を編集</h1>
+  </div>
+  <%= render "form", rotation_group: @rotation_group %>
 </div>

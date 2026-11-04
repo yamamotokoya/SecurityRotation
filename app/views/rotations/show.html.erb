@@ -203,13 +203,13 @@
         </p>
       </div>
       <div class="cta-banner-actions">
-        <%= link_to "📋 ローテーショングループ一覧", rotation_groups_path, class: "btn btn-outline" %>
+        <%= link_to "🔄 循環グループ", rotation_groups_path, class: "btn btn-outline" %>
 
         <%= button_to "⚡ この配置で時間割を作成",
                       generate_by_code_rotation_groups_path,
                       method: :post,
                       class: "btn btn-submit-schedule btn-large",
-                      data: { turbo_confirm: "配置場所のグループ（循環グループ名）ごとに時間割を作成します。グループごとの交代時間・始業/終業時刻は、あとから「ローテーショングループ一覧」から個別に調整できます。よろしいですか？" } %>
+                      data: { turbo_confirm: "配置場所のグループ（循環グループ名）ごとに時間割を作成します。グループごとの交代時間・始業/終業時刻は、あとから「時間割の設定」で個別に調整できます。よろしいですか？" } %>
       </div>
     </div>
 

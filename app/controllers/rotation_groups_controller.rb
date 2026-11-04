@@ -6,7 +6,7 @@ class RotationGroupsController < ApplicationController
   # 対象ではない(配置場所一覧の方で個別に管理する)。一覧には本来の循環
   # グループ(multi_post)だけを表示する。
   def index
-    @rotation_groups = RotationGroup.multi_post
+    @rotation_groups = RotationGroup.multi_post.order(:name)
   end
 
   def show
@@ -76,47 +76,34 @@ class RotationGroupsController < ApplicationController
     render json: { status: "error", message: e.message }, status: :unprocessable_entity
   end
 
+  # 循環グループの作成・編集。単独交代の配置場所を2カ所以上選んで組み合わせる
   def new
-    @rotation_group = RotationGroup.new
-    @posts = Post.for_rotation
+    @rotation_group = RotationGroup.new(rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
+                                        end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
+    load_cycle_post_choices
   end
 
   def edit
-    @posts = Post.for_rotation
+    return redirect_to(edit_settings_rotation_group_path(@rotation_group)) unless @rotation_group.multi_post?
+
+    load_cycle_post_choices
   end
 
   def create
-    @rotation_group = RotationGroup.new(rotation_group_params)
-
-    if @rotation_group.save
-      sync_post_group_membership!(@rotation_group)
-      redirect_to @rotation_group, notice: "グループを作成しました。", alert: overnight_alert(@rotation_group)
-    else
-      render :new, status: :unprocessable_entity
-    end
+    @rotation_group = RotationGroup.new(cycle_params.merge(rotation_type: "multi_post"))
+    save_cycle(:new, "循環グループ「%s」を作りました。")
   end
 
   def update
-    if @rotation_group.update(rotation_group_params)
-      sync_post_group_membership!(@rotation_group)
-      redirect_to @rotation_group, notice: "グループ情報を更新しました。", alert: overnight_alert(@rotation_group)
-    else
-      @posts = Post.for_rotation
-      render :edit, status: :unprocessable_entity
-    end
+    return redirect_to(edit_settings_rotation_group_path(@rotation_group)) unless @rotation_group.multi_post?
+
+    @rotation_group.assign_attributes(cycle_params)
+    save_cycle(:edit, "循環グループ「%s」を更新しました。")
   end
 
   def destroy
     RotationGroup.transaction do
       disband_member_posts!(@rotation_group)
-      # ★ 修正: 配置場所一覧は各ポストの候補パターン(PostRotationOption)でも
-      # グループ分けするため、候補に残っているとグループを消しても一覧に
-      # 出続けてしまう。この循環パターンの候補もあわせて外す
-      # (disband_member_posts!で単独交代に戻した際に、Post側のコールバックが
-      # 元のパターンを候補として登録するので、それより後に消す)。
-      if @rotation_group.multi_post?
-        PostRotationOption.where(rotation_type: "multi_post", group_code: @rotation_group.name).destroy_all
-      end
       @rotation_group.destroy
     end
     redirect_to rotation_groups_url, notice: "グループを削除しました。担当していたポストは単独交代に戻しました。"
@@ -354,28 +341,44 @@ class RotationGroupsController < ApplicationController
     end
   end
 
-  # ★ 追加：グループ編集で担当ポストを追加/脱退させたら、そのポスト自身の
-  # rotation_type / rotation_group_code もこのグループに合わせて更新する。
-  #
-  # これをしないと、ここで手動編集した所属関係は「自動配置画面 → 一括生成」
-  # (RotationScheduleGenerator.call_grouped_by_code。ポスト自身の
-  # rotation_type/rotation_group_codeだけを見てクラスタを作り直す)を実行した
-  # 瞬間に上書きされ、「グループ編集で追加したのに一括生成すると別グループに
-  # なる」不具合になっていた。
-  def sync_post_group_membership!(rotation_group)
-    code = rotation_group.multi_post? ? rotation_group.name : nil
+  # 選んだ配置場所をこの循環グループに入れ、外した配置場所は単独交代に戻す。
+  # 名前を変えたときも、配置場所側のグループ名をここで揃える
+  def save_cycle(form, notice)
+    old_name = @rotation_group.name_in_database
+    @rotation_group.chosen_posts = Post.for_rotation.where(id: Array(params.dig(:rotation_group, :post_ids)).compact_blank).to_a
+    members_before = old_name ? Post.where(rotation_type: "multi_post", rotation_group_code: old_name).to_a : []
 
-    rotation_group.posts.find_each do |post|
-      next if post.rotation_type == rotation_group.rotation_type && post.rotation_group_code == code
+    saved = RotationGroup.transaction do
+      next false unless @rotation_group.save
 
-      post.update!(rotation_type: rotation_group.rotation_type, rotation_group_code: code)
+      (members_before - @rotation_group.chosen_posts).each do |post|
+        post.update!(rotation_type: "single_post")
+        PostGroupMembership.sync!(post)
+      end
+      @rotation_group.chosen_posts.each do |post|
+        post.update!(rotation_type: "multi_post", rotation_group_code: @rotation_group.name)
+        PostGroupMembership.sync!(post)
+      end
+      true
     end
 
-    # このグループの名前を指したまま、もう選択されなくなったポストは
-    # 「脱退」とみなし、単独ローテーションへ戻す
-    Post.where(rotation_group_code: rotation_group.name)
-        .where.not(id: rotation_group.post_ids)
-        .find_each { |post| post.update!(rotation_type: "single_post", rotation_group_code: nil) }
+    if saved
+      redirect_to rotation_groups_path, notice: format(notice, @rotation_group.name), alert: overnight_alert(@rotation_group)
+    else
+      load_cycle_post_choices
+      render form, status: :unprocessable_entity
+    end
+  end
+
+  # 循環グループに入れられる配置場所: 単独交代の配置場所と、このグループに入っている配置場所。
+  # ほかの循環グループに入っている配置場所は、どこで使っているかを出して選べないようにする
+  def load_cycle_post_choices
+    own_name = @rotation_group.name_in_database
+    posts = Post.for_rotation.where(rotation_type: %w[single_post multi_post]).order(:name).to_a
+    # 選べるものを先に、ほかのグループで使っているものは後ろに並べる
+    @cycle_posts = posts.sort_by.with_index { |post, i| [ post.in_cycle? && post.rotation_group_code != own_name ? 1 : 0, i ] }
+    @chosen_post_ids = (@rotation_group.chosen_posts ||
+      @cycle_posts.select { |post| own_name && post.rotation_group_code == own_name }).map(&:id)
   end
 
   # ★ 追加: 夜勤など終業が始業以前(日をまたぐ)の設定は保存はできるが、
@@ -464,15 +467,8 @@ class RotationGroupsController < ApplicationController
     @rotation_group = RotationGroup.find(params[:id])
   end
 
-  def rotation_group_params
-    params.require(:rotation_group).permit(
-      :name,
-      :start_time,
-      :end_time,
-      :slot_duration_minutes,
-      :rotation_type,
-      post_ids: []
-    )
+  def cycle_params
+    params.require(:rotation_group).permit(:name, :start_time, :end_time, :slot_duration_minutes)
   end
 
   def rotation_group_settings_params

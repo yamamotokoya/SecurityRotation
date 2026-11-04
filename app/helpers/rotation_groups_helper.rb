@@ -52,17 +52,6 @@ module RotationGroupsHelper
     group_key_for(post)
   end
 
-  # ★ 追加: 配置場所一覧の表示用。あるポストが「本日使用中」のグループだけ
-  # でなく、候補登録(PostRotationOption)している循環グループも含めた
-  # 所属先コード一覧を返す。候補はあるが現在未選択のグループの一覧にも
-  # 表示されるようにすることで、「候補に入れたはずなのに一覧から消えて
-  # いて、未登録だと勘違いする」事故を防ぐ。
-  def candidate_group_codes_for(post)
-    codes = post.post_rotation_options.select { |o| o.rotation_type == "multi_post" }.map(&:group_code)
-    codes << post.rotation_group_code if post.rotation_type == "multi_post"
-    codes.compact.uniq
-  end
-
   # エラー防止のための後方互換用メソッド
   def group_number_for_post(post, group_ids = [])
     key = group_key_for(post)

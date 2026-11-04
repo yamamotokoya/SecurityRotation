@@ -7,9 +7,8 @@ ja:
       organization: 会社
       post: 配置場所
       post_qualification_requirement: 必要な資格
-      post_rotation_option: ローテーションの形
       qualification: 資格
-      rotation_group: ローテーショングループ
+      rotation_group: 循環グループ
       rotation_group_time_rule: 時間帯ごとの交代間隔
       schedule_override: 時間割の個別の変更
       schedule_slot: 時間割の枠
@@ -37,18 +36,10 @@ ja:
         post_qualification_requirements/qualification: 資格
         post_qualification_requirements/qualification_id: 資格
         post_qualification_requirements/required_count: 必要な有資格者の人数
-        post_rotation_options: ローテーションの形
-        post_rotation_options/rotation_type: 配置タイプ
-        post_rotation_options/group_code: グループコード
-        post_rotation_options/post_id: ローテーションの形
       post_qualification_requirement:
         qualification: 資格
         qualification_id: 資格
         required_count: 必要な有資格者の人数
-      post_rotation_option:
-        rotation_type: 配置タイプ
-        group_code: グループコード
-        post_id: ローテーションの形
       qualification:
         name: 資格名
       rotation_group:

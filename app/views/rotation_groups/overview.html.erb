@@ -2,7 +2,7 @@
 
 <div class="page-container">
   <div style="margin-bottom: 15px;">
-    <%= link_to "← ローテーショングループ一覧へ", rotation_groups_path, class: "btn btn-outline btn-sm" %>
+    <%= link_to "← 循環グループ一覧へ", rotation_groups_path, class: "btn btn-outline btn-sm" %>
   </div>
 
   <div class="page-header">
@@ -18,20 +18,23 @@
       <% if @candidate_posts.size > 1 %>
         <%= link_to "巡回順序", edit_sequence_rotation_group_path(@rotation_group, return_to: rotation_groups_path), class: "btn btn-outline" %>
       <% end %>
-      <%= link_to "設定", edit_settings_rotation_group_path(@rotation_group, return_to: rotation_groups_path), class: "btn btn-outline" %>
+      <% if @rotation_group.multi_post? %>
+        <%= link_to "編集", edit_rotation_group_path(@rotation_group), class: "btn btn-outline" %>
+      <% end %>
+      <%= link_to "時間割の設定", edit_settings_rotation_group_path(@rotation_group, return_to: rotation_groups_path), class: "btn btn-outline" %>
       <%= link_to "🗓 時間割を見る", rotation_group_path(@rotation_group), class: "btn btn-outline" %>
     </div>
   </div>
 
   <div class="table-card">
     <div style="padding: 12px 16px; border-bottom: 1px solid var(--gray-200);">
-      <span class="text-muted">担当ポスト <%= @candidate_posts.size %> カ所（本日アクティブかどうかに関係なく、このパターンに登録されている配置場所をすべて表示しています）</span>
+      <span class="text-muted">回る配置場所 <%= @candidate_posts.size %> カ所</span>
     </div>
     <% if @candidate_posts.empty? %>
       <div class="empty-state">
         <div class="empty-icon">📍</div>
         <h3>まだ担当ポストが登録されていません</h3>
-        <p><%= link_to "配置場所一覧", posts_path %>から、このグループ（<%= @rotation_group.name %>）を候補として登録してください。</p>
+        <p>「<%= link_to "編集", edit_rotation_group_path(@rotation_group) %>」から、回る配置場所を選んでください。</p>
       </div>
     <% else %>
       <div class="table-wrapper">
@@ -41,7 +44,7 @@
               <th>配置場所名</th>
               <th class="text-center">必要人数</th>
               <th class="text-center">目標スコア</th>
-              <th class="text-center"><%= work_day_word %>このパターンが有効</th>
+              <th class="text-center"><%= work_day_word %>の必要状況</th>
               <th>操作</th>
             </tr>
           </thead>
@@ -51,14 +54,11 @@
                 <td><strong><%= post.name %></strong></td>
                 <td class="text-center"><%= post.required_count %>名</td>
                 <td class="text-center"><%= post.min_score || 0 %>点</td>
-                <% is_selected = post.rotation_type == "multi_post" && post.rotation_group_code == @rotation_group.name %>
                 <td class="text-center">
-                  <% if is_selected && post.active_on?(Current.work_date) %>
-                    <span class="badge" style="background-color: var(--color-success); color: #fff;">🟢 <%= work_day_word %>使用中</span>
-                  <% elsif is_selected %>
-                    <span class="badge badge-secondary" title="このパターンが選択されていますが、本日は不要に設定されています">⚪ 選択中（<%= work_day_word %>不要）</span>
+                  <% if post.active_on?(Current.work_date) %>
+                    <span class="badge" style="background-color: var(--color-success); color: #fff;">🟢 <%= work_day_word %>必要</span>
                   <% else %>
-                    <span class="badge badge-secondary">候補（未選択）</span>
+                    <span class="badge badge-secondary">⚪ <%= work_day_word %>不要</span>
                   <% end %>
                 </td>
                 <td class="nowrap">

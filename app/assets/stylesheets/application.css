@@ -2003,3 +2003,10 @@ table { font-family: inherit; }
   .bulk-attend-bar .form-help { font-size: 0.75rem; }
   .bulk-attend-bar .btn { flex: 1; justify-content: center; }
 }
+
+/* 配置場所の画面: 循環グループに入っている配置場所の案内 */
+.cycle-member-note { padding: 12px 16px; border: 1px solid var(--color-primary-light); border-left: 4px solid var(--color-primary); border-radius: var(--radius-md); background: var(--color-primary-light); }
+.cycle-member-note p { margin: 0 0 6px; }
+/* 循環グループの画面: ほかのグループで使っている配置場所は選べない */
+.checkbox-card.is-disabled { opacity: 0.55; cursor: not-allowed; }
+.checkbox-card.is-disabled:hover { background-color: inherit; border-color: var(--gray-200); }

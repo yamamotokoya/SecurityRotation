@@ -1,8 +1,8 @@
 <div class="page-container">
   <div class="page-header">
-    <h1 class="page-title">⚙️ 基本設定「<%= @rotation_group.name %>」</h1>
+    <h1 class="page-title">⚙️ 時間割の設定「<%= @rotation_group.name %>」</h1>
   </div>
-  <p class="form-help">担当ポスト（配置場所）は各ポストの編集画面から、担当スタッフは自動配置画面の「⚡ この配置で時間割を作成」から割り振られます。ここでは時間設定だけを変更できます。</p>
+  <p class="form-help">回る配置場所は循環グループの「編集」から、担当スタッフは自動配置画面の「⚡ この配置で時間割を作成」から割り振られます。ここでは時間設定だけを変更できます。</p>
 
   <%= form_with model: @rotation_group, url: update_settings_rotation_group_path(@rotation_group), method: :patch, local: true, class: "rotation-group-form" do |f| %>
     <%= hidden_field_tag :return_to, params[:return_to] if params[:return_to].present? %>

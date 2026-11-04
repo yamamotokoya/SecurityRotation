@@ -11,6 +11,7 @@
   </div>
 
   <%= onboarding_hint(:posts) %>
+  <p class="form-help">複数の配置場所を順番に回すときは、<%= link_to "🔄 循環グループ", rotation_groups_path %>で組み合わせます。</p>
   <%= render "day_templates/bar" %>
 
   <% if @posts.empty? %>
@@ -21,32 +22,20 @@
     </div>
   <% else %>
     <%
-      # 🆕 循環グループごとにまとめて表示する。「本日使用中」のグループだけ
-      # でなく、候補登録(PostRotationOption)しているだけの循環グループにも
-      # そのポストを表示する(=1つのポストが複数のグループ欄に出てくる)。
-      # そうしないと、候補には入れてあるのに現在は別グループが選択されて
-      # いるせいで一覧から消えて見え、「このグループには未登録」と
-      # 勘違いしてしまう事故が起きるため。
-      # 単独交代・固定配置・例外専用（候補グループが1つも無い）ポストは
-      # まとめて1つの欄で表示する。件数が多くなりがちなので、この欄だけは
-      # 折りたたまず個別の配置場所をそのまま表示し、20件を超える場合は
-      # ページネーションする。
-      group_ids = @posts.flat_map { |post| candidate_group_codes_for(post) }.uniq
-      posts_by_group = group_ids.index_with { |code| @posts.select { |post| candidate_group_codes_for(post).include?(code) } }
-      catchall_posts = @posts.select { |post| candidate_group_codes_for(post).empty? }
+      # 循環グループごとにまとめて表示する。単独交代・固定配置・例外専用の
+      # 配置場所はまとめて1つの欄に出す(件数が多いので折りたたまず、
+      # 20件を超えたらページを分ける)
+      cycle_posts = @posts.select(&:in_cycle?)
+      group_ids = cycle_posts.map(&:rotation_group_code).uniq.sort
+      posts_by_group = cycle_posts.group_by(&:rotation_group_code).sort_by(&:first)
+      catchall_posts = @posts.reject(&:in_cycle?)
+      cycle_groups = RotationGroup.multi_post.where(name: group_ids).index_by(&:name)
     %>
 
     <% posts_by_group.each do |group_code, posts_in_group| %>
       <% color_config = color_config_for_group_code(group_code, group_ids) %>
       <%
-        # ★ 修正: posts_in_groupには「本日このグループ(パターン)を使用中」
-        # のポストだけでなく、候補登録しているだけ(本日は別パターンを
-        # 使用中)のポストも含まれる。「グループ全体が必要」ボタンは、押すと
-        # 候補登録している配置場所もすべてこのパターンへ揃えてから必要に
-        # する(toggle_group_activationアクション参照)ので、ヘッダーの
-        # カウント・ボタンのON/OFF状態も「候補も含めた全件」を母数にする。
-        active_members = posts_in_group.select { |post| post.rotation_type == "multi_post" && post.rotation_group_code == group_code }
-        active_count = active_members.count { |post| post.active_on?(Current.work_date) }
+        active_count = posts_in_group.count { |post| post.active_on?(Current.work_date) }
         group_active = active_count == posts_in_group.size
       %>
       <div class="group-section" style="border-left: 6px solid <%= color_config[:main] %>;">
@@ -54,13 +43,16 @@
           <div class="group-section-label">
             <span class="badge" style="background-color: <%= color_config[:main] %>; color: #fff;">🔄 <%= group_code %></span>
             <span class="text-muted"><%= work_day_word %>必要 <%= active_count %> / <%= posts_in_group.size %> カ所</span>
+            <% if (group = cycle_groups[group_code]) %>
+              <%= link_to "循環グループを編集", edit_rotation_group_path(group), class: "btn btn-outline btn-sm" %>
+            <% end %>
           </div>
           <%= form_with url: toggle_group_activation_posts_path, method: :post, local: true do %>
             <%= hidden_field_tag :group_code, group_code %>
             <% if group_active %>
               <%= submit_tag "🟢 グループ全体が必要 (グループごと不要に変更)", class: "status-pill status-pill-on" %>
             <% else %>
-              <%= submit_tag "⚪ 一部/全部が未選択・不要 (このパターンに揃えて必要に変更)", class: "status-pill status-pill-off" %>
+              <%= submit_tag "⚪ 一部/全部が不要 (グループ全体を必要に変更)", class: "status-pill status-pill-off" %>
             <% end %>
           <% end %>
         </div>
@@ -75,12 +67,11 @@
                   <th class="text-center">目標スコア</th>
                   <th>配置タイプ</th>
                   <th class="text-center"><%= work_day_word %>の必要状況</th>
-                  <th>使用する候補グループ</th>
                   <th>操作</th>
                 </tr>
               </thead>
               <tbody>
-                <%= render partial: "post", collection: posts_in_group, as: :post, locals: { display_group_code: group_code } %>
+                <%= render partial: "post", collection: posts_in_group, as: :post %>
               </tbody>
             </table>
           </div>

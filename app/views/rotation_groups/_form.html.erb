@@ -10,103 +10,60 @@
     </div>
   <% end %>
 
-  <!-- 1. 基本設定 -->
   <div class="form-card">
     <h3>基本設定</h3>
 
-    <!-- グループ名 -->
     <div class="form-group">
       <%= f.label :name, "グループ名", class: "form-label required" %>
-      <%= f.text_field :name, class: "form-control", placeholder: "例: メイン・サブゲート循環グループ" %>
+      <%= f.text_field :name, class: "form-control", required: true, placeholder: "例: 正門・東口" %>
     </div>
 
-    <div class="form-row">
-      <!-- ローテーション種別 -->
-      <div class="form-group">
-        <label class="form-label required">ローテーション種別</label>
-        <div class="type-radio-group">
-            
-            <label class="type-radio-card">
-            <%= f.radio_button :rotation_type, "single_post", class: "type-radio-input" %>
-            <div class="type-radio-content">
-                <span class="type-title">🔄 単独ローテーション（1箇所を交代）</span>
-                <span class="type-desc">1つのポストに対して、複数人で交代しながら守ります。（例: 1人が着席、他の人は休憩・待機）</span>
-            </div>
-            </label>
-
-            <label class="type-radio-card">
-            <%= f.radio_button :rotation_type, "multi_post", class: "type-radio-input" %>
-            <div class="type-radio-content">
-                <span class="type-title">🔀 複数ポスト循環（複数箇所を順繰り）</span>
-                <span class="type-desc">「ポストA → ポストB → 休憩」のように、時間ごとに担当場所をぐるぐる移動します。</span>
-            </div>
-            </label>
-
-            <label class="type-radio-card">
-            <%= f.radio_button :rotation_type, "fixed", class: "type-radio-input" %>
-            <div class="type-radio-content">
-                <span class="type-title">📌 完全固定（終日配置）</span>
-                <span class="type-desc">時間による交代を行わず、指定したスタッフが終日そのポストを担当し続けます。</span>
-            </div>
-            </label>
-
-        </div>
-      </div>
-
-      <!-- 基本の1コマ交代時間（数値入力） -->
-      <div class="form-group col">
-        <%= f.label :slot_duration_minutes, "基本の1コマ交代時間（分）", class: "form-label required" %>
-        <div class="input-group">
-          <%= f.number_field :slot_duration_minutes, 
-                class: "form-control", 
-                placeholder: "例: 30", 
-                min: 1, 
-                step: 1 %>
-          <span class="input-group-text">分</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- 勤務時間帯 -->
     <div class="form-row">
       <div class="form-group col">
         <%= f.label :start_time, "開始時刻", class: "form-label required" %>
-        <%= f.time_field :start_time, class: "form-control" %>
+        <%= f.time_field :start_time, class: "form-control", required: true %>
       </div>
-
       <div class="form-group col">
         <%= f.label :end_time, "終了時刻", class: "form-label required" %>
-        <%= f.time_field :end_time, class: "form-control" %>
+        <%= f.time_field :end_time, class: "form-control", required: true %>
+      </div>
+      <div class="form-group col">
+        <%= f.label :slot_duration_minutes, "交代の間隔（分）", class: "form-label required" %>
+        <%= f.number_field :slot_duration_minutes, class: "form-control", min: 1, step: 1, required: true %>
       </div>
     </div>
   </div>
 
-  <!-- 特定の時間帯だけ交代時間を変える例外設定は、この画面ではなく時間割画面
-       （各コマの見出しにある分数入力）から行えます。そちらは開始/終了時刻の
-       整合性やコマのズレ計算を自動で行うため、こちらのフォームでは扱いません。 -->
+  <%# 特定の時間帯だけ交代時間を変える設定は、時間割画面（各コマの見出しの分数）から行う %>
 
-  <!-- 2. 対象ポスト選択 -->
   <div class="form-card">
-    <h3>対象ポストの選択</h3>
-    <p class="form-help">このグループで回す（または固定配置する）ポストにチェックを入れてください。</p>
-    
-    <div class="checkbox-grid">
-     <!-- 129行目を修正 -->
-        <%= f.collection_check_boxes :post_ids, (local_assigns[:posts] || @posts || []), :id, :name do |b| %>
-        <label class="checkbox-card">
-            <%= b.check_box %>
-            <span class="checkbox-name"><%= b.text %></span>
-        </label>
+    <h3>回る配置場所</h3>
+    <p class="form-help">
+      このグループで順番に回る配置場所を、<%= RotationGroup::MIN_CYCLE_POSTS %>カ所以上選んでください。
+      選べるのは「👤 単独交代」の配置場所です。外した配置場所は単独交代に戻ります。回る順番は、作ったあとに「巡回順序」で変えられます。
+    </p>
+
+    <% if @cycle_posts.empty? %>
+      <p class="text-muted">単独交代の配置場所がまだありません。先に<%= link_to "配置場所", new_post_path %>を登録してください。</p>
+    <% else %>
+      <div class="checkbox-grid">
+        <% @cycle_posts.each do |post| %>
+          <% used_elsewhere = post.in_cycle? && !@chosen_post_ids.include?(post.id) && post.rotation_group_code != rotation_group.name_in_database %>
+          <label class="checkbox-card<%= ' is-disabled' if used_elsewhere %>">
+            <%= check_box_tag "rotation_group[post_ids][]", post.id, @chosen_post_ids.include?(post.id), id: "cycle_post_#{post.id}", disabled: used_elsewhere %>
+            <span class="checkbox-name">
+              <%= post.name %>
+              <% if used_elsewhere %><small class="text-muted">（「<%= post.rotation_group_code %>」で使用中）</small><% end %>
+            </span>
+          </label>
         <% end %>
-    </div>
+      </div>
+    <% end %>
+    <%= hidden_field_tag "rotation_group[post_ids][]", "" %>
   </div>
 
-  <!-- 担当スタッフは自動配置画面の一括生成が本日の出勤状況に応じて
-       自動的に割り振るため、このグループ作成・編集画面では選択しない。 -->
-
-  <!-- 4. 操作ボタン -->
   <div class="form-actions">
-    <%= f.submit class: "btn btn-primary btn-large" %>
+    <%= f.submit rotation_group.persisted? ? "更新する" : "循環グループを作る", class: "btn btn-primary btn-large" %>
     <%= link_to "キャンセル", rotation_groups_path, class: "btn btn-secondary" %>
   </div>
 <% end %>

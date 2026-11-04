@@ -1,11 +1,5 @@
-<% is_active_group_row = display_group_code.present? && post.rotation_type == "multi_post" && post.rotation_group_code == display_group_code %>
-<tr id="<%= [dom_id(post), display_group_code&.parameterize].compact.join('-') %>">
-  <td>
-    <strong><%= post.name %></strong>
-    <% if display_group_code.present? && !is_active_group_row %>
-      <span class="badge badge-secondary" style="font-size: 0.7em;" title="候補グループとして登録済みですが、本日はこのグループを使用していません">🔘 候補（未選択）</span>
-    <% end %>
-  </td>
+<tr id="<%= dom_id(post) %>">
+  <td><strong><%= post.name %></strong></td>
   <td class="text-center"><%= post.required_count %>名</td>
   <td class="text-center"><%= post.min_score || 0 %>点</td>
   <td>
@@ -18,31 +12,10 @@
   <td class="text-center">
     <% if post.exception_only? %>
       <span class="text-muted" title="例外専用ポストは本日の必要/不要の対象外です">—</span>
-    <% elsif display_group_code.present? && !is_active_group_row %>
-      <%
-        # 本日の必要/不要はポスト単位の状態で、候補グループ単位の状態では
-        # ない。未選択の候補グループ欄にも操作可能なボタンを出すと、本日
-        # 使用中の別グループ欄と見た目上「連動」して切り替わるように
-        # 見えて紛らわしいため、ここでは押せないラベル表示のみにする。
-      %>
-      <span class="text-muted" title="本日の必要/不要は、本日使用中のグループ側で切り替えてください">—</span>
     <% elsif post.active_on?(Current.work_date) %>
       <%= button_to "🟢 必要 (不要に変更)", toggle_activation_post_path(post), method: :post, class: "status-pill status-pill-on" %>
     <% else %>
       <%= button_to "⚪ 不要 (必要に変更)", toggle_activation_post_path(post), method: :post, class: "status-pill status-pill-off" %>
-    <% end %>
-  </td>
-  <td>
-    <% options = post.post_rotation_options.to_a %>
-    <% if options.size > 1 %>
-      <% selected = options.find(&:currently_selected?) %>
-      <%= form_with url: select_rotation_option_post_path(post), method: :patch, local: true do %>
-        <%= select_tag :post_rotation_option_id,
-              options_for_select(options.map { |o| [o.label, o.id] }, selected&.id),
-              onchange: "this.form.requestSubmit()", class: "form-control", style: "font-size: 0.85em; padding: 4px;" %>
-      <% end %>
-    <% else %>
-      <span class="text-muted" title="候補グループを2件以上登録すると、ここから切り替えられます">—</span>
     <% end %>
   </td>
   <td class="nowrap">

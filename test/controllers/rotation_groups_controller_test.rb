@@ -139,10 +139,10 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     patch rotation_group_url(group), params: {
       rotation_group: {
         name: group.name, start_time: "08:00", end_time: "17:00", slot_duration_minutes: 30,
-        rotation_type: "multi_post", post_ids: [ main_post.id, solo_post.id ]
+        post_ids: [ main_post.id, solo_post.id ]
       }
     }
-    assert_redirected_to group
+    assert_redirected_to rotation_groups_url
 
     # グループ編集で追加したら、ポスト自身のrotation_type/rotation_group_codeも
     # このグループに合わせて更新されていること
@@ -159,9 +159,10 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_not RotationGroup.where(name: "東園巡回").exists?, "別グループが新規作成されていないこと"
   end
 
-  test "removing a post via group edit resets it back to single_post rotation" do
+  test "removing a post via group edit resets it back to single_post rotation without double-booking" do
     post_a = Post.create!(name: "正門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "GROUP_LEAVE")
     post_b = Post.create!(name: "東園巡回", required_count: 1, rotation_type: "multi_post", rotation_group_code: "GROUP_LEAVE")
+    post_c = Post.create!(name: "西口", required_count: 1, rotation_type: "multi_post", rotation_group_code: "GROUP_LEAVE")
     group = RotationGroup.create!(
       name: "GROUP_LEAVE",
       start_time: Time.zone.parse("08:00"),
@@ -169,28 +170,112 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
       slot_duration_minutes: 30,
       rotation_type: "multi_post"
     )
-    group.post_ids = [ post_a.id, post_b.id ]
+    group.post_ids = [ post_a.id, post_b.id, post_c.id ]
+    # セットアップのグループとは別の人で回す(同じ人を2つのグループに入れない)
+    members = %w[循環一 循環二 循環三].map { |name| Staff.create!(name:) }
+    group.staff_ids = members.map(&:id)
+    RotationScheduleGenerator.new(group).call
 
     patch rotation_group_url(group), params: {
       rotation_group: {
         name: group.name, start_time: "08:00", end_time: "17:00", slot_duration_minutes: 30,
-        rotation_type: "multi_post", post_ids: [ post_a.id ]
+        post_ids: [ post_a.id, post_c.id ]
       }
     }
-    assert_redirected_to group
+    assert_redirected_to rotation_groups_url
 
     post_b.reload
     assert_equal "single_post", post_b.rotation_type
     assert_nil post_b.rotation_group_code
+    assert_not_includes group.reload.posts, post_b
+
+    # 外した配置場所は、その名前の単独グループに入る。元のグループのスタッフは
+    # 引き継がない(同じ人が同じ時間に二重に配置される事故を防ぐため)
+    solo_group = RotationGroup.find_by!(name: post_b.name)
+    assert_equal "single_post", solo_group.rotation_type
+    assert_includes solo_group.posts, post_b
+    assert_empty solo_group.staffs
+    assert_not group.schedule_slots.where(post: post_b).exists?
+
+    double_booked = ScheduleSlot.where(staff_id: members.map(&:id))
+      .group_by { |slot| [ slot.staff_id, slot.work_date, slot.start_time ] }.select { |_, slots| slots.size > 1 }
+    assert_empty double_booked, "同じ時間帯に同じスタッフが複数の枠に配置されていないこと"
   end
 
-  test "index links to the settings screen (staff/time), not the old post-checkbox edit form" do
+  test "単独交代の配置場所を2カ所選んで循環グループを作ると、両方がそのグループで回り、元の単独のグループから外れる" do
+    gate = Post.create!(name: "正門", rotation_type: "single_post")
+    east = Post.create!(name: "東口", rotation_type: "single_post")
+    [ gate, east ].each { |post| RotationGroup.for_post!(post) }
+
+    assert_difference("RotationGroup.multi_post.count", 1) do
+      post rotation_groups_url, params: { rotation_group: { name: "正門・東口", start_time: "08:00", end_time: "17:00",
+                                                            slot_duration_minutes: 30, post_ids: [ gate.id, east.id ] } }
+    end
+    assert_redirected_to rotation_groups_url
+
+    group = RotationGroup.find_by!(name: "正門・東口")
+    assert group.multi_post?
+    assert_equal [ gate, east ].sort, group.posts.sort
+    [ gate, east ].each do |post|
+      assert_equal [ "multi_post", "正門・東口" ], [ post.reload.rotation_type, post.rotation_group_code ]
+      assert_equal [ group ], post.rotation_groups.to_a, "元の単独のグループには残っていないこと"
+    end
+  end
+
+  test "循環グループは、1カ所だけ・固定配置・ほかのグループの配置場所・配置場所と同じ名前では作れない" do
+    gate = Post.create!(name: "正門", rotation_type: "single_post")
+    east = Post.create!(name: "東口", rotation_type: "single_post")
+    monitor = Post.create!(name: "モニター室", rotation_type: "fixed")
+    taken = Post.create!(name: "西口", rotation_type: "multi_post", rotation_group_code: "西エリア")
+    RotationGroup.for_post!(taken)
+
+    attempts = {
+      "配置場所を2カ所以上" => { name: "A", post_ids: [ gate.id ] },
+      "固定配置・例外専用" => { name: "B", post_ids: [ gate.id, monitor.id ] },
+      "ほかの循環グループに入っています" => { name: "C", post_ids: [ gate.id, taken.id ] },
+      "ほかのグループか配置場所で使われています" => { name: "正門", post_ids: [ gate.id, east.id ] }
+    }
+    attempts.each do |message, attrs|
+      assert_no_difference("RotationGroup.count", message) do
+        post rotation_groups_url, params: { rotation_group: attrs.merge(start_time: "08:00", end_time: "17:00", slot_duration_minutes: 30) }
+      end
+      assert_response :unprocessable_content
+      assert_match message, response.body
+    end
+    assert_equal "single_post", gate.reload.rotation_type
+  end
+
+  test "循環グループの名前を変えると、配置場所側のグループ名もそろう" do
+    posts = %w[正門 東口].map { |name| Post.create!(name:, rotation_type: "multi_post", rotation_group_code: "旧名") }
+    group = posts.map { |post| RotationGroup.for_post!(post) }.first
+
+    patch rotation_group_url(group), params: { rotation_group: { name: "新名", start_time: "08:00", end_time: "17:00",
+                                                                 slot_duration_minutes: 30, post_ids: posts.map(&:id) } }
+
+    assert_equal "新名", group.reload.name
+    assert_equal %w[新名 新名], posts.map { |post| post.reload.rotation_group_code }
+    assert_equal posts.sort, group.posts.sort
+  end
+
+  test "作成画面では、ほかのグループの配置場所は選べず、固定配置は出ない" do
+    Post.create!(name: "モニター室", rotation_type: "fixed")
+    taken = Post.create!(name: "西口", rotation_type: "multi_post", rotation_group_code: "西エリア")
+
+    get new_rotation_group_url
+    assert_response :success
+    assert_select "input[type=checkbox][value=?][disabled]", taken.id.to_s
+    assert_match "「西エリア」で使用中", response.body
+    assert_no_match "モニター室", response.body
+  end
+
+  test "index links to the cycle edit form and the schedule settings screen" do
     @group.update!(rotation_type: "multi_post")
 
     get rotation_groups_url
     assert_response :success
 
-    assert_select "a[href=?]", edit_settings_rotation_group_path(@group, return_to: rotation_groups_path), text: "設定"
+    assert_select "a[href=?]", edit_rotation_group_path(@group), text: "編集"
+    assert_select "a[href=?]", edit_settings_rotation_group_path(@group, return_to: rotation_groups_path), text: "時間割の設定"
   end
 
   test "settings screen only manages time settings, not staff assignment" do
@@ -350,17 +435,14 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     "rotation-board-#{group.id}"
   end
 
-  test "循環グループを削除すると、配置場所の候補パターンからも消え、配置場所一覧に残らない" do
+  test "循環グループを削除すると、配置場所一覧にも残らない" do
     member = Post.create!(name: "削除検証の門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "削除する巡回")
-    candidate_only = Post.create!(name: "削除検証の裏口", required_count: 1, rotation_type: "single_post")
-    candidate_only.post_rotation_options.create!(rotation_type: "multi_post", group_code: "削除する巡回")
     group = RotationGroup.for_post!(member)
 
     delete rotation_group_path(group)
 
     assert_not RotationGroup.exists?(group.id)
     assert_equal "single_post", member.reload.rotation_type
-    assert_not PostRotationOption.exists?(group_code: "削除する巡回")
 
     get posts_path
     assert_response :success

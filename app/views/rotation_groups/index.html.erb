@@ -1,32 +1,33 @@
-<% content_for :title, "ローテーショングループ一覧" %>
+<% content_for :title, "循環グループ" %>
 
 <div class="page-container">
   <div class="page-header">
     <div>
-      <h1 class="page-title">ローテーショングループ一覧</h1>
-      <p class="page-subtitle">グループごとに担当ポスト・担当スタッフ・時間設定（始業/終業・交代時間）を分けて管理できます。</p>
+      <h1 class="page-title">🔄 循環グループ</h1>
+      <p class="page-subtitle">単独交代の配置場所を<%= RotationGroup::MIN_CYCLE_POSTS %>カ所以上選んで、順番に回る組み合わせを作ります。</p>
     </div>
     <div class="header-actions">
       <%= link_to "🗓 全グループの時間割をまとめて見る", board_rotation_groups_path, class: "btn btn-outline" %>
-      <%= link_to "＋ 新規グループを作成", new_rotation_group_path, class: "btn btn-primary" %>
+      <%= link_to "＋ 循環グループを作る", new_rotation_group_path, class: "btn btn-primary" %>
     </div>
   </div>
 
-  <%# ★ 追加: はじめての人向けの説明。慣れたら閉じておけるよう開閉式にする %>
+  <%# はじめての人向けの説明。慣れたら閉じておけるよう開閉式にする %>
   <details class="help-card" <%= "open" if show_onboarding? || @rotation_groups.empty? %>>
-    <summary>❓ ローテーショングループとは</summary>
+    <summary>❓ 循環グループとは</summary>
     <div class="help-card-body">
       <p>
         <strong>いくつかの配置場所を、何人かで順番に交代しながら回る「まとまり」</strong>です。
-        たとえば「正門」と「東口」を3人で30分ごとに回すなら、それが1つのグループ（「正門・東口」）になります。
+        たとえば「正門」と「東口」を3人で30分ごとに回すなら、それが1つの循環グループ（「正門・東口」）になります。
       </p>
       <ul>
-        <li><strong>自分で作る必要はありません。</strong>配置場所の登録で配置タイプを「🔄 循環グループ」にし、一緒に回る配置場所を同じ循環グループに入れておくと、自動配置画面で「⚡ この配置で時間割を作成」を押したときにグループが作られます。</li>
-        <li>「👤 単独交代」「📌 固定配置」の配置場所も、裏では1カ所だけのグループとして時間割を作ります。この一覧に出るのは、複数の配置場所を回る循環グループだけです。</li>
+        <li><strong>作り方</strong>: まず<%= link_to "配置場所", posts_path %>を「👤 単独交代」で登録し、ここで「＋ 循環グループを作る」から一緒に回る配置場所を選びます。</li>
+        <li>「📌 固定配置」の配置場所は終日同じ人が付くので、循環グループには入れられません。</li>
         <li>この画面ですること:
           <ul>
-            <li><strong>設定</strong>: 始業・終業の時刻と、何分ごとに交代するか</li>
+            <li><strong>編集</strong>: グループ名と、回る配置場所の組み替え</li>
             <li><strong>巡回順序</strong>: 配置場所をどの順番で回るか（例: 正門 → 東口 → 休憩）</li>
+            <li><strong>時間割の設定</strong>: 始業・終業の時刻と、何分ごとに交代するか</li>
           </ul>
           時間割を作ったあとに変えると、そのグループの時間割が作り直されます。
         </li>
@@ -41,19 +42,20 @@
         <thead>
           <tr>
             <th>グループ名</th>
-            <th>種別</th>
             <th>時間設定</th>
-            <th>担当ポスト</th>
+            <th>回る配置場所</th>
             <th class="text-center">必要人数</th>
             <th>操作</th>
           </tr>
         </thead>
         <tbody>
+          <% if @rotation_groups.empty? %>
+            <tr><td colspan="5" class="text-center text-muted">まだ循環グループはありません。「＋ 循環グループを作る」から作れます。</td></tr>
+          <% end %>
           <% @rotation_groups.each do |rotation_group| %>
             <% candidate_posts = rotation_group.candidate_posts.to_a %>
             <tr>
               <td><strong><%= rotation_group.name %></strong></td>
-              <td><%= rotation_group.rotation_type_text %></td>
               <td class="nowrap">
                 <%= rotation_group.start_time.strftime("%H:%M") %>〜<%= rotation_group.end_time.strftime("%H:%M") %>
                 （基本<%= rotation_group.slot_duration_minutes %>分交代）
@@ -66,12 +68,15 @@
                 <% end %>
               </td>
               <td class="text-center"><%= candidate_posts.sum { |post| post.required_count || 0 } %>名</td>
-              <td class="nowrap">
+              <td>
+                <div class="staff-row-actions">
                 <% if candidate_posts.size > 1 %>
                   <%= link_to "巡回順序", edit_sequence_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
                 <% end %>
-                <%= link_to "設定", edit_settings_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
-                <%= link_to "削除", rotation_group_path(rotation_group), data: { turbo_method: :delete, turbo_confirm: "「#{rotation_group.name}」を削除します。よろしいですか？" }, class: "link-danger" %>
+                <%= link_to "編集", edit_rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>
+                <%= link_to "時間割の設定", edit_settings_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
+                <%= link_to "削除", rotation_group_path(rotation_group), data: { turbo_method: :delete, turbo_confirm: "循環グループ「#{rotation_group.name}」を削除します。回っていた配置場所は単独交代に戻ります。よろしいですか？" }, class: "btn btn-outline-danger btn-sm" %>
+                </div>
               </td>
             </tr>
           <% end %>
