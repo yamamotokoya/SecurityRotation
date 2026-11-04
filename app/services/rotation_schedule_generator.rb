@@ -30,6 +30,8 @@ class RotationScheduleGenerator
   end
 
   def call
+    # 休憩回しを班をまたいで共有した日は、共有した班ごと作り直す
+    return SharedReliefScheduler.regenerate!(@group, @date) if SharedReliefScheduler.shared_on?(@group, @date)
     return false if @staffs.empty? || @posts.empty?
 
     ScheduleSlot.transaction do
@@ -61,26 +63,47 @@ class RotationScheduleGenerator
       # 「本日不要」に切り替えた結果アクティブなポストが0件になったケースで、
       # 前回のグループ・時間割が一切消えずに残ってしまっていた。
       protected_group_ids = protect_dormant_post_groups!(Post.for_rotation.to_a)
+      clear_shared_relief!(protected_group_ids, date)
       clear_schedule_on!(protected_group_ids, date)
       unlink_stale_post_group_memberships(Post.for_rotation.to_a, protected_group_ids, from_date: date)
       return []
     end
 
-    cluster_data = build_cluster_data(posts, staffs, assignments || {}, score_book: ScoreBook.new(staffs, date), date:)
+    score_book = ScoreBook.new(staffs, date)
+    # 余った人はまだ配らずに持っておき、休憩回しを共有する班が決まってから配る
+    cluster_data, surplus = build_cluster_data(posts, staffs, assignments || {}, score_book:, date:, hold_surplus: true)
 
-    results = cluster_data.map do |key, data|
+    groups = cluster_data.to_h do |key, data|
       rotation_group = find_or_create_group_for_cluster(key, data)
       rotation_group.post_ids = data[:posts].map(&:id)
-      rotation_group.set_staffs_on!(date, data[:staffs].map(&:id))
-
       # ★ 追加: 一括生成は「新しい時間割を作成する」操作なので、前回の時間割に
       # 差し込んだ例外配置（ScheduleOverride）は持ち越さず、まずは通常の巡回
       # 順序だけの時間割を作る。例外が必要なら、新しい時間割に対して改めて
       # 設定し直してもらう（そこから先の個別の調整＝update_settingsや
       # add_staffなどでの再生成では、設定し直した例外は引き続き維持される）。
       rotation_group.overrides_on(date).destroy_all
+      [ key, rotation_group ]
+    end
+
+    # 休憩回しを班をまたいで共有する班(固定配置でなく、巡回順序に休憩の印が無く、
+    # コマの刻みが同じ班)。共有する班には余った人を足さず、「休憩回し」の人にする
+    shared = SharedReliefScheduler.shared_groups(groups.values.uniq, date)
+    shared_keys = groups.select { |_, group| shared.include?(group) }.keys
+    relievers = distribute_surplus!(cluster_data, surplus, shared_keys:)
+    clear_shared_relief!(groups.values.map(&:id), date)
+
+    results = cluster_data.filter_map do |key, data|
+      rotation_group = groups[key]
+      rotation_group.set_staffs_on!(date, data[:staffs].map(&:id))
+      next if shared_keys.include?(key)
 
       { group: rotation_group, success: new(rotation_group, date: date).call }
+    end
+
+    if shared.any?
+      regulars = shared_keys.to_h { |key| [ groups[key].id, cluster_data[key][:staffs] ] }
+      success = SharedReliefScheduler.new(shared, regulars:, relievers:, date:).call
+      results.concat(shared.map { |group| { group:, success: } })
     end
 
     # ★ 追加: 本日「不要」なポストも、現在選択しているグループ自体の存在・
@@ -175,7 +198,8 @@ class RotationScheduleGenerator
   class << self
     # posts/staffs/assignments から、rotation_group_code（無い場合はポスト単位）
     # ごとの「担当ポスト・担当スタッフ（必須人数充足＋余剰の均等分配込み）」を計算する
-    def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date)
+    # hold_surplus: true なら、余った人を班に配らずに [cluster_data, 余った人] を返す
+    def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date, hold_surplus: false)
       post_groups = posts.group_by { |p| group_key_for(p, date) }
 
       already_assigned_ids = assignments.values.flatten.map(&:to_i).uniq
@@ -208,19 +232,43 @@ class RotationScheduleGenerator
         added.each { |s| unassigned_staffs.delete(s) }
       end
 
-      # Step 2: 残った余剰メンバーを各グループへ「均等」に休憩回し要員として分配
-      # ★ 追加: 固定配置(fixed)は終日同じ顔ぶれで固定するタイプで、休憩要員を
-      # 回す仕組みが無い(role_idxが常にstaff_idx固定＝待機要員が一日中待機の
-      # ままになるだけ)。分配先の候補から外し、必要人数ぶんだけで完結させる。
-      while unassigned_staffs.any?
-        eligible_groups = cluster_data.values.reject { |data| data[:type] == "fixed" }
-        target_group = eligible_groups.min_by { |data| data[:staffs].size.to_f / [data[:required_count], 1].max }
-        break unless target_group
+      return [ cluster_data, unassigned_staffs ] if hold_surplus
 
-        target_group[:staffs] << unassigned_staffs.shift
+      distribute_surplus!(cluster_data, unassigned_staffs)
+      cluster_data
+    end
+
+    # Step 2: 残った余剰メンバーを各グループへ「均等」に休憩回し要員として分配する。
+    # shared_keys の班は1つのまとまりとして数え、そこへ回った人は班に足さずに
+    # 「休憩回し」の人として返す(班をまたいで動く)。
+    # ★ 追加: 固定配置(fixed)は終日同じ顔ぶれで固定するタイプで、休憩要員を
+    # 回す仕組みが無い(role_idxが常にstaff_idx固定＝待機要員が一日中待機の
+    # ままになるだけ)。分配先の候補から外し、必要人数ぶんだけで完結させる。
+    def distribute_surplus!(cluster_data, surplus, shared_keys: [])
+      relievers = []
+      shared_data = cluster_data.values_at(*shared_keys)
+      units = cluster_data.reject { |key, data| data[:type] == "fixed" || shared_keys.include?(key) }.values
+        .map { |data| { data:, size: -> { data[:staffs].size }, required: data[:required_count] } }
+      if shared_keys.any?
+        units << { data: nil, size: -> { shared_data.sum { |d| d[:staffs].size } + relievers.size },
+                   required: shared_data.sum { |d| d[:required_count] } }
       end
 
-      cluster_data
+      surplus = surplus.dup
+      while surplus.any?
+        target = units.min_by { |unit| unit[:size].call.to_f / [ unit[:required], 1 ].max }
+        break unless target
+
+        staff = surplus.shift
+        target[:data] ? target[:data][:staffs] << staff : relievers << staff
+      end
+      relievers
+    end
+
+    # その日の休憩回しの共有の記録を消す(一括生成で作り直す前に、古い共有で作り直さないように)
+    def clear_shared_relief!(group_ids, date)
+      site_id = RotationGroup.unscoped.where(id: group_ids).pick(:site_id)
+      SharedReliefScheduler.save!(site_id, date, {}) if site_id
     end
 
     # その日の使い方で分ける。循環グループに入っていても、単独で使う日はその配置場所だけで回す
@@ -246,6 +294,9 @@ class RotationScheduleGenerator
       RotationGroup.for_post!(data[:posts].first, solo: data[:solo])
     end
   end
+
+  # この班のコマの刻み([[開始, 終了], ...])
+  def time_slots = calculate_time_slots
 
   private
 
