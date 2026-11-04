@@ -54,6 +54,14 @@
       </div>
     </div>
 
+    <%# 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手で入れてもらう %>
+    <% no_rest = schedule_slots.any? && @rest_summary ? @rest_summary.resting_none_in(rotation_group) : [] %>
+    <% if no_rest.any? && rotation_group.fixed? %>
+      <p class="rest-warning">📌 固定配置のため休憩が入っていません（<%= no_rest.map(&:name).join("、") %>）。各自の欄の「☕ 休憩にする」で休憩を設定してください。</p>
+    <% elsif no_rest.any? %>
+      <p class="rest-warning">⚠️ この班は交代がありません。休憩0分の人がいます（<%= no_rest.map(&:name).join("、") %>）。</p>
+    <% end %>
+
     <% if schedule_slots.any? && qualification_shortages.any? %>
       <p class="qual-status qual-status-short">⚠️ 資格者が足りません: <%= qualification_shortages.join("、") %></p>
     <% end %>
@@ -91,6 +99,9 @@
                     title="ドラッグして他のスタッフ（別のグループの人も可）とローテーションを丸ごと入れ替え"
                     style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>;">
                   ⠿ <%= staff.name %>
+                  <% if @rest_summary %>
+                    <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかの班の分も含む）">休憩 <%= @rest_summary.minutes_for(staff) %>分</small>
+                  <% end %>
                 </th>
               <% end %>
             </tr>

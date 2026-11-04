@@ -2012,3 +2012,8 @@ table { font-family: inherit; }
 .checkbox-card.is-disabled:hover { background-color: inherit; border-color: var(--gray-200); }
 /* 配置場所一覧: スマホで見出しが1字ずつ縦に折り返さないよう、表は横にスクロールして見る */
 .post-table th, .post-table td { white-space: nowrap; }
+
+/* 時間割: 休憩の偏りと、休憩の無い人の知らせ */
+.staff-rest-minutes { display: block; font-size: 0.7rem; font-weight: 400; opacity: 0.85; }
+.rest-warning { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-warning-light); color: var(--color-warning-dark); font-size: 0.85rem; }
+.rest-overview { max-width: 1000px; margin: 0 auto 16px; padding: 10px 14px; border: 1px solid var(--gray-200); border-radius: var(--radius-md); background: #fff; font-size: 0.9rem; }

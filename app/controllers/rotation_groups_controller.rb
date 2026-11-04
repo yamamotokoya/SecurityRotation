@@ -11,6 +11,7 @@ class RotationGroupsController < ApplicationController
 
   def show
     @board = build_board(@rotation_group)
+    @rest_summary = RestSummary.new(Current.work_date)
     @ng_pairs_json = ng_pairs_json
     @unassigned_staffs = Staff.attending_and_unassigned_on(Current.work_date)
   end
@@ -43,6 +44,7 @@ class RotationGroupsController < ApplicationController
     # 作成済みの時間割があるグループは表示する
     active_group_ids |= ScheduleSlot.where(work_date: Current.work_date).distinct.pluck(:rotation_group_id)
     @boards = RotationGroup.where(id: active_group_ids).order(:name).map { |group| build_board(group) }
+    @rest_summary = RestSummary.new(Current.work_date)
     @ng_pairs_json = ng_pairs_json
     @unassigned_staffs = Staff.attending_and_unassigned_on(Current.work_date)
   end

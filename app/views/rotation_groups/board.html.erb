@@ -37,6 +37,12 @@
   各コマの見出しにある分数を変更すると、そのコマだけ交代時間を変更できます（例: 12:00のコマだけ60分交代に）。以降のコマの時間は自動的にズレて再計算されます。
 </div>
 
+<% if (extremes = @rest_summary&.extremes) %>
+  <p class="rest-overview">
+    ☕ 休憩: いちばん少ない人 <strong><%= extremes.least_minutes %>分</strong>（<%= extremes.least_staffs.first(3).map { |staff| "#{staff.name}さん" }.join("、") %><%= "ほか#{extremes.least_staffs.size - 3}名" if extremes.least_staffs.size > 3 %>）／いちばん多い人 <strong><%= extremes.most_minutes %>分</strong>
+  </p>
+<% end %>
+
 <% if @boards.empty? %>
   <div class="empty-state" style="max-width: 1000px; margin: 0 auto;">
     <div class="empty-icon">📅</div>
