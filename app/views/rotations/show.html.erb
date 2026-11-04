@@ -122,9 +122,10 @@
   <% else %>
 
     <%
-      group_codes = @posts.map { |p| p.rotation_group_code.presence }.compact.uniq
+      # その日に回る循環グループで分ける(グループに入っていても、単独で使う日は単独のカード)
+      group_codes = @posts.map { |p| p.cycle_code_on(Current.work_date) }.compact.uniq
       group_colors = ["#0d6efd", "#198754", "#fd7e14", "#6f42c1", "#d63384", "#0dcaf0", "#20c997"]
-      posts_by_group = @posts.group_by { |p| p.rotation_group_code.presence }
+      posts_by_group = @posts.group_by { |p| p.cycle_code_on(Current.work_date) }
       single_posts = posts_by_group.delete(nil) || []
     %>
 

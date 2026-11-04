@@ -46,8 +46,11 @@
         <%# 循環グループへの出し入れは循環グループの画面で行う(ここでは型を送らない) %>
         <% group = post.cycle_group %>
         <div class="cycle-member-note">
-          <p>🔄 循環グループ「<strong><%= post.rotation_group_code %></strong>」で回っています。</p>
-          <p class="form-help">外すとき・組み替えるときは、循環グループの画面で行います。外すと「👤 単独交代」に戻ります。</p>
+          <p>🔄 循環グループ「<strong><%= post.rotation_group_code %></strong>」に入っています。</p>
+          <p class="form-help">
+            日によって単独交代で使うときは、配置場所一覧の「👤 単独交代」の欄で「必要」にします。
+            グループから外すとき・組み替えるときは、循環グループの画面で行います。
+          </p>
           <% if group %>
             <%= link_to "循環グループ「#{group.name}」を編集 →", edit_rotation_group_path(group), class: "btn btn-outline btn-sm" %>
           <% end %>

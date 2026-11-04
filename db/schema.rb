@@ -10,11 +10,12 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_04_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_04_120000) do
   create_table "day_template_posts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "day_template_id", null: false
     t.integer "post_id", null: false
+    t.boolean "solo", default: false, null: false
     t.datetime "updated_at", null: false
     t.index ["day_template_id", "post_id"], name: "index_day_template_posts_on_day_template_id_and_post_id", unique: true
     t.index ["day_template_id"], name: "index_day_template_posts_on_day_template_id"
@@ -62,6 +63,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_04_090000) do
     t.date "active_date", null: false
     t.datetime "created_at", null: false
     t.integer "post_id", null: false
+    t.boolean "solo", default: false, null: false
     t.datetime "updated_at", null: false
     t.index ["post_id", "active_date"], name: "index_post_activations_on_post_id_and_active_date", unique: true
     t.index ["post_id"], name: "index_post_activations_on_post_id"

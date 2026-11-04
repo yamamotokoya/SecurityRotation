@@ -2,8 +2,8 @@
 # 名前を付けて保存しておくひな形。日付に適用すると、その日の「必要」設定
 # (PostActivation)をひな形の内容に置き換える。
 #
-# 出勤者は毎日変わるため含めない。各ポストの循環パターンの選択は、
-# もともと日付をまたいで共有しているため、これも含めない。
+# 出勤者は毎日変わるため含めない。循環グループに入っている配置場所を
+# 単独で使うかどうか(solo)は、配置場所ごとに一緒に覚える。
 class DayTemplate < ApplicationRecord
   include SiteScoped
   has_many :day_template_posts, dependent: :destroy
@@ -16,13 +16,15 @@ class DayTemplate < ApplicationRecord
   def self.save_from_date!(name, date)
     transaction do
       template = find_or_initialize_by(name: name.to_s.strip)
-      template.post_ids = PostActivation.where(active_date: date).pluck(:post_id)
+      entries = PostActivation.entries_on(date)
       template.save!
+      template.day_template_posts.where.not(post_id: entries.keys).delete_all
+      entries.each { |post_id, solo| template.day_template_posts.find_or_initialize_by(post_id:).update!(solo:) }
       template
     end
   end
 
   def apply_to!(date)
-    PostActivation.replace_on!(date, post_ids)
+    PostActivation.replace_on!(date, day_template_posts.pluck(:post_id, :solo).to_h)
   end
 end

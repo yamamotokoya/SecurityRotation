@@ -103,10 +103,11 @@ class RotationGroup < ApplicationRecord
     # 本日たまたま不要なポストの所属グループまで消してしまうと、配置場所
     # 一覧(候補グループ表示)とローテーショングループ一覧の表示が食い違う
     # 原因になる。
-    def for_post!(post)
+    # solo: 循環グループに入っている配置場所を、その日は単独交代で使うとき
+    def for_post!(post, solo: false)
       return nil if post.exception_only?
 
-      type = post.rotation_type.presence || "single_post"
+      type = solo ? "single_post" : (post.rotation_type.presence || "single_post")
       code = post.rotation_group_code.presence
       name = (type == "multi_post" && code.present?) ? code : post.name
 

@@ -2010,3 +2010,5 @@ table { font-family: inherit; }
 /* 循環グループの画面: ほかのグループで使っている配置場所は選べない */
 .checkbox-card.is-disabled { opacity: 0.55; cursor: not-allowed; }
 .checkbox-card.is-disabled:hover { background-color: inherit; border-color: var(--gray-200); }
+/* 配置場所一覧: スマホで見出しが1字ずつ縦に折り返さないよう、表は横にスクロールして見る */
+.post-table th, .post-table td { white-space: nowrap; }

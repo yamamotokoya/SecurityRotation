@@ -9,7 +9,7 @@ class RotationsController < ApplicationController
       slot_duration_minutes: 30
     )
 
-    @posts = Post.for_rotation.active_on(Current.work_date)
+    @posts = Post.for_rotation.active_on(Current.work_date).includes(:post_activations)
 
     # 本日「出勤」登録されているスタッフのみを対象にする（未登録なら対象0人）
     @today_staffs = Staff.attending_on(Current.work_date)

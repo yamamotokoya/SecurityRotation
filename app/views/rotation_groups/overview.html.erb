@@ -55,7 +55,9 @@
                 <td class="text-center"><%= post.required_count %>名</td>
                 <td class="text-center"><%= post.min_score || 0 %>点</td>
                 <td class="text-center">
-                  <% if post.active_on?(Current.work_date) %>
+                  <% if post.active_on?(Current.work_date) && post.solo_on?(Current.work_date) %>
+                    <span class="badge badge-secondary" title="この日はグループで回さず、単独交代で使います">⚪ <%= work_day_word %>は単独で使用</span>
+                  <% elsif post.active_on?(Current.work_date) %>
                     <span class="badge" style="background-color: var(--color-success); color: #fff;">🟢 <%= work_day_word %>必要</span>
                   <% else %>
                     <span class="badge badge-secondary">⚪ <%= work_day_word %>不要</span>

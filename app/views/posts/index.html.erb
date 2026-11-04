@@ -24,18 +24,19 @@
     <%
       # 循環グループごとにまとめて表示する。単独交代・固定配置・例外専用の
       # 配置場所はまとめて1つの欄に出す(件数が多いので折りたたまず、
-      # 20件を超えたらページを分ける)
+      # 20件を超えたらページを分ける)。循環グループに入っている配置場所は、
+      # 日によって単独交代で使えるよう、単独交代の欄にも出す
       cycle_posts = @posts.select(&:in_cycle?)
       group_ids = cycle_posts.map(&:rotation_group_code).uniq.sort
       posts_by_group = cycle_posts.group_by(&:rotation_group_code).sort_by(&:first)
-      catchall_posts = @posts.reject(&:in_cycle?)
+      catchall_posts = @posts
       cycle_groups = RotationGroup.multi_post.where(name: group_ids).index_by(&:name)
     %>
 
     <% posts_by_group.each do |group_code, posts_in_group| %>
       <% color_config = color_config_for_group_code(group_code, group_ids) %>
       <%
-        active_count = posts_in_group.count { |post| post.active_on?(Current.work_date) }
+        active_count = posts_in_group.count { |post| post.active_on?(Current.work_date) && !post.solo_on?(Current.work_date) }
         group_active = active_count == posts_in_group.size
       %>
       <div class="group-section" style="border-left: 6px solid <%= color_config[:main] %>;">
@@ -59,7 +60,7 @@
         <details class="group-section-details">
           <summary>配置場所の一覧を表示</summary>
           <div class="table-wrapper">
-            <table class="data-table">
+            <table class="data-table post-table">
               <thead>
                 <tr>
                   <th>配置場所名</th>
@@ -71,7 +72,7 @@
                 </tr>
               </thead>
               <tbody>
-                <%= render partial: "post", collection: posts_in_group, as: :post %>
+                <%= render partial: "post", collection: posts_in_group, as: :post, locals: { solo: false } %>
               </tbody>
             </table>
           </div>

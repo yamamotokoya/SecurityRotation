@@ -55,10 +55,10 @@ class DayTemplatesController < ApplicationController
       return
     end
 
-    post_ids = PostActivation.where(active_date: source).pluck(:post_id)
-    PostActivation.replace_on!(Current.work_date, post_ids)
+    entries = PostActivation.entries_on(source)
+    PostActivation.replace_on!(Current.work_date, entries)
     redirect_back fallback_location: posts_path,
-      notice: "#{helpers.japanese_date_label(source)}と同じ配置場所（#{post_ids.size}カ所）を、#{helpers.work_day_word}必要にしました。自動配置をやり直してください。"
+      notice: "#{helpers.japanese_date_label(source)}と同じ配置場所（#{entries.size}カ所）を、#{helpers.work_day_word}必要にしました。自動配置をやり直してください。"
   rescue Date::Error
     redirect_back fallback_location: posts_path, alert: "コピー元の日付を選んでください。"
   end

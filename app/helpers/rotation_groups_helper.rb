@@ -18,15 +18,11 @@ module RotationGroupsHelper
     posts.map { |p| group_key_for(p) }.compact.uniq
   end
 
-  # ポストが属する循環グループのキーを取得（`rotation_group_code` を参照）
+  # ポストがその日に回る循環グループのキー(グループ名)。単独で使う日は nil
   def group_key_for(post)
-    return nil if post.nil?
+    return nil unless post.respond_to?(:cycle_code_on)
 
-    if post.respond_to?(:rotation_group_code) && post.rotation_group_code.present?
-      return post.rotation_group_code
-    end
-
-    nil
+    post.cycle_code_on(Current.work_date)
   end
 
   # ポストに対応するカラー設定を取得（同一 rotation_group_code ＝ 同じ色）

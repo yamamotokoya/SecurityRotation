@@ -2,7 +2,7 @@ class PostsController < ApplicationController
   before_action :set_post, only: %i[show edit update destroy toggle_activation]
 
   def index
-    @posts = Post.all.to_a
+    @posts = Post.includes(:post_activations).to_a
   end
 
   def show
@@ -79,35 +79,46 @@ class PostsController < ApplicationController
 
   # ★ 追加：本日この配置場所が必要かどうかの切り替えアクション
   # (StaffsController#toggle_attendance と同じ考え方)
+  #
+  # 循環グループに入っている配置場所は、配置場所一覧の2つの欄に出る。
+  # グループの欄で押すと「グループで必要」、単独交代の欄で押すと「単独で必要」(solo)。
+  # 同じ使い方で必要になっているときに押すと不要に、違う使い方なら押した方に切り替える
   def toggle_activation
-    today_activation = @post.post_activations.find_by(active_date: Current.work_date)
+    solo = @post.in_cycle? && params[:solo] == "1"
+    activation = @post.post_activations.find_by(active_date: Current.work_date)
+    day = helpers.work_day_word
 
-    if today_activation
-      today_activation.destroy
-      flash_msg = "「#{@post.name}」を#{helpers.work_day_word}『不要』に変更しました。"
+    if activation && activation.solo? == solo
+      activation.destroy
+      flash_msg = "「#{@post.name}」を#{day}『不要』に変更しました。"
     else
-      @post.post_activations.create!(active_date: Current.work_date)
-      flash_msg = "「#{@post.name}」を#{helpers.work_day_word}『必要』に変更しました！"
+      PostActivation.set!(@post, Current.work_date, solo:)
+      flash_msg =
+        if solo then "「#{@post.name}」を#{day}は単独交代で『必要』にしました（循環グループ「#{@post.rotation_group_code}」では回しません）。"
+        elsif @post.in_cycle? then "「#{@post.name}」を#{day}は循環グループ「#{@post.rotation_group_code}」で『必要』にしました！"
+        else "「#{@post.name}」を#{day}『必要』に変更しました！"
+        end
     end
 
     redirect_back fallback_location: posts_path, notice: flash_msg
   end
 
-  # 循環グループ単位で、その日の必要/不要をまとめて切り替える
+  # 循環グループ単位で、その日の必要/不要をまとめて切り替える。
+  # 必要にするときは、単独で使う指定になっている配置場所もグループで回すよう揃える
   def toggle_group_activation
     group_code = params[:group_code].presence
-    posts_in_group = group_code ? Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: group_code).to_a : []
+    posts_in_group = group_code ? Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: group_code).includes(:post_activations).to_a : []
 
     if posts_in_group.empty?
       redirect_back fallback_location: posts_path, alert: "「#{group_code}」に入っている配置場所が見つかりません。"
       return
     end
 
-    if posts_in_group.all? { |post| post.active_on?(Current.work_date) }
+    if posts_in_group.all? { |post| post.active_on?(Current.work_date) && !post.solo_on?(Current.work_date) }
       PostActivation.where(post_id: posts_in_group.map(&:id), active_date: Current.work_date).destroy_all
       flash_msg = "循環グループ「#{group_code}」を#{helpers.work_day_word}『不要』に変更しました。"
     else
-      posts_in_group.each { |post| post.post_activations.find_or_create_by!(active_date: Current.work_date) }
+      posts_in_group.each { |post| PostActivation.set!(post, Current.work_date, solo: false) }
       flash_msg = "循環グループ「#{group_code}」（#{posts_in_group.size}カ所）を#{helpers.work_day_word}『必要』に変更しました！"
     end
 

@@ -1,10 +1,23 @@
-<tr id="<%= dom_id(post) %>">
-  <td><strong><%= post.name %></strong></td>
+<%#
+  solo: 単独交代の欄に出すとき true。循環グループに入っている配置場所は、
+  グループの欄では「グループで必要」、単独交代の欄では「単独で必要」を切り替える
+%>
+<% in_cycle_row = post.in_cycle? %>
+<% active = post.active_on?(Current.work_date) && (!in_cycle_row || post.solo_on?(Current.work_date) == solo) %>
+<tr id="<%= [ dom_id(post), ("solo" if solo && in_cycle_row) ].compact.join("-") %>">
+  <td>
+    <strong><%= post.name %></strong>
+    <% if solo && in_cycle_row %>
+      <span class="badge badge-secondary" title="循環グループに入っていますが、日によってここから単独交代で使えます">🔄 「<%= post.rotation_group_code %>」にも入っています</span>
+    <% end %>
+  </td>
   <td class="text-center"><%= post.required_count %>名</td>
   <td class="text-center"><%= post.min_score || 0 %>点</td>
   <td>
     <% if post.exception_only? %>
       <span class="badge badge-secondary" title="普段のローテーションには含まれません">🔁 例外専用</span>
+    <% elsif in_cycle_row %>
+      <%= solo ? "👤 単独交代" : post.rotation_type_text %>
     <% else %>
       <%= post.rotation_type_text %>
     <% end %>
@@ -12,10 +25,11 @@
   <td class="text-center">
     <% if post.exception_only? %>
       <span class="text-muted" title="例外専用ポストは本日の必要/不要の対象外です">—</span>
-    <% elsif post.active_on?(Current.work_date) %>
-      <%= button_to "🟢 必要 (不要に変更)", toggle_activation_post_path(post), method: :post, class: "status-pill status-pill-on" %>
+    <% elsif active %>
+      <%= button_to "🟢 必要 (不要に変更)", toggle_activation_post_path(post), method: :post, params: { solo: solo ? "1" : "0" }, class: "status-pill status-pill-on" %>
     <% else %>
-      <%= button_to "⚪ 不要 (必要に変更)", toggle_activation_post_path(post), method: :post, class: "status-pill status-pill-off" %>
+      <% label = in_cycle_row && post.active_on?(Current.work_date) ? (solo ? "⚪ グループで使用中 (単独に切り替え)" : "⚪ 単独で使用中 (グループに切り替え)") : "⚪ 不要 (必要に変更)" %>
+      <%= button_to label, toggle_activation_post_path(post), method: :post, params: { solo: solo ? "1" : "0" }, class: "status-pill status-pill-off" %>
     <% end %>
   </td>
   <td class="nowrap">

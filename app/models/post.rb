@@ -59,8 +59,20 @@ class Post < ApplicationRecord
     end
   end
 
-  # 循環グループに入っているか。出し入れは循環グループの画面で行う
+  # 循環グループに入っているか。出し入れは循環グループの画面で行う。
+  # 入っていても、日によっては単独交代で使える(その日の PostActivation#solo)
   def in_cycle? = rotation_type == "multi_post" && rotation_group_code.present?
+
+  # その日、循環グループに入ったまま単独交代で使うか
+  def solo_on?(date = Current.work_date)
+    in_cycle? && post_activations.find { |activation| activation.active_date == date }&.solo? || false
+  end
+
+  # その日に回る循環グループ名(単独で使う日や、グループに入っていなければ nil)
+  def cycle_code_on(date = Current.work_date) = (rotation_group_code if in_cycle? && !solo_on?(date))
+
+  # その日の型。循環グループに入っていても、単独で使う日は単独交代
+  def rotation_type_on(date = Current.work_date) = solo_on?(date) ? "single_post" : rotation_type
 
   def cycle_group = (RotationGroup.multi_post.find_by(name: rotation_group_code) if in_cycle?)
 

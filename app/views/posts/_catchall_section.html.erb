@@ -8,7 +8,7 @@
       </div>
     </div>
     <div class="table-wrapper">
-      <table class="data-table">
+      <table class="data-table post-table">
         <thead>
           <tr>
             <th>配置場所名</th>
@@ -20,7 +20,7 @@
           </tr>
         </thead>
         <tbody>
-          <%= render partial: "post", collection: pagination[:items], as: :post %>
+          <%= render partial: "post", collection: pagination[:items], as: :post, locals: { solo: true } %>
         </tbody>
       </table>
     </div>

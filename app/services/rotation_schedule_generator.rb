@@ -49,7 +49,7 @@ class RotationScheduleGenerator
   def self.call_grouped_by_code(date: Current.work_date, assignments: nil)
     # 🆕 「登録済みのポスト」ではなく「本日必要として有効化されているポスト」
     # だけを対象にする(Staff.attending_on と同じ考え方)
-    posts = Post.for_rotation.active_on(date).to_a
+    posts = Post.for_rotation.active_on(date).includes(:post_activations).to_a
     # 自動配置は本日出勤しているスタッフだけで構成しているため、時間割生成の
     # 補充・余剰要員プールも同じ母集団に揃える(そうしないと欠勤者が
     # 「必須人数を満たすための補充」や「休憩要員」として紛れ込んでしまう)
@@ -66,7 +66,7 @@ class RotationScheduleGenerator
       return []
     end
 
-    cluster_data = build_cluster_data(posts, staffs, assignments || {}, score_book: ScoreBook.new(staffs, date))
+    cluster_data = build_cluster_data(posts, staffs, assignments || {}, score_book: ScoreBook.new(staffs, date), date:)
 
     results = cluster_data.map do |key, data|
       rotation_group = find_or_create_group_for_cluster(key, data)
@@ -132,8 +132,10 @@ class RotationScheduleGenerator
   # しまっていた。今回のクラスタ分けで確定した所属先(current_group_ids)以外に
   # 残っている古いリンク・古いコマを掃除する。
   #
-  # ★ 修正: 古いコマの掃除は from_date 以降の日付に限る。過去の日付の時間割は
+  # ★ 修正: 古いコマの掃除は from_date の日だけにする。過去の日付の時間割は
   # 記録として残す(表示側は、その日のコマに載っている配置場所も含めて表示する)。
+  # 循環グループに入っている配置場所を日によって単独で使えるので、その日の
+  # 使い方で、ほかの日にすでに作った時間割を消してはいけない。
   def self.unlink_stale_post_group_memberships(posts, current_group_ids, from_date: Current.work_date)
     stale_links = RotationGroupPost
       .where(post_id: posts.map(&:id))
@@ -144,7 +146,7 @@ class RotationScheduleGenerator
     affected_group_ids = stale_links.map(&:rotation_group_id).uniq
 
     stale_links.each do |stale_link|
-      stale_link.rotation_group.schedule_slots.where(post_id: stale_link.post_id, work_date: from_date..).destroy_all
+      stale_link.rotation_group.schedule_slots.where(post_id: stale_link.post_id, work_date: from_date).destroy_all
       stale_link.rotation_group.post_ids -= [ stale_link.post_id ]
     end
 
@@ -163,9 +165,9 @@ class RotationScheduleGenerator
       next unless group.posts.empty?
 
       # ★ 修正: 担当ポストが無くなったグループに残った休憩・待機のコマ
-      # (post_idを持たない)も、from_date以降の分は消す。過去の日付の
+      # (post_idを持たない)も、from_date の分は消す。ほかの日付の
       # 時間割(コマ)が残っているグループは、記録を消さないよう削除しない。
-      group.schedule_slots.where(work_date: from_date..).destroy_all
+      group.schedule_slots.where(work_date: from_date).destroy_all
       group.destroy if !group.multi_post? && !group.schedule_slots.exists?
     end
   end
@@ -173,8 +175,8 @@ class RotationScheduleGenerator
   class << self
     # posts/staffs/assignments から、rotation_group_code（無い場合はポスト単位）
     # ごとの「担当ポスト・担当スタッフ（必須人数充足＋余剰の均等分配込み）」を計算する
-    def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs))
-      post_groups = posts.group_by { |p| group_key_for(p) }
+    def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date)
+      post_groups = posts.group_by { |p| group_key_for(p, date) }
 
       already_assigned_ids = assignments.values.flatten.map(&:to_i).uniq
       unassigned_staffs = staffs.reject { |s| already_assigned_ids.include?(s.id) }
@@ -189,7 +191,9 @@ class RotationScheduleGenerator
           posts: group_posts,
           staffs: group_staffs,
           required_count: req_count,
-          type: group_posts.first.rotation_type.presence || "multi_post"
+          type: group_posts.first.rotation_type_on(date).presence || "multi_post",
+          # 循環グループに入っている配置場所を、この日は単独交代で使う
+          solo: group_posts.first.solo_on?(date)
         }
       end
 
@@ -219,9 +223,10 @@ class RotationScheduleGenerator
       cluster_data
     end
 
-    def group_key_for(post)
-      type = post.rotation_type.presence || "multi_post"
-      code = post.rotation_group_code.presence
+    # その日の使い方で分ける。循環グループに入っていても、単独で使う日はその配置場所だけで回す
+    def group_key_for(post, date = Current.work_date)
+      type = post.rotation_type_on(date).presence || "multi_post"
+      code = post.cycle_code_on(date)
 
       case type
       when "multi_post"
@@ -238,7 +243,7 @@ class RotationScheduleGenerator
     # (=rotation_type/rotation_group_codeが揃っている)ので、代表の1件
     # (先頭)からRotationGroup.for_post!で所属先を解決できる。
     def find_or_create_group_for_cluster(_key, data)
-      RotationGroup.for_post!(data[:posts].first)
+      RotationGroup.for_post!(data[:posts].first, solo: data[:solo])
     end
   end
 
