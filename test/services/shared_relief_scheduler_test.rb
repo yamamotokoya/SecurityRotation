@@ -77,18 +77,21 @@ class SharedReliefSchedulerTest < ActiveSupport::TestCase
     assert_every_seat_filled_once
   end
 
-  test "交代間隔の違う班・巡回順序に休憩の印がある班・固定配置は、共有せず今までどおり班の中で回す" do
+  test "巡回順序に休憩の印がある班も共有し、交代間隔の違う班と固定配置は共有せず班の中で回す" do
     generate!
     cycle_group = RotationGroup.find_by!(name: "循環")
     cycle_group.update!(sequence_items: [ *@cycle.map { |post| { "type" => "post", "post_id" => post.id } }, { "type" => "rest" } ])
-    RotationGroup.find_by!(name: @b.name).update!(slot_duration_minutes: 60)
+    group_b = RotationGroup.find_by!(name: @b.name)
+    group_b.update!(slot_duration_minutes: 60)
     monitor = active_post("モニター室", "fixed")
 
     generate!
 
     record = SharedReliefScheduler.saved(@a.site_id, @date)
-    assert_empty record, "共有できる班が2つそろわないので共有しない"
+    assert_equal [ RotationGroup.find_by!(name: @a.name).id, cycle_group.id ].sort, record["group_ids"].sort,
+      "休憩の印がある循環の班は共有し、交代間隔の違う単独Bは外す"
     assert_empty slots.where(post: monitor).where(slot_type: %w[rest standby]).to_a, "固定配置には休憩を入れない"
+    assert_equal [ group_b ], SharedReliefScheduler.unshared_groups(RotationGroup.where(name: [ @a.name, @b.name, "循環", "モニター室" ]).to_a, @date)
   end
 
   test "共有した班の交代間隔を変えると、その班は共有から外れて休憩回しの人が配り直され、時間が重なる二重配置にならない" do

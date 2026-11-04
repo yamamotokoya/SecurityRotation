@@ -46,4 +46,15 @@ class RestSummaryDisplayTest < ActionDispatch::IntegrationTest
     assert_select ".rest-warning", count: 0
     assert_select ".staff-rest-minutes", text: "休憩 30分"
   end
+
+  test "交代間隔がほかの班と違って休憩回しを共有できない班は、時間割の画面で案内する" do
+    group_with("三十分班", "single_post", 2)
+    sixty = group_with("六十分班", "single_post", 2)
+    sixty.update!(slot_duration_minutes: 60)
+    RotationScheduleGenerator.new(sixty, date: @date).call
+
+    get board_rotation_groups_url
+    assert_select ".rest-unshared li", text: /六十分班（60分交代/
+    assert_select ".rest-unshared li", text: /三十分班/
+  end
 end

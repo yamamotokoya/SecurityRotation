@@ -43,6 +43,22 @@
   </p>
 <% end %>
 
+<%# 交代間隔や時間がそろわず、休憩回しを共有できていない班を知らせる(そろえると休憩が均等になる) %>
+<% if @unshared_groups.present? %>
+  <div class="rest-warning rest-unshared no-print">
+    <p>⚠️ 次の班は、交代間隔（コマごとに変えた分も含む）か始業・終業の時間がほかの班と違うため、休憩回しを共有できていません。休憩が班ごとに偏ることがあります。</p>
+    <ul>
+      <% @unshared_groups.each do |group| %>
+        <li>
+          <%= group.name %>（<%= group.slot_duration_minutes %>分交代・<%= group.start_time.strftime("%H:%M") %>〜<%= group.end_time.strftime("%H:%M") %>）
+          <%= link_to "時間割の設定", edit_settings_rotation_group_path(group, return_to: board_rotation_groups_path) %>
+        </li>
+      <% end %>
+    </ul>
+    <p>交代間隔と時間をほかの班にそろえてから、自動配置画面で時間割を作り直すと、全員の休憩がそろいます。</p>
+  </div>
+<% end %>
+
 <% if @boards.empty? %>
   <div class="empty-state" style="max-width: 1000px; margin: 0 auto;">
     <div class="empty-icon">📅</div>

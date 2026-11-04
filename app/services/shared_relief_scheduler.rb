@@ -11,8 +11,9 @@
 #   3. 空いた席に、働いている休憩回しの人(と例外配置で席を外された持ち場の人)を入れる
 # 例外配置(ScheduleOverride)で決めた分は先に固定する。
 #
-# 共有するのは、固定配置でなく、巡回順序に休憩の印が無く、コマの刻みが同じ班だけ
-# (RotationScheduleGenerator.shared_relief_groups で選ぶ)。
+# 共有するのは、固定配置でなく、コマの刻みが同じ班だけ(shared_groups で選ぶ)。
+# 巡回順序に「休憩」の印がある班も共有する。共有する日は休憩の位置を自動で決めるので、
+# 巡回順序の休憩の印は使わず、持ち場を回る順番だけを使う。
 class SharedReliefScheduler
   Seat = Struct.new(:group, :post, :index, keyword_init: true)
 
@@ -32,13 +33,11 @@ class SharedReliefScheduler
   attr_reader :warnings
 
   class << self
-    # 時間割を作る班のうち、休憩回しを共有する班を選ぶ。固定配置でなく、巡回順序に
-    # 休憩の印が無い班を、コマの刻みが同じものどうしで束ね、いちばん多い束を使う。
+    # 時間割を作る班のうち、休憩回しを共有する班を選ぶ。固定配置でない班を、
+    # コマの刻みが同じものどうしで束ね、いちばん多い束を使う。
     # 2班以上そろわなければ共有しない(空の配列)
     def shared_groups(groups, date)
-      eligible = groups.reject do |group|
-        group.fixed? || group.normalized_sequence_items(group.posts.to_a).any? { |item| item["type"] == "rest" }
-      end
+      eligible = groups.reject(&:fixed?)
       by_grid = eligible.group_by { |group| RotationScheduleGenerator.new(group, date:).time_slots.map { |a, b| [ a.strftime("%H:%M"), b.strftime("%H:%M") ] } }
       by_grid.delete([])
       best = by_grid.values.max_by(&:size) || []
@@ -53,6 +52,16 @@ class SharedReliefScheduler
     end
 
     def shared_on?(group, date) = Array(saved(group.site_id, date)["group_ids"]).include?(group.id)
+
+    # その日の時間割のうち、交代間隔や時間がほかの班とそろわず、休憩回しを共有できていない班。
+    # 固定配置でない班が2つ以上あるときだけ返す(1班だけなら共有する相手がいない)
+    def unshared_groups(groups, date)
+      candidates = groups.reject(&:fixed?)
+      return [] if candidates.size < 2
+
+      shared_ids = Array(saved(candidates.first.site_id, date)["group_ids"])
+      candidates.reject { |group| shared_ids.include?(group.id) }
+    end
 
     # 共有した班のどれか1つを作り直すときは、共有した班ごと作り直す(休憩回しが
     # 班をまたぐので、1つだけ作り直すと二重配置になる)。コマの刻みを変えるなどして

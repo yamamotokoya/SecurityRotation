@@ -70,7 +70,7 @@
       <% if posts.size > 1 %>
         <%= link_to "🔀 巡回順序", edit_sequence_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline" %>
       <% end %>
-      <%= link_to "設定編集", edit_settings_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline" %>
+      <%= link_to "時間割の設定", edit_settings_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline" %>
     </div>
   </div>
 

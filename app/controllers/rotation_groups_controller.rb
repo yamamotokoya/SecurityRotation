@@ -45,6 +45,7 @@ class RotationGroupsController < ApplicationController
     active_group_ids |= ScheduleSlot.where(work_date: Current.work_date).distinct.pluck(:rotation_group_id)
     @boards = RotationGroup.where(id: active_group_ids).order(:name).map { |group| build_board(group) }
     @rest_summary = RestSummary.new(Current.work_date)
+    @unshared_groups = SharedReliefScheduler.unshared_groups(@boards.map { |board| board[:rotation_group] }, Current.work_date)
     @ng_pairs_json = ng_pairs_json
     @unassigned_staffs = Staff.attending_and_unassigned_on(Current.work_date)
   end
@@ -163,9 +164,9 @@ class RotationGroupsController < ApplicationController
   def update_settings
     if @rotation_group.update(rotation_group_settings_params)
       notice = case regenerate_schedule
-                when true  then "基本設定を更新し、時間割に反映しました。"
-                when false then "基本設定は更新しましたが、時間割の再作成に失敗しました。"
-                else            "基本設定を更新しました。"
+                when true  then "時間割の設定を更新し、時間割に反映しました。"
+                when false then "時間割の設定は更新しましたが、時間割の再作成に失敗しました。"
+                else            "時間割の設定を更新しました。"
       end
 
       redirect_to params[:return_to].presence || @rotation_group, notice: notice, alert: overnight_alert(@rotation_group)
