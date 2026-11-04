@@ -39,6 +39,7 @@ Rails.application.routes.draw do
     end
     collection do
       post :toggle_group_activation # 循環グループ単位で、その日の必要/不要をまとめて切り替える
+      patch :relief_mode # 休憩回しを班の中で回すか、班をまたいで回すか(現場ごと)
     end
   end
   resources :staffs do
@@ -94,7 +95,6 @@ Rails.application.routes.draw do
     collection do
       post :generate_by_code # 自動配置画面からの一括生成（rotation_group_codeごとにグループを作り分ける）
       get :board # 全グループの時間割マトリクスを1画面にまとめて表示
-      patch :relief_mode # 休憩回しを班の中で回すか、班をまたいで回すか(現場ごと)
     end
   end
 

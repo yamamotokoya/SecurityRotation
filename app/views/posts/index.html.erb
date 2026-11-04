@@ -13,6 +13,7 @@
   <%= onboarding_hint(:posts) %>
   <p class="form-help">複数の配置場所を順番に回すときは、<%= link_to "🔄 循環グループ", rotation_groups_path %>で組み合わせます。</p>
   <%= render "day_templates/bar" %>
+  <%= render "relief_mode" %>
 
   <% if @posts.empty? %>
     <div class="empty-state">

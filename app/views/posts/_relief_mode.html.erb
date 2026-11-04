@@ -1,0 +1,23 @@
+<%# 休憩の回し方(現場ごと)。広い現場では移動の時間で休憩が短くなるので、班の中で回すのが標準 %>
+<div class="form-card relief-mode-card" id="relief-mode">
+  <h3>☕ 休憩の回し方</h3>
+  <%= form_with url: relief_mode_posts_path, method: :patch, class: "relief-mode-form" do %>
+    <label class="type-radio-card">
+      <%= radio_button_tag :shared_relief, "0", !Current.site.shared_relief?, class: "type-radio-input", onchange: "this.form.requestSubmit()" %>
+      <div class="type-radio-content">
+        <span class="type-title">班の中で休憩を回す（標準）</span>
+        <span class="type-desc">班ごとに、余っている人が順番に休憩します（例: 3カ所を5人で回す）。</span>
+      </div>
+    </label>
+    <label class="type-radio-card">
+      <%= radio_button_tag :shared_relief, "1", Current.site.shared_relief?, class: "type-radio-input", onchange: "this.form.requestSubmit()" %>
+      <div class="type-radio-content">
+        <span class="type-title">小さい現場向け: 休憩回しが班をまたいで全部の持ち場を回る</span>
+        <span class="type-desc">全員の休憩がそろいます。広い現場では移動の時間で休憩が短くなるので、標準をおすすめします。</span>
+      </div>
+    </label>
+    <noscript><%= submit_tag "保存する", class: "btn btn-primary btn-sm" %></noscript>
+  <% end %>
+  <p class="form-help">循環グループと単独交代の配置場所を合わせた「班」が2つ以上あり、始業・終業と交代間隔がそろっている班どうしで回します。次に時間割を作るときから使います。</p>
+</div>
+

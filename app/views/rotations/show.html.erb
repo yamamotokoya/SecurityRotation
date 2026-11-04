@@ -129,6 +129,11 @@
       single_posts = posts_by_group.delete(nil) || []
     %>
 
+    <p class="relief-mode-note">
+      ☕ 休憩の回し方: <strong><%= Current.site.shared_relief? ? "休憩回しが班をまたいで全部の持ち場を回る" : "班の中で休憩を回す" %></strong>
+      <%= link_to "変更", posts_path(anchor: "relief-mode") %>
+    </p>
+
     <% if (suggestion = @rest_forecast&.suggestion) %>
       <p class="rest-suggestion">
         💡 「<%= suggestion.staff.name %>」さんを「<%= suggestion.from_label %>」から「<%= suggestion.to_label %>」へ移すと、
@@ -162,6 +167,7 @@
               <% end %>
             </span>
           </div>
+          <%= render "standby_members", members: @rest_forecast&.standby_members_for(posts_in_group.first) %>
 
           <div class="post-card-grid">
             <%= render partial: "post_card", collection: posts_in_group, as: :post, locals: { accent_color: accent_color } %>
@@ -187,15 +193,37 @@
       <!-- 待機エリア -->
       <% unassigned_ids = @work_day.unassigned_staff_ids %>
       <% unassigned_staffs = unassigned_ids.filter_map { |id| @staffs_by_id[id.to_i] } %>
+      <%# 待機の人は、時間割を作るときに班の休憩要員(または班をまたぐ休憩回し)になる。
+          どこへ回るかを名札に出し、行き先ごとに並べる(ドラッグで移せるよう、1つの一覧のまま) %>
+      <% destinations = unassigned_staffs.index_with { |staff| @rest_forecast&.destination_for(staff) } %>
+      <% kind_order = { fill: 0, rest: 1, shared: 2 } %>
+      <% unassigned_staffs = unassigned_staffs.sort_by { |staff| d = destinations[staff]; [ d ? kind_order[d.kind] : 3, d&.label.to_s ] } %>
       <div class="standby-pool">
         <h3>💤 待機（余剰メンバー）</h3>
         <p class="standby-pool-count">現在: <%= unassigned_staffs.size %>名</p>
+        <p class="form-help standby-pool-help">
+          <% if @rest_forecast&.shared? %>
+            🔁 時間割を作るとき、待機の人は<strong>休憩回し</strong>として班をまたいで全部の持ち場を回り、みんなの休憩を回します。
+          <% else %>
+            時間割を作るとき、待機の人は名札に出ている班へ入り、その班の<strong>休憩要員</strong>として順番に交代します。
+          <% end %>
+          ほかの班へ入れたいときは、名札をその班の配置場所へドラッグしてください。
+        </p>
 
         <ul data-controller="drag" data-drag-id="unassigned" class="standby-pool-list">
           <% unassigned_staffs.each do |staff| %>
             <% score_val = @score_book.score(staff) %>
+            <% destination = destinations[staff] %>
             <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item slot-item-rest">
               ⠿ <strong><%= staff.name %></strong> （スコア: <%= score_val %>点）
+              <% case destination&.kind %>
+              <% when :shared %>
+                <span class="standby-destination standby-destination-shared">🔁 休憩回し（全部の持ち場）</span>
+              <% when :rest %>
+                <span class="standby-destination">→ 「<%= destination.label %>」の休憩要員</span>
+              <% when :fill %>
+                <span class="standby-destination standby-destination-fill">→ 「<%= destination.label %>」の空いた席</span>
+              <% end %>
             </li>
           <% end %>
         </ul>

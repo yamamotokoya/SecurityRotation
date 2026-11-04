@@ -15,6 +15,10 @@ class RestForecast
 
   Suggestion = Struct.new(:staff, :from_label, :to_label, :before, :after, keyword_init: true)
 
+  # 待機の人が、時間割を作るときにどこへ回るか
+  #   kind: :fill(席が足りない班を埋める) / :rest(その班の休憩要員) / :shared(班をまたぐ休憩回し)
+  Destination = Struct.new(:label, :kind, keyword_init: true)
+
   def initialize(posts, staffs, assignments, date: Current.work_date)
     @posts = posts.to_a
     @staffs = staffs.to_a
@@ -23,8 +27,21 @@ class RestForecast
     @score_book = ScoreBook.new(@staffs, date)
     @key_by_post = @posts.to_h { |post| [ post.id, RotationScheduleGenerator.group_key_for(post, date) ] }
     @shared_keys = find_shared_keys
-    @units = units_for(@assignments)
+    @destinations = {}
+    @units = units_for(@assignments, track: true)
   end
+
+  # 待機の人の行き先(割り当て済みの人や、出勤していない人は nil)
+  def destination_for(staff) = @destinations[staff.id]
+
+  # その配置場所の班へ、待機から入る人 [[スタッフ, kind], ...]。
+  # 班をまたぐ休憩回しの人は特定の班に入らないので、ここには含めない
+  def standby_members_for(post)
+    key = @key_by_post[post.id]
+    @destination_keys.filter_map { |staff_id, k| [ @staffs.find { |s| s.id == staff_id }, @destinations[staff_id].kind ] if k == key }
+  end
+
+  def shared? = @shared_keys.any?
 
   # その配置場所が入る班の見込み(共有する班は、共有するまとまり全体の見込み)
   def for_post(post)
@@ -40,10 +57,13 @@ class RestForecast
 
   private
 
-  def units_for(assignments)
+  # track: true のときは、待機の人の行き先も覚える(提案のために何度も試す計算では覚えない)
+  def units_for(assignments, track: false)
     cluster_data, surplus = RotationScheduleGenerator.build_cluster_data(@posts, @staffs, assignments, score_book: @score_book,
                                                                          date: @date, hold_surplus: true)
+    surplus_ids = surplus.map(&:id)
     relievers = RotationScheduleGenerator.distribute_surplus!(cluster_data, surplus, shared_keys: @shared_keys & cluster_data.keys)
+    track_destinations(cluster_data, surplus_ids, relievers, assignments) if track
 
     units = cluster_data.each_with_object({}) do |(key, data), result|
       next if @shared_keys.include?(key)
@@ -56,6 +76,24 @@ class RestForecast
                                 seats: shared_data.sum { |d| d[:required_count] }, fixed: false, shared: true)
     end
     units
+  end
+
+  def track_destinations(cluster_data, surplus_ids, relievers, assignments)
+    assigned_ids = assignments.values.flatten
+    @destination_keys = {}
+    cluster_data.each do |key, data|
+      data[:staffs].each do |staff|
+        next if assigned_ids.include?(staff.id)
+
+        kind = surplus_ids.include?(staff.id) ? :rest : :fill
+        @destination_keys[staff.id] = key
+        @destinations[staff.id] = Destination.new(label: label_for(key, data), kind:)
+      end
+    end
+    relievers.each do |staff|
+      @destination_keys[staff.id] = :shared
+      @destinations[staff.id] = Destination.new(label: "休憩回し", kind: :shared)
+    end
   end
 
   def label_for(key, data) = (key.last.to_s.start_with?("SINGLE_POST_") ? data[:posts].first.name : key.last)

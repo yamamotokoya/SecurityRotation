@@ -483,17 +483,4 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     get rotation_group_path(@group)
     assert_select ".staff-slot-elsewhere", text: /駐車場検証.*駐車場検証G/m
   end
-
-  test "休憩の回し方は循環グループの画面で切り替えられ、現場ごとに保存される" do
-    get rotation_groups_url
-    assert_select "input[name=shared_relief][value='0'][checked]"
-
-    patch relief_mode_rotation_groups_url, params: { shared_relief: "1" }
-    assert_redirected_to rotation_groups_url
-    assert sites(:one).reload.shared_relief?
-    assert_not sites(:two).reload.shared_relief?
-
-    patch relief_mode_rotation_groups_url, params: { shared_relief: "0" }
-    assert_not sites(:one).reload.shared_relief?
-  end
 end

@@ -9,15 +9,6 @@ class RotationGroupsController < ApplicationController
     @rotation_groups = RotationGroup.multi_post.order(:name)
   end
 
-  # 休憩回しを班の中だけで回すか(標準)、班をまたいで全部の持ち場で回すか(小さい現場向け)。
-  # 現場ごとの設定で、次に時間割を作るときから使う
-  def relief_mode
-    shared = params[:shared_relief] == "1"
-    Current.site.update!(shared_relief: shared)
-    mode = shared ? "休憩回しが班をまたいで全部の持ち場を回る" : "班の中で休憩を回す"
-    redirect_to rotation_groups_path, notice: "休憩の回し方を「#{mode}」にしました。次に時間割を作るときから使います。"
-  end
-
   def show
     @board = build_board(@rotation_group)
     @rest_summary = RestSummary.new(Current.work_date)

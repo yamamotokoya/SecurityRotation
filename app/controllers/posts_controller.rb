@@ -103,6 +103,15 @@ class PostsController < ApplicationController
     redirect_back fallback_location: posts_path, notice: flash_msg
   end
 
+  # 休憩回しを班の中だけで回すか(標準)、班をまたいで全部の持ち場で回すか(小さい現場向け)。
+  # 現場ごとの設定で、次に時間割を作るときから使う
+  def relief_mode
+    shared = params[:shared_relief] == "1"
+    Current.site.update!(shared_relief: shared)
+    mode = shared ? "休憩回しが班をまたいで全部の持ち場を回る" : "班の中で休憩を回す"
+    redirect_to posts_path(anchor: "relief-mode"), notice: "休憩の回し方を「#{mode}」にしました。次に時間割を作るときから使います。"
+  end
+
   # 循環グループ単位で、その日の必要/不要をまとめて切り替える。
   # 必要にするときは、単独で使う指定になっている配置場所もグループで回すよう揃える
   def toggle_group_activation

@@ -197,4 +197,17 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes group.reload.posts, @post
     assert_includes group.posts, other
   end
+
+  test "休憩の回し方は配置場所一覧で切り替えられ、現場ごとに保存される" do
+    get posts_url
+    assert_select "#relief-mode input[name=shared_relief][value='0'][checked]"
+
+    patch relief_mode_posts_url, params: { shared_relief: "1" }
+    assert_redirected_to posts_url(anchor: "relief-mode")
+    assert sites(:one).reload.shared_relief?
+    assert_not sites(:two).reload.shared_relief?
+
+    patch relief_mode_posts_url, params: { shared_relief: "0" }
+    assert_not sites(:one).reload.shared_relief?
+  end
 end
