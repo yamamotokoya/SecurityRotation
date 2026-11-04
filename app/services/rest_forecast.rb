@@ -1,0 +1,127 @@
+# 自動配置画面で、時間割を作る前に班ごとの休憩の見込みを出す。
+#
+# 休憩の偏りは「班に何人入れるか」の段階で生まれる(班の中では、余っている人が順番に
+# 休むので公平)。時間割を作るときと同じ振り分け(RotationScheduleGenerator.build_cluster_data)
+# で各班の人数を見積もり、休憩の割合 (人数 − 席) ÷ 人数 を出す。
+# 偏りが大きければ、1人を別の班へ移す・待機の人を入れる、のうち差がいちばん縮まる1手を提案する。
+class RestForecast
+  # 提案するのは、休憩の割合の差がこれ以上縮まるときだけ
+  MIN_IMPROVEMENT = 5
+
+  Unit = Struct.new(:label, :people, :seats, :fixed, :shared, keyword_init: true) do
+    def rate = people.positive? ? (([ people - seats, 0 ].max * 100.0) / people).round : 0
+    def no_relief? = !fixed && rate.zero?
+  end
+
+  Suggestion = Struct.new(:staff, :from_label, :to_label, :before, :after, keyword_init: true)
+
+  def initialize(posts, staffs, assignments, date: Current.work_date)
+    @posts = posts.to_a
+    @staffs = staffs.to_a
+    @assignments = (assignments || {}).transform_keys(&:to_s).transform_values { |ids| Array(ids).map(&:to_i) }
+    @date = date
+    @score_book = ScoreBook.new(@staffs, date)
+    @key_by_post = @posts.to_h { |post| [ post.id, RotationScheduleGenerator.group_key_for(post, date) ] }
+    @shared_keys = find_shared_keys
+    @units = units_for(@assignments)
+  end
+
+  # その配置場所が入る班の見込み(共有する班は、共有するまとまり全体の見込み)
+  def for_post(post)
+    key = @key_by_post[post.id]
+    @units[@shared_keys.include?(key) ? :shared : key]
+  end
+
+  def suggestion
+    return @suggestion if defined?(@suggestion)
+
+    @suggestion = best_move
+  end
+
+  private
+
+  def units_for(assignments)
+    cluster_data, surplus = RotationScheduleGenerator.build_cluster_data(@posts, @staffs, assignments, score_book: @score_book,
+                                                                         date: @date, hold_surplus: true)
+    relievers = RotationScheduleGenerator.distribute_surplus!(cluster_data, surplus, shared_keys: @shared_keys & cluster_data.keys)
+
+    units = cluster_data.each_with_object({}) do |(key, data), result|
+      next if @shared_keys.include?(key)
+
+      result[key] = Unit.new(label: label_for(key, data), people: data[:staffs].size, seats: data[:required_count], fixed: data[:type] == "fixed", shared: false)
+    end
+    shared_data = cluster_data.values_at(*(@shared_keys & cluster_data.keys))
+    if shared_data.any?
+      units[:shared] = Unit.new(label: "休憩回しを共有する班", people: shared_data.sum { |d| d[:staffs].size } + relievers.size,
+                                seats: shared_data.sum { |d| d[:required_count] }, fixed: false, shared: true)
+    end
+    units
+  end
+
+  def label_for(key, data) = (key.last.to_s.start_with?("SINGLE_POST_") ? data[:posts].first.name : key.last)
+
+  # 時間割を作るときと同じ考え方で、休憩回しを共有する班を決める。
+  # まだ RotationGroup が無い班は、既定の時間の班として判定する(保存はしない)
+  def find_shared_keys
+    groups = @key_by_post.values.uniq.to_h do |key|
+      post = @posts.find { |p| @key_by_post[p.id] == key }
+      name = key.first == "multi_post" && !key.last.to_s.start_with?("SINGLE_POST_") ? key.last : post.name
+      group = RotationGroup.find_by(name:) ||
+        RotationGroup.new(name:, rotation_type: key.first, start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
+      group.rotation_type = post.rotation_type_on(@date) if group.new_record?
+      [ key, group ]
+    end
+    shared = SharedReliefScheduler.shared_groups(groups.values, @date)
+    groups.select { |_, group| shared.include?(group) }.keys
+  end
+
+  def spread(units)
+    rates = units.values.reject(&:fixed).map(&:rate)
+    rates.size < 2 ? 0 : rates.max - rates.min
+  end
+
+  def extremes(units)
+    rates = units.values.reject(&:fixed).map(&:rate)
+    [ rates.max, rates.min ]
+  end
+
+  def short_of_seats?(units) = units.values.any? { |unit| unit.people < unit.seats }
+
+  # 1人を別の班の配置場所へ移す・待機の人を入れる、のうち差がいちばん縮まる1手
+  def best_move
+    current = spread(@units)
+    return nil if current < MIN_IMPROVEMENT
+
+    first_post_by_key = @posts.group_by { |post| @key_by_post[post.id] }.transform_values(&:first)
+    targets = first_post_by_key.reject { |_, post| post.rotation_type_on(@date) == "fixed" }
+    assigned_ids = @assignments.values.flatten
+    moves = @assignments.flat_map do |post_id, ids|
+      from_key = @key_by_post[post_id.to_i]
+      ids.map { |staff_id| [ staff_id, post_id, from_key ] }
+    end
+    moves += (@staffs.map(&:id) - assigned_ids).map { |staff_id| [ staff_id, nil, nil ] }
+
+    best = nil
+    moves.each do |staff_id, from_post_id, from_key|
+      targets.each do |to_key, to_post|
+        next if to_key == from_key || (@shared_keys.include?(to_key) && @shared_keys.include?(from_key))
+
+        trial = @assignments.transform_values(&:dup)
+        trial[from_post_id]&.delete(staff_id)
+        (trial[to_post.id.to_s] ||= []) << staff_id
+        units = units_for(trial)
+        next if short_of_seats?(units) && !short_of_seats?(@units)
+
+        value = spread(units)
+        best = { staff_id:, from_key:, to_key:, units:, value: } if best.nil? || value < best[:value]
+      end
+    end
+    return nil unless best && current - best[:value] >= MIN_IMPROVEMENT
+
+    Suggestion.new(staff: @staffs.find { |staff| staff.id == best[:staff_id] },
+                   from_label: best[:from_key] ? unit_label(best[:from_key]) : "待機",
+                   to_label: unit_label(best[:to_key]), before: extremes(@units), after: extremes(best[:units]))
+  end
+
+  def unit_label(key) = (@shared_keys.include?(key) ? @units[:shared] : @units[key])&.label
+end

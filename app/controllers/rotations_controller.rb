@@ -31,6 +31,8 @@ class RotationsController < ApplicationController
     @score_book = ScoreBook.new(@staffs_by_id.values, Current.work_date)
     @qualification_book = QualificationBook.new(@staffs_by_id.values)
     @requirements_by_post = QualificationBook.requirements_by_post(@posts.map(&:id))
+    # 時間割を作る前に、班ごとの休憩の見込みと、偏りを縮める提案を出す
+    @rest_forecast = RestForecast.new(@posts, @today_staffs, @assignments, date: Current.work_date) if @assignments.present?
 
     # ★ 追加: 自動割り当て実行後に、配置場所一覧・スタッフ一覧で本日の
     # 必要/出勤状況を変更すると、@assignments(session)はその変更前の

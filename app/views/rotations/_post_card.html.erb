@@ -30,6 +30,11 @@
     </span>
   </div>
 
+  <%# 単独・固定の配置場所は、そのカードに休憩の見込みを出す(循環グループは班の見出しに出す) %>
+  <% if local_assigns[:show_rest_forecast] && (forecast = @rest_forecast&.for_post(post)) %>
+    <p class="post-card-rest"><%= render "rest_forecast", unit: forecast %></p>
+  <% end %>
+
   <% post_warnings = post_notes["warnings"] || [] %>
   <% if post_warnings.any? %>
     <ul class="assign-warnings">

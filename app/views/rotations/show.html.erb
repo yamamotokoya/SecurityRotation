@@ -129,6 +129,13 @@
       single_posts = posts_by_group.delete(nil) || []
     %>
 
+    <% if (suggestion = @rest_forecast&.suggestion) %>
+      <p class="rest-suggestion">
+        💡 「<%= suggestion.staff.name %>」さんを「<%= suggestion.from_label %>」から「<%= suggestion.to_label %>」へ移すと、
+        休憩の差が <%= suggestion.before.join("%↔") %>% から <%= suggestion.after.join("%↔") %>% に縮まります（名札をドラッグして移せます）。
+      </p>
+    <% end %>
+
     <!-- 1. 配置カード・待機エリアの一覧（同じローテーショングループはまとめて表示） -->
     <div class="cluster-group">
 
@@ -150,6 +157,9 @@
             </div>
             <span class="cluster-status">
               配置状況: <strong><%= group_assigned_count %></strong> / <%= group_required_count %> 名
+              <% if (forecast = @rest_forecast&.for_post(posts_in_group.first)) %>
+                <%= render "rest_forecast", unit: forecast %>
+              <% end %>
             </span>
           </div>
 
@@ -169,7 +179,7 @@
           </div>
 
           <div class="post-card-grid">
-            <%= render partial: "post_card", collection: single_posts, as: :post, locals: { accent_color: "#6c757d" } %>
+            <%= render partial: "post_card", collection: single_posts, as: :post, locals: { accent_color: "#6c757d", show_rest_forecast: true } %>
           </div>
         </div>
       <% end %>
