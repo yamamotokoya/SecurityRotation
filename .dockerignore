@@ -49,3 +49,5 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+
+/_削除予定/

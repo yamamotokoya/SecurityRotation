@@ -33,3 +33,6 @@
 # Ignore key files for decrypting credentials and more.
 /config/*.key
 
+
+# 削除予定のファイルを一時的に置くフォルダ
+/_削除予定/
