@@ -6,7 +6,7 @@ class SitesController < ApplicationController
   def create
     unless Current.user.organization.can_add_site?
       return redirect_to organization_path,
-        alert: "個人プランで使える現場は#{Organization::PERSONAL_SITE_LIMIT}つまでです。複数の現場は会社向けプラン（準備中）で使えるようになります。"
+        alert: "個人プランで使える現場は#{Organization::PERSONAL_SITE_LIMIT}つまでです。複数の現場は、法人プラン（「お支払い」の画面から申し込めます）で使えるようになります。"
     end
 
     site = Current.user.organization.sites.new(params.expect(site: [ :name ]))

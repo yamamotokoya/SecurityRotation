@@ -136,8 +136,9 @@ class RotationGroupsController < ApplicationController
   # それぞれ時間割を作成する。既存の同名グループがあれば、その時間設定
   # （交代時間・始業/終業時刻）は維持したまま中身だけ作り直す。
   def generate_by_code
-    if AttendanceLimit.new.exceeded?
-      return redirect_to rotation_path, alert: AttendanceLimit.message + "出勤を#{Organization::FREE_ATTENDANCE_LIMIT}人までにしてから作成してください。"
+    limit = AttendanceLimit.new
+    if limit.exceeded?
+      return redirect_to rotation_path, alert: limit.exceeded_message("作成")
     end
 
     results = RotationScheduleGenerator.call_grouped_by_code(assignments: Current.work_day.assignments,

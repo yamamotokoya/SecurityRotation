@@ -85,13 +85,13 @@
     <% organization = authenticated? ? Current.user.organization : nil %>
     <% if organization&.in_trial? %>
       <div class="account-notice">
-        🎁 すべての機能を無料で試せます（あと<%= organization.trial_days_left %>日）。そのあとも1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料です。
-        <% if Current.user.admin? %><%= link_to "お支払いの登録", billing_path %><% end %>
+        🎁 出勤の人数の上限なしで無料で試せます（あと<%= organization.trial_days_left %>日）。そのあとも1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料、月<%= Organization::MONTHLY_PRICE_YEN %>円で<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人までです。
+        <% if Current.user.admin? && !organization.paid? %><%= link_to "お支払いの登録", billing_path %><% end %>
       </div>
     <% elsif organization&.free_tier? %>
       <div class="account-notice">
         無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）
-        <% if Current.user.admin? %><%= link_to "月#{Organization::MONTHLY_PRICE_YEN}円で上限なしにする", billing_path %><% end %>
+        <% if Current.user.admin? %><%= link_to "月#{Organization::MONTHLY_PRICE_YEN}円で#{Organization::PERSONAL_ATTENDANCE_LIMIT}人までにする", billing_path %><% end %>
       </div>
     <% end %>
     <% if authenticated? && !Current.user.email_verified? %>

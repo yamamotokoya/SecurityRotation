@@ -1,0 +1,16 @@
+<% content_for :title, "申し込みの受付" %>
+
+<div class="page-container" style="max-width: 640px;">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">✅ 受け付けました</h1>
+      <p class="page-subtitle">2営業日以内にご連絡します。受け付けた内容は、書いていただいたメールアドレスにもお送りしました。</p>
+    </div>
+  </div>
+  <div class="form-card">
+    <p class="form-help">メールが届かないときは、迷惑メールのフォルダもご確認ください。お急ぎのときは <%= mail_to "koyayamamoto0@gmail.com" %> へご連絡ください。</p>
+    <% if authenticated? %>
+      <%= link_to "自動配置画面へ戻る", rotation_path, class: "btn btn-outline" %>
+    <% end %>
+  </div>
+</div>

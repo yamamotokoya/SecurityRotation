@@ -65,6 +65,44 @@ class BillingTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_url
   end
 
+  test "個人プランの画面に、20人まで・ログイン1人と、法人プランの案内と申し込みのリンクが出る" do
+    sign_in_as users(:one)
+    get billing_url
+    assert_match "1日の出勤は20人まで", response.body
+    assert_match "使い慣れたデータのまま、会社の契約へ。", response.body
+    assert_match "初年度 9,800円引き", response.body
+    assert_match "98,000円", response.body
+    assert_select "a[href=?]", apply_path(type: "corporate")
+  end
+
+  test "法人プランの会社は「法人プラン」と出て、カードの登録には進めない" do
+    @organization.update!(plan: "corporate")
+    sign_in_as users(:one)
+    get billing_url
+    assert_match "法人プラン（現場・出勤の人数・ログインできる人の上限なし）", response.body
+    assert_no_match "お支払いを登録する", response.body
+
+    Stripe::Checkout::Session.stub(:create, ->(_) { flunk "Stripe に送ってはいけない" }) { post checkout_billing_url }
+    assert_redirected_to billing_url
+  end
+
+  test "法人プランでもカードで払っていれば、お支払いの管理のボタンが残る" do
+    @organization.update!(plan: "corporate", subscription_status: "active", stripe_customer_id: "cus_123")
+    sign_in_as users(:one)
+    get billing_url
+    assert_match "お支払いの管理（カード・領収書・解約）", response.body
+  end
+
+  test "お試し中に支払いを登録済みなら、上の帯に「お支払いの登録」を出さない" do
+    sign_in_as users(:one)
+    get billing_url
+    assert_select ".account-notice a", text: "お支払いの登録"
+
+    @organization.update!(subscription_status: "trialing")
+    get billing_url
+    assert_select ".account-notice a", text: "お支払いの登録", count: 0
+  end
+
   test "Webhook: 支払いの登録で会社が支払い済みになり、何度届いても同じ。解約で上限が戻る" do
     @organization.update!(trial_ends_at: 1.day.ago)
     assert @organization.free_tier?
@@ -80,7 +118,7 @@ class BillingTest < ActionDispatch::IntegrationTest
     @organization.reload
     assert @organization.paid?
     assert_equal "cus_123", @organization.stripe_customer_id
-    assert_nil AttendanceLimit.new(organization: @organization).limit
+    assert_equal Organization::PERSONAL_ATTENDANCE_LIMIT, AttendanceLimit.new(organization: @organization).limit
 
     Stripe::Subscription.stub(:retrieve, fake_subscription(status: "canceled")) do
       post_webhook(subscription_event("customer.subscription.deleted"))

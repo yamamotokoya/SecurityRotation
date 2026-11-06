@@ -1,0 +1,12 @@
+会社名: <%= application.company_name %>
+事業所名: <%= application.office_name %>
+担当者名: <%= application.contact_name %>
+メールアドレス: <%= application.email_address %>
+電話番号: <%= application.phone.presence || "（なし）" %>
+払い方: <%= application.billing_cycle_label %>
+支払い方法: <%= application.payment_method_label %>
+業種: <%= application.industry.presence || "（なし）" %>
+1日の出勤人数の目安: <%= application.daily_attendance.presence || "（なし）" %>
+個人プランで使っているアカウント: <%= application.current_account_email.presence || "（なし）" %>
+ご質問・ご要望:
+<%= application.message.presence || "（なし）" %>

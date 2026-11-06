@@ -201,7 +201,7 @@ class StaffsController < ApplicationController
     limit = AttendanceLimit.new
     unless limit.allows_adding?(staffs.size)
       left = [ limit.limit - limit.attending_count, 0 ].max
-      return redirect_back fallback_location: staffs_path, alert: "#{staffs.size}人を選びましたが、あと#{left}人までしか出勤にできません。#{AttendanceLimit.message}"
+      return redirect_back fallback_location: staffs_path, alert: "#{staffs.size}人を選びましたが、あと#{left}人までしか出勤にできません。#{limit.message}"
     end
 
     WorkHistory.transaction do
@@ -220,8 +220,9 @@ class StaffsController < ApplicationController
     @staff = Staff.in_current_site.find(params[:id])
     today_work = @staff.work_histories.find_by(work_date: Current.work_date)
 
-    if today_work.nil? && !AttendanceLimit.new.allows_adding?
-      return redirect_back fallback_location: staffs_path, alert: AttendanceLimit.message
+    limit = AttendanceLimit.new
+    if today_work.nil? && !limit.allows_adding?
+      return redirect_back fallback_location: staffs_path, alert: limit.message
     end
 
     if today_work
@@ -246,7 +247,7 @@ class StaffsController < ApplicationController
     def joinable_staffs = Staff.where.not(id: Staff.in_current_site.select(:id))
 
     def attendance_skipped_message(skipped)
-      "#{skipped}人は名簿にだけ入れ、出勤にはしていません。#{AttendanceLimit.message}"
+      "#{skipped}人は名簿にだけ入れ、出勤にはしていません。#{AttendanceLimit.new.message}"
     end
 
     # Use callbacks to share common setup or constraints between actions.

@@ -20,7 +20,8 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     assert Staff.attending_on(Date.current).exists?(staffs(:one).id)
 
     post toggle_attendance_staff_url(staffs(:two))
-    assert_equal AttendanceLimit.message, flash[:alert]
+    assert_equal AttendanceLimit.new(organization: @organization).message, flash[:alert]
+    assert_match "月500円の個人プランなら1日20人まで", flash[:alert]
     assert_not Staff.attending_on(Date.current).exists?(staffs(:two).id)
   end
 
@@ -57,9 +58,10 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     assert_match "1日10人まで", flash[:alert]
   end
 
-  test "お試し中・支払い済み・上限なしの会社は11人以上を出勤にできる" do
-    attend!(10)
-    [ { trial_ends_at: 3.days.from_now }, { trial_ends_at: 1.day.ago, subscription_status: "active" }, { plan: "complimentary" } ].each do |attrs|
+  test "お試し中・法人・上限なしの会社は21人以上を出勤にできる" do
+    attend!(20)
+    [ { trial_ends_at: 3.days.from_now }, { trial_ends_at: 3.days.from_now, subscription_status: "trialing" },
+      { plan: "corporate" }, { plan: "complimentary" } ].each do |attrs|
       @organization.update!(plan: "personal", subscription_status: nil, **attrs)
       assert AttendanceLimit.new(organization: @organization).allows_adding?, attrs.inspect
     end
@@ -72,5 +74,68 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     post organization_sites_url, params: { site: { name: "2つ目" } }
     assert_match "個人プランで使える現場は1つまで", flash[:alert]
     assert_not Site.exists?(name: "2つ目")
+  end
+
+  test "個人プランを払っていれば20人まで出勤にでき、21人目は止まって法人プランの案内が出る" do
+    @organization.update!(subscription_status: "active")
+    attend!(19)
+    post toggle_attendance_staff_url(staffs(:one))
+    assert Staff.attending_on(Date.current).exists?(staffs(:one).id)
+
+    post toggle_attendance_staff_url(staffs(:two))
+    assert_match "個人プランで出勤にできるのは1日20人まで", flash[:alert]
+    assert_match "法人プラン（1事業所ごとに月9,800円）", flash[:alert]
+    assert_not Staff.attending_on(Date.current).exists?(staffs(:two).id)
+  end
+
+  test "個人プランで21人以上出勤している日は、自動配置が止まり、20人までにするよう出る" do
+    @organization.update!(subscription_status: "active")
+    attend!(21)
+    post rotation_url, params: { policy: "target_just" }
+    assert_match "出勤を20人までにしてから実行してください", flash[:alert]
+    post generate_by_code_rotation_groups_url
+    assert_match "出勤を20人までにしてから作成してください", flash[:alert]
+  end
+
+  test "プランごとの1日の出勤の上限" do
+    {
+      { trial_ends_at: 1.day.ago } => 10,
+      { trial_ends_at: 1.day.ago, subscription_status: "active" } => 20,
+      { trial_ends_at: 1.day.ago, subscription_status: "canceled" } => 10,
+      { trial_ends_at: 3.days.from_now } => nil,
+      { plan: "corporate" } => nil,
+      { plan: "corporate", subscription_status: "canceled" } => nil,
+      { plan: "complimentary" } => nil
+    }.each do |attrs, limit|
+      @organization.update!(plan: "personal", subscription_status: nil, **attrs)
+      if limit
+        assert_equal limit, @organization.attendance_limit, attrs.inspect
+      else
+        assert_nil @organization.attendance_limit, attrs.inspect
+      end
+    end
+  end
+
+  test "個人プランでは、お試し中でもログインできる人を増やせず、法人プランの案内が出る" do
+    @organization.update!(trial_ends_at: 3.days.from_now)
+    users(:two).destroy!
+    assert_no_difference("User.count") do
+      post organization_users_url, params: { user: { email_address: "boss@example.com", password: "secret-pass-1", role: "manager" } }
+    end
+    assert_match "個人プランでログインできるのは1人まで", flash[:alert]
+    assert_match "法人プラン", flash[:alert]
+
+    get organization_url
+    assert_match "法人プランを見る", response.body
+    assert_no_match "追加する", response.body
+  end
+
+  test "法人プランなら、現場もログインできる人も増やせる" do
+    @organization.update!(plan: "corporate")
+    assert_difference("User.count", 1) do
+      post organization_users_url, params: { user: { email_address: "boss@example.com", password: "secret-pass-1", role: "manager" } }
+    end
+    assert_difference("Site.count", 1) { post organization_sites_url, params: { site: { name: "3つ目" } } }
+    assert_nil @organization.reload.user_limit
   end
 end

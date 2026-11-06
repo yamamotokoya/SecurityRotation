@@ -1,0 +1,21 @@
+<p>法人プランの申し込みがありました（受付番号 <%= @application.id %>）。</p>
+<%= render "details", application: @application %>
+<% if @organization %>
+  <p><strong>書かれたアドレスのアカウントの会社</strong></p>
+  <table>
+    <tr><th align="left">ID</th><td><%= @organization.id %></td></tr>
+    <tr><th align="left">会社名</th><td><%= @organization.name %></td></tr>
+    <tr><th align="left">プラン</th><td><%= @organization.plan %></td></tr>
+    <tr><th align="left">支払いの状態</th><td><%= @organization.subscription_status || "なし" %></td></tr>
+    <tr><th align="left">作成日</th><td><%= @organization.created_at.strftime("%Y年%-m月%-d日") %></td></tr>
+    <tr><th align="left">現場の数</th><td><%= @organization.sites.count %></td></tr>
+    <tr><th align="left">ユーザーの数</th><td><%= @organization.users.count %></td></tr>
+    <tr><th align="left">初年度 <%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引きの条件（年払い・個人プランをお支払い中）</th><td><%= @application.switch_discount? ? "○" : "×" %></td></tr>
+  </table>
+  <p>申し込んだ人がこのアカウントの持ち主か、確かめてから切り替えてください。<br>
+  請求書の支払いを確かめたら: <code>bin/rails "organizations:corporate[<%= @organization.id %>]"</code></p>
+<% elsif @application.current_account_email.present? %>
+  <p>書かれたアドレスのアカウントは見つかりませんでした。本人に確かめてください。<br>
+  初年度 <%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引きの条件: ×</p>
+<% end %>
+<p>このメールに返信すると、申し込んだ人に届きます。2営業日以内に連絡してください。</p>

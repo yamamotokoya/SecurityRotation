@@ -1,0 +1,13 @@
+<table>
+  <tr><th align="left">会社名</th><td><%= application.company_name %></td></tr>
+  <tr><th align="left">事業所名</th><td><%= application.office_name %></td></tr>
+  <tr><th align="left">担当者名</th><td><%= application.contact_name %></td></tr>
+  <tr><th align="left">メールアドレス</th><td><%= application.email_address %></td></tr>
+  <tr><th align="left">電話番号</th><td><%= application.phone.presence || "（なし）" %></td></tr>
+  <tr><th align="left">払い方</th><td><%= application.billing_cycle_label %></td></tr>
+  <tr><th align="left">支払い方法</th><td><%= application.payment_method_label %></td></tr>
+  <tr><th align="left">業種</th><td><%= application.industry.presence || "（なし）" %></td></tr>
+  <tr><th align="left">1日の出勤人数の目安</th><td><%= application.daily_attendance.presence || "（なし）" %></td></tr>
+  <tr><th align="left">個人プランで使っているアカウント</th><td><%= application.current_account_email.presence || "（なし）" %></td></tr>
+  <tr><th align="left">ご質問・ご要望</th><td><%= simple_format(h(application.message.presence || "（なし）")) %></td></tr>
+</table>

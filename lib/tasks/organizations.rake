@@ -1,0 +1,54 @@
+# 法人プランへの切り替え(手作業)。法人プランはメールで申し込みを受け、
+# Stripe から請求書を送ったあとに、運営者がこのタスクで切り替える。
+#   bin/rails "organizations:corporate[会社のID]"
+# 解約などで個人プランに戻すときは
+#   bin/rails "organizations:personal[会社のID]"
+# 本番では kamal app exec 'bin/rails "organizations:corporate[3]"' のように実行する。
+# 会社のIDは organizations:list で確かめられる。
+# namespace の中で def self.〜 と書くと rake 全体(main)にメソッドが足され、
+# ほかのタスクと名前がぶつかることがあるので、小さなモジュールにまとめる
+module OrganizationsTask
+  module_function
+
+  def find_organization(args, task_name)
+    id = args[:id].presence || abort("会社のIDを指定してください: bin/rails \"organizations:#{task_name}[1]\"")
+    Organization.find_by(id:) || abort("ID #{id} の会社は見つかりませんでした。")
+  end
+
+  def describe(organization)
+    users = organization.users.order(:id).pluck(:email_address).join(", ")
+    "ID #{organization.id}「#{organization.name}」 プラン: #{organization.plan} / 支払いの状態: #{organization.subscription_status || 'なし'}" \
+      " / 現場 #{organization.sites.count}つ / ログインできる人 #{organization.users.count}人（#{users}）"
+  end
+end
+
+namespace :organizations do
+  desc "会社の一覧(ID・プラン・ログインできる人)を表示する"
+  task list: :environment do
+    Organization.order(:id).each { |organization| puts OrganizationsTask.describe(organization) }
+  end
+
+  desc "会社を法人プランに切り替える"
+  task :corporate, [ :id ] => :environment do |_t, args|
+    organization = OrganizationsTask.find_organization(args, "corporate")
+    organization.update!(plan: "corporate")
+    puts "法人プランに切り替えました。"
+    puts OrganizationsTask.describe(organization)
+    # 個人プランのカードの月額はこのタスクでは止まらない。二重に請求しないよう Stripe で解約する
+    if organization.paid?
+      puts "注意: 個人プランのカードの支払い（Stripe）が続いています。Stripe のダッシュボードで個人プランの定期支払いを解約してください。"
+    end
+  end
+
+  desc "会社を個人プランに戻す(現場・ログインできる人が多いときは、上限を超えた分も残る)"
+  task :personal, [ :id ] => :environment do |_t, args|
+    organization = OrganizationsTask.find_organization(args, "personal")
+    organization.update!(plan: "personal")
+    puts "個人プランに戻しました。"
+    puts OrganizationsTask.describe(organization)
+    puts "1日の出勤の上限: #{organization.attendance_limit || 'なし'}人"
+    if organization.sites.count > Organization::PERSONAL_SITE_LIMIT || organization.users.count > Organization::PERSONAL_USER_LIMIT
+      puts "注意: 現場かログインできる人が個人プランの上限より多いです。今ある分は残りますが、新しく追加はできません。"
+    end
+  end
+end

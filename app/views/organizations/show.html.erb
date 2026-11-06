@@ -43,9 +43,16 @@
     </div>
   </div>
   <div class="form-card">
-    <%= form_with model: Site.new, url: organization_sites_path, class: "template-bar-form" do |f| %>
-      <%= f.text_field :name, class: "form-control", placeholder: "例: ○○ビル", required: true, aria: { label: "新しい現場名" } %>
-      <%= f.submit "＋ 現場を追加", class: "btn btn-primary btn-sm" %>
+    <% if @organization.can_add_site? %>
+      <%= form_with model: Site.new, url: organization_sites_path, class: "template-bar-form" do |f| %>
+        <%= f.text_field :name, class: "form-control", placeholder: "例: ○○ビル", required: true, aria: { label: "新しい現場名" } %>
+        <%= f.submit "＋ 現場を追加", class: "btn btn-primary btn-sm" %>
+      <% end %>
+    <% else %>
+      <p class="form-help">
+        個人プランで使える現場は<%= Organization::PERSONAL_SITE_LIMIT %>つまでです。複数の現場は、法人プランで使えるようになります。
+        <%= link_to "法人プランを見る", billing_path(anchor: "corporate") %>
+      </p>
     <% end %>
   </div>
 
@@ -87,17 +94,25 @@
   </div>
   <div class="form-card">
     <h3>＋ ログインできる人を追加</h3>
-    <p class="form-help">メールはまだ送られません。決めた初期パスワードを本人に伝えてください。担当の現場は「現場の責任者」のときに使います。</p>
-    <%= form_with model: @new_user, url: organization_users_path, class: "user-role-form" do |f| %>
-      <%= f.email_field :email_address, class: "form-control", placeholder: "メールアドレス", required: true, autocomplete: "off", aria: { label: "メールアドレス" } %>
-      <%= f.password_field :password, class: "form-control", placeholder: "初期パスワード", required: true, autocomplete: "new-password", aria: { label: "初期パスワード" } %>
-      <%= f.select :role, [ [ "現場の責任者", "manager" ], [ "管理者", "admin" ] ], {}, class: "form-control", aria: { label: "役割" } %>
-      <span class="checkbox-list">
-        <%= f.collection_check_boxes :site_ids, @sites, :id, :name do |b| %>
-          <label class="checkbox-inline"><%= b.check_box %> <%= b.text %></label>
-        <% end %>
-      </span>
-      <%= f.submit "追加する", class: "btn btn-primary btn-sm" %>
+    <% if @organization.can_add_user? %>
+      <p class="form-help">メールはまだ送られません。決めた初期パスワードを本人に伝えてください。担当の現場は「現場の責任者」のときに使います。</p>
+      <%= form_with model: @new_user, url: organization_users_path, class: "user-role-form" do |f| %>
+        <%= f.email_field :email_address, class: "form-control", placeholder: "メールアドレス", required: true, autocomplete: "off", aria: { label: "メールアドレス" } %>
+        <%= f.password_field :password, class: "form-control", placeholder: "初期パスワード", required: true, autocomplete: "new-password", aria: { label: "初期パスワード" } %>
+        <%= f.select :role, [ [ "現場の責任者", "manager" ], [ "管理者", "admin" ] ], {}, class: "form-control", aria: { label: "役割" } %>
+        <span class="checkbox-list">
+          <%= f.collection_check_boxes :site_ids, @sites, :id, :name do |b| %>
+            <label class="checkbox-inline"><%= b.check_box %> <%= b.text %></label>
+          <% end %>
+        </span>
+        <%= f.submit "追加する", class: "btn btn-primary btn-sm" %>
+      <% end %>
+    <% else %>
+      <p class="form-help">
+        個人プランでログインできるのは<%= Organization::PERSONAL_USER_LIMIT %>人までです。
+        事務所の人や現場の責任者もログインして使うには、法人プランにしてください。管理者・現場・出勤の人数の上限がなくなります。
+        <%= link_to "法人プランを見る", billing_path(anchor: "corporate") %>
+      </p>
     <% end %>
   </div>
 

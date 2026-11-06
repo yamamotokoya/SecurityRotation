@@ -1,0 +1,54 @@
+# 法人プランの申し込み(/apply)。ログインしなくても開ける(あとで紹介ページからもつなぐ)。
+# 最初に個人か法人かを選んでもらい、個人ならその場で申し込める画面(/signup・/billing)へ案内する。
+# 法人は受付記録を残し、運営者と申し込んだ人にメールを送る。請求書の送付と切り替えは運営者が手で行う
+class CorporateApplicationsController < ApplicationController
+  allow_unauthenticated_access
+  rate_limit to: 5, within: 1.hour, only: :create,
+    with: -> { redirect_to apply_path, alert: "申し込みの回数が多すぎます。しばらくしてから再度お試しください。" }
+
+  def new
+    @applicant_type = params[:type].presence_in(%w[personal corporate])
+    @application = CorporateApplication.new(billing_cycle: "monthly", payment_method: "invoice", **prefill_from_account)
+  end
+
+  def create
+    # JavaScript が動かずに「個人」を選んで送られたときは、個人の案内を出す
+    return redirect_to apply_path(type: "personal") if params[:applicant_type] == "personal"
+
+    @applicant_type = "corporate"
+    @application = CorporateApplication.new(application_params)
+    # ボットには成功したように見せて、何も残さない
+    if @application.bot?
+      Rails.logger.info("[法人プランの申し込み] 見えない入力欄に入力があったので捨てました ip=#{request.remote_ip}")
+      return redirect_to apply_thanks_path
+    end
+
+    if @application.save
+      CorporateApplicationMailer.notify_operator(@application).deliver_later
+      CorporateApplicationMailer.received(@application).deliver_later
+      redirect_to apply_thanks_path
+    else
+      render :new, status: :unprocessable_content
+    end
+  end
+
+  def thanks; end
+
+  private
+
+  def application_params
+    params.expect(corporate_application: %i[company_name office_name contact_name email_address phone billing_cycle
+                                            payment_method industry daily_attendance current_account_email message hp_check])
+  end
+
+  # 個人プランでログイン中の人が開いたら、メールアドレスを入れておく
+  def prefill_from_account
+    return {} unless authenticated?
+
+    attrs = { email_address: Current.user.email_address }
+    attrs[:current_account_email] = Current.user.email_address if Current.user.organization.personal?
+    attrs
+  end
+
+  def allowed_without_site? = true
+end

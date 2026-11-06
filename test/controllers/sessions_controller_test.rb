@@ -38,4 +38,12 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     get board_rotation_groups_path
     assert_redirected_to new_session_path
   end
+
+  test "個人の申し込みを閉じていても、ログイン画面に法人プランの申し込みが出る" do
+    Rails.env.stub(:production?, true) do
+      get new_session_url
+      assert_select "a[href=?]", apply_path(type: "corporate")
+      assert_select "a[href=?]", signup_path, count: 0
+    end
+  end
 end

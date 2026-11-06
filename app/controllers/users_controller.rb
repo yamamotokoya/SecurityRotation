@@ -5,6 +5,11 @@ class UsersController < ApplicationController
   before_action :set_user, only: %i[update destroy]
 
   def create
+    unless Current.user.organization.can_add_user?
+      return redirect_to organization_path,
+        alert: "個人プランでログインできるのは#{Organization::PERSONAL_USER_LIMIT}人までです。ほかの人もログインして使うには、法人プラン（「お支払い」の画面から申し込めます）にしてください。"
+    end
+
     user = Current.user.organization.users.new(user_params)
     if user.save
       redirect_to organization_path, notice: "ユーザー「#{user.email_address}」を追加しました。初期パスワードを本人に伝えてください。"

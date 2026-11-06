@@ -1,0 +1,135 @@
+<% content_for :title, "プランの申し込み" %>
+<% discounted_yen = Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN %>
+
+<div class="page-container" style="max-width: 640px;">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">📝 プランの申し込み</h1>
+      <p class="page-subtitle">個人で使うか、会社（事業所）で使うかを選んでください。</p>
+    </div>
+  </div>
+
+  <%= form_with model: @application, url: apply_path, scope: :corporate_application, data: { controller: "applicant-type" } do |f| %>
+    <% if @application.errors.any? %>
+      <div class="flash flash-alert" role="alert">
+        ⚠️ <span><%= @application.errors.full_messages.join("。") %></span>
+      </div>
+    <% end %>
+
+    <div class="form-card">
+      <div class="type-radio-group">
+        <label class="type-radio-card">
+          <%= radio_button_tag :applicant_type, "personal", @applicant_type == "personal", class: "type-radio-input",
+                data: { applicant_type_target: "choice", action: "applicant-type#refresh" } %>
+          <div class="type-radio-content">
+            <span class="type-title">個人</span>
+            <span class="type-desc">自分の受け持ちの現場で使う。現場1つ・ログインは1人。月<%= Organization::MONTHLY_PRICE_YEN %>円で1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで。</span>
+          </div>
+        </label>
+        <label class="type-radio-card">
+          <%= radio_button_tag :applicant_type, "corporate", @applicant_type == "corporate", class: "type-radio-input",
+                data: { applicant_type_target: "choice", action: "applicant-type#refresh" } %>
+          <div class="type-radio-content">
+            <span class="type-title">法人</span>
+            <span class="type-desc">支社・営業所で使う。現場・出勤の人数・ログインできる人の上限なし。1事業所ごとに月<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円（税込）、年払い<%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円（税込）。</span>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-card" data-applicant-type-target="personal" <%= "hidden" if @applicant_type == "corporate" %>>
+      <h3>個人プランはこの場で申し込めます</h3>
+      <% if authenticated? %>
+        <% organization = Current.user.organization %>
+        <% if organization.unlimited? %>
+          <p class="form-help">今のアカウントは<%= organization.corporate? ? "法人プラン" : "上限なし" %>で使えています。個人プランの申し込みは要りません。</p>
+        <% elsif organization.paid? %>
+          <p class="form-help">個人プランはお支払い済みです（1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）。</p>
+          <% if Current.user.admin? %><%= link_to "お支払いの画面へ", billing_path, class: "btn btn-outline" %><% end %>
+        <% elsif Current.user.admin? %>
+          <p class="form-help">「お支払い」の画面でカードを登録すると、すぐに1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで使えます。</p>
+          <%= link_to "お支払いの画面へ", billing_path, class: "btn btn-primary" %>
+        <% else %>
+          <p class="form-help">カードの登録は、会社の管理者が「お支払い」の画面で行います。</p>
+        <% end %>
+      <% elsif signup_enabled? %>
+        <p class="form-help">メールアドレスと現場名を入れるだけで始められます。最初の<%= Organization::TRIAL_DAYS %>日間は出勤の人数の上限なしで無料、カードの登録は要りません。</p>
+        <%= link_to "無料で始める", signup_path, class: "btn btn-primary" %>
+      <% else %>
+        <p class="form-help">個人での申し込みは準備中です。</p>
+      <% end %>
+    </div>
+
+    <div data-applicant-type-target="corporate" <%= "hidden" if @applicant_type == "personal" %>>
+      <div class="form-card">
+        <h3>法人プランの申し込み</h3>
+        <p class="form-help">送っていただいたら、2営業日以内に運営者からご連絡し、請求書（カード払いのときはお支払いの案内）をお送りします。</p>
+
+        <div class="form-group">
+          <%= f.label :company_name, "会社名", class: "form-label required" %>
+          <%= f.text_field :company_name, maxlength: 100, autocomplete: "organization", class: "form-control" %>
+        </div>
+        <div class="form-group">
+          <%= f.label :office_name, "事業所名（支社・営業所）", class: "form-label required" %>
+          <%= f.text_field :office_name, maxlength: 100, placeholder: "例: 東京支社", class: "form-control" %>
+        </div>
+        <div class="form-group">
+          <%= f.label :contact_name, "担当者名", class: "form-label required" %>
+          <%= f.text_field :contact_name, maxlength: 100, autocomplete: "name", class: "form-control" %>
+        </div>
+        <div class="form-group">
+          <%= f.label :email_address, "メールアドレス", class: "form-label required" %>
+          <%= f.email_field :email_address, autocomplete: "email", class: "form-control" %>
+        </div>
+        <div class="form-group">
+          <%= f.label :phone, "電話番号（任意）", class: "form-label" %>
+          <%= f.telephone_field :phone, maxlength: 50, autocomplete: "tel", class: "form-control" %>
+        </div>
+
+        <div class="form-group">
+          <span class="form-label required">払い方</span>
+          <label class="checkbox-inline"><%= f.radio_button :billing_cycle, "monthly", data: { action: "applicant-type#refresh" } %> 月払い（月<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円）</label>
+          <label class="checkbox-inline"><%= f.radio_button :billing_cycle, "yearly", data: { applicant_type_target: "yearly", action: "applicant-type#refresh" } %> 年払い（年<%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円）</label>
+        </div>
+        <div class="form-group">
+          <span class="form-label required">支払い方法</span>
+          <label class="checkbox-inline"><%= f.radio_button :payment_method, "invoice" %> 請求書</label>
+          <label class="checkbox-inline"><%= f.radio_button :payment_method, "card" %> カード</label>
+        </div>
+
+        <div class="form-group">
+          <%= f.label :industry, "業種（任意）", class: "form-label" %>
+          <%= f.select :industry, CorporateApplication::INDUSTRIES, { include_blank: "選んでください" }, class: "form-control" %>
+        </div>
+        <div class="form-group">
+          <%= f.label :daily_attendance, "1日の出勤人数の目安（任意）", class: "form-label" %>
+          <%= f.text_field :daily_attendance, maxlength: 50, placeholder: "例: 平日30人、イベントの日は60人", class: "form-control" %>
+        </div>
+
+        <div class="form-group">
+          <%= f.label :current_account_email, "今ローテポンを個人で使っていれば、そのアカウントのメールアドレス（任意）", class: "form-label" %>
+          <%= f.email_field :current_account_email, class: "form-control",
+                data: { applicant_type_target: "account", action: "input->applicant-type#refresh" } %>
+          <p class="form-help">個人プランをお支払い中の方が年払いに切り替えると、初年度 <%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引き（<%= number_with_delimiter(discounted_yen) %>円）。入っているデータはそのまま使えます。</p>
+          <p class="form-help" data-applicant-type-target="discount" hidden><strong>初年度の値引きは、条件（個人プランをお支払い中の方）を確かめたうえでご案内します。</strong></p>
+        </div>
+
+        <div class="form-group">
+          <%= f.label :message, "ご質問・ご要望（任意）", class: "form-label" %>
+          <%= f.text_area :message, rows: 4, maxlength: 2000, class: "form-control" %>
+        </div>
+
+        <%# ボット避け。人には見えない %>
+        <div class="honeypot" aria-hidden="true">
+          <%= f.label :hp_check, "この欄は空のままにしてください" %>
+          <%= f.text_field :hp_check, tabindex: -1, autocomplete: "off" %>
+        </div>
+        <p class="form-help">送っていただいた内容は、ご連絡と契約の手続きにだけ使います（<%= link_to "プライバシーポリシー", privacy_path, target: "_blank" %>）。</p>
+      </div>
+
+      <div class="form-actions">
+        <%= f.submit "法人プランを申し込む", class: "btn btn-primary btn-large" %>
+      </div>
+    </div>
+  <% end %>
+</div>

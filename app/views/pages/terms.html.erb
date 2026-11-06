@@ -13,10 +13,11 @@
 
   <h2>第2条（料金と支払い）</h2>
   <ol>
-    <li>登録から<%= Organization::TRIAL_DAYS %>日間は、すべての機能を無料で利用できます。</li>
-    <li>そのあとは、1日の出勤スタッフが<%= Organization::FREE_ATTENDANCE_LIMIT %>人までの範囲で無料で利用できます。それを超えて利用するには、月額<%= Organization::MONTHLY_PRICE_YEN %>円（税込）の有料プランへの登録が必要です。</li>
-    <li>有料プランの料金は、決済サービス Stripe を通じてクレジットカードで毎月自動で支払われます。</li>
-    <li>有料プランはいつでも解約でき、解約した月の末日（次の支払い日の前日）まで利用できます。日割りでの返金はしません。</li>
+    <li>オンラインで登録した利用者（個人プラン）は、登録から<%= Organization::TRIAL_DAYS %>日間、1日の出勤スタッフの人数の上限なしで無料で利用できます（現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ、ログインできる人は<%= Organization::PERSONAL_USER_LIMIT %>人まで）。</li>
+    <li>そのあとは、1日・1現場の出勤スタッフが<%= Organization::FREE_ATTENDANCE_LIMIT %>人までの範囲で無料で利用できます。<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで利用するには、月額<%= Organization::MONTHLY_PRICE_YEN %>円（税込）の個人プランへの登録が必要です。</li>
+    <li>法人プランは、1事業所（支社・営業所など）ごとの契約で、月額<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円（税込）または年額<%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円（税込）です。現場・出勤スタッフの人数・ログインできる人に上限はありません。複数の事業所で利用するときは、事業所ごとに契約が必要です。</li>
+    <li>個人プランの料金は、決済サービス Stripe を通じてクレジットカードで毎月自動で支払われます。法人プランの料金は、クレジットカードまたは運営者が送る請求書により支払うものとします。</li>
+    <li>個人プランはいつでも解約でき、解約した月の末日（次の支払い日の前日）まで利用できます。法人プランの解約は運営者への連絡によるものとし、支払い済みの期間の終わりまで利用できます。いずれも日割りでの返金はしません。</li>
     <li>運営者は、料金と無料で使える範囲を変更することがあります。変更するときは、事前に本サービス上で知らせます。</li>
   </ol>
 

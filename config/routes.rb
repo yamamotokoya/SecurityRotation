@@ -14,6 +14,10 @@ Rails.application.routes.draw do
     post :portal
   end
   post "stripe/webhook", to: "stripe_webhooks#create"
+  # 法人プランの申し込み(ログイン不要)。個人を選んだ人は /signup・/billing へ案内する
+  get "apply", to: "corporate_applications#new", as: :apply
+  post "apply", to: "corporate_applications#create"
+  get "apply/thanks", to: "corporate_applications#thanks", as: :apply_thanks
   # 利用規約・プライバシーポリシー・特定商取引法に基づく表記
   get "terms", to: "pages#terms"
   get "privacy", to: "pages#privacy"

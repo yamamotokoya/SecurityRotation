@@ -56,8 +56,9 @@ class RotationsController < ApplicationController
   end
 
   def create
-    if AttendanceLimit.new.exceeded?
-      return redirect_to rotation_path, alert: AttendanceLimit.message + "出勤を#{Organization::FREE_ATTENDANCE_LIMIT}人までにしてから実行してください。"
+    limit = AttendanceLimit.new
+    if limit.exceeded?
+      return redirect_to rotation_path, alert: limit.exceeded_message("実行")
     end
 
     staffs = Staff.attending_on(Current.work_date).to_a

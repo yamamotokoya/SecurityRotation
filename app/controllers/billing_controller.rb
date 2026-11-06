@@ -9,8 +9,10 @@ class BillingController < ApplicationController
     @configured = Billing.configured?
   end
 
-  # Stripe Checkout で月額の支払いを登録する。お試しの残りがあれば、その日までは請求しない
+  # Stripe Checkout で個人プランの月額の支払いを登録する。お試しの残りがあれば、その日までは請求しない
   def checkout
+    # 法人プランは請求書・手作業での契約なので、ここからは申し込まない
+    return redirect_to billing_path, notice: "このプランではカードの登録は要りません。" if @organization.unlimited?
     return redirect_to billing_path, notice: "お支払いは登録済みです。" if @organization.paid?
     unless Current.user.email_verified?
       return redirect_to billing_path, alert: "先にメールアドレスの確認を済ませてください（画面上部から確認のメールを送り直せます）。"

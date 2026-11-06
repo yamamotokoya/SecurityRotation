@@ -10,7 +10,23 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_04_190000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_06_090000) do
+  create_table "corporate_applications", force: :cascade do |t|
+    t.string "billing_cycle", null: false
+    t.string "company_name", null: false
+    t.string "contact_name", null: false
+    t.datetime "created_at", null: false
+    t.string "current_account_email"
+    t.string "daily_attendance"
+    t.string "email_address", null: false
+    t.string "industry"
+    t.text "message"
+    t.string "office_name", null: false
+    t.string "payment_method", null: false
+    t.string "phone"
+    t.datetime "updated_at", null: false
+  end
+
   create_table "day_template_posts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "day_template_id", null: false

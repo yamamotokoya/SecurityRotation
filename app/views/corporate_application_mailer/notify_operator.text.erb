@@ -1,0 +1,22 @@
+法人プランの申し込みがありました（受付番号 <%= @application.id %>）。
+
+<%= render "details", application: @application %>
+
+<% if @organization %>
+■ 書かれたアドレスのアカウントの会社
+ID: <%= @organization.id %>
+会社名: <%= @organization.name %>
+プラン: <%= @organization.plan %>
+支払いの状態: <%= @organization.subscription_status || "なし" %>
+作成日: <%= @organization.created_at.strftime("%Y年%-m月%-d日") %>
+現場の数: <%= @organization.sites.count %>
+ユーザーの数: <%= @organization.users.count %>
+初年度 <%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引きの条件（年払い・個人プランをお支払い中）: <%= @application.switch_discount? ? "○" : "×" %>
+申し込んだ人がこのアカウントの持ち主か、確かめてから切り替えてください。
+請求書の支払いを確かめたら: bin/rails "organizations:corporate[<%= @organization.id %>]"
+<% elsif @application.current_account_email.present? %>
+書かれたアドレスのアカウントは見つかりませんでした。本人に確かめてください。
+初年度 <%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引きの条件: ×
+<% end %>
+
+このメールに返信すると、申し込んだ人に届きます。2営業日以内に連絡してください。

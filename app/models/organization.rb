@@ -1,14 +1,32 @@
 # 契約・支払いの単位になる会社。現場・ユーザー・スタッフの名簿・資格を持つ
 #
-# プラン:
-# - personal: 個人で申し込んだ人。最初の TRIAL_DAYS 日は上限なしで試せ、そのあとは
-#   支払えば上限なし、払わなければ1日の出勤 FREE_ATTENDANCE_LIMIT 人までの無料プラン
-# - complimentary: サービスの持ち主など。上限なし・支払いなし
+# プラン(1日の出勤人数は1現場あたり):
+# - personal(個人): 個人で申し込んだ人。現場は PERSONAL_SITE_LIMIT つ、ログインする
+#   管理者は PERSONAL_USER_LIMIT 人まで(お試し中も同じ)。
+#   - 最初の TRIAL_DAYS 日はお試し。出勤人数の上限なし
+#   - お試しのあと、支払いが無ければ無料プラン。1日の出勤 FREE_ATTENDANCE_LIMIT 人まで
+#   - 月 MONTHLY_PRICE_YEN 円を払えば、1日の出勤 PERSONAL_ATTENDANCE_LIMIT 人まで
+#     (カード払い。Stripe Checkout で申し込む)
+# - corporate(法人): 1事業所(支社・営業所ごと)に1契約。月 CORPORATE_MONTHLY_PRICE_YEN 円、
+#   年払いは CORPORATE_YEARLY_PRICE_YEN 円。現場・出勤人数・管理者すべて上限なし。
+#   カードか請求書で払う。申し込みはメールで受け、運営者が Stripe から請求書を送り、
+#   rake の organizations:corporate で手で切り替える。契約の管理も手作業なので、
+#   subscription_status に関係なく上限なしにする。
+#   個人プランから年払いに切り替えると、初年度は CORPORATE_SWITCH_DISCOUNT_YEN 円引き。
+#   対象は、申し込みに書かれたアカウントの会社が personal で、実際に支払い中
+#   (subscription_status が active か past_due)のときだけ。お試し中・無料プランの人は対象外。
+#   判定は CorporateApplication#switch_discount? で、運営者が確かめてから案内する
+# - complimentary: サービスの持ち主など。すべて上限なし・支払いなし
 class Organization < ApplicationRecord
   TRIAL_DAYS = 30
   FREE_ATTENDANCE_LIMIT = 10
+  PERSONAL_ATTENDANCE_LIMIT = 20
   MONTHLY_PRICE_YEN = 500
   PERSONAL_SITE_LIMIT = 1
+  PERSONAL_USER_LIMIT = 1
+  CORPORATE_MONTHLY_PRICE_YEN = 9800
+  CORPORATE_YEARLY_PRICE_YEN = 98_000
+  CORPORATE_SWITCH_DISCOUNT_YEN = 9800
   # 支払いが済んでいるとみなす Stripe の状態(past_due は支払いの再試行中の猶予)
   PAID_STATUSES = %w[active trialing past_due].freeze
 
@@ -17,7 +35,7 @@ class Organization < ApplicationRecord
   has_many :staffs, -> { unscope(where: :organization_id) }, dependent: :destroy
   has_many :qualifications, -> { unscope(where: :organization_id) }, dependent: :destroy
 
-  enum :plan, { personal: "personal", complimentary: "complimentary" }, validate: true
+  enum :plan, { personal: "personal", corporate: "corporate", complimentary: "complimentary" }, validate: true
 
   validates :name, presence: true
 
@@ -28,14 +46,22 @@ class Organization < ApplicationRecord
   def in_trial? = personal? && trial_ends_at.present? && trial_ends_at.future?
   def paid? = PAID_STATUSES.include?(subscription_status)
 
-  # 人数の上限なしで使えるか
-  def full_access? = complimentary? || in_trial? || paid?
+  # 現場・人数・管理者のどれにも上限が無い(法人・complimentary)
+  def unlimited? = corporate? || complimentary?
 
-  # 1日・1現場に出勤にできる人数。上限が無ければ nil
-  def attendance_limit = full_access? ? nil : FREE_ATTENDANCE_LIMIT
+  # 個人プランで月額を払っている(お試しが終わる前に登録した人も含む)
+  def personal_paid? = personal? && paid?
 
-  # 無料プラン(お試しが終わって支払いが無い)
-  def free_tier? = personal? && !full_access?
+  # 無料プラン(個人のお試しが終わって支払いが無い)
+  def free_tier? = personal? && !in_trial? && !paid?
+
+  # 1日・1現場に出勤にできる人数。上限が無ければ nil。
+  # お試し中は、支払いを先に登録していても上限なしのまま
+  def attendance_limit
+    return nil if unlimited? || in_trial?
+
+    paid? ? PERSONAL_ATTENDANCE_LIMIT : FREE_ATTENDANCE_LIMIT
+  end
 
   def trial_days_left
     return 0 unless in_trial?
@@ -45,4 +71,8 @@ class Organization < ApplicationRecord
 
   def site_limit = personal? ? PERSONAL_SITE_LIMIT : nil
   def can_add_site? = site_limit.nil? || sites.count < site_limit
+
+  # ログインできるユーザー(管理者・現場の責任者)の人数
+  def user_limit = personal? ? PERSONAL_USER_LIMIT : nil
+  def can_add_user? = user_limit.nil? || users.count < user_limit
 end

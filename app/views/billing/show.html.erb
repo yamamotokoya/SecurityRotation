@@ -13,23 +13,26 @@
     <p><strong>今のプラン:</strong>
       <% if @organization.complimentary? %>
         上限なし（お支払いは不要です）
-      <% elsif @organization.paid? %>
-        月<%= Organization::MONTHLY_PRICE_YEN %>円のプラン（人数の上限なし）
+      <% elsif @organization.corporate? %>
+        法人プラン（現場・出勤の人数・ログインできる人の上限なし）
       <% elsif @organization.in_trial? %>
-        お試し中（すべての機能を使えます。あと<%= @organization.trial_days_left %>日）
+        お試し中（出勤の人数の上限なしで使えます。あと<%= @organization.trial_days_left %>日）
+        <% if @organization.paid? %>お支払いは登録済みで、お試しのあとは個人プラン（1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）になります。<% end %>
+      <% elsif @organization.paid? %>
+        個人プラン（月<%= Organization::MONTHLY_PRICE_YEN %>円・1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）
       <% else %>
         無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）
       <% end %>
     </p>
-    <% if @organization.paid? && @organization.current_period_end %>
+    <% if @organization.personal? && @organization.paid? && @organization.current_period_end %>
       <p><strong>次の支払い日:</strong> <%= @organization.current_period_end.strftime("%Y年%-m月%-d日") %></p>
     <% end %>
-    <% if @organization.subscription_status == "past_due" %>
+    <% if @organization.personal? && @organization.subscription_status == "past_due" %>
       <p class="text-danger">お支払いができませんでした。カードを確かめてください。</p>
     <% end %>
   </div>
 
-  <% unless @organization.complimentary? %>
+  <% if @organization.personal? %>
     <div class="form-card">
       <% if !@configured %>
         <p class="text-muted">お支払いの受け付けは準備中です。</p>
@@ -37,9 +40,12 @@
         <p class="form-help">カードの変更・領収書の確認・解約は、Stripe（決済サービス）の画面で行えます。</p>
         <%= button_to "お支払いの管理（カード・領収書・解約）", portal_billing_path, class: "btn btn-outline", data: { turbo: false } %>
       <% else %>
-        <h3>月<%= Organization::MONTHLY_PRICE_YEN %>円（税込）で人数の上限をなくす</h3>
+        <h3>個人プラン 月<%= Organization::MONTHLY_PRICE_YEN %>円（税込）</h3>
+        <ul class="form-help">
+          <li>1日の出勤は<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで（無料プランは<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）</li>
+          <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ、ログインできるのは<%= Organization::PERSONAL_USER_LIMIT %>人（あなた）まで</li>
+        </ul>
         <p class="form-help">
-          1日の出勤が<%= Organization::FREE_ATTENDANCE_LIMIT %>人を超える現場でも使えるようになります。
           <% if @organization.in_trial? %>お試し中に登録しても、お試しが終わる日までは請求されません。<% end %>
           カードの入力は Stripe（決済サービス）の画面で行い、カード番号はローテポンには保存されません。いつでも解約できます。
         </p>
@@ -52,6 +58,29 @@
           <p style="margin-top: 12px;"><%= button_to "領収書・以前のお支払いを見る", portal_billing_path, class: "btn btn-outline btn-sm", data: { turbo: false } %></p>
         <% end %>
       <% end %>
+    </div>
+
+    <div class="form-card" id="corporate">
+      <h3>使い慣れたデータのまま、会社の契約へ。</h3>
+      <p class="form-help"><strong>個人プランから法人の年払いに切り替えると、初年度 <%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引き。</strong>（初年度 <%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円）</p>
+      <p class="form-help">法人プラン 月<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円（税込）／年払い <%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円（税込）</p>
+      <ul class="form-help">
+        <li>1事業所（支社・営業所）ごとの契約です</li>
+        <li>現場・1日の出勤の人数・ログインできる人に上限がありません。現場の責任者にもそれぞれログインしてもらえます</li>
+        <li>いま入っている配置場所・名簿・時間割は、そのまま使えます</li>
+        <li>お支払いはカードか請求書払いです</li>
+      </ul>
+      <p class="form-help">申し込みの画面から送っていただくと、2営業日以内に運営者からご連絡し、請求書をお送りします。切り替えは運営者が行います。</p>
+      <%= link_to "法人プランを申し込む", apply_path(type: "corporate"), class: "btn btn-outline" %>
+    </div>
+  <% elsif @organization.corporate? %>
+    <div class="form-card">
+      <% if @configured && @organization.paid? && @organization.stripe_customer_id.present? %>
+        <p class="form-help">カードの変更・領収書の確認・解約は、Stripe（決済サービス）の画面で行えます。</p>
+        <p><%= button_to "お支払いの管理（カード・領収書・解約）", portal_billing_path, class: "btn btn-outline", data: { turbo: false } %></p>
+      <% end %>
+      <p class="form-help">契約の内容・請求書・解約についてのご連絡は、メールでお願いします。</p>
+      <%= mail_to "koyayamamoto0@gmail.com", "運営者にメールする", class: "btn btn-outline", subject: "ローテポン法人プランの契約について" %>
     </div>
   <% end %>
 </div>

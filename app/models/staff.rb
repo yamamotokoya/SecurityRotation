@@ -189,7 +189,7 @@ class Staff < ApplicationRecord
     staff.save!
     staff.join_current_site!
 
-    # 無料プランで1日の上限に達していれば、名簿にだけ入れて出勤は付けない
+    # プランの1日の上限に達していれば、名簿にだけ入れて出勤は付けない
     if staff.work_histories.exists?(work_date: Current.work_date) || AttendanceLimit.new.allows_adding?
       staff.work_histories.find_or_create_by!(work_date: Current.work_date)
     else
