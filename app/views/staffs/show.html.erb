@@ -24,7 +24,7 @@
     </table>
   </div>
 
-  <%# ★ 追加: ポストごとの慣れ度(これまでに勤務した日数) %>
+  <%# ★ 追加: 配置場所ごとの慣れ度(これまでに勤務した日数) %>
   <% experiences = ScoreBook.new([ @staff ], Current.work_date).experiences_for(@staff) %>
   <div class="card">
     <h2 class="section-subtitle">📍 配置場所ごとの経験（<%= work_day_word %>より前）</h2>

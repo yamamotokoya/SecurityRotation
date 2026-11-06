@@ -1,9 +1,9 @@
 class RotationsController < ApplicationController
 
   def show
-    # 時間割グループが存在しない場合は初期グループを作成
+    # 班が1つも無い場合は、最初の班を作成
     @rotation_group = RotationGroup.first_or_create!(
-      name: "本日の時間割グループ",
+      name: "本日の班",
       start_time: Time.zone.parse("08:00"),
       end_time: Time.zone.parse("17:00"),
       slot_duration_minutes: 30
@@ -78,7 +78,7 @@ class RotationsController < ApplicationController
       "target_just"     => "🎯 目標スコアぴったり",
       "balanced_pair"   => "⚖️ ペア重視",
       "reserve_veteran" => "🛡️ とにかくベテラン温存",
-      "reserve_rookie"  => "🔥 重要ポスト最優先"
+      "reserve_rookie"  => "🔥 重要な配置場所を最優先"
     }
 
     redirect_to rotation_path, notice: "「#{policy_names[policy]}」方針で自動割り当てを実行しました！"

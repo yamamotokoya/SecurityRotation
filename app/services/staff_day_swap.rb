@@ -20,7 +20,7 @@ class StaffDaySwap
   def call
     raise Error, "入れ替え対象のスタッフが正しくありません。" if @a.zero? || @b.zero? || @a == @b
     raise Error, "対象のスタッフの時間割が見つかりません。" unless @group_a.slots_on(@date).exists?(staff_id: @a) && @group_b.slots_on(@date).exists?(staff_id: @b)
-    raise Error, "入れ替えると、ほかのグループの時間割と同じ時間に重なる人が出ます。" if double_booking?
+    raise Error, "入れ替えると、ほかの班の時間割と同じ時間に重なる人が出ます。" if double_booking?
 
     ApplicationRecord.transaction do
       swap_slots!

@@ -1,36 +1,36 @@
-<% content_for :title, "循環グループ" %>
+<% content_for :title, "班" %>
 
 <div class="page-container">
   <div class="page-header">
     <div>
-      <h1 class="page-title">🔄 循環グループ</h1>
+      <h1 class="page-title">🔄 班</h1>
       <p class="page-subtitle">単独交代の配置場所を<%= RotationGroup::MIN_CYCLE_POSTS %>カ所以上選んで、順番に回る組み合わせを作ります。</p>
     </div>
     <div class="header-actions">
-      <%= link_to "🗓 全グループの時間割をまとめて見る", board_rotation_groups_path, class: "btn btn-outline" %>
-      <%= link_to "＋ 循環グループを作る", new_rotation_group_path, class: "btn btn-primary" %>
+      <%= link_to "🗓 全班の時間割をまとめて見る", board_rotation_groups_path, class: "btn btn-outline" %>
+      <%= link_to "＋ 班を作る", new_rotation_group_path, class: "btn btn-primary" %>
     </div>
   </div>
 
   <%# はじめての人向けの説明。慣れたら閉じておけるよう開閉式にする %>
   <details class="help-card" <%= "open" if show_onboarding? || @rotation_groups.empty? %>>
-    <summary>❓ 循環グループとは</summary>
+    <summary>❓ 班とは</summary>
     <div class="help-card-body">
       <p>
         <strong>いくつかの配置場所を、何人かで順番に交代しながら回る「まとまり」</strong>です。
-        たとえば「正門」と「東口」を3人で30分ごとに回すなら、それが1つの循環グループ（「正門・東口」）になります。
+        たとえば「正門」と「東口」を3人で30分ごとに回すなら、それが1つの班（「正門・東口」）になります。
       </p>
       <ul>
-        <li><strong>作り方</strong>: まず<%= link_to "配置場所", posts_path %>を「👤 単独交代」で登録し、ここで「＋ 循環グループを作る」から一緒に回る配置場所を選びます。</li>
-        <li>グループに入れた配置場所も、<%= link_to "配置場所一覧", posts_path %>の「👤 単独交代」の欄で「必要」にすると、その日だけ単独交代で使えます（グループの残りの配置場所は、いつもどおり回ります）。</li>
-        <li>「📌 固定配置」の配置場所は終日同じ人が付くので、循環グループには入れられません。</li>
+        <li><strong>作り方</strong>: まず<%= link_to "配置場所", posts_path %>を「👤 単独交代」で登録し、ここで「＋ 班を作る」から一緒に回る配置場所を選びます。</li>
+        <li>班に入れた配置場所も、<%= link_to "配置場所一覧", posts_path %>の「👤 単独交代」の欄で「必要」にすると、その日だけ単独交代で使えます（班の残りの配置場所は、いつもどおり回ります）。</li>
+        <li>「📌 固定配置」の配置場所は終日同じ人が付くので、班には入れられません。</li>
         <li>この画面ですること:
           <ul>
-            <li><strong>編集</strong>: グループ名と、回る配置場所の組み替え</li>
-            <li><strong>巡回順序</strong>: 配置場所をどの順番で回るか（例: 正門 → 東口 → 休憩）</li>
+            <li><strong>編集</strong>: 班名と、回る配置場所の組み替え</li>
+            <li><strong>ローテーション順</strong>: 配置場所をどの順番で回るか（例: 正門 → 東口 → 休憩）</li>
             <li><strong>時間割の設定</strong>: 始業・終業の時刻と、何分ごとに交代するか</li>
           </ul>
-          時間割を作ったあとに変えると、そのグループの時間割が作り直されます。
+          時間割を作ったあとに変えると、その班の時間割が作り直されます。
         </li>
         <li>メンバーの入れ替えは、<%= link_to "本日の時間割", board_rotation_groups_path %>で行います。名札(または表の上の名前)を1回押して選び、入れ替える相手を押すと入れ替わります。ドラッグでもできます。</li>
       </ul>
@@ -42,7 +42,7 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th>グループ名</th>
+            <th>班名</th>
             <th>時間設定</th>
             <th>回る配置場所</th>
             <th class="text-center">必要人数</th>
@@ -51,7 +51,7 @@
         </thead>
         <tbody>
           <% if @rotation_groups.empty? %>
-            <tr><td colspan="5" class="text-center text-muted">まだ循環グループはありません。「＋ 循環グループを作る」から作れます。</td></tr>
+            <tr><td colspan="5" class="text-center text-muted">まだ班はありません。「＋ 班を作る」から作れます。</td></tr>
           <% end %>
           <% @rotation_groups.each do |rotation_group| %>
             <% candidate_posts = rotation_group.candidate_posts.to_a %>
@@ -72,11 +72,11 @@
               <td>
                 <div class="staff-row-actions">
                 <% if candidate_posts.size > 1 %>
-                  <%= link_to "巡回順序", edit_sequence_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
+                  <%= link_to "ローテーション順", edit_sequence_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
                 <% end %>
                 <%= link_to "編集", edit_rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>
                 <%= link_to "時間割の設定", edit_settings_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
-                <%= link_to "削除", rotation_group_path(rotation_group), data: { turbo_method: :delete, turbo_confirm: "循環グループ「#{rotation_group.name}」を削除します。回っていた配置場所は単独交代に戻ります。よろしいですか？" }, class: "btn btn-outline-danger btn-sm" %>
+                <%= link_to "削除", rotation_group_path(rotation_group), data: { turbo_method: :delete, turbo_confirm: "班「#{rotation_group.name}」を削除します。回っていた配置場所は単独交代に戻ります。よろしいですか？" }, class: "btn btn-outline-danger btn-sm" %>
                 </div>
               </td>
             </tr>

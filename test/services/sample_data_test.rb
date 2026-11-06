@@ -36,7 +36,7 @@ class SampleDataTest < ActiveSupport::TestCase
     SampleData.load!(@date)
     own_post = Post.create!(name: "自分の門", required_count: 1, rotation_type: "single_post")
     own_staff = Staff.create!(name: "自分のスタッフ", staff_type: "社員")
-    sample_post = Post.find_by!(name: "駐車場")
+    sample_post = Post.find_by!(name: "搬入口")
     sample_staff = Staff.find_by!(employee_number: "D001")
     RotationScheduleGenerator.call_grouped_by_code(date: @date)
     WorkDay.for(@date).update!(
@@ -55,6 +55,15 @@ class SampleDataTest < ActiveSupport::TestCase
     work_day = WorkDay.for(@date)
     assert_equal({ own_post.id.to_s => [ own_staff.id ] }, work_day.assignments)
     assert_empty work_day.unassigned_staff_ids
+  end
+
+  test "サンプルを消しても、サンプルに無かった名前の空の班は残る(旧サンプルの名前でも)" do
+    SampleData.load!(@date)
+    mine = RotationGroup.create!(name: "駐車場")
+
+    SampleData.clear!
+
+    assert RotationGroup.exists?(mine.id), "旧サンプルの名前と同じでも、今回のサンプルに無ければ消さない"
   end
 
   test "サンプルを消すと、チェックリストは時間割の項目から未完了に戻る" do

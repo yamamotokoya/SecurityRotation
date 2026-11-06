@@ -1,21 +1,21 @@
 <div class="page-container">
   <div class="page-header">
-    <h1 class="page-title">🔀 「<%= @rotation_group.name %>」の巡回順序</h1>
+    <h1 class="page-title">🔀 「<%= @rotation_group.name %>」のローテーション順</h1>
   </div>
 
   <p class="form-help">
-    ドラッグして担当ポストを巡回する順番を入れ替えたり、「＋ 休憩を挟む」で好きな位置に休憩枠を追加できます。<br>
-    （例: ポストA → ポストB → 休憩 → ポストC）。出勤人数がこの並びより多い場合は、余った人数分の休憩・待機枠がこの並びの後ろに自動で追加されます。
+    ドラッグして担当の配置場所を回る順番を入れ替えたり、「＋ 休憩を挟む」で好きな位置に休憩枠を追加できます。<br>
+    （例: 配置場所A → 配置場所B → 休憩 → 配置場所C）。出勤人数がこの並びより多い場合は、余った人数分の休憩・待機枠がこの並びの後ろに自動で追加されます。
   </p>
 
   <%= form_with url: update_sequence_rotation_group_path(@rotation_group), method: :patch, local: true do %>
     <%= hidden_field_tag :return_to, params[:return_to] if params[:return_to].present? %>
 
     <div class="form-card" data-controller="sequence-editor">
-      <h3>巡回順</h3>
+      <h3>ローテーション順</h3>
 
       <% if @sequence_items.empty? %>
-        <p class="text-muted">担当ポストがまだ登録されていません。</p>
+        <p class="text-muted">担当の配置場所がまだ登録されていません。</p>
       <% else %>
         <ul data-sequence-editor-target="list" class="sequence-list">
           <% @sequence_items.each do |item| %>

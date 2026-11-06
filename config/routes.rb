@@ -81,7 +81,12 @@ Rails.application.routes.draw do
     end
   end
 
-  root "rotations#show" # トップページを配置画面に変更
+  # トップページ: ログイン中の人は配置画面、ログインしていない人には紹介ページ(LP)を出す。
+  # 有効なログインの記録(cookie の session_id)があるかで振り分ける
+  constraints ->(request) { Session.exists?(id: request.cookie_jar.signed[:session_id]) } do
+    root "rotations#show" # トップページを配置画面に変更
+  end
+  get "/", to: "landing#show", as: :landing
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
   resources :rotation_groups do
     member do

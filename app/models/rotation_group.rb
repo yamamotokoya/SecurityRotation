@@ -8,7 +8,7 @@ class RotationGroup < ApplicationRecord
   def rotation_type_text
     case rotation_type
     when "single_post" then "単独配置"
-    when "multi_post"  then "循環ローテーション"
+    when "multi_post"  then "班で回す"
     when "fixed"       then "固定配置"
     else rotation_type
     end
@@ -172,20 +172,20 @@ class RotationGroup < ApplicationRecord
     return if name.blank?
 
     if RotationGroup.where(name:).where.not(id:).exists? || Post.where(name:).exists?
-      errors.add(:name, "「#{name}」は、ほかのグループか配置場所で使われています。別の名前にしてください")
+      errors.add(:name, "「#{name}」は、ほかの班か配置場所で使われています。別の名前にしてください")
     end
   end
 
   def enough_chosen_posts
     if chosen_posts.size < MIN_CYCLE_POSTS
-      errors.add(:base, "循環グループには、配置場所を#{MIN_CYCLE_POSTS}カ所以上選んでください")
+      errors.add(:base, "班には、配置場所を#{MIN_CYCLE_POSTS}カ所以上選んでください")
     end
     if chosen_posts.any? { |post| post.exception_only? || post.rotation_type == "fixed" }
-      errors.add(:base, "固定配置・例外専用の配置場所は循環グループに入れられません")
+      errors.add(:base, "固定配置・例外専用の配置場所は班に入れられません")
     end
     taken = chosen_posts.select { |post| post.in_cycle? && post.rotation_group_code != name_in_database }
     if taken.any?
-      errors.add(:base, "「#{taken.map(&:name).join('」「')}」はほかの循環グループに入っています")
+      errors.add(:base, "「#{taken.map(&:name).join('」「')}」はほかの班に入っています")
     end
   end
 end

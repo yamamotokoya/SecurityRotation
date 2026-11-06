@@ -25,9 +25,9 @@ module StaffsHelper
 
     count = score_book.experience(staff, post)
     if count.zero?
-      tag.span("🔰初", class: "exp-badge exp-badge-first", title: "このポストは初めて")
+      tag.span("🔰初", class: "exp-badge exp-badge-first", title: "この配置場所は初めて")
     else
-      tag.span("#{count + 1}回目", class: "exp-badge", title: "このポストでの勤務は#{count + 1}日目")
+      tag.span("#{count + 1}回目", class: "exp-badge", title: "この配置場所での勤務は#{count + 1}日目")
     end
   end
 end

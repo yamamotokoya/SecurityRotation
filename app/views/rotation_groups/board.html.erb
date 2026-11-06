@@ -4,19 +4,19 @@
   <h1 class="page-title" style="margin: 0;">🗓 <%= japanese_date_label(Current.work_date) %>の時間割</h1>
   <div class="header-actions">
     <%= link_to "自動配置画面へ", rotation_path, class: "btn btn-outline btn-sm" %>
-    <%= link_to "グループの管理・編集はこちら", rotation_groups_path, class: "btn btn-outline btn-sm" %>
+    <%= link_to "班の管理・編集はこちら", rotation_groups_path, class: "btn btn-outline btn-sm" %>
     <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">🖨 印刷</button>
   </div>
 </div>
 
 <div style="max-width: 1000px; margin: 0 auto;"><%= onboarding_hint(:board) %></div>
 
-<%# ★ 追加: 隊員向けの閲覧専用リンク(ログイン不要)。LINEなどで送れるよう、
+<%# ★ 追加: スタッフ向けの閲覧専用リンク(ログイン不要)。LINEなどで送れるよう、
     URLをそのままコピーできるようにする %>
 <% share_token = Current.work_day.share_token %>
 <div class="share-box no-print">
   <div class="share-box-head">
-    <strong>📤 隊員への共有リンク</strong>
+    <strong>📤 スタッフへの共有リンク</strong>
     <span class="text-muted">ログイン不要で<%= work_day_word %>の時間割を見られます（氏名と持ち場のみ表示）</span>
   </div>
   <% if share_token %>
@@ -33,7 +33,7 @@
 
 <div class="hint-banner" style="max-width: 1000px; margin-left: auto; margin-right: auto;">
   💡 <strong>操作ヒント:</strong> 名札を1回押して選び、入れ替えたい相手の名札を押すと、その時間帯の担当が入れ替わります（名札を相手に重ねるドラッグでも入れ替えられます）。待機との交換も可能です。<br>
-  別のグループの名札とも、時間帯が同じなら入れ替えられます（例: 10:00 の正門の山本 ↔ 駐車場の鈴木）。表の上の名前を同じように選ぶと、2人のその日の担当が丸ごと入れ替わります。<br>
+  別の班の名札とも、時間帯が同じなら入れ替えられます（例: 10:00 の正門の山本 ↔ 駐車場の鈴木）。表の上の名前を同じように選ぶと、2人のその日の担当が丸ごと入れ替わります。<br>
   各コマの見出しにある分数を変更すると、そのコマだけ交代時間を変更できます（例: 12:00のコマだけ60分交代に）。以降のコマの時間は自動的にズレて再計算されます。
 </div>
 

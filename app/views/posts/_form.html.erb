@@ -16,7 +16,7 @@
 
     <div class="form-group">
       <%= f.label :name, "配置場所名", class: "form-label required" %>
-      <%= f.text_field :name, class: "form-control", required: true, placeholder: "例: 正門ゲート, 北口警戒, 駐車場A" %>
+      <%= f.text_field :name, class: "form-control", required: true, placeholder: "例: 正面ゲート, 受付, 駐車場A" %>
     </div>
 
     <div class="form-row">
@@ -43,21 +43,21 @@
 
     <div data-rotation-membership-target="normalPanel">
       <% if post.in_cycle? %>
-        <%# 循環グループへの出し入れは循環グループの画面で行う(ここでは型を送らない) %>
+        <%# 班への出し入れは班の画面で行う(ここでは型を送らない) %>
         <% group = post.cycle_group %>
         <div class="cycle-member-note">
-          <p>🔄 循環グループ「<strong><%= post.rotation_group_code %></strong>」に入っています。</p>
+          <p>🔄 班「<strong><%= post.rotation_group_code %></strong>」に入っています。</p>
           <p class="form-help">
             日によって単独交代で使うときは、配置場所一覧の「👤 単独交代」の欄で「必要」にします。
-            グループから外すとき・組み替えるときは、循環グループの画面で行います。
+            班から外すとき・組み替えるときは、班の画面で行います。
           </p>
           <% if group %>
-            <%= link_to "循環グループ「#{group.name}」を編集 →", edit_rotation_group_path(group), class: "btn btn-outline btn-sm" %>
+            <%= link_to "班「#{group.name}」を編集 →", edit_rotation_group_path(group), class: "btn btn-outline btn-sm" %>
           <% end %>
         </div>
       <% else %>
         <div class="form-group">
-          <label class="form-label required">このポストの配置タイプ</label>
+          <label class="form-label required">この配置場所の配置タイプ</label>
           <div class="type-radio-group">
             <label class="type-radio-card">
               <%= f.radio_button :rotation_type, "single_post", class: "type-radio-input" %>
@@ -76,7 +76,7 @@
             </label>
           </div>
           <p class="form-help" style="margin-top: 8px;">
-            ほかの配置場所と順番に回したいときは、「👤 単独交代」で登録してから、<%= link_to "循環グループ", rotation_groups_path %>で組み合わせます。
+            ほかの配置場所と順番に回したいときは、「👤 単独交代」で登録してから、<%= link_to "班", rotation_groups_path %>で組み合わせます。
           </p>
         </div>
       <% end %>
@@ -88,7 +88,7 @@
     <h3>🎓 必要な資格（任意）</h3>
     <p class="form-help">
       この配置場所に「この資格を持つ人が何名必要か」を設定します。自動配置では、この人数を満たすよう
-      資格を持つ人を優先して入れます。循環グループでは、グループのメンバー全体で人数を数えます。
+      資格を持つ人を優先して入れます。班では、班のメンバー全体で人数を数えます。
     </p>
 
     <% qualification_options = Qualification.order(:name).pluck(:name, :id) %>

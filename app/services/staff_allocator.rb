@@ -110,7 +110,7 @@ class StaffAllocator
       if experienced.any?
         return [ experienced, notes << "初めての人だけにならないよう経験者を選択" ]
       elsif candidates.all? { |s| @score_book.first_time?(s, post) }
-        warn(post, "このポストの経験者がいないため、初めての人だけの組み合わせです")
+        warn(post, "この配置場所の経験者がいないため、初めての人だけの組み合わせです")
       end
     end
 
@@ -143,7 +143,7 @@ class StaffAllocator
     when "reserve_veteran"
       [ candidates.min_by { |s| score(s) }, "ベテランを温存するため、スコアの低い人から選択" ]
     when "reserve_rookie"
-      [ candidates.max_by { |s| score(s) }, "目標スコアの高いポストへ、スコアの高い人を集中" ]
+      [ candidates.max_by { |s| score(s) }, "目標スコアの高い配置場所へ、スコアの高い人を集中" ]
     end
   end
 

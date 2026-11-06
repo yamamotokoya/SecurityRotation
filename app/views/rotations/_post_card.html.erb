@@ -21,7 +21,7 @@
     <div class="post-card-title">
       <h3><%= post.name %></h3>
 
-      <!-- ★ ポスト編集画面への遷移ボタン -->
+      <!-- ★ 配置場所編集画面への遷移ボタン -->
       <%= link_to "✏️ 編集", edit_post_path(post, return_to: rotation_path), class: "btn btn-outline btn-sm" %>
     </div>
 
@@ -30,7 +30,7 @@
     </span>
   </div>
 
-  <%# 単独・固定の配置場所は、そのカードに休憩の見込みを出す(循環グループは班の見出しに出す) %>
+  <%# 単独・固定の配置場所は、そのカードに休憩の見込みを出す(班は班の見出しに出す) %>
   <% if local_assigns[:show_rest_forecast] && (forecast = @rest_forecast&.for_post(post)) %>
     <p class="post-card-rest"><%= render "rest_forecast", unit: forecast %></p>
   <% end %>

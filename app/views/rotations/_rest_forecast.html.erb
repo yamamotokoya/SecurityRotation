@@ -2,7 +2,7 @@
 <% if unit.fixed %>
   <span class="rest-forecast rest-forecast-fixed">📌 固定配置：休憩は時間割の画面で入れてください</span>
 <% elsif unit.no_relief? %>
-  <span class="rest-forecast rest-forecast-none">⚠️ 交代なし（休憩0）。待機の人を入れるか、近い班と循環グループにまとめてください</span>
+  <span class="rest-forecast rest-forecast-none">⚠️ 交代なし（休憩0）。待機の人を入れるか、近い配置場所と同じ班にまとめてください</span>
 <% elsif unit.shared %>
   <span class="rest-forecast">☕ 休憩の見込み 約<%= unit.rate %>%（休憩回しを共有・全体で<%= unit.people %>人で<%= unit.seats %>席）</span>
 <% else %>

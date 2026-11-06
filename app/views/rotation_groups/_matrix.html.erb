@@ -1,34 +1,34 @@
 <%
   custom_starts = custom_duration_starts(time_slots, rotation_group.slot_duration_minutes)
-  # 全グループの表で同じ名前にして、別のグループの表とも名札を入れ替えられるようにする
+  # 全班の表で同じ名前にして、別の班の表とも名札を入れ替えられるようにする
   drag_group_name = "rotation-matrix"
 
   # 列 = スタッフ。実際に時間割上に登場するスタッフだけを、名前順で列にする
   staff_columns = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
   slot_map_by_staff = schedule_slots.each_with_object({}) { |s, h| h[[s.staff_id, s.start_time.strftime("%H:%M")]] = s }
 
-  # 🆕 基本は巡回順序通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
+  # 🆕 基本はローテーション順通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
   # 固定している場合の一覧（コマごとの編集フォームの初期値・強調表示に使う）
   overrides_by_staff_time = rotation_group.overrides_on(Current.work_date).each_with_object({}) { |o, h| h[[o.staff_id, o.start_time.strftime("%H:%M")]] = o }
 
-  # 例外配置の選択肢は、このグループの担当ポストに限らずシステム全体の
-  # ポストから選べるようにする（他エリアへの臨時応援なども想定するため）
+  # 例外配置の選択肢は、この班の担当の配置場所に限らずシステム全体の
+  # 配置場所から選べるようにする（他エリアへの臨時応援なども想定するため）
   override_post_options = Post.order(:name).map { |p| [p.name, p.id] }
 
-  # ★ 追加: その日に初めて入るポストのコマに「初」を付けるための慣れ度
+  # ★ 追加: その日に初めて入る配置場所のコマに「初」を付けるための慣れ度
   experience_book = ScoreBook.new(staff_columns, schedule_slots.first&.work_date || Current.work_date)
-  # 1日に何コマも同じポストへ入るので、「初」はその人がそのポストに入る
+  # 1日に何コマも同じ配置場所へ入るので、「初」はその人がその配置場所に入る
   # 最初のコマにだけ付ける
   first_time_marked = Set.new
 
-  # ★ 追加: 別のグループのコマと入れ替えた人は、この表では入れ替えた時間
-  # 以外が空欄になる。空欄の時間には、その人が別のグループで入っている
+  # ★ 追加: 別の班のコマと入れ替えた人は、この表では入れ替えた時間
+  # 以外が空欄になる。空欄の時間には、その人が別の班で入っている
   # 配置場所を薄く出し、「配置が無い」と誤解されないようにする
   elsewhere_slots = ScheduleSlot.where(work_date: schedule_slots.first&.work_date || Current.work_date, staff_id: staff_columns.map(&:id))
     .where.not(rotation_group_id: rotation_group.id).includes(:post, :rotation_group).group_by(&:staff_id)
 
-  # ★ 追加: 担当ポストに必要な資格を資格ごとに合計し、この時間割のメンバー
-  # 全体で有資格者が足りているかを見る(循環グループでは時間ごとの厳密な
+  # ★ 追加: 担当の配置場所に必要な資格を資格ごとに合計し、この時間割のメンバー
+  # 全体で有資格者が足りているかを見る(班では時間ごとの厳密な
   # 保証まではしないため、メンバー全体の人数で判定する)
   qualification_book = QualificationBook.new(staff_columns)
   qualification_shortages = QualificationBook.requirements_by_post(schedule_slots.filter_map(&:post_id).uniq).values.flatten
@@ -68,7 +68,7 @@
 
     <div class="header-actions">
       <% if posts.size > 1 %>
-        <%= link_to "🔀 巡回順序", edit_sequence_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline" %>
+        <%= link_to "🔀 ローテーション順", edit_sequence_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline" %>
       <% end %>
       <%= link_to "時間割の設定", edit_settings_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline" %>
     </div>
@@ -96,7 +96,7 @@
                 <th class="staff-header"
                     data-staff-id="<%= staff.id %>"
                     data-action="click->tap-swap#pickStaff"
-                    title="ドラッグして他のスタッフ（別のグループの人も可）とローテーションを丸ごと入れ替え"
+                    title="ドラッグして他のスタッフ（別の班の人も可）とローテーションを丸ごと入れ替え"
                     style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>;">
                   ⠿ <%= staff.name %>
                   <% if @rest_summary %>
@@ -156,7 +156,7 @@
                             <% if is_off %>style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>; border-color: <%= color[:bg] %>;"<% end %>>
                           <%= slot.display_name.presence || "（名前なし）" %>
                           <% if slot.duty? && slot.post && experience_book.first_time?(slot.staff, slot.post) && first_time_marked.add?([ slot.staff_id, slot.post_id ]) %>
-                            <span class="exp-badge exp-badge-first" title="このポストは初めて">初</span>
+                            <span class="exp-badge exp-badge-first" title="この配置場所は初めて">初</span>
                           <% end %>
                         </li>
                       <% end %>
@@ -178,10 +178,10 @@
                           <%= hidden_field_tag :return_to, return_to %>
                         <% end %>
                         <%
-                          # 通常の巡回順序のコマでは「戻す」先の例外が無いので、
+                          # 通常のローテーション順のコマでは「戻す」先の例外が無いので、
                           # 先頭の選択肢は中立な案内にし、例外が入っている
-                          # コマでだけ「通常の巡回順序に戻す」を出す
-                          blank_option_label = override ? "（通常の巡回順序に戻す）" : "（例外配置を選択）"
+                          # コマでだけ「通常のローテーション順に戻す」を出す
+                          blank_option_label = override ? "（通常のローテーション順に戻す）" : "（例外配置を選択）"
                           override_select_value = override&.rest? ? "rest" : override&.post_id
                         %>
                         <%= select_tag :post_id,

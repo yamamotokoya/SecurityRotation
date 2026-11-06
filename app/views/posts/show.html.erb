@@ -16,7 +16,7 @@
         <tr><th>目標スコア</th><td><%= @post.min_score || 0 %>点</td></tr>
         <tr><th>ローテーション種別</th><td><%= @post.rotation_type_text %></td></tr>
         <% if @post.rotation_group_code.present? %>
-          <tr><th>循環グループ</th><td><%= @post.rotation_group_code %></td></tr>
+          <tr><th>班</th><td><%= @post.rotation_group_code %></td></tr>
         <% end %>
         <% if @post.notes.present? %>
           <tr><th>備考</th><td><%= @post.notes %></td></tr>
@@ -27,6 +27,6 @@
 
   <div class="form-actions">
     <%= button_to "🗑 この配置場所を削除する", @post, method: :delete, class: "btn btn-danger",
-          data: { turbo_confirm: "「#{@post.name}」を削除します。入っているグループの時間割が作り直され、手動で調整していた内容はリセットされます。よろしいですか？" } %>
+          data: { turbo_confirm: "「#{@post.name}」を削除します。入っている班の時間割が作り直され、手動で調整していた内容はリセットされます。よろしいですか？" } %>
   </div>
 </div>

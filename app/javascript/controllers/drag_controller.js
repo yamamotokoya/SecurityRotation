@@ -124,11 +124,11 @@ export default class extends Controller {
 
               if (!response.ok) {
                 const data = await response.json().catch(() => ({}))
-                alert(data.message || "グループへの追加に失敗しました。")
+                alert(data.message || "班への追加に失敗しました。")
               }
             } catch (error) {
               console.error("Add staff error:", error)
-              alert("グループへの追加に失敗しました。")
+              alert("班への追加に失敗しました。")
             }
           }
 

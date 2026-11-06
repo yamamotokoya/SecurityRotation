@@ -94,14 +94,14 @@ class RotationGroupsController < ApplicationController
 
   def create
     @rotation_group = RotationGroup.new(cycle_params.merge(rotation_type: "multi_post"))
-    save_cycle(:new, "循環グループ「%s」を作りました。")
+    save_cycle(:new, "班「%s」を作りました。")
   end
 
   def update
     return redirect_to(edit_settings_rotation_group_path(@rotation_group)) unless @rotation_group.multi_post?
 
     @rotation_group.assign_attributes(cycle_params)
-    save_cycle(:edit, "循環グループ「%s」を更新しました。")
+    save_cycle(:edit, "班「%s」を更新しました。")
   end
 
   def destroy
@@ -109,7 +109,7 @@ class RotationGroupsController < ApplicationController
       disband_member_posts!(@rotation_group)
       @rotation_group.destroy
     end
-    redirect_to rotation_groups_url, notice: "グループを削除しました。担当していたポストは単独交代に戻しました。"
+    redirect_to rotation_groups_url, notice: "班を削除しました。担当していた配置場所は単独交代に戻しました。"
   end
 
   def generate_schedule
@@ -152,10 +152,10 @@ class RotationGroupsController < ApplicationController
     failed = results.reject { |r| r[:success] }
     if failed.empty?
       redirect_to board_rotation_groups_path,
-        notice: "配置場所のグループごとに#{results.size}件の時間割を作成しました。グループごとの交代時間・始業/終業時刻は各グループの時間割画面から調整できます。"
+        notice: "班ごとに#{results.size}件の時間割を作成しました。班ごとの交代時間・始業/終業時刻は各班の時間割画面から調整できます。"
     else
       names = failed.map { |r| r[:group]&.name }.compact.join("、")
-      redirect_to board_rotation_groups_path, alert: "一部のグループで時間割の作成に失敗しました: #{names}"
+      redirect_to board_rotation_groups_path, alert: "一部の班で時間割の作成に失敗しました: #{names}"
     end
   end
 
@@ -263,7 +263,7 @@ class RotationGroupsController < ApplicationController
     else
       notice =
         case raw_value
-        when nil  then "#{label}の例外配置を解除し、通常の巡回順序に戻しました。"
+        when nil  then "#{label}の例外配置を解除し、通常のローテーション順に戻しました。"
         when "rest" then "#{label}を例外の休憩に変更しました。"
         else "#{label}を例外の配置場所に変更しました。"
         end
@@ -292,9 +292,9 @@ class RotationGroupsController < ApplicationController
     if @rotation_group.save
       case regenerate_schedule
       when false
-        redirect_to redirect_target, alert: "巡回順序は更新しましたが、時間割の再作成に失敗しました。"
+        redirect_to redirect_target, alert: "ローテーション順は更新しましたが、時間割の再作成に失敗しました。"
       else
-        redirect_to redirect_target, notice: "巡回順序を更新しました。"
+        redirect_to redirect_target, notice: "ローテーション順を更新しました。"
       end
     else
       @sequence_items = @rotation_group.normalized_sequence_items

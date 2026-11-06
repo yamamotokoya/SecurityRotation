@@ -232,8 +232,8 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     attempts = {
       "配置場所を2カ所以上" => { name: "A", post_ids: [ gate.id ] },
       "固定配置・例外専用" => { name: "B", post_ids: [ gate.id, monitor.id ] },
-      "ほかの循環グループに入っています" => { name: "C", post_ids: [ gate.id, taken.id ] },
-      "ほかのグループか配置場所で使われています" => { name: "正門", post_ids: [ gate.id, east.id ] }
+      "ほかの班に入っています" => { name: "C", post_ids: [ gate.id, taken.id ] },
+      "ほかの班か配置場所で使われています" => { name: "正門", post_ids: [ gate.id, east.id ] }
     }
     attempts.each do |message, attrs|
       assert_no_difference("RotationGroup.count", message) do

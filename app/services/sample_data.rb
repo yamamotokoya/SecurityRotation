@@ -4,10 +4,10 @@
 # (db/seeds.rb)もこれを使う。
 class SampleData
   POSTS = [
-    { name: "正門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "正門・東口" },
-    { name: "東口", required_count: 1, rotation_type: "multi_post", rotation_group_code: "正門・東口" },
-    { name: "駐車場", required_count: 1, rotation_type: "single_post" },
-    { name: "モニター室", required_count: 1, rotation_type: "fixed" }
+    { name: "正面ゲート", required_count: 1, rotation_type: "multi_post", rotation_group_code: "正面ゲート・受付" },
+    { name: "受付", required_count: 1, rotation_type: "multi_post", rotation_group_code: "正面ゲート・受付" },
+    { name: "搬入口", required_count: 1, rotation_type: "single_post" },
+    { name: "救護室", required_count: 1, rotation_type: "fixed" }
   ].freeze
 
   STAFFS = [
@@ -16,11 +16,13 @@ class SampleData
     [ "D007", "山本 翔", "アルバイト" ]
   ].freeze
 
-  QUALIFICATION = "施設警備2級".freeze
+  QUALIFICATION = "普通救命講習".freeze
   TEMPLATE = "平日".freeze
 
   # サンプルの配置場所から一括生成で作られるローテーショングループの名前
-  GROUP_NAMES = (POSTS.map { |p| p[:rotation_group_code] || p[:name] } + POSTS.map { |p| p[:name] }).uniq.freeze
+  # 以前のサンプル(警備向けの名前)で作られたグループも、消すときに拾えるよう残す
+  LEGACY_GROUP_NAMES = %w[正門・東口 正門 東口 駐車場 モニター室].freeze
+  GROUP_NAMES = (POSTS.map { |p| p[:rotation_group_code] || p[:name] } + POSTS.map { |p| p[:name] } + LEGACY_GROUP_NAMES).uniq.freeze
 
   def self.loadable?
     !Post.exists? && !Staff.in_current_site.exists?
@@ -65,6 +67,8 @@ class SampleData
   def self.clear!
     ActiveRecord::Base.transaction do
       post_ids = Post.where(sample: true).ids
+      # 消してよい班は、この現場に実際にあったサンプルの配置場所の名前・班名と一致するものだけ
+      sample_group_names = Post.where(id: post_ids).pluck(:rotation_group_code, :name).flatten.compact_blank.uniq & GROUP_NAMES
       staff_ids = Staff.in_current_site.where(sample: true).ids
 
       Post.where(id: post_ids).destroy_all
@@ -78,7 +82,7 @@ class SampleData
 
       # サンプルの配置場所のために作られたグループで、担当ポストもコマも
       # 残っていないものだけを消す(ユーザーが作ったグループは消さない)
-      RotationGroup.where(name: GROUP_NAMES).where.missing(:rotation_group_posts).find_each do |group|
+      RotationGroup.where(name: sample_group_names).where.missing(:rotation_group_posts).find_each do |group|
         group.destroy unless group.schedule_slots.exists?
       end
 

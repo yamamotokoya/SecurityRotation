@@ -2,7 +2,7 @@
 
 <div class="page-container">
   <div style="margin-bottom: 15px;">
-    <%= link_to "← 循環グループ一覧へ", rotation_groups_path, class: "btn btn-outline btn-sm" %>
+    <%= link_to "← 班一覧へ", rotation_groups_path, class: "btn btn-outline btn-sm" %>
   </div>
 
   <div class="page-header">
@@ -16,7 +16,7 @@
     </div>
     <div class="header-actions">
       <% if @candidate_posts.size > 1 %>
-        <%= link_to "巡回順序", edit_sequence_rotation_group_path(@rotation_group, return_to: rotation_groups_path), class: "btn btn-outline" %>
+        <%= link_to "ローテーション順", edit_sequence_rotation_group_path(@rotation_group, return_to: rotation_groups_path), class: "btn btn-outline" %>
       <% end %>
       <% if @rotation_group.multi_post? %>
         <%= link_to "編集", edit_rotation_group_path(@rotation_group), class: "btn btn-outline" %>
@@ -33,7 +33,7 @@
     <% if @candidate_posts.empty? %>
       <div class="empty-state">
         <div class="empty-icon">📍</div>
-        <h3>まだ担当ポストが登録されていません</h3>
+        <h3>まだ担当の配置場所が登録されていません</h3>
         <p>「<%= link_to "編集", edit_rotation_group_path(@rotation_group) %>」から、回る配置場所を選んでください。</p>
       </div>
     <% else %>
@@ -56,7 +56,7 @@
                 <td class="text-center"><%= post.min_score || 0 %>点</td>
                 <td class="text-center">
                   <% if post.active_on?(Current.work_date) && post.solo_on?(Current.work_date) %>
-                    <span class="badge badge-secondary" title="この日はグループで回さず、単独交代で使います">⚪ <%= work_day_word %>は単独で使用</span>
+                    <span class="badge badge-secondary" title="この日は班で回さず、単独交代で使います">⚪ <%= work_day_word %>は単独で使用</span>
                   <% elsif post.active_on?(Current.work_date) %>
                     <span class="badge" style="background-color: var(--color-success); color: #fff;">🟢 <%= work_day_word %>必要</span>
                   <% else %>

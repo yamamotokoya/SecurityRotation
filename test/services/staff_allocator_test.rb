@@ -49,7 +49,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
 
     assert_equal 2, result.assignments[@post.id.to_s].size
     assert_includes result.notes.dig(@post.id.to_s, "warnings"),
-      "このポストの経験者がいないため、初めての人だけの組み合わせです"
+      "この配置場所の経験者がいないため、初めての人だけの組み合わせです"
   end
 
   test "選んだ人ごとに理由を記録し、NGペアは同じポストに入れない" do

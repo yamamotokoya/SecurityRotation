@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <title><%= content_for(:title) || "ローテポン" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="<%= content_for(:description) %>">
+    <meta property="og:title" content="<%= content_for(:title) || "ローテポン" %>">
+    <meta property="og:description" content="<%= content_for(:description) %>">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://app.rotepon.com/">
+    <meta property="og:site_name" content="ローテポン">
+    <meta property="og:locale" content="ja_JP">
+    <link rel="canonical" href="https://app.rotepon.com/">
+    <%= csp_meta_tag %>
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+    <%# 紹介ページは管理画面の CSS を読まず、LP 用の CSS だけで組む %>
+    <%= stylesheet_link_tag "landing" %>
+  </head>
+
+  <body class="lp">
+    <%= yield %>
+  </body>
+</html>

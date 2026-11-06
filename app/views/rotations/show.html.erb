@@ -1,7 +1,7 @@
 <div id="rotation-board" data-ng-pairs="<%= @ng_pairs_json %>" class="rotation-show-container">
 
   <div class="page-header">
-    <h2 class="page-title">🛡️ <%= work_day_word %>の自動ローテーション配置表 (<%= Current.work_date.strftime("%Y/%m/%d") %>)</h2>
+    <h2 class="page-title">📋 <%= work_day_word %>の自動ローテーション配置表 (<%= Current.work_date.strftime("%Y/%m/%d") %>)</h2>
     <div>
       <%= link_to "⚠️ NGペア設定", ng_pairs_path, class: "btn btn-outline" %>
     </div>
@@ -56,7 +56,7 @@
               ["🎯 目標スコアぴったり（目標達成＆ベテラン温存）", "target_just"],
               ["⚖️ ペア重視（ベテラン＋新人の交互配置）", "balanced_pair"],
               ["🛡️ とにかくベテラン温存", "reserve_veteran"],
-              ["🔥 重要ポスト最優先（ベテラン集中投入）", "reserve_rookie"]
+              ["🔥 重要な配置場所を最優先（ベテラン集中投入）", "reserve_rookie"]
             ], { selected: @work_day.policy || "target_just" }, { id: "policy_select" } %>
 
             <%= f.submit "⚡ 実行" %>
@@ -84,7 +84,7 @@
         "target_just": "<strong>【目標達成＆ベテラン温存】</strong> 厳しい現場から優先配置。目標達成後は新人を組ませてベテランの過剰消費を防ぎます。",
         "balanced_pair": "<strong>【ベテラン ＋ 新人ペア】</strong> 高スコア者と低スコア者を交互に配置します。（OJT指導向け）",
         "reserve_veteran": "<strong>【ベテラン温存優先】</strong> スコアの低いスタッフから現場を埋めていきます。",
-        "reserve_rookie": "<strong>【重要ポスト手厚く集中】</strong> 目標スコアの高い現場から順に高スコア者を集中投入します。"
+        "reserve_rookie": "<strong>【重要な配置場所に手厚く集中】</strong> 目標スコアの高い現場から順に高スコア者を集中投入します。"
       };
 
       function updateDescription() {
@@ -100,12 +100,12 @@
     <%= work_day_word %>の出勤スタッフ数: <strong><%= @today_staffs.count %> 名</strong> ／ 配置場所数: <strong><%= @posts.count %> カ所</strong>
   </p>
 
-  <!-- 🎨 ローテーショングループの凡例（ガイド） -->
+  <!-- 🎨 班の凡例（ガイド） -->
   <div class="rotation-legend">
     <strong>ローテーション区分:</strong>
     <span class="legend-item">
-      <span class="legend-chip" style="background-color: #0d6efd;">🔄 グループ名</span>
-      <span class="legend-text">＝ 同じ色のポスト間で巡回</span>
+      <span class="legend-chip" style="background-color: #0d6efd;">🔄 班名</span>
+      <span class="legend-text">＝ 同じ色の配置場所を順番に回る</span>
     </span>
     <span class="legend-item">
       <span class="legend-chip legend-chip-muted">👤 単独</span>
@@ -122,7 +122,7 @@
   <% else %>
 
     <%
-      # その日に回る循環グループで分ける(グループに入っていても、単独で使う日は単独のカード)
+      # その日に回る班で分ける(班に入っていても、単独で使う日は単独のカード)
       group_codes = @posts.map { |p| p.cycle_code_on(Current.work_date) }.compact.uniq
       group_colors = ["#0d6efd", "#198754", "#fd7e14", "#6f42c1", "#d63384", "#0dcaf0", "#20c997"]
       posts_by_group = @posts.group_by { |p| p.cycle_code_on(Current.work_date) }
@@ -141,7 +141,7 @@
       </p>
     <% end %>
 
-    <!-- 1. 配置カード・待機エリアの一覧（同じローテーショングループはまとめて表示） -->
+    <!-- 1. 配置カード・待機エリアの一覧（同じ班はまとめて表示） -->
     <div class="cluster-group">
 
       <% group_codes.each do |group_code| %>
@@ -158,7 +158,7 @@
               <span class="cluster-badge" style="--cluster-color: <%= accent_color %>;">
                 🔄 <%= group_code %>
               </span>
-              <span class="cluster-note">同じグループ内で <%= posts_in_group.size %> カ所を巡回</span>
+              <span class="cluster-note">同じ班で <%= posts_in_group.size %> カ所を順番に回る</span>
             </div>
             <span class="cluster-status">
               配置状況: <strong><%= group_assigned_count %></strong> / <%= group_required_count %> 名
@@ -186,7 +186,7 @@
             <span class="cluster-badge" style="--cluster-color: #6c757d;">
               👤 単独
             </span>
-            <span class="cluster-note">独立して配置するポスト</span>
+            <span class="cluster-note">単独で配置する場所</span>
           </div>
 
           <div class="post-card-grid">
@@ -248,17 +248,17 @@
           <span>✅ STEP 4: 配置案が確定したら時間割を作成</span>
         </h3>
         <p>
-          上記のポスト配置（およびドラッグ変更した内容）をもとに、循環グループ（🔄バッジの名前）ごとに1日のタイムスケジュール（コマ割り時間割）を作り分けます。単独配置のポストはポストごとに1つの時間割になります。
+          上記の配置（およびドラッグ変更した内容）をもとに、班（🔄バッジの名前）ごとに1日のタイムスケジュール（コマ割り時間割）を作り分けます。単独配置の場所は、場所ごとに1つの時間割になります。
         </p>
       </div>
       <div class="cta-banner-actions">
-        <%= link_to "🔄 循環グループ", rotation_groups_path, class: "btn btn-outline" %>
+        <%= link_to "🔄 班", rotation_groups_path, class: "btn btn-outline" %>
 
         <%= button_to "⚡ この配置で時間割を作成",
                       generate_by_code_rotation_groups_path,
                       method: :post,
                       class: "btn btn-submit-schedule btn-large",
-                      data: { turbo_confirm: "配置場所のグループ（循環グループ名）ごとに時間割を作成します。グループごとの交代時間・始業/終業時刻は、あとから「時間割の設定」で個別に調整できます。よろしいですか？" } %>
+                      data: { turbo_confirm: "班ごとに時間割を作成します。班ごとの交代時間・始業/終業時刻は、あとから「時間割の設定」で個別に調整できます。よろしいですか？" } %>
       </div>
     </div>
 

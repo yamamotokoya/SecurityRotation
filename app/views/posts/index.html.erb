@@ -11,7 +11,7 @@
   </div>
 
   <%= onboarding_hint(:posts) %>
-  <p class="form-help">複数の配置場所を順番に回すときは、<%= link_to "🔄 循環グループ", rotation_groups_path %>で組み合わせます。</p>
+  <p class="form-help">複数の配置場所を順番に回すときは、<%= link_to "🔄 班", rotation_groups_path %>で組み合わせます。</p>
   <%= render "day_templates/bar" %>
   <%= render "relief_mode" %>
 
@@ -19,13 +19,13 @@
     <div class="empty-state">
       <div class="empty-icon">📍</div>
       <h3>まだ配置場所が登録されていません</h3>
-      <p>「＋ 新規配置場所を登録」から警備するポストを追加してください。</p>
+      <p>「＋ 新規配置場所を登録」から、人を配置する場所を追加してください。</p>
     </div>
   <% else %>
     <%
-      # 循環グループごとにまとめて表示する。単独交代・固定配置・例外専用の
+      # 班ごとにまとめて表示する。単独交代・固定配置・例外専用の
       # 配置場所はまとめて1つの欄に出す(件数が多いので折りたたまず、
-      # 20件を超えたらページを分ける)。循環グループに入っている配置場所は、
+      # 20件を超えたらページを分ける)。班に入っている配置場所は、
       # 日によって単独交代で使えるよう、単独交代の欄にも出す
       cycle_posts = @posts.select(&:in_cycle?)
       group_ids = cycle_posts.map(&:rotation_group_code).uniq.sort
@@ -46,15 +46,15 @@
             <span class="badge" style="background-color: <%= color_config[:main] %>; color: #fff;">🔄 <%= group_code %></span>
             <span class="text-muted"><%= work_day_word %>必要 <%= active_count %> / <%= posts_in_group.size %> カ所</span>
             <% if (group = cycle_groups[group_code]) %>
-              <%= link_to "循環グループを編集", edit_rotation_group_path(group), class: "btn btn-outline btn-sm" %>
+              <%= link_to "班を編集", edit_rotation_group_path(group), class: "btn btn-outline btn-sm" %>
             <% end %>
           </div>
           <%= form_with url: toggle_group_activation_posts_path, method: :post, local: true do %>
             <%= hidden_field_tag :group_code, group_code %>
             <% if group_active %>
-              <%= submit_tag "🟢 グループ全体が必要 (グループごと不要に変更)", class: "status-pill status-pill-on" %>
+              <%= submit_tag "🟢 班全体が必要 (班ごと不要に変更)", class: "status-pill status-pill-on" %>
             <% else %>
-              <%= submit_tag "⚪ 一部/全部が不要 (グループ全体を必要に変更)", class: "status-pill status-pill-off" %>
+              <%= submit_tag "⚪ 一部/全部が不要 (班全体を必要に変更)", class: "status-pill status-pill-off" %>
             <% end %>
           <% end %>
         </div>

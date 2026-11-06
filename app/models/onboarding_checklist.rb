@@ -18,11 +18,11 @@ class OnboardingChecklist
 
   def items
     @items ||= [
-      item(:posts, "配置場所を登録する", "警備するポスト（持ち場）と、必要な人数・交代のしかたを登録します",
+      item(:posts, "配置場所を登録する", "人を配置する場所（持ち場）と、必要な人数・交代のしかたを登録します",
         Post.for_rotation.exists?, :posts_path),
       item(:staffs, "スタッフを登録する", "1人ずつ登録するほか、CSVでまとめて取り込めます",
         Staff.in_current_site.exists?, :staffs_path),
-      item(:activations, "#{day_word}必要な配置場所を選ぶ", "配置場所一覧で、#{day_word}使うポストを「🟢 必要」にします",
+      item(:activations, "#{day_word}必要な配置場所を選ぶ", "配置場所一覧で、#{day_word}使う場所を「🟢 必要」にします",
         Post.for_rotation.active_on(date).exists?, :posts_path),
       item(:attendance, "#{day_word}出勤するスタッフを選ぶ", "スタッフ一覧で、#{day_word}出勤する人を「🟢 出勤中」にします",
         Staff.attending_on(date).exists?, :staffs_path),
@@ -31,7 +31,7 @@ class OnboardingChecklist
       item(:schedule, "時間割を作る", "配置を確認したら、STEP 4 の「⚡ この配置で時間割を作成」を押します",
         schedule_exists?, :rotation_path, anchor: "step4"),
       # 時間割が無いのにリンクだけ発行済み(サンプルを消した後など)は済にしない
-      item(:share, "隊員に共有リンクを送る", "時間割ボードで共有リンクを発行し、LINEなどで隊員に送ります",
+      item(:share, "スタッフに共有リンクを送る", "時間割ボードで共有リンクを発行し、LINEなどでスタッフに送ります",
         schedule_exists? && work_day.share_token.present?, :board_rotation_groups_path)
     ]
   end

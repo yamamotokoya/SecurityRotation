@@ -14,7 +14,7 @@
     <h3>基本設定</h3>
 
     <div class="form-group">
-      <%= f.label :name, "グループ名", class: "form-label required" %>
+      <%= f.label :name, "班名", class: "form-label required" %>
       <%= f.text_field :name, class: "form-control", required: true, placeholder: "例: 正門・東口" %>
     </div>
 
@@ -39,9 +39,9 @@
   <div class="form-card">
     <h3>回る配置場所</h3>
     <p class="form-help">
-      このグループで順番に回る配置場所を、<%= RotationGroup::MIN_CYCLE_POSTS %>カ所以上選んでください。
-      選べるのは「👤 単独交代」の配置場所です。外した配置場所は単独交代に戻ります。回る順番は、作ったあとに「巡回順序」で変えられます。
-      グループに入れた配置場所も、<%= link_to "配置場所一覧", posts_path %>の「👤 単独交代」の欄から、日によって単独交代で使えます。
+      この班で順番に回る配置場所を、<%= RotationGroup::MIN_CYCLE_POSTS %>カ所以上選んでください。
+      選べるのは「👤 単独交代」の配置場所です。外した配置場所は単独交代に戻ります。回る順番は、作ったあとに「ローテーション順」で変えられます。
+      班に入れた配置場所も、<%= link_to "配置場所一覧", posts_path %>の「👤 単独交代」の欄から、日によって単独交代で使えます。
     </p>
 
     <% if @cycle_posts.empty? %>
@@ -64,7 +64,7 @@
   </div>
 
   <div class="form-actions">
-    <%= f.submit rotation_group.persisted? ? "更新する" : "循環グループを作る", class: "btn btn-primary btn-large" %>
+    <%= f.submit rotation_group.persisted? ? "更新する" : "班を作る", class: "btn btn-primary btn-large" %>
     <%= link_to "キャンセル", rotation_groups_path, class: "btn btn-secondary" %>
   </div>
 <% end %>

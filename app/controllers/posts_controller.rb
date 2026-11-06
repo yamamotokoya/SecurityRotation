@@ -33,7 +33,7 @@ class PostsController < ApplicationController
     if @post.update(post_params)
       PostGroupMembership.sync!(@post)
       # return_to があればそこへ、なければデフォルト（例: posts_path）へリダイレクト
-      redirect_to params[:return_to].presence || posts_path, notice: "ポスト情報を更新しました。"
+      redirect_to params[:return_to].presence || posts_path, notice: "配置場所の情報を更新しました。"
     else
       build_blank_requirement(@post)
       render :edit, status: :unprocessable_entity
@@ -94,8 +94,8 @@ class PostsController < ApplicationController
     else
       PostActivation.set!(@post, Current.work_date, solo:)
       flash_msg =
-        if solo then "「#{@post.name}」を#{day}は単独交代で『必要』にしました（循環グループ「#{@post.rotation_group_code}」では回しません）。"
-        elsif @post.in_cycle? then "「#{@post.name}」を#{day}は循環グループ「#{@post.rotation_group_code}」で『必要』にしました！"
+        if solo then "「#{@post.name}」を#{day}は単独交代で『必要』にしました（班「#{@post.rotation_group_code}」では回しません）。"
+        elsif @post.in_cycle? then "「#{@post.name}」を#{day}は班「#{@post.rotation_group_code}」で『必要』にしました！"
         else "「#{@post.name}」を#{day}『必要』に変更しました！"
         end
     end
@@ -125,10 +125,10 @@ class PostsController < ApplicationController
 
     if posts_in_group.all? { |post| post.active_on?(Current.work_date) && !post.solo_on?(Current.work_date) }
       PostActivation.where(post_id: posts_in_group.map(&:id), active_date: Current.work_date).destroy_all
-      flash_msg = "循環グループ「#{group_code}」を#{helpers.work_day_word}『不要』に変更しました。"
+      flash_msg = "班「#{group_code}」を#{helpers.work_day_word}『不要』に変更しました。"
     else
       posts_in_group.each { |post| PostActivation.set!(post, Current.work_date, solo: false) }
-      flash_msg = "循環グループ「#{group_code}」（#{posts_in_group.size}カ所）を#{helpers.work_day_word}『必要』に変更しました！"
+      flash_msg = "班「#{group_code}」（#{posts_in_group.size}カ所）を#{helpers.work_day_word}『必要』に変更しました！"
     end
 
     redirect_back fallback_location: posts_path, notice: flash_msg
@@ -151,16 +151,16 @@ class PostsController < ApplicationController
     parts = [ "配置場所を削除しました。" ]
 
     if disbanded_names.any?
-      parts << "担当ポストがなくなったグループ「#{disbanded_names.join('」「')}」を削除しました。"
+      parts << "担当の配置場所がなくなった班「#{disbanded_names.join('」「')}」を削除しました。"
     end
 
     if regenerated_names.any?
-      parts << "⚠️ グループ「#{regenerated_names.join('」「')}」の時間割を作り直しました(手動で調整していた内容はリセットされています)。"
+      parts << "⚠️ 班「#{regenerated_names.join('」「')}」の時間割を作り直しました(手動で調整していた内容はリセットされています)。"
     end
 
     if orphaned_staffs.any?
-      parts << "⚠️ 以下のスタッフはどのグループにも所属しなくなりました：#{orphaned_staffs.map(&:name).join('、')}。" \
-        "自動配置画面で「時間割作成」をやり直すか、グループ編集から配置先を割り当ててください。"
+      parts << "⚠️ 以下のスタッフはどの班にも所属しなくなりました：#{orphaned_staffs.map(&:name).join('、')}。" \
+        "自動配置画面で「時間割作成」をやり直すか、班の編集から配置先を割り当ててください。"
     end
 
     parts.join

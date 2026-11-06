@@ -1,0 +1,10 @@
+<%# 申し込みのボタン。個人の申し込みが閉じているあいだ(本番で SIGNUP_ENABLED が無い)は、法人の申し込みへ案内する %>
+<div class="lp-cta">
+  <% if signup_enabled? %>
+    <%= link_to "#{Organization::TRIAL_DAYS}日間 無料で試す", signup_path, class: "lp-btn lp-btn-primary lp-btn-large" %>
+    <p class="lp-cta-note">カードの登録はいりません。 <%= link_to "ログイン", new_session_path %></p>
+  <% else %>
+    <%= link_to "法人プランの申し込み", apply_path(type: "corporate"), class: "lp-btn lp-btn-primary lp-btn-large" %>
+    <p class="lp-cta-note">個人の申し込みは準備中です。 <%= link_to "ログイン", new_session_path %></p>
+  <% end %>
+</div>
