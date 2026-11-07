@@ -1,10 +1,8 @@
 <% content_for :title, "班を作る" %>
 <div class="page-container">
-  <div style="margin-bottom: 15px;">
-    <%= link_to "← 班一覧へ", rotation_groups_path, class: "btn btn-outline btn-sm" %>
-  </div>
+  <%= link_to rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>班の一覧へ<% end %>
   <div class="page-header">
-    <h1 class="page-title">🔄 班を作る</h1>
+    <h1 class="page-title">班を作る</h1>
   </div>
   <%= render "form", rotation_group: @rotation_group %>
 </div>

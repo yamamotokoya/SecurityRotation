@@ -1,25 +1,27 @@
-<% content_for :title, "配置場所一覧" %>
+<% content_for :title, "配置場所" %>
 
 <div class="page-container">
-  <div style="margin-bottom: 15px;">
-    <%= link_to "← 自動配置画面に戻る（STEP1完了）", rotation_path, class: "btn btn-outline btn-sm" %>
-  </div>
+  <%= link_to rotation_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置に戻る（手順1が済んだら）<% end %>
 
   <div class="page-header">
-    <h1 class="page-title">配置場所一覧</h1>
-    <%= link_to "＋ 新規配置場所を登録", new_post_path, class: "btn btn-primary" %>
+    <div>
+      <h1 class="page-title">配置場所</h1>
+      <p class="page-subtitle"><%= work_day_word %>使う配置場所を「必要」にします。いくつかの配置場所を順番に回すときは、<%= link_to "班", rotation_groups_path %>で組み合わせます。</p>
+    </div>
+    <div class="header-actions">
+      <%= link_to "資格", qualifications_path, class: "btn btn-outline" %>
+      <%= link_to "＋ 配置場所を登録", new_post_path, class: "btn btn-primary" %>
+    </div>
   </div>
 
   <%= onboarding_hint(:posts) %>
-  <p class="form-help">複数の配置場所を順番に回すときは、<%= link_to "🔄 班", rotation_groups_path %>で組み合わせます。</p>
   <%= render "day_templates/bar" %>
   <%= render "relief_mode" %>
 
   <% if @posts.empty? %>
     <div class="empty-state">
-      <div class="empty-icon">📍</div>
-      <h3>まだ配置場所が登録されていません</h3>
-      <p>「＋ 新規配置場所を登録」から、人を配置する場所を追加してください。</p>
+      <h3>まだ配置場所がありません</h3>
+      <p>「＋ 配置場所を登録」から、人を配置する場所（例: 正面ゲート・受付）を足してください。</p>
     </div>
   <% else %>
     <%
@@ -35,15 +37,15 @@
     %>
 
     <% posts_by_group.each do |group_code, posts_in_group| %>
-      <% color_config = color_config_for_group_code(group_code, group_ids) %>
       <%
         active_count = posts_in_group.count { |post| post.active_on?(Current.work_date) && !post.solo_on?(Current.work_date) }
         group_active = active_count == posts_in_group.size
       %>
-      <div class="group-section" style="border-left: 6px solid <%= color_config[:main] %>;">
+      <div class="group-section">
         <div class="group-section-header">
           <div class="group-section-label">
-            <span class="badge" style="background-color: <%= color_config[:main] %>; color: #fff;">🔄 <%= group_code %></span>
+            <span class="pill pill-group">班で回す</span>
+            <span class="group-section-name"><%= group_code %></span>
             <span class="text-muted"><%= work_day_word %>必要 <%= active_count %> / <%= posts_in_group.size %> カ所</span>
             <% if (group = cycle_groups[group_code]) %>
               <%= link_to "班を編集", edit_rotation_group_path(group), class: "btn btn-outline btn-sm" %>
@@ -52,14 +54,14 @@
           <%= form_with url: toggle_group_activation_posts_path, method: :post, local: true do %>
             <%= hidden_field_tag :group_code, group_code %>
             <% if group_active %>
-              <%= submit_tag "🟢 班全体が必要 (班ごと不要に変更)", class: "status-pill status-pill-on" %>
+              <%= button_tag type: "submit", class: "status-pill status-pill-on", title: "押すと班ごと不要にします" do %><span class="dot"></span>班ごと必要（押すと不要に）<% end %>
             <% else %>
-              <%= submit_tag "⚪ 一部/全部が不要 (班全体を必要に変更)", class: "status-pill status-pill-off" %>
+              <%= button_tag type: "submit", class: "status-pill status-pill-off", title: "押すと班ごと必要にします" do %>一部か全部が不要（押すと班ごと必要に）<% end %>
             <% end %>
           <% end %>
         </div>
         <details class="group-section-details">
-          <summary>配置場所の一覧を表示</summary>
+          <summary>この班の配置場所を見る</summary>
           <div class="table-wrapper">
             <table class="data-table post-table">
               <thead>
@@ -81,6 +83,6 @@
       </div>
     <% end %>
 
-    <%= render "catchall_section", posts: catchall_posts, badge_label: "👤 単独交代／📌 固定配置／🔁 例外専用", param_name: :single_page %>
+    <%= render "catchall_section", posts: catchall_posts, badge_label: "単独交代・固定配置・例外専用", param_name: :single_page %>
   <% end %>
 </div>

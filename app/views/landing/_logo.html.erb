@@ -1,0 +1,16 @@
+<%#
+  ロゴ B(時間割のマス目)。マス目を斜めに進む = 持ち場を順に回る。
+  dark: true は紺地用(白・オレンジ・青紺)、false は白地用(紺・オレンジ・薄い青)
+%>
+<% dark = local_assigns.fetch(:dark, false) %>
+<% size = local_assigns.fetch(:size, 32) %>
+<% main = dark ? "#FFFFFF" : "#14213D" %>
+<% rest = dark ? "#3B4F78" : "#C9D3E6" %>
+<svg class="lp-logo-mark" width="<%= size %>" height="<%= size %>" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+  <% [4, 18, 32].each_with_index do |y, row| %>
+    <% [4, 18, 32].each_with_index do |x, col| %>
+      <% fill = if row == 2 && col == 2 then "#F28C28" elsif row == col then main else rest end %>
+      <rect x="<%= x %>" y="<%= y %>" width="12" height="12" rx="3" fill="<%= fill %>"></rect>
+    <% end %>
+  <% end %>
+</svg>

@@ -9,12 +9,12 @@ class NgPairsController < ApplicationController
     @ng_pair = NgPair.new(ng_pair_params)
     if return_staff
       if @ng_pair.save
-        redirect_to edit_staff_path(return_staff), notice: "⚠️ NGペアを登録しました。"
+        redirect_to edit_staff_path(return_staff), notice: "NGペアを登録しました。"
       else
         redirect_to edit_staff_path(return_staff), alert: @ng_pair.errors.full_messages.join(", ")
       end
     elsif @ng_pair.save
-      redirect_to ng_pairs_path, notice: "⚠️ NGペアを登録しました。"
+      redirect_to ng_pairs_path, notice: "NGペアを登録しました。"
     else
       @ng_pairs = NgPair.includes(:staff, :ng_staff).all
       @staffs = Staff.in_current_site
@@ -26,7 +26,7 @@ class NgPairsController < ApplicationController
   def destroy
     pair = NgPair.find(params[:id])
     pair.destroy
-    redirect_to return_staff ? edit_staff_path(return_staff) : ng_pairs_path, notice: "🗑️ NGペアの設定を解除しました。"
+    redirect_to return_staff ? edit_staff_path(return_staff) : ng_pairs_path, notice: "NGペアを解除しました。"
   end
 
   private

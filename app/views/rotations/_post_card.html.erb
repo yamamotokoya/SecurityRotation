@@ -1,37 +1,27 @@
-<% assigned_ids = @assignments[post.id.to_s] || [] %>
+<%# 配置場所ごとの枠。班のカードの中に並べる。単独・固定の配置場所(show_rest_forecast: true)は、それ自体が1枚のカード %>
+<% check = post_assignment_check(post) %>
 <% post_notes = @assignment_notes[post.id.to_s] || {} %>
-<% assigned_staffs = assigned_ids.filter_map { |id| @staffs_by_id[id.to_i] } %>
-<% total_score = assigned_staffs.sum { |s| @score_book.score(s) } %>
-<% score_ok = total_score >= (post.min_score || 0) %>
-<% count_ok = assigned_staffs.size >= post.required_count.to_i %>
-<%# ★ 追加: 必要な資格と、今の配置での有資格者の人数(足りなければ判定も「不足あり」) %>
-<% qualification_coverage = @qualification_book.coverage(@requirements_by_post.fetch(post.id, []), assigned_staffs) %>
-<% qualification_ok = qualification_coverage.all? { |req, count| count >= req.required_count } %>
-<% all_ok = score_ok && count_ok && qualification_ok %>
-<% status_color = all_ok ? "#16a34a" : "#dc2626" %>
+<% solo = local_assigns[:show_rest_forecast] %>
+<% fixed = post.rotation_type_on(Current.work_date) == "fixed" %>
 
-<div data-post-card="<%= post.id %>" class="post-card" style="--post-status-color: <%= status_color %>; --cluster-color: <%= accent_color %>;">
+<div data-post-card="<%= post.id %>" class="post-card<%= ' post-card-solo' if solo %><%= ' is-short' unless check.all_ok %>">
 
   <div class="ng-alert-banner">
-    <strong>⚠️ 警告: 配置不可メンバー</strong>
+    <strong>一緒にできない組み合わせがいます</strong>
     <span class="ng-reason-details"></span>
   </div>
 
   <div class="post-card-header">
     <div class="post-card-title">
+      <% if solo %><span class="pill pill-solo"><%= fixed ? "固定" : "単独" %></span><% end %>
       <h3><%= post.name %></h3>
-
-      <!-- ★ 配置場所編集画面への遷移ボタン -->
-      <%= link_to "✏️ 編集", edit_post_path(post, return_to: rotation_path), class: "btn btn-outline btn-sm" %>
+      <%= link_to "編集", edit_post_path(post, return_to: rotation_path), class: "post-card-edit", aria: { label: "「#{post.name}」を編集" } %>
     </div>
-
-    <span class="post-card-status">
-      <%= all_ok ? "判定: OK" : "判定: 不足あり" %>
-    </span>
+    <span class="pill <%= check.all_ok ? 'pill-ok' : 'pill-warn' %>"><%= post_status_label(post, check) %></span>
   </div>
 
   <%# 単独・固定の配置場所は、そのカードに休憩の見込みを出す(班は班の見出しに出す) %>
-  <% if local_assigns[:show_rest_forecast] && (forecast = @rest_forecast&.for_post(post)) %>
+  <% if solo && (forecast = @rest_forecast&.for_post(post)) %>
     <p class="post-card-rest"><%= render "rest_forecast", unit: forecast %></p>
   <% end %>
 
@@ -39,33 +29,28 @@
   <% if post_warnings.any? %>
     <ul class="assign-warnings">
       <% post_warnings.each do |w| %>
-        <li>⚠️ <%= w %></li>
+        <li><%= w %></li>
       <% end %>
     </ul>
   <% end %>
 
-  <% qualification_coverage.each do |req, count| %>
+  <% check.qualification_coverage.each do |req, count| %>
     <p class="qual-status<%= ' qual-status-short' if count < req.required_count %>">
-      🎓 <%= req.qualification.name %>: <%= count %>/<%= req.required_count %>名<%= "（資格者が足りません）" if count < req.required_count %>
+      <%= req.qualification.name %>: <%= count %>/<%= req.required_count %>名<%= "（資格者が足りません）" if count < req.required_count %>
     </p>
   <% end %>
 
-  <p class="post-card-meta">
-    必要人数: <%= post.required_count %>名（現在 <%= assigned_staffs.size %>名）<br>
-    目標スコア: <%= post.min_score || 0 %>点（現在 <strong><%= total_score %>点</strong>）
-  </p>
-
   <div class="post-card-members">
-    <span class="post-card-members-label">【配置メンバー (ドラッグで移動)】</span>
-
-    <ul data-controller="drag" data-drag-id="<%= post.id %>" class="slot-list-container" style="margin-top: 5px;">
-      <% assigned_staffs.each do |staff| %>
-        <% score_val = @score_book.score(staff) %>
-        <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item">
-          ⠿ <strong><%= staff.name %></strong> <%= experience_badge(@score_book, staff, post) %>
+    <span class="sr-only">配置している人（ドラッグで移せます）</span>
+    <ul data-controller="drag" data-drag-id="<%= post.id %>" class="slot-list-container">
+      <% check.staffs.each do |staff| %>
+        <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item person-row">
+          <span class="grip"><%= icon(:grip, small: true) %></span>
+          <strong><%= staff.name %></strong> <%= experience_badge(@score_book, staff, post) %>
           <% if (qual_names = @qualification_book.names_for(staff)).any? %>
-            <span class="qual-badge" title="<%= qual_names.join("、") %>">🎓<%= qual_names.size %></span>
-          <% end %> （スコア: <%= score_val %>点）
+            <span class="qual-badge" title="<%= qual_names.join("、") %>">資格<%= qual_names.size %></span>
+          <% end %>
+          <span class="person-score"><%= @score_book.score(staff) %>点</span>
           <% reasons = post_notes.dig("reasons", staff.id.to_s) %>
           <% if reasons.present? %>
             <small class="assign-reason"><%= reasons.join("／") %></small>
@@ -75,8 +60,12 @@
     </ul>
   </div>
 
+  <p class="post-card-meta">
+    必要 <%= post.required_count %>人（今 <%= check.staffs.size %>人）・目標 <%= post.min_score || 0 %>点（今 <%= check.total_score %>点）
+  </p>
+
   <%# 単独の配置場所は、それ自体が1つの班。班の中で休憩を回すときは、待機メンバーをこのカードに出す %>
-  <% if local_assigns[:show_rest_forecast] && @rest_forecast && post.rotation_type_on(Current.work_date) != "fixed" && !@rest_forecast.shared_post?(post) %>
+  <% if solo && @rest_forecast && !fixed && !@rest_forecast.shared_post?(post) %>
     <%= render "standby_list", cluster_id: @rest_forecast.cluster_id_for(post), members: @rest_forecast.standby_members_for(post) %>
   <% end %>
 </div>

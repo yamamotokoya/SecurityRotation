@@ -16,8 +16,8 @@ class ScheduleSlot < ApplicationRecord
 
   def display_name
     return custom_title if custom_title.present?
-    return "☕ 休憩" if rest?
-    return "🔄 待機" if standby?
+    return "休憩" if rest?
+    return "待機" if standby?
     post&.name || ""
   end
 

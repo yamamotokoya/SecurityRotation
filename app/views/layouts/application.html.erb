@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="ja">
   <head>
     <title><%= content_for(:title) || "ローテポン" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#14213D">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="application-name" content="ローテポン">
     <meta name="mobile-web-app-capable" content="yes">
@@ -25,57 +26,72 @@
 
   <body>
 
-    <nav class="navbar">
+    <nav class="navbar" aria-label="メニュー">
       <div class="navbar-inner">
         <%= link_to rotation_path, class: "navbar-brand" do %>
-          🔄 ローテポン
+          <%= render "shared/logo", on_dark: true, size: 28 %>
+          <span>ローテポン</span>
         <% end %>
         <% if authenticated? %>
         <div class="navbar-links">
-          <%= link_to "自動配置画面", rotation_path, class: "nav-link#{' nav-link-active' if current_page?(rotation_path)}" %>
-          <%= link_to "🗓 #{work_day_word}の時間割", board_rotation_groups_path, class: "nav-link nav-link-accent#{' nav-link-active' if current_page?(board_rotation_groups_path)}" %>
-          <%= link_to "スタッフ一覧", staffs_path, class: "nav-link#{' nav-link-active' if current_page?(staffs_path)}" %>
-          <%= link_to "資格", qualifications_path, class: "nav-link#{' nav-link-active' if current_page?(qualifications_path)}" %>
-          <%= link_to "配置場所一覧", posts_path, class: "nav-link#{' nav-link-active' if current_page?(posts_path)}" %>
-          <%= link_to "班", rotation_groups_path, class: "nav-link#{' nav-link-active' if current_page?(rotation_groups_path)}" %>
+          <%= nav_link "配置", rotation_path, :rotation %>
+          <%= nav_link "時間割", board_rotation_groups_path, :board %>
+          <%= nav_link "スタッフ", staffs_path, :staffs %>
+          <%= nav_link "配置場所", posts_path, :posts %>
+          <%= nav_link "班", rotation_groups_path, :groups %>
+          <span class="nav-spacer" aria-hidden="true"></span>
           <% if Current.user&.admin? %>
-            <%= link_to "🏢 会社の設定", organization_path, class: "nav-link#{' nav-link-active' if current_page?(organization_path)}" %>
+            <%= nav_link "会社の設定", organization_path, :organization %>
             <% unless Current.user.organization.complimentary? %>
-              <%= link_to "💳 お支払い", billing_path, class: "nav-link#{' nav-link-active' if current_page?(billing_path)}" %>
+              <%= nav_link "お支払い", billing_path, :billing %>
             <% end %>
           <% end %>
-          <%= button_to "🔰 使い方", reopen_onboarding_path, class: "nav-link nav-link-logout", form_class: "nav-logout-form" %>
-          <%= button_to "ログアウト", session_path, method: :delete, class: "nav-link nav-link-logout", form_class: "nav-logout-form" %>
+          <%= button_to "使い方", reopen_onboarding_path, class: "nav-link", form_class: "nav-logout-form" %>
+          <%= button_to "ログアウト", session_path, method: :delete, class: "nav-link", form_class: "nav-logout-form" %>
         </div>
         <% end %>
       </div>
     </nav>
 
     <% if authenticated? %>
-      <%# ★ 追加: 編集中の日付。前日に翌日分を準備するときに取り違えないよう、
-          今日以外を編集しているときは色を変えて目立たせる %>
-      <div class="work-date-bar<%= ' work-date-bar-other' unless Current.work_date == Date.current %>">
+      <%# ★ 追加: 編集中の現場と日付。前日に翌日分を準備するときに取り違えないよう、
+          今日以外を編集しているときは帯の色を変えて目立たせる %>
+      <% other_day = Current.work_date != Date.current %>
+      <div class="work-date-bar<%= ' work-date-bar-other' if other_day %>">
         <div class="work-date-bar-inner">
           <% if Current.site %>
-            <% sites = Current.user.accessible_sites.order(:id).to_a %>
-            <% if sites.size > 1 %>
-              <%= form_with url: current_site_path, method: :patch, class: "inline-form site-switcher" do |f| %>
-                <label for="site_id" class="work-date-label">📍 現場:</label>
-                <%= f.select :site_id, sites.map { |s| [ s.name, s.id ] }, { selected: Current.site.id },
-                      class: "form-control work-date-input", onchange: "this.form.requestSubmit()" %>
+            <div class="work-site">
+              <% sites = Current.user.accessible_sites.order(:id).to_a %>
+              <% if sites.size > 1 %>
+                <%= form_with url: current_site_path, method: :patch, class: "inline-form site-switcher" do |f| %>
+                  <label for="site_id" class="work-label">現場</label>
+                  <%= f.select :site_id, sites.map { |s| [ s.name, s.id ] }, { selected: Current.site.id },
+                        class: "form-control work-date-input", onchange: "this.form.requestSubmit()" %>
+                <% end %>
+              <% else %>
+                <span class="work-label">現場</span>
+                <span class="work-site-name"><%= Current.site.name %></span>
               <% end %>
-            <% else %>
-              <span class="work-date-label">📍 現場: <strong><%= Current.site.name %></strong></span>
-            <% end %>
+            </div>
           <% end %>
-          <span class="work-date-label">📅 編集中の日付: <strong><%= japanese_date_label(Current.work_date) %></strong>
-            <% unless Current.work_date == Date.current %>（<%= work_day_word %>）<% end %></span>
           <div class="work-date-controls">
-            <%= button_to "◀ 前日", work_date_path, method: :patch, params: { shift: "prev" }, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
-            <%= button_to "今日", work_date_path, method: :patch, params: { shift: "today" }, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
-            <%= button_to "翌日 ▶", work_date_path, method: :patch, params: { shift: "next" }, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
+            <%= button_to work_date_path, method: :patch, params: { shift: "prev" }, class: "btn btn-secondary btn-sm", form_class: "inline-form", aria: { label: "前の日" } do %>
+              <%= icon(:chevron_left, small: true) %>前の日
+            <% end %>
+            <span class="work-date-current">
+              <span class="sr-only">編集中の日付</span><%= japanese_date_label(Current.work_date) %>
+              <% if other_day %>
+                <span class="pill pill-warn"><%= work_day_word == japanese_date_label(Current.work_date) ? "今日ではない日" : work_day_word %></span>
+              <% end %>
+            </span>
+            <%= button_to work_date_path, method: :patch, params: { shift: "next" }, class: "btn btn-secondary btn-sm", form_class: "inline-form", aria: { label: "次の日" } do %>
+              次の日<%= icon(:chevron_right, small: true) %>
+            <% end %>
+            <% if other_day %>
+              <%= button_to "今日へ", work_date_path, method: :patch, params: { shift: "today" }, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
+            <% end %>
             <%= form_with url: work_date_path, method: :patch, class: "inline-form" do |f| %>
-              <%= f.date_field :date, value: Current.work_date, class: "form-control work-date-input", onchange: "this.form.requestSubmit()", "aria-label": "日付を選択" %>
+              <%= f.date_field :date, value: Current.work_date, class: "form-control work-date-input", onchange: "this.form.requestSubmit()", "aria-label": "日付を選ぶ" %>
             <% end %>
           </div>
         </div>
@@ -85,7 +101,7 @@
     <% organization = authenticated? ? Current.user.organization : nil %>
     <% if organization&.in_trial? %>
       <div class="account-notice">
-        🎁 出勤の人数の上限なしで無料で試せます（あと<%= organization.trial_days_left %>日）。そのあとも1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料、月<%= Organization::MONTHLY_PRICE_YEN %>円で<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人までです。
+        出勤の人数の上限なしで無料で試せます（あと<%= organization.trial_days_left %>日）。そのあとも1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料、月<%= Organization::MONTHLY_PRICE_YEN %>円で<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人までです。
         <% if Current.user.admin? && !organization.paid? %><%= link_to "お支払いの登録", billing_path %><% end %>
       </div>
     <% elsif organization&.free_tier? %>
@@ -96,7 +112,7 @@
     <% end %>
     <% if authenticated? && !Current.user.email_verified? %>
       <div class="account-notice account-notice-warning">
-        📧 <%= Current.user.email_address %> に送った確認のメールのリンクを開いてください。
+        <%= Current.user.email_address %> に送った確認のメールのリンクを開いてください。
         <%= button_to "確認のメールを送り直す", email_verification_path, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
       </div>
     <% end %>
@@ -104,10 +120,10 @@
     <% if notice || alert %>
       <div class="flash-wrapper">
         <% if notice %>
-          <div class="flash flash-notice">✅ <span><%= notice %></span></div>
+          <div class="flash flash-notice" role="status"><%= icon(:check) %><span><%= notice %></span></div>
         <% end %>
         <% if alert %>
-          <div class="flash flash-alert">⚠️ <span><%= alert %></span></div>
+          <div class="flash flash-alert" role="alert"><%= icon(:alert) %><span><%= alert %></span></div>
         <% end %>
       </div>
     <% end %>

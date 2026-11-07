@@ -3,8 +3,14 @@
 <div class="page-container">
   <div class="page-header">
     <div>
-      <h1 class="page-title">🏢 会社の設定</h1>
+      <h1 class="page-title">会社の設定</h1>
       <p class="page-subtitle">会社名・現場・ログインできる人・会社の名簿を管理します。この画面は会社の管理者だけが開けます。</p>
+    </div>
+    <div class="header-actions">
+      <%= link_to "資格", qualifications_path, class: "btn btn-outline" %>
+      <% unless @organization.complimentary? %>
+        <%= link_to "お支払い", billing_path, class: "btn btn-outline" %>
+      <% end %>
     </div>
   </div>
 
@@ -16,7 +22,7 @@
     <% end %>
   </div>
 
-  <h3 class="section-heading">📍 現場</h3>
+  <h3 class="section-heading">現場</h3>
   <p class="form-help">時間割は現場ごとに作ります。配置場所・出勤・時間割・NGペア・スタッフの備考は現場ごとに分かれ、ほかの現場からは見えません。</p>
   <div class="table-card">
     <div class="table-wrapper">
@@ -56,7 +62,7 @@
     <% end %>
   </div>
 
-  <h3 class="section-heading">👤 ログインできる人</h3>
+  <h3 class="section-heading">ログインできる人</h3>
   <p class="form-help">
     <strong>管理者</strong>は全部の現場とこの画面を使えます。<strong>現場の責任者</strong>は、担当の現場だけを見て時間割を作れます。
   </p>
@@ -116,7 +122,7 @@
     <% end %>
   </div>
 
-  <h3 class="section-heading">📋 会社の名簿（<%= @roster.size %>名）</h3>
+  <h3 class="section-heading">会社の名簿（<%= @roster.size %>名）</h3>
   <p class="form-help">スタッフは会社で1つの名簿です。各現場のスタッフ一覧で「会社の名簿から追加」すると、ほかの現場でも使えます。ここで削除すると、全部の現場の出勤・時間割からも消えます。</p>
   <div class="table-card">
     <div class="table-wrapper">

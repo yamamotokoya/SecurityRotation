@@ -1,10 +1,10 @@
 <% content_for :title, "プランの申し込み" %>
 <% discounted_yen = Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN %>
 
-<div class="page-container" style="max-width: 640px;">
+<div class="page-container auth-page is-wide">
   <div class="page-header">
     <div>
-      <h1 class="page-title">📝 プランの申し込み</h1>
+      <h1 class="page-title">プランの申し込み</h1>
       <p class="page-subtitle">個人で使うか、会社（事業所）で使うかを選んでください。</p>
     </div>
   </div>
@@ -12,7 +12,7 @@
   <%= form_with model: @application, url: apply_path, scope: :corporate_application, data: { controller: "applicant-type" } do |f| %>
     <% if @application.errors.any? %>
       <div class="flash flash-alert" role="alert">
-        ⚠️ <span><%= @application.errors.full_messages.join("。") %></span>
+        <%= icon(:alert) %><span><%= @application.errors.full_messages.join("。") %></span>
       </div>
     <% end %>
 
@@ -48,13 +48,13 @@
           <% if Current.user.admin? %><%= link_to "お支払いの画面へ", billing_path, class: "btn btn-outline" %><% end %>
         <% elsif Current.user.admin? %>
           <p class="form-help">「お支払い」の画面でカードを登録すると、すぐに1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで使えます。</p>
-          <%= link_to "お支払いの画面へ", billing_path, class: "btn btn-primary" %>
+          <%= link_to "お支払いの画面へ", billing_path, class: "btn btn-outline" %>
         <% else %>
           <p class="form-help">カードの登録は、会社の管理者が「お支払い」の画面で行います。</p>
         <% end %>
       <% elsif signup_enabled? %>
         <p class="form-help">メールアドレスと現場名を入れるだけで始められます。最初の<%= Organization::TRIAL_DAYS %>日間は出勤の人数の上限なしで無料、カードの登録は要りません。</p>
-        <%= link_to "無料で始める", signup_path, class: "btn btn-primary" %>
+        <%= link_to "無料で始める", signup_path, class: "btn btn-outline" %>
       <% else %>
         <p class="form-help">個人での申し込みは準備中です。</p>
       <% end %>

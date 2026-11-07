@@ -1,8 +1,8 @@
 <% content_for :title, "ログイン" %>
 
-<div class="page-container" style="max-width: 420px;">
+<div class="page-container auth-page">
   <div class="page-header">
-    <h1 class="page-title">🔐 ログイン</h1>
+    <h1 class="page-title">ログイン</h1>
   </div>
 
   <%= form_with url: session_path do |form| %>
@@ -22,13 +22,13 @@
     </div>
   <% end %>
 
-  <p style="margin-top: 16px;"><%= link_to "パスワードを忘れたとき", new_password_path %></p>
+  <p class="auth-note"><%= link_to "パスワードを忘れたとき", new_password_path %></p>
   <% if signup_enabled? %>
     <div class="form-card" style="margin-top: 16px;">
-      <strong>はじめての方</strong>
+      <h3>はじめての方</h3>
       <p class="form-help">1日の出勤が<%= Organization::FREE_ATTENDANCE_LIMIT %>人までの現場なら、ずっと無料で使えます。<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人までなら月<%= Organization::MONTHLY_PRICE_YEN %>円です。</p>
-      <%= link_to "無料で始める", signup_path, class: "btn btn-primary" %>
+      <%= link_to "無料で始める", signup_path, class: "btn btn-outline" %>
     </div>
   <% end %>
-  <p class="form-help" style="margin-top: 8px;">支社・営業所で使う方は <%= link_to "法人プランの申し込み", apply_path(type: "corporate") %></p>
+  <p class="form-help">支社・営業所で使う方は <%= link_to "法人プランの申し込み", apply_path(type: "corporate") %></p>
 </div>

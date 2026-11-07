@@ -3,7 +3,7 @@
 <% templates = DayTemplate.order(:name) %>
 <div class="template-bar">
   <div class="template-bar-head">
-    <strong>📋 <%= work_day_word %>必要な配置場所をまとめて設定</strong>
+    <strong><%= work_day_word %>必要な配置場所をまとめて決める</strong>
     <%= link_to "ひな形の管理", day_templates_path, class: "btn btn-outline btn-sm" %>
   </div>
 
@@ -13,7 +13,7 @@
             data: { turbo_confirm: "#{work_day_word}必要な配置場所を、選んだひな形の内容に置き換えます。よろしいですか？" } do %>
         <%= select_tag :day_template_id, options_from_collection_for_select(templates, :id, :name),
               class: "form-control", aria: { label: "適用するひな形" } %>
-        <%= submit_tag "ひな形を適用", class: "btn btn-primary btn-sm" %>
+        <%= submit_tag "ひな形を当てはめる", class: "btn btn-outline btn-sm" %>
       <% end %>
     <% end %>
 
@@ -29,5 +29,5 @@
       <%= submit_tag "今の内容をひな形に保存", class: "btn btn-outline btn-sm" %>
     <% end %>
   </div>
-  <p class="text-muted template-bar-note">適用・コピーすると、<%= work_day_word %>の「必要」の設定が置き換わります。出勤スタッフは変わりません。</p>
+  <p class="text-muted template-bar-note">当てはめる・コピーすると、<%= work_day_word %>の「必要」の設定が置き換わります。出勤スタッフは変わりません。</p>
 </div>

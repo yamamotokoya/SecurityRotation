@@ -122,7 +122,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   test "photo_extract requires an image" do
     post photo_extract_staffs_url
     assert_redirected_to staffs_url
-    assert_equal "⚠️ 名簿の写真を選択してください。", flash[:alert]
+    assert_equal "名簿の写真を選んでください。", flash[:alert]
   end
 
   test "photo_extract redirects to the confirmation screen, which shows the extracted rows" do
@@ -167,8 +167,8 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     end
     follow_redirect!
 
-    assert_match(/🔄 更新: #{Regexp.escape(staffs(:one).name)}/, response.body)
-    assert_match(/🆕 新規登録/, response.body)
+    assert_match(/更新: #{Regexp.escape(staffs(:one).name)}/, response.body)
+    assert_match(/新しく登録/, response.body)
   end
 
   test "photo_confirm redirects back with an alert when there is nothing to review" do

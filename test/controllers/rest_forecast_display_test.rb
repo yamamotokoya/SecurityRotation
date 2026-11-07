@@ -94,6 +94,6 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
 
     get rotation_url
     assert_select ".standby-pool-help", text: /休憩回し.*班をまたいで全部の持ち場/
-    assert_select ".standby-pool-list li", text: /回し3.*🔁 休憩回し/
+    assert_select ".standby-pool-list li", text: /回し3.*休憩回し/
   end
 end

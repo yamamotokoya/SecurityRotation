@@ -351,7 +351,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     post rotation_path, params: { policy: "target_just" }
     get rotation_path
     assert_response :success
-    assert_select "span", text: "🔄 東園エリア", count: 0
+    assert_select ".cluster-title", text: "東園エリア", count: 0
   end
 
   test "add_staff adds an unassigned staff to the group and regenerates its schedule" do

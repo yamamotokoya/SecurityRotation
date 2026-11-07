@@ -75,10 +75,10 @@ class RotationsController < ApplicationController
                              policy: policy, assignment_notes: result.notes, standby_groups: {})
 
     policy_names = {
-      "target_just"     => "🎯 目標スコアぴったり",
-      "balanced_pair"   => "⚖️ ペア重視",
-      "reserve_veteran" => "🛡️ とにかくベテラン温存",
-      "reserve_rookie"  => "🔥 重要な配置場所を最優先"
+      "target_just"     => "目標の点ぴったり",
+      "balanced_pair"   => "ペア重視",
+      "reserve_veteran" => "とにかくベテランを温存",
+      "reserve_rookie"  => "重要な配置場所を最優先"
     }
 
     redirect_to rotation_path, notice: "「#{policy_names[policy]}」方針で自動割り当てを実行しました！"

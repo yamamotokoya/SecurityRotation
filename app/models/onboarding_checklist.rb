@@ -22,16 +22,16 @@ class OnboardingChecklist
         Post.for_rotation.exists?, :posts_path),
       item(:staffs, "スタッフを登録する", "1人ずつ登録するほか、CSVでまとめて取り込めます",
         Staff.in_current_site.exists?, :staffs_path),
-      item(:activations, "#{day_word}必要な配置場所を選ぶ", "配置場所一覧で、#{day_word}使う場所を「🟢 必要」にします",
+      item(:activations, "#{day_word}必要な配置場所を選ぶ", "配置場所一覧で、#{day_word}使う場所を「必要」にします",
         Post.for_rotation.active_on(date).exists?, :posts_path),
-      item(:attendance, "#{day_word}出勤するスタッフを選ぶ", "スタッフ一覧で、#{day_word}出勤する人を「🟢 出勤中」にします",
+      item(:attendance, "#{day_word}出勤するスタッフを選ぶ", "スタッフ一覧で、#{day_word}出勤する人を「出勤」にします",
         Staff.attending_on(date).exists?, :staffs_path),
-      item(:assignment, "自動配置を実行する", "自動配置画面の STEP 3 で方針を選び「⚡ 実行」を押します",
+      item(:assignment, "自動配置を実行する", "配置の画面で方針を選び「自動で配置する」を押します",
         work_day.assignments.present?, :rotation_path, anchor: "step3"),
-      item(:schedule, "時間割を作る", "配置を確認したら、STEP 4 の「⚡ この配置で時間割を作成」を押します",
+      item(:schedule, "時間割を作る", "配置を確かめたら、「この配置で時間割を作る」を押します",
         schedule_exists?, :rotation_path, anchor: "step4"),
       # 時間割が無いのにリンクだけ発行済み(サンプルを消した後など)は済にしない
-      item(:share, "スタッフに共有リンクを送る", "時間割ボードで共有リンクを発行し、LINEなどでスタッフに送ります",
+      item(:share, "スタッフに共有リンクを送る", "時間割の画面で共有リンクを発行し、LINEなどでスタッフに送ります",
         schedule_exists? && work_day.share_token.present?, :board_rotation_groups_path)
     ]
   end

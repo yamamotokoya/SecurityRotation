@@ -1,12 +1,15 @@
 <% content_for :title, @rotation_group.name %>
 
-<div style="max-width: 1000px; margin: 20px auto 15px;">
-  <%= link_to "← 全班の時間割一覧へ", board_rotation_groups_path, class: "btn btn-outline btn-sm" %>
-</div>
+<div class="board-page">
+  <%= link_to board_rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>すべての班の時間割へ<% end %>
 
-<div class="hint-banner" style="max-width: 1000px; margin-left: auto; margin-right: auto;">
-  💡 <strong>操作ヒント:</strong> 名札を交換したい人の上に重ねると、その時間帯の担当が入れ替わります。隣の時間帯への移動や待機との交換も可能です。<br>
-  各コマの見出しにある分数を変更すると、そのコマだけ交代時間を変更できます（例: 12:00のコマだけ60分交代に）。以降のコマの時間は自動的にズレて再計算されます。
+  <details class="hint-banner no-print">
+    <summary><strong>入れ替えのしかた</strong></summary>
+    <ul>
+      <li>名札を入れ替えたい相手の名札に重ねると、その時間の担当が入れ替わります。待機の人とも入れ替えられます。</li>
+      <li>時間の下の分数を変えると、そのコマだけ交代の間隔を変えられます（例: 12:00 のコマだけ60分交代に）。あとのコマの時間は自動でずれます。</li>
+    </ul>
+  </details>
 </div>
 
 <%= render "matrix", **@board %>

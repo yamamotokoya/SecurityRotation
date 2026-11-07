@@ -1,12 +1,12 @@
 <% content_for :title, "お支払い" %>
 
-<div class="page-container" style="max-width: 640px;">
+<div class="page-container auth-page is-wide">
   <div class="page-header">
-    <h1 class="page-title">💳 お支払い</h1>
+    <h1 class="page-title">お支払い</h1>
   </div>
 
   <% if params[:checkout] == "success" && !@organization.paid? %>
-    <div class="flash flash-notice">✅ <span>お支払いの登録を受け付けました。反映まで少し時間がかかることがあります。</span></div>
+    <div class="flash flash-notice"><%= icon(:check) %><span>お支払いの登録を受け付けました。反映まで少し時間がかかることがあります。</span></div>
   <% end %>
 
   <div class="card billing-status">
@@ -41,7 +41,7 @@
         <%= button_to "お支払いの管理（カード・領収書・解約）", portal_billing_path, class: "btn btn-outline", data: { turbo: false } %>
       <% else %>
         <h3>個人プラン 月<%= Organization::MONTHLY_PRICE_YEN %>円（税込）</h3>
-        <ul class="form-help">
+        <ul class="plan-list">
           <li>1日の出勤は<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで（無料プランは<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）</li>
           <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ、ログインできるのは<%= Organization::PERSONAL_USER_LIMIT %>人（あなた）まで</li>
         </ul>
@@ -55,7 +55,7 @@
           <p class="text-danger">先にメールアドレスの確認を済ませてください（画面上部から確認のメールを送り直せます）。</p>
         <% end %>
         <% if @organization.stripe_customer_id.present? %>
-          <p style="margin-top: 12px;"><%= button_to "領収書・以前のお支払いを見る", portal_billing_path, class: "btn btn-outline btn-sm", data: { turbo: false } %></p>
+          <p class="auth-note"><%= button_to "領収書・以前のお支払いを見る", portal_billing_path, class: "btn btn-outline btn-sm", data: { turbo: false } %></p>
         <% end %>
       <% end %>
     </div>
@@ -64,7 +64,7 @@
       <h3>使い慣れたデータのまま、会社の契約へ。</h3>
       <p class="form-help"><strong>個人プランから法人の年払いに切り替えると、初年度 <%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引き。</strong>（初年度 <%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円）</p>
       <p class="form-help">法人プラン 月<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円（税込）／年払い <%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円（税込）</p>
-      <ul class="form-help">
+      <ul class="plan-list">
         <li>1事業所（支社・営業所）ごとの契約です</li>
         <li>現場・1日の出勤の人数・ログインできる人に上限がありません。現場の責任者にもそれぞれログインしてもらえます</li>
         <li>いま入っている配置場所・名簿・時間割は、そのまま使えます</li>

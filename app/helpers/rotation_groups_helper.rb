@@ -65,18 +65,18 @@ module RotationGroupsHelper
     end
   end
 
-  # 🎨 時間割マトリクス（スタッフ列表示）用のカラーパレット。
-  # ヘッダーの背景色と、待機/休憩セルの塗り分けに使う。
+  # 時間割（スタッフ列表示）用の色。見出しの背景と、待機/休憩のコマの塗り分けに使う。
+  # 明るさも変えて、色の見分けが苦手な人にも区別できるようにする
   STAFF_COLUMN_COLORS = [
-    { bg: "#4dabf7", text: "#0b1f33" }, # 青
-    { bg: "#212529", text: "#ffffff" }, # 黒
-    { bg: "#69db7c", text: "#0b2e17" }, # 緑
-    { bg: "#e64980", text: "#ffffff" }, # ピンク
-    { bg: "#ffd43b", text: "#3a2e00" }, # 黄
-    { bg: "#63e6be", text: "#04352a" }, # ティール
-    { bg: "#ff922b", text: "#3a1c00" }, # オレンジ
-    { bg: "#fa5252", text: "#ffffff" }  # 赤
-  ].freeze
+    { bg: "#DCE5F5", text: "#24365F" }, # 青
+    { bg: "#FCE3C8", text: "#8F420A" }, # 橙
+    { bg: "#D7EFE3", text: "#1F6E49" }, # 緑
+    { bg: "#E7DFF2", text: "#4B2E6B" }, # 紫
+    { bg: "#F7D9DE", text: "#7A2335" }, # 桃
+    { bg: "#D3EAF0", text: "#155763" }, # 水
+    { bg: "#F2E9C2", text: "#5E4A0B" }, # 黄
+    { bg: "#BFCCE6", text: "#14213D" }  # 濃い青
+].freeze
 
   # スタッフの列インデックスに応じた配色を返す（8色を超えたら循環する）
   def staff_column_color(index)

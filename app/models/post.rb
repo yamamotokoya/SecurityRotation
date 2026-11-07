@@ -78,9 +78,9 @@ class Post < ApplicationRecord
 
   def rotation_type_text
     case rotation_type
-    when "multi_post" then "🔄 班で回す"
-    when "single_post" then "👤 単独交代"
-    when "fixed" then "📌 固定配置"
+    when "multi_post" then "班で回す"
+    when "single_post" then "単独交代"
+    when "fixed" then "固定配置"
     else "未設定"
     end
   end

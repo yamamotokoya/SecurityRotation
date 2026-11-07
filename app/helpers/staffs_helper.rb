@@ -19,13 +19,13 @@ module StaffsHelper
     url_for(request.query_parameters.merge("page" => page, only_path: true))
   end
 
-  # ★ 追加: そのポストでの慣れ度を「🔰初」「3回目」のような小さな札で表示する
+  # ★ 追加: そのポストでの慣れ度を「初」「3回目」のような小さな札で表示する
   def experience_badge(score_book, staff, post)
     return "" if post.nil?
 
     count = score_book.experience(staff, post)
     if count.zero?
-      tag.span("🔰初", class: "exp-badge exp-badge-first", title: "この配置場所は初めて")
+      tag.span("初", class: "exp-badge exp-badge-first", title: "この配置場所は初めて")
     else
       tag.span("#{count + 1}回目", class: "exp-badge", title: "この配置場所での勤務は#{count + 1}日目")
     end

@@ -2,17 +2,17 @@
 
 <div class="page-container">
   <div class="page-header">
-    <h1 class="page-title">🧑 <%= @staff.name %></h1>
+    <h1 class="page-title"><%= @staff.name %></h1>
     <div class="header-actions">
       <%= link_to "編集する", edit_staff_path(@staff), class: "btn btn-outline" %>
-      <%= link_to "スタッフ一覧に戻る", staffs_path, class: "btn btn-outline" %>
+      <%= link_to "スタッフの一覧へ", staffs_path, class: "btn btn-outline" %>
     </div>
   </div>
 
   <div class="card">
-    <table class="data-table" style="border: none;">
+    <table class="data-table detail-table">
       <tbody>
-        <tr><th style="width: 160px;">社員番号</th><td><%= @staff.employee_number %></td></tr>
+        <tr><th>社員番号</th><td><%= @staff.employee_number %></td></tr>
         <tr><th>区分</th><td><%= @staff.staff_type %></td></tr>
         <tr><th>所属先</th><td><%= @staff.branch_name %></td></tr>
         <tr><th><%= work_day_word %>スコア</th><td><%= @staff.today_score %>点</td></tr>
@@ -27,9 +27,9 @@
   <%# ★ 追加: 配置場所ごとの慣れ度(これまでに勤務した日数) %>
   <% experiences = ScoreBook.new([ @staff ], Current.work_date).experiences_for(@staff) %>
   <div class="card">
-    <h2 class="section-subtitle">📍 配置場所ごとの経験（<%= work_day_word %>より前）</h2>
+    <h2 class="card-title">配置場所ごとの経験（<%= work_day_word %>より前）</h2>
     <% if experiences.empty? %>
-      <p class="text-muted">まだ勤務実績がありません。どの配置場所も「🔰初」として扱います。</p>
+      <p class="text-muted">まだ勤務実績がありません。どの配置場所も「初」として扱います。</p>
     <% else %>
       <table class="data-table">
         <thead><tr><th>配置場所</th><th>勤務した日数</th></tr></thead>

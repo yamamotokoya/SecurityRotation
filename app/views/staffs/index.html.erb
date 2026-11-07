@@ -1,53 +1,52 @@
-<% content_for :title, "スタッフ一覧" %>
+<% content_for :title, "スタッフ" %>
 
 <div class="page-container">
-  <div style="margin-bottom: 15px;">
-    <%= link_to "← 自動配置画面に戻る（STEP2完了）", rotation_path, class: "btn btn-outline btn-sm" %>
-  </div>
+  <%= link_to rotation_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置に戻る（手順2が済んだら）<% end %>
 
   <div class="page-header">
-    <h1 class="page-title">スタッフ一覧</h1>
-    <%= link_to "＋ 新規スタッフを登録", new_staff_path, class: "btn btn-primary" %>
+    <div>
+      <h1 class="page-title">スタッフ</h1>
+      <p class="page-subtitle"><%= work_day_word %>出勤する人の「休み」を押して「出勤」にします。チェックを付けて、まとめて出勤にもできます。</p>
+    </div>
+    <div class="header-actions">
+      <%= link_to "資格", qualifications_path, class: "btn btn-outline" %>
+      <%= link_to "＋ スタッフを登録", new_staff_path, class: "btn btn-outline" %>
+    </div>
   </div>
 
   <%= onboarding_hint(:staffs) %>
 
-  <%# 会社の名簿にいて、この現場にはまだいない人を加える(別の現場の応援スタッフなど) %>
-  <div class="form-card">
-    <h3>👥 会社の名簿から追加</h3>
-    <% if @joinable_count > 0 %>
-      <p class="form-help">ほかの現場に登録されている人を、この現場のスタッフにも加えます。名前や資格は共通で、備考とスコア補正は現場ごとに別です。</p>
-      <%= link_to "名簿から選んで加える（#{@joinable_count}名）→", roster_staffs_path, class: "btn btn-primary" %>
-    <% else %>
-      <p class="form-help">会社の名簿の人は、全員この現場に入っています。新しい人は「＋ 新規スタッフを登録」か、CSV・写真の取り込みで登録してください。</p>
-    <% end %>
-  </div>
+  <%# 会社の名簿にいて、この現場にはまだいない人を加える(別の現場の応援スタッフなど)。
+      朝の出勤の切り替えをすぐできるよう、取り込みは畳んでおく %>
+  <details class="help-card" <%= "open" if @site_staff_count.to_i.zero? %>>
+    <summary><%= icon(:plus) %>スタッフを増やす（会社の名簿・CSV・写真）</summary>
+    <div class="help-card-body">
+      <h3 class="card-title">会社の名簿から加える</h3>
+      <% if @joinable_count > 0 %>
+        <p class="form-help">ほかの現場に登録されている人を、この現場のスタッフにも加えます。名前や資格は共通で、備考とスコア補正は現場ごとに別です。</p>
+        <p><%= link_to "名簿から選んで加える（#{@joinable_count}名）", roster_staffs_path, class: "btn btn-outline" %></p>
+      <% else %>
+        <p class="form-help">会社の名簿の人は、全員この現場に入っています。新しい人は「＋ スタッフを登録」か、CSV・写真の取り込みで登録してください。</p>
+      <% end %>
 
-  <!-- CSV一括取り込みフォーム -->
-  <div class="form-card">
-    <h3>📥 派遣名簿（CSV）の一括取り込み</h3>
-    <%= form_with url: import_staffs_path, multipart: true do |f| %>
-      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-        <%= f.file_field :file, accept: ".csv", required: true %>
-        <%= f.submit "名簿を取り込む", class: "btn btn-primary" %>
-      </div>
-    <% end %>
-  </div>
+      <h3 class="card-title">名簿の CSV を取り込む</h3>
+      <%= form_with url: import_staffs_path, multipart: true do |f| %>
+        <div class="file-row">
+          <%= f.file_field :file, accept: ".csv", required: true, aria: { label: "名簿の CSV ファイル" } %>
+          <%= f.submit "名簿を取り込む", class: "btn btn-outline btn-sm" %>
+        </div>
+      <% end %>
 
-  <!-- 写真からの取り込みフォーム(AI読み取り) -->
-  <div class="form-card">
-    <h3>📷 名簿の写真から取り込み（AIで読み取り）</h3>
-    <p class="form-help" style="margin-bottom: 12px;">
-      スマホで名簿を撮影した写真をアップロードすると、AIが氏名・社員番号・所属先を読み取ります。
-      読み取り結果は確認画面で修正してから保存されます。
-    </p>
-    <%= form_with url: photo_extract_staffs_path, multipart: true do |f| %>
-      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-        <%= f.file_field :image, accept: "image/*", required: true %>
-        <%= f.submit "写真を読み取る", style: "background-color: #7c3aed; color: #fff;", class: "btn" %>
-      </div>
-    <% end %>
-  </div>
+      <h3 class="card-title">名簿の写真から取り込む（AIで読み取り）</h3>
+      <p class="form-help">スマホで名簿を撮った写真を選ぶと、AIが氏名・社員番号・所属先を読み取ります。読み取った内容は、確かめて直してから保存します。</p>
+      <%= form_with url: photo_extract_staffs_path, multipart: true do |f| %>
+        <div class="file-row">
+          <%= f.file_field :image, accept: "image/*", required: true, aria: { label: "名簿の写真" } %>
+          <%= f.submit "写真を読み取る", class: "btn btn-outline btn-sm" %>
+        </div>
+      <% end %>
+    </div>
+  </details>
 
   <!-- 一覧テーブル -->
   <% pagination = paginate_staffs(@staffs) %>
@@ -57,7 +56,7 @@
       <%= f.select :branch, @filter.branch_options, { include_blank: "所属先：すべて", selected: @filter.branch }, { class: "form-control", aria: { label: "所属先" } } %>
       <%= f.search_field :name, value: @filter.name, class: "form-control", placeholder: "名前（一部でも可）", aria: { label: "名前" } %>
       <%= f.search_field :number, value: @filter.number, class: "form-control", placeholder: "社員番号（一部でも可）", aria: { label: "社員番号" } %>
-      <%= f.submit "絞り込む", name: nil, class: "btn btn-primary btn-sm" %>
+      <%= f.submit "絞り込む", name: nil, class: "btn btn-outline btn-sm" %>
       <% if @filter.active? %>
         <%= link_to "解除", staffs_path(sort: @order.key), class: "btn btn-outline btn-sm" %>
       <% end %>
@@ -102,8 +101,8 @@
     <%# 行の中には出勤の切り替えなど別のフォームがあるので、チェックは form 属性でこのフォームに結び付ける。
         長い一覧の途中でも押せるよう、画面の下に付いてくる %>
     <%= form_with url: attend_staffs_path, id: "bulk-attend-form", class: "bulk-attend-bar" do |f| %>
-      <span class="form-help">チェックした人をまとめて出勤にします。休みに戻すときは、その人の「🟢 出勤」を押してください。</span>
-      <button type="submit" class="btn btn-success btn-sm" data-bulk-select-target="submit">選んだ人を出勤にする<span data-bulk-select-target="count"></span></button>
+      <span class="form-help">チェックした人をまとめて出勤にします。休みに戻すときは、その人の「出勤」を押してください。</span>
+      <button type="submit" class="btn btn-primary btn-sm" data-bulk-select-target="submit">選んだ人を出勤にする<span data-bulk-select-target="count"></span></button>
     <% end %>
     <%= render "pagination", page: pagination[:page], total_pages: pagination[:total_pages] %>
   </div>

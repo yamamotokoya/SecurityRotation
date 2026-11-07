@@ -1,0 +1,13 @@
+<%# ロゴ(時間割のマス目)。マス目を斜めに進む＝持ち場を順に回る。
+    on_dark: 紺地の上に置くとき true(白いマスにする)。size: 一辺の px %>
+<%# locals: (on_dark: false, size: 28) -%>
+<% main = on_dark ? "#FFFFFF" : "#14213D" %>
+<% sub = on_dark ? "#3B4F78" : "#C9D3E6" %>
+<svg class="logo-mark" width="<%= size %>" height="<%= size %>" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+  <% [ 4, 18, 32 ].each_with_index do |y, row| %>
+    <% [ 4, 18, 32 ].each_with_index do |x, col| %>
+      <% fill = if row == 2 && col == 2 then "#F28C28" elsif row == col then main else sub end %>
+      <rect x="<%= x %>" y="<%= y %>" width="12" height="12" rx="3" fill="<%= fill %>"/>
+    <% end %>
+  <% end %>
+</svg>

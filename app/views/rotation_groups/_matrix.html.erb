@@ -40,7 +40,7 @@
     end
 %>
 
-<div class="rotation-show-container" id="rotation-board-<%= rotation_group.id %>" data-ng-pairs="<%= @ng_pairs_json %>"
+<div class="rotation-show-container matrix-board" id="rotation-board-<%= rotation_group.id %>" data-ng-pairs="<%= @ng_pairs_json %>"
      data-controller="tap-swap">
   <!-- ヘッダー情報 ＆ 操作ボタン -->
   <div class="header-card">
@@ -57,29 +57,28 @@
     <%# 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手で入れてもらう %>
     <% no_rest = schedule_slots.any? && @rest_summary ? @rest_summary.resting_none_in(rotation_group) : [] %>
     <% if no_rest.any? && rotation_group.fixed? %>
-      <p class="rest-warning">📌 固定配置のため休憩が入っていません（<%= no_rest.map(&:name).join("、") %>）。各自の欄の「☕ 休憩にする」で休憩を設定してください。</p>
+      <p class="rest-warning">固定配置のため休憩が入っていません（<%= no_rest.map(&:name).join("、") %>）。各自の欄の「✎」から「休憩にする」を選んで休憩を入れてください。</p>
     <% elsif no_rest.any? %>
-      <p class="rest-warning">⚠️ この班は交代がありません。休憩0分の人がいます（<%= no_rest.map(&:name).join("、") %>）。</p>
+      <p class="rest-warning">この班は交代がありません。休憩0分の人がいます（<%= no_rest.map(&:name).join("、") %>）。</p>
     <% end %>
 
     <% if schedule_slots.any? && qualification_shortages.any? %>
-      <p class="qual-status qual-status-short">⚠️ 資格者が足りません: <%= qualification_shortages.join("、") %></p>
+      <p class="qual-status qual-status-short">資格者が足りません: <%= qualification_shortages.join("、") %></p>
     <% end %>
 
     <div class="header-actions">
       <% if posts.size > 1 %>
-        <%= link_to "🔀 ローテーション順", edit_sequence_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline" %>
+        <%= link_to "ローテーション順", edit_sequence_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline btn-sm" %>
       <% end %>
-      <%= link_to "時間割の設定", edit_settings_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline" %>
+      <%= link_to "時間割の設定", edit_settings_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline btn-sm" %>
     </div>
   </div>
 
   <!-- 時間割マトリクス表エリア -->
   <% if schedule_slots.empty? %>
     <div class="empty-state">
-      <div class="empty-icon">📅</div>
-      <h3>時間割データがまだありません</h3>
-      <p><%= link_to "自動配置画面", rotation_path %>で「⚡ この配置で時間割を作成」を押すと作成されます。</p>
+      <h3>この班の時間割はまだありません</h3>
+      <p><%= link_to "配置の画面", rotation_path %>で「この配置で時間割を作る」を押すと作られます。</p>
     </div>
   <% else %>
     <div class="matrix-card">
@@ -98,7 +97,7 @@
                     data-action="click->tap-swap#pickStaff"
                     title="ドラッグして他のスタッフ（別の班の人も可）とローテーションを丸ごと入れ替え"
                     style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>;">
-                  ⠿ <%= staff.name %>
+                  <%= staff.name %>
                   <% if @rest_summary %>
                     <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかの班の分も含む）">休憩 <%= @rest_summary.minutes_for(staff) %>分</small>
                   <% end %>
@@ -125,7 +124,7 @@
                     <div class="time-slot-row">
                       <%= number_field_tag :slot_duration_minutes, duration_min, min: 1, step: 1 %>
                       <span class="time-slot-unit">分</span>
-                      <button type="submit" title="このコマの交代時間を変更">✓</button>
+                      <button type="submit" title="このコマの交代時間を変更" aria-label="<%= start_time %>のコマの交代時間を変える">✓</button>
                     </div>
                   <% end %>
                 </td>
@@ -139,7 +138,7 @@
 
                   <td class="slot-cell staff-slot-cell<%= ' slot-cell-custom' if custom_starts.include?(start_time) %><%= ' staff-slot-cell-override' if override %>" data-post-card>
                     <div class="ng-alert-banner">
-                      ⚠️ NG: <span class="ng-reason-details"></span>
+                      NG: <span class="ng-reason-details"></span>
                     </div>
 
                     <ul class="slot-list-container staff-slot-list"
@@ -154,7 +153,8 @@
                             data-slot-id="<%= slot.id %>"
                             data-action="click->tap-swap#pickSlot"
                             <% if is_off %>style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>; border-color: <%= color[:bg] %>;"<% end %>>
-                          <%= slot.display_name.presence || "（名前なし）" %>
+                          <% slot_label = slot.display_name.presence || "（名前なし）" %>
+                          <span class="slot-name" title="<%= slot_label %>"><%= slot_label %></span>
                           <% if slot.duty? && slot.post && experience_book.first_time?(slot.staff, slot.post) && first_time_marked.add?([ slot.staff_id, slot.post_id ]) %>
                             <span class="exp-badge exp-badge-first" title="この配置場所は初めて">初</span>
                           <% end %>
@@ -170,7 +170,7 @@
                     <% end %>
 
                     <details class="override-editor<%= ' override-active' if override %>">
-                      <summary title="この時間だけ例外の配置場所に変更"><%= override ? "🔁" : "✎" %></summary>
+                      <summary title="この時間だけ例外の配置場所に変更" aria-label="<%= staff.name %>さんの<%= start_time %>の配置を変える"><%= override ? "例外" : "✎" %></summary>
                       <%= form_with url: set_staff_override_rotation_group_path(rotation_group), method: :patch, local: true, class: "override-form" do %>
                         <%= hidden_field_tag :staff_id, staff.id %>
                         <%= hidden_field_tag :start_time, start_time %>
@@ -186,7 +186,7 @@
                         %>
                         <%= select_tag :post_id,
                               options_for_select(
-                                [[blank_option_label, ""], ["☕ 休憩にする", "rest"]] + override_post_options,
+                                [[blank_option_label, ""], ["休憩にする", "rest"]] + override_post_options,
                                 override_select_value
                               ),
                               onchange: "this.form.requestSubmit()" %>

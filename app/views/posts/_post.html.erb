@@ -8,16 +8,16 @@
   <td>
     <strong><%= post.name %></strong>
     <% if solo && in_cycle_row %>
-      <span class="badge badge-secondary" title="班に入っていますが、日によってここから単独交代で使えます">🔄 「<%= post.rotation_group_code %>」にも入っています</span>
+      <span class="badge badge-secondary" title="班に入っていますが、日によってここから単独交代で使えます">「<%= post.rotation_group_code %>」にも入っています</span>
     <% end %>
   </td>
   <td class="text-center"><%= post.required_count %>名</td>
   <td class="text-center"><%= post.min_score || 0 %>点</td>
   <td>
     <% if post.exception_only? %>
-      <span class="badge badge-secondary" title="普段のローテーションには含まれません">🔁 例外専用</span>
+      <span class="badge badge-secondary" title="ふだんの交代には入りません">例外専用</span>
     <% elsif in_cycle_row %>
-      <%= solo ? "👤 単独交代" : post.rotation_type_text %>
+      <%= solo ? "単独交代" : post.rotation_type_text %>
     <% else %>
       <%= post.rotation_type_text %>
     <% end %>
@@ -26,9 +26,9 @@
     <% if post.exception_only? %>
       <span class="text-muted" title="例外専用の配置場所は本日の必要/不要の対象外です">—</span>
     <% elsif active %>
-      <%= button_to "🟢 必要 (不要に変更)", toggle_activation_post_path(post), method: :post, params: { solo: solo ? "1" : "0" }, class: "status-pill status-pill-on" %>
+      <%= button_to toggle_activation_post_path(post), method: :post, params: { solo: solo ? "1" : "0" }, class: "status-pill status-pill-on", title: "押すと不要にします" do %><span class="dot"></span>必要（押すと不要に）<% end %>
     <% else %>
-      <% label = in_cycle_row && post.active_on?(Current.work_date) ? (solo ? "⚪ 班で使用中 (単独に切り替え)" : "⚪ 単独で使用中 (班に切り替え)") : "⚪ 不要 (必要に変更)" %>
+      <% label = in_cycle_row && post.active_on?(Current.work_date) ? (solo ? "班で使用中（押すと単独に）" : "単独で使用中（押すと班に）") : "不要（押すと必要に）" %>
       <%= button_to label, toggle_activation_post_path(post), method: :post, params: { solo: solo ? "1" : "0" }, class: "status-pill status-pill-off" %>
     <% end %>
   </td>

@@ -1,7 +1,7 @@
 <%= form_with(model: staff, local: true) do |f| %>
   <% if staff.errors.any? %>
     <div class="alert alert-danger">
-      <h4><%= staff.errors.count %>件のエラーがあります:</h4>
+      <h4>保存できませんでした。次の<%= staff.errors.count %>点を直してください。</h4>
       <ul>
         <% staff.errors.full_messages.each do |message| %>
           <li><%= message %></li>

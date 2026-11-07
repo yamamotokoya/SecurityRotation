@@ -18,4 +18,45 @@ module ApplicationHelper
     else japanese_date_label(date)
     end
   end
+
+  # 絵文字の代わりに使う、細い線の印(24x24 の線画。色は文字の色に合わせる)。
+  # 飾りなので読み上げない(意味は横の文字で伝える)
+  ICON_PATHS = {
+    check: "M5 12.5l4.5 4.5L19 7.5",
+    alert: "M12 4.5l8.5 15h-17z M12 10v4.5 M12 17.2v.1",
+    info: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z M12 11v5 M12 8v.1",
+    chevron_left: "M14.5 6l-6 6 6 6",
+    chevron_right: "M9.5 6l6 6-6 6",
+    arrow_left: "M19 12H5 M11 6l-6 6 6 6",
+    arrow_right: "M5 12h14 M13 6l6 6-6 6",
+    print: "M7 9V4h10v5 M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2 M7 14h10v6H7z",
+    link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+    grip: "M9 6.5v.1 M9 12v.1 M9 17.5v.1 M15 6.5v.1 M15 12v.1 M15 17.5v.1",
+    plus: "M12 5v14 M5 12h14"
+  }.freeze
+
+  def icon(name, small: false)
+    tag.svg(class: [ "icon", ("icon-sm" if small) ], viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+            "stroke-width": name == :grip ? 3 : 1.8, "stroke-linecap": "round", "stroke-linejoin": "round",
+            "aria-hidden": "true", focusable: "false") do
+      tag.path(d: ICON_PATHS.fetch(name))
+    end
+  end
+
+  # 上の帯のメニューで、今いる画面の項目を光らせるための区分
+  def nav_section
+    case controller_name
+    when "rotations", "ng_pairs" then :rotation
+    when "rotation_groups" then %w[board show].include?(action_name) ? :board : :groups
+    when "staffs" then :staffs
+    when "posts", "day_templates", "qualifications" then :posts
+    when "organizations" then :organization
+    when "billing" then :billing
+    end
+  end
+
+  def nav_link(label, path, section)
+    active = nav_section == section
+    link_to label, path, class: [ "nav-link", ("nav-link-active" if active) ], aria: { current: (active ? "page" : nil) }
+  end
 end

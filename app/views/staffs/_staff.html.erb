@@ -17,7 +17,7 @@
     <%# 今の状態を大きく、押したらどうなるかを小さく出す %>
     <%= button_to toggle_attendance_staff_path(staff), method: :post,
           class: [ "attendance-toggle", (is_working ? "is-on" : "is-off") ] do %>
-      <span class="attendance-toggle-state"><%= is_working ? "🟢 出勤" : "休み" %></span>
+      <span class="attendance-toggle-state"><% if is_working %><span class="dot"></span><% end %><%= is_working ? "出勤" : "休み" %></span>
       <span class="attendance-toggle-hint"><%= is_working ? "押すと休みに" : "押すと出勤に" %></span>
     <% end %>
   </td>

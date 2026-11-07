@@ -6,27 +6,29 @@ class WorkDatesControllerTest < ActionDispatch::IntegrationTest
   test "翌日・前日・今日・日付指定で編集中の日付を切り替えられる" do
     patch work_date_path, params: { shift: "next" }
     get rotation_path
-    assert_select "h2.page-title", text: /明日の自動ローテーション配置表 \(#{Regexp.escape(Date.current.tomorrow.strftime('%Y/%m/%d'))}\)/
+    assert_select "h1.page-title", text: "明日の配置"
+    tomorrow = Date.current.tomorrow
+    assert_select ".work-date-current", text: /#{tomorrow.month}月#{tomorrow.day}日/
 
     patch work_date_path, params: { shift: "prev" }
     patch work_date_path, params: { shift: "prev" }
     get rotation_path
-    assert_select "h2.page-title", text: /昨日の自動ローテーション配置表/
+    assert_select "h1.page-title", text: "昨日の配置"
 
     patch work_date_path, params: { date: "2026-12-24" }
     get rotation_path
-    assert_select "h2.page-title", text: /12月24日\(木\)の自動ローテーション配置表/
+    assert_select "h1.page-title", text: "12月24日(木)の配置"
 
     patch work_date_path, params: { shift: "today" }
     get rotation_path
-    assert_select "h2.page-title", text: /本日の自動ローテーション配置表/
+    assert_select "h1.page-title", text: "本日の配置"
   end
 
   test "不正な日付は無視して元の日付のまま" do
     patch work_date_path, params: { date: "not-a-date" }
     assert_equal "日付の指定が正しくありません。", flash[:alert]
     get rotation_path
-    assert_select "h2.page-title", text: /本日の自動ローテーション配置表/
+    assert_select "h1.page-title", text: "本日の配置"
   end
 
   test "自動割り当ての結果は日付ごとに保存され、別の日付の結果を上書きしない" do

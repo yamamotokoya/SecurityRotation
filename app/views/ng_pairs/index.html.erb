@@ -1,42 +1,43 @@
+<% content_for :title, "NGペア" %>
 <div class="page-container">
+  <%= link_to rotation_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置に戻る<% end %>
   <div class="page-header">
     <div>
-      <h1 class="page-title">⚠️ NGペア（配置不可・相性）設定</h1>
-      <p class="page-subtitle">ここで設定されたスタッフ同士は、自動割り当て時に絶対に同じ配置場所へ配置されません。</p>
+      <h1 class="page-title">NGペア（一緒にできない組み合わせ）</h1>
+      <p class="page-subtitle">ここで決めた2人は、自動配置で同じ配置場所に入りません。</p>
     </div>
-    <%= link_to "← 配置画面に戻る", rotation_path, class: "btn btn-outline" %>
   </div>
 
   <!-- 登録フォーム -->
   <div class="form-card">
-    <h3>＋ 新規NGペアを追加</h3>
+    <h3>＋ NGペアを足す</h3>
     <%= form_with model: @ng_pair, local: true do |f| %>
-      <div class="form-row" style="align-items: flex-end;">
+      <div class="form-row form-row-end">
         <div class="form-group">
           <label class="form-label">スタッフ A</label>
           <%= f.collection_select :staff_id, @staffs, :id, :name, { prompt: "選択してください" }, { required: true, class: "form-control" } %>
         </div>
-        <span style="font-weight: 700; margin-bottom: 22px; color: var(--color-danger);">❌</span>
+        <span class="ng-pair-joint" aria-hidden="true">と</span>
         <div class="form-group">
-          <label class="form-label">スタッフ B (配置不可)</label>
+          <label class="form-label">スタッフ B（Aと同じ配置場所にしない）</label>
           <%= f.collection_select :ng_staff_id, @staffs, :id, :name, { prompt: "選択してください" }, { required: true, class: "form-control" } %>
         </div>
 
         <!-- ★ 追加: NG理由の任意入力欄 -->
         <div class="form-group col">
-          <label class="form-label">NGの理由（任意）</label>
+          <label class="form-label">NGの理由（なくてもよい）</label>
           <%= f.text_field :reason, placeholder: "例: コミュニケーション不全、指導関係など", class: "form-control" %>
         </div>
 
         <div class="form-group">
-          <%= f.submit "NGペアとして登録", class: "btn btn-danger" %>
+          <%= f.submit "NGペアとして登録", class: "btn btn-primary" %>
         </div>
       </div>
     <% end %>
   </div>
 
   <!-- 一覧表示 -->
-  <h3 class="section-heading">現在の登録済みNGペア一覧</h3>
+  <h3 class="section-heading">登録したNGペア</h3>
   <div class="table-card">
     <div class="table-wrapper">
       <table class="data-table">
@@ -52,13 +53,13 @@
         <tbody>
           <% if @ng_pairs.blank? %>
             <tr>
-              <td colspan="5" style="text-align: center; color: var(--gray-400); padding: 24px;">登録されているNGペアはありません。</td>
+              <td colspan="5" class="text-center text-muted">登録したNGペアはありません。</td>
             </tr>
           <% else %>
             <% @ng_pairs.each do |pair| %>
               <tr>
                 <td><strong><%= pair.staff.name %></strong></td>
-                <td class="text-center"><span class="badge badge-danger">❌ 配置NG</span></td>
+                <td class="text-center"><span class="badge badge-danger">同じ配置場所にしない</span></td>
                 <td><strong><%= pair.ng_staff.name %></strong></td>
                 <td class="text-muted">
                   <%= pair.reason.present? ? pair.reason : "（指定なし）" %>

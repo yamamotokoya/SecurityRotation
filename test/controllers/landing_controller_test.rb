@@ -58,4 +58,30 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select ".lp-cta a[href='#{apply_path(type: "corporate")}']", text: "法人プランの申し込み"
     assert_includes response.body, "個人の申し込みは準備中です"
   end
+
+  test "本番でも個人の申し込みを開けたら(SIGNUP_ENABLED)、紹介ページに「無料で試す」が出る" do
+    Rails.env.stub(:production?, true) do
+      ENV["SIGNUP_ENABLED"] = "1"
+      get root_url
+    ensure
+      ENV.delete("SIGNUP_ENABLED")
+    end
+    assert_response :success
+    assert_select ".lp-cta a[href='#{signup_path}']", text: "#{Organization::TRIAL_DAYS}日間 無料で試す"
+    assert_not_includes response.body, "個人の申し込みは準備中です"
+  end
+
+  test "紹介ページの上の「料金」から、料金の欄へ飛べる" do
+    get root_url
+    assert_select ".lp-nav a[href='#price']", text: "料金"
+    assert_select "section#price h2", text: "料金"
+  end
+
+  test "紹介ページの上のメニューに「できること」があり、ロゴはページの中に書いた図で出す" do
+    get root_url
+    assert_select ".lp-nav a[href='#features']", text: "できること"
+    assert_select "section#features h2", text: "ローテポンでできること"
+    assert_select ".lp-nav .lp-logo svg.lp-logo-mark rect", count: 9
+    assert_select ".lp-plan-main .lp-plan-flag", text: "おすすめ"
+  end
 end

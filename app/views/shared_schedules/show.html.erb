@@ -2,18 +2,17 @@
 
 <div class="shared-page">
   <div class="shared-header">
-    <h1 class="page-title">🗓 <%= japanese_date_label(@work_day.date) %>の時間割</h1>
-    <button type="button" class="btn btn-outline btn-sm no-print" onclick="window.print()">🖨 印刷</button>
+    <h1 class="page-title"><%= japanese_date_label(@work_day.date) %>の時間割</h1>
+    <button type="button" class="btn btn-outline btn-sm no-print" onclick="window.print()"><%= icon(:print, small: true) %>印刷</button>
   </div>
 
   <% if @groups.empty? %>
     <div class="empty-state">
-      <div class="empty-icon">📅</div>
       <h3>この日の時間割はまだ作成されていません</h3>
     </div>
   <% else %>
     <%= form_with url: shared_schedule_path(params[:token]), method: :get, class: "shared-staff-picker no-print" do |f| %>
-      <label for="staff_id" class="form-label">👤 自分の名前を選ぶと、自分の1日の流れだけを表示します</label>
+      <label for="staff_id" class="form-label">自分の名前を選ぶと、自分の1日の流れだけが出ます</label>
       <%= f.select :staff_id, options_for_select(@staffs.map { |s| [ s.name, s.id ] }, @selected_staff&.id),
             { include_blank: "（全員の時間割を表示）" }, class: "form-control", id: "staff_id", onchange: "this.form.requestSubmit()" %>
     <% end %>

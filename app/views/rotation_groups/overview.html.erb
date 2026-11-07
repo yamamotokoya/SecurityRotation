@@ -1,13 +1,11 @@
 <% content_for :title, @rotation_group.name %>
 
 <div class="page-container">
-  <div style="margin-bottom: 15px;">
-    <%= link_to "← 班一覧へ", rotation_groups_path, class: "btn btn-outline btn-sm" %>
-  </div>
+  <%= link_to rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>班の一覧へ<% end %>
 
   <div class="page-header">
     <div>
-      <h1 class="page-title">🔄 <%= @rotation_group.name %></h1>
+      <h1 class="page-title"><%= @rotation_group.name %></h1>
       <p class="page-subtitle">
         <%= @rotation_group.rotation_type_text %>／
         <%= @rotation_group.start_time.strftime("%H:%M") %>〜<%= @rotation_group.end_time.strftime("%H:%M") %>
@@ -22,17 +20,14 @@
         <%= link_to "編集", edit_rotation_group_path(@rotation_group), class: "btn btn-outline" %>
       <% end %>
       <%= link_to "時間割の設定", edit_settings_rotation_group_path(@rotation_group, return_to: rotation_groups_path), class: "btn btn-outline" %>
-      <%= link_to "🗓 時間割を見る", rotation_group_path(@rotation_group), class: "btn btn-outline" %>
+      <%= link_to "時間割を見る", rotation_group_path(@rotation_group), class: "btn btn-outline" %>
     </div>
   </div>
 
   <div class="table-card">
-    <div style="padding: 12px 16px; border-bottom: 1px solid var(--gray-200);">
-      <span class="text-muted">回る配置場所 <%= @candidate_posts.size %> カ所</span>
-    </div>
+    <div class="table-card-head">回る配置場所 <%= @candidate_posts.size %> カ所</div>
     <% if @candidate_posts.empty? %>
       <div class="empty-state">
-        <div class="empty-icon">📍</div>
         <h3>まだ担当の配置場所が登録されていません</h3>
         <p>「<%= link_to "編集", edit_rotation_group_path(@rotation_group) %>」から、回る配置場所を選んでください。</p>
       </div>
@@ -56,11 +51,11 @@
                 <td class="text-center"><%= post.min_score || 0 %>点</td>
                 <td class="text-center">
                   <% if post.active_on?(Current.work_date) && post.solo_on?(Current.work_date) %>
-                    <span class="badge badge-secondary" title="この日は班で回さず、単独交代で使います">⚪ <%= work_day_word %>は単独で使用</span>
+                    <span class="badge badge-secondary" title="この日は班で回さず、単独交代で使います"><%= work_day_word %>は単独で使用</span>
                   <% elsif post.active_on?(Current.work_date) %>
-                    <span class="badge" style="background-color: var(--color-success); color: #fff;">🟢 <%= work_day_word %>必要</span>
+                    <span class="badge badge-success"><%= work_day_word %>必要</span>
                   <% else %>
-                    <span class="badge badge-secondary">⚪ <%= work_day_word %>不要</span>
+                    <span class="badge badge-secondary"><%= work_day_word %>不要</span>
                   <% end %>
                 </td>
                 <td class="nowrap">

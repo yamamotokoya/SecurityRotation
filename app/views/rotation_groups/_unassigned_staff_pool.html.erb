@@ -1,8 +1,8 @@
 <% if unassigned_staffs.any? %>
   <div class="unassigned-pool-card no-print">
-    <h3>⚠️ 未配属の出勤メンバー</h3>
+    <h3><%= icon(:alert) %>どの班にも入っていない出勤の人</h3>
     <p>
-      <%= work_day_word %>出勤していますが、どの班にも所属していません。名前を上の時間割マトリクスへドラッグすると、その班に加入し、時間割が作り直されます。
+      <%= work_day_word %>出勤していますが、どの班にも入っていません。名前を上の時間割へドラッグすると、その班に入り、時間割が作り直されます。
     </p>
     <ul data-controller="drag"
         data-drag-id="unassigned-pool"
@@ -11,7 +11,7 @@
         class="unassigned-pool-list">
       <% unassigned_staffs.each do |staff| %>
         <li data-staff-id="<%= staff.id %>">
-          ⠿ <strong><%= staff.name %></strong>
+          <span class="grip"><%= icon(:grip, small: true) %></span><strong><%= staff.name %></strong>
         </li>
       <% end %>
     </ul>

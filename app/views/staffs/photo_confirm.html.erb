@@ -2,17 +2,17 @@
 
 <div class="page-container">
   <div class="page-header">
-    <h1 class="page-title">📷 写真からの読み取り結果を確認してください</h1>
+    <h1 class="page-title">写真から読み取った内容を確かめる</h1>
   </div>
 
   <div class="notice-card notice-card-warning">
-    <strong>⚠️ この画面ではまだ保存されていません。</strong>
+    <strong>まだ保存していません。</strong>
     <%= @rows.size %>件読み取りました。内容を確認・修正のうえ、
     下の <strong>「この内容でスタッフ台帳に取り込む」</strong> ボタンを押すとスタッフ一覧に反映されます。
     <br>
-    <span class="text-muted" style="font-size: 0.85em;">
+    <span>
       AIによる自動読み取りのため、社員番号・氏名を誤読している場合があります。取り込まない行はチェックを外してください。
-      右端の「登録状況」が既に登録済のはずの人で🆕新規登録になっている場合、社員番号の誤読が疑われます。
+      右端の「登録状況」が、登録済みのはずの人なのに「新しく登録」になっているときは、社員番号の誤読が疑われます。
     </span>
   </div>
 
@@ -45,13 +45,13 @@
                 <td>
                   <%= text_field_tag "rows[#{i}][branch_name]", row["branch_name"], class: "form-control" %>
                 </td>
-                <td class="nowrap" style="font-size: 0.9em;">
+                <td class="nowrap">
                   <% if row["employee_number"].blank? %>
                     <span class="text-muted">社員番号なし</span>
                   <% elsif existing_name %>
-                    <span class="badge badge-info">🔄 更新: <%= existing_name %></span>
+                    <span class="badge badge-info">更新: <%= existing_name %></span>
                   <% else %>
-                    <span class="badge badge-warning">🆕 新規登録</span>
+                    <span class="badge badge-warning">新しく登録</span>
                   <% end %>
                 </td>
               </tr>
@@ -62,8 +62,8 @@
     </div>
 
     <!-- スクロールしても常に見える位置に固定し、ボタンを見落とさないようにする -->
-    <div style="position: sticky; bottom: 0; margin-top: 20px; padding: 15px; background: #fff; border-top: 2px solid var(--gray-200); box-shadow: 0 -2px 8px rgba(0,0,0,0.08); display: flex; align-items: center; gap: 12px; border-radius: var(--radius-md);">
-      <%= submit_tag "✅ この内容でスタッフ台帳に取り込む", class: "btn btn-primary btn-large" %>
+    <div class="sticky-actions">
+      <%= submit_tag "この内容でスタッフ台帳に取り込む", class: "btn btn-primary btn-large" %>
       <%= link_to "キャンセル", staffs_path, class: "btn btn-outline" %>
     </div>
   <% end %>

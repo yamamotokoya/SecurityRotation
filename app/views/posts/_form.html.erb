@@ -2,7 +2,7 @@
   <%= hidden_field_tag :return_to, params[:return_to] %>
   <% if post.errors.any? %>
     <div class="alert alert-danger">
-      <h4><%= post.errors.count %>件のエラーがあります:</h4>
+      <h4>保存できませんでした。次の<%= post.errors.count %>点を直してください。</h4>
       <ul>
         <% post.errors.full_messages.each do |message| %>
           <li><%= message %></li>
@@ -32,12 +32,12 @@
   </div>
 
   <div class="form-card" data-controller="rotation-membership">
-    <h3>🔄 ローテーションの設定</h3>
+    <h3>交代のしかた</h3>
 
     <div class="form-group">
       <label class="checkbox-card">
         <%= f.check_box :exception_only, data: { action: "rotation-membership#update" } %>
-        <span>🔁 例外専用の配置場所にする<br><small style="color: var(--gray-500); font-weight: normal;">普段のローテーションには含めず、時間割マトリクスの「例外配置」機能から特定のスタッフ・時間帯にだけ差し込むための配置場所です。</small></span>
+        <span>例外専用の配置場所にする<small class="checkbox-desc">ふだんの交代には入れず、時間割の「✎（例外）」から、決まった人・時間にだけ入れる配置場所です。</small></span>
       </label>
     </div>
 
@@ -46,9 +46,9 @@
         <%# 班への出し入れは班の画面で行う(ここでは型を送らない) %>
         <% group = post.cycle_group %>
         <div class="cycle-member-note">
-          <p>🔄 班「<strong><%= post.rotation_group_code %></strong>」に入っています。</p>
+          <p>班「<strong><%= post.rotation_group_code %></strong>」に入っています。</p>
           <p class="form-help">
-            日によって単独交代で使うときは、配置場所一覧の「👤 単独交代」の欄で「必要」にします。
+            日によって単独交代で使うときは、配置場所の一覧の「単独交代」の欄で「必要」にします。
             班から外すとき・組み替えるときは、班の画面で行います。
           </p>
           <% if group %>
@@ -62,7 +62,7 @@
             <label class="type-radio-card">
               <%= f.radio_button :rotation_type, "single_post", class: "type-radio-input" %>
               <div class="type-radio-content">
-                <span class="type-title">👤 単独交代</span>
+                <span class="type-title">単独交代</span>
                 <span class="type-desc">この配置場所を何人かで交代して守ります。（例: 1人が着席、他の人は休憩・待機）</span>
               </div>
             </label>
@@ -70,13 +70,13 @@
             <label class="type-radio-card">
               <%= f.radio_button :rotation_type, "fixed", class: "type-radio-input" %>
               <div class="type-radio-content">
-                <span class="type-title">📌 固定配置</span>
+                <span class="type-title">固定配置</span>
                 <span class="type-desc">指定したメンバーが終日固定でこの配置場所を担当します。</span>
               </div>
             </label>
           </div>
-          <p class="form-help" style="margin-top: 8px;">
-            ほかの配置場所と順番に回したいときは、「👤 単独交代」で登録してから、<%= link_to "班", rotation_groups_path %>で組み合わせます。
+          <p class="form-help">
+            ほかの配置場所と順番に回したいときは、「単独交代」で登録してから、<%= link_to "班", rotation_groups_path %>で組み合わせます。
           </p>
         </div>
       <% end %>
@@ -85,7 +85,7 @@
 
   <%# ★ 追加: 必要な資格と有資格者の人数 %>
   <div class="form-card">
-    <h3>🎓 必要な資格（任意）</h3>
+    <h3>必要な資格（なくてもよい）</h3>
     <p class="form-help">
       この配置場所に「この資格を持つ人が何名必要か」を設定します。自動配置では、この人数を満たすよう
       資格を持つ人を優先して入れます。班では、班のメンバー全体で人数を数えます。
@@ -96,7 +96,7 @@
       <p class="text-muted">資格はまだ登録されていません（<%= link_to "資格の画面", qualifications_path %>で追加できます）。</p>
     <% else %>
       <%= f.fields_for :post_qualification_requirements do |req_f| %>
-        <div class="form-row align-items-center mb-3">
+        <div class="form-row form-row-end">
           <div class="form-group col">
             <%= req_f.label :qualification_id, "資格", class: "form-label" %>
             <%= req_f.select :qualification_id, qualification_options, { include_blank: "選択してください" }, { class: "form-control" } %>
@@ -106,7 +106,7 @@
             <%= req_f.number_field :required_count, min: 1, class: "form-control" %>
           </div>
           <% if req_f.object.persisted? %>
-            <div class="form-group col-auto pt-4">
+            <div class="form-group">
               <label class="checkbox-card delete-checkbox">
                 <%= req_f.check_box :_destroy %>
                 <span>削除する</span>

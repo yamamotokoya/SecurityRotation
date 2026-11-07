@@ -109,15 +109,15 @@ class StaffsController < ApplicationController
       result = Staff.import(params[:file])
       if result.count > 0
         flash[:alert] = attendance_skipped_message(result.skipped) if result.skipped > 0
-        redirect_to staffs_path, notice: "🎉 #{result.count}件の派遣名簿（CSV）を取り込み、出勤履歴を更新しました！"
+        redirect_to staffs_path, notice: "#{result.count}件の派遣名簿（CSV）を取り込み、出勤履歴を更新しました！"
       else
-        redirect_to staffs_path, alert: "⚠️ CSVから有効なデータが検出されませんでした。1行目の見出しが「社員番号」「氏名」「所属先」になっているか確認してください。"
+        redirect_to staffs_path, alert: "CSVから有効なデータが検出されませんでした。1行目の見出しが「社員番号」「氏名」「所属先」になっているか確認してください。"
       end
     else
-      redirect_to staffs_path, alert: "⚠️ CSVファイルを選択してください。"
+      redirect_to staffs_path, alert: "CSVファイルを選んでください。"
     end
   rescue StandardError => e
-    redirect_to staffs_path, alert: "❌ 取り込みエラーが発生しました: #{e.message}"
+    redirect_to staffs_path, alert: "取り込めませんでした: #{e.message}"
   end
 
   # ★ 追加：名簿の写真をAIに読み取らせる
@@ -126,21 +126,21 @@ class StaffsController < ApplicationController
   # 確認画面(GET)へ必ずリダイレクトする。
   def photo_extract
     if params[:image].blank?
-      return redirect_to staffs_path, alert: "⚠️ 名簿の写真を選択してください。"
+      return redirect_to staffs_path, alert: "名簿の写真を選んでください。"
     end
 
     rows = StaffPhotoExtractor.new(params[:image]).call
 
     if rows.blank?
-      return redirect_to staffs_path, alert: "⚠️ 写真から名簿を読み取れませんでした。別の写真で試してください。"
+      return redirect_to staffs_path, alert: "写真から名簿を読み取れませんでした。別の写真で試してください。"
     end
 
     session[:photo_extracted_rows] = rows
     redirect_to photo_confirm_staffs_path
   rescue StaffPhotoExtractor::UnsupportedImageError
-    redirect_to staffs_path, alert: "⚠️ 対応していない画像形式です。JPEG・PNG・WebPのいずれかで撮影しなおしてください。"
+    redirect_to staffs_path, alert: "対応していない画像形式です。JPEG・PNG・WebPのいずれかで撮影しなおしてください。"
   rescue StandardError => e
-    redirect_to staffs_path, alert: "❌ 写真の読み取り中にエラーが発生しました: #{e.message}"
+    redirect_to staffs_path, alert: "写真を読み取れませんでした: #{e.message}"
   end
 
   # ★ 追加：写真からの読み取り結果を確認・修正する画面
@@ -148,7 +148,7 @@ class StaffsController < ApplicationController
     @rows = session[:photo_extracted_rows]
 
     if @rows.blank?
-      return redirect_to staffs_path, alert: "⚠️ 読み取り結果が見つかりませんでした。もう一度写真を読み取ってください。"
+      return redirect_to staffs_path, alert: "読み取り結果が見つかりませんでした。もう一度写真を読み取ってください。"
     end
 
     # 社員番号が誤読されていると「既存スタッフの更新」のつもりが別人として
@@ -183,12 +183,12 @@ class StaffsController < ApplicationController
     flash[:alert] = attendance_skipped_message(skipped) if skipped > 0
 
     if count > 0
-      redirect_to staffs_path, notice: "🎉 #{count}件の名簿を写真から取り込み、出勤履歴を更新しました！"
+      redirect_to staffs_path, notice: "#{count}件の名簿を写真から取り込み、出勤履歴を更新しました！"
     else
-      redirect_to staffs_path, alert: "⚠️ 取り込み対象がありませんでした（チェックが外れているか、社員番号が空欄です）。"
+      redirect_to staffs_path, alert: "取り込む行がありませんでした（チェックが外れているか、社員番号が空欄です）。"
     end
   rescue StandardError => e
-    redirect_to staffs_path, alert: "❌ 保存中にエラーが発生しました: #{e.message}"
+    redirect_to staffs_path, alert: "保存できませんでした: #{e.message}"
   end
 
   # ★ 追加：本日の出勤/休み切り替えアクション

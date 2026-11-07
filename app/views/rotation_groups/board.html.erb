@@ -1,75 +1,84 @@
 <% content_for :title, "#{japanese_date_label(Current.work_date)}の時間割" %>
 
-<div style="max-width: 1000px; margin: 20px auto 15px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-  <h1 class="page-title" style="margin: 0;">🗓 <%= japanese_date_label(Current.work_date) %>の時間割</h1>
-  <div class="header-actions">
-    <%= link_to "自動配置画面へ", rotation_path, class: "btn btn-outline btn-sm" %>
-    <%= link_to "班の管理・編集はこちら", rotation_groups_path, class: "btn btn-outline btn-sm" %>
-    <button type="button" class="btn btn-outline btn-sm" onclick="window.print()">🖨 印刷</button>
-  </div>
-</div>
-
-<div style="max-width: 1000px; margin: 0 auto;"><%= onboarding_hint(:board) %></div>
-
-<%# ★ 追加: スタッフ向けの閲覧専用リンク(ログイン不要)。LINEなどで送れるよう、
-    URLをそのままコピーできるようにする %>
-<% share_token = Current.work_day.share_token %>
-<div class="share-box no-print">
-  <div class="share-box-head">
-    <strong>📤 スタッフへの共有リンク</strong>
-    <span class="text-muted">ログイン不要で<%= work_day_word %>の時間割を見られます（氏名と持ち場のみ表示）</span>
-  </div>
-  <% if share_token %>
-    <div class="share-box-row" data-controller="copy">
-      <input type="text" readonly class="form-control share-url" id="share-url" value="<%= shared_schedule_url(share_token) %>" onclick="this.select()" aria-label="共有リンク" data-copy-target="source">
-      <button type="button" class="btn btn-primary btn-sm" data-copy-target="button" data-action="copy#copy" aria-live="polite">コピー</button>
-      <%= button_to "再発行", share_link_path, class: "btn btn-outline btn-sm",
-            form: { class: "inline-form", data: { turbo_confirm: "リンクを作り直します。以前送ったリンクは見られなくなりますがよろしいですか？" } } %>
+<div class="board-page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title"><%= japanese_date_label(Current.work_date) %>の時間割</h1>
+      <p class="page-subtitle">すべての班の時間割です。名札を押すかドラッグして、担当を入れ替えられます。</p>
     </div>
-  <% else %>
-    <%= button_to "共有リンクを発行", share_link_path, class: "btn btn-primary btn-sm", form_class: "inline-form" %>
+    <div class="header-actions">
+      <%= link_to "配置に戻る", rotation_path, class: "btn btn-outline btn-sm" %>
+      <%= link_to "班の一覧", rotation_groups_path, class: "btn btn-outline btn-sm" %>
+      <button type="button" class="btn btn-outline btn-sm" onclick="window.print()"><%= icon(:print, small: true) %>印刷</button>
+    </div>
+  </div>
+
+  <%= onboarding_hint(:board) %>
+
+  <%# ★ 追加: スタッフ向けの閲覧専用リンク(ログイン不要)。LINEなどで送れるよう、
+      URLをそのままコピーできるようにする %>
+  <% share_token = Current.work_day.share_token %>
+  <div class="share-box no-print">
+    <div class="share-box-head">
+      <strong><%= icon(:link) %>スタッフへの共有リンク</strong>
+      <span class="text-muted">ログインなしで<%= work_day_word %>の時間割を見られます（名前と持ち場だけ出ます）</span>
+    </div>
+    <% if share_token %>
+      <div class="share-box-row" data-controller="copy">
+        <input type="text" readonly class="form-control share-url" id="share-url" value="<%= shared_schedule_url(share_token) %>" onclick="this.select()" aria-label="共有リンク" data-copy-target="source">
+        <button type="button" class="btn btn-primary btn-sm" data-copy-target="button" data-action="copy#copy" aria-live="polite">コピー</button>
+        <%= button_to "作り直す", share_link_path, class: "btn btn-secondary btn-sm",
+              form: { class: "inline-form", data: { turbo_confirm: "リンクを作り直します。前に送ったリンクは見られなくなります。よろしいですか？" } } %>
+      </div>
+    <% else %>
+      <%= button_to "共有リンクを作る", share_link_path, class: "btn btn-primary btn-sm", form_class: "inline-form" %>
+    <% end %>
+  </div>
+
+  <details class="hint-banner no-print">
+    <summary><strong>入れ替えのしかた</strong></summary>
+    <ul>
+      <li>名札を1回押して選び、入れ替えたい相手の名札を押すと、その時間の担当が入れ替わります（名札を相手に重ねるドラッグでもできます）。待機の人とも入れ替えられます。</li>
+      <li>別の班の名札とも、時間が同じなら入れ替えられます（例: 10:00 の正面ゲートの山本 ↔ 搬入口の鈴木）。表の上の名前を同じように選ぶと、2人のその日の担当が丸ごと入れ替わります。</li>
+      <li>時間の下の分数を変えると、そのコマだけ交代の間隔を変えられます（例: 12:00 のコマだけ60分交代に）。あとのコマの時間は自動でずれます。</li>
+    </ul>
+  </details>
+
+  <% if (extremes = @rest_summary&.extremes) %>
+    <p class="rest-overview">
+      休憩: いちばん少ない人 <strong><%= extremes.least_minutes %>分</strong>（<%= extremes.least_staffs.first(3).map { |staff| "#{staff.name}さん" }.join("、") %><%= "ほか#{extremes.least_staffs.size - 3}名" if extremes.least_staffs.size > 3 %>）／いちばん多い人 <strong><%= extremes.most_minutes %>分</strong>
+    </p>
+  <% end %>
+
+  <%# 交代間隔や時間がそろわず、休憩回しを共有できていない班を知らせる(そろえると休憩が均等になる) %>
+  <% if @unshared_groups.present? %>
+    <div class="rest-warning rest-unshared no-print">
+      <p>次の班は、交代の間隔（コマごとに変えた分も含む）か始業・終業の時間がほかの班と違うため、休憩回しを共有できていません。休憩が班ごとに偏ることがあります。</p>
+      <ul>
+        <% @unshared_groups.each do |group| %>
+          <li>
+            <%= group.name %>（<%= group.slot_duration_minutes %>分交代・<%= group.start_time.strftime("%H:%M") %>〜<%= group.end_time.strftime("%H:%M") %>）
+            <%= link_to "時間割の設定", edit_settings_rotation_group_path(group, return_to: board_rotation_groups_path) %>
+          </li>
+        <% end %>
+      </ul>
+      <p>交代の間隔と時間をほかの班にそろえてから、配置の画面で時間割を作り直すと、全員の休憩がそろいます。</p>
+    </div>
   <% end %>
 </div>
 
-<div class="hint-banner" style="max-width: 1000px; margin-left: auto; margin-right: auto;">
-  💡 <strong>操作ヒント:</strong> 名札を1回押して選び、入れ替えたい相手の名札を押すと、その時間帯の担当が入れ替わります（名札を相手に重ねるドラッグでも入れ替えられます）。待機との交換も可能です。<br>
-  別の班の名札とも、時間帯が同じなら入れ替えられます（例: 10:00 の正門の山本 ↔ 駐車場の鈴木）。表の上の名前を同じように選ぶと、2人のその日の担当が丸ごと入れ替わります。<br>
-  各コマの見出しにある分数を変更すると、そのコマだけ交代時間を変更できます（例: 12:00のコマだけ60分交代に）。以降のコマの時間は自動的にズレて再計算されます。
-</div>
-
-<% if (extremes = @rest_summary&.extremes) %>
-  <p class="rest-overview">
-    ☕ 休憩: いちばん少ない人 <strong><%= extremes.least_minutes %>分</strong>（<%= extremes.least_staffs.first(3).map { |staff| "#{staff.name}さん" }.join("、") %><%= "ほか#{extremes.least_staffs.size - 3}名" if extremes.least_staffs.size > 3 %>）／いちばん多い人 <strong><%= extremes.most_minutes %>分</strong>
-  </p>
-<% end %>
-
-<%# 交代間隔や時間がそろわず、休憩回しを共有できていない班を知らせる(そろえると休憩が均等になる) %>
-<% if @unshared_groups.present? %>
-  <div class="rest-warning rest-unshared no-print">
-    <p>⚠️ 次の班は、交代間隔（コマごとに変えた分も含む）か始業・終業の時間がほかの班と違うため、休憩回しを共有できていません。休憩が班ごとに偏ることがあります。</p>
-    <ul>
-      <% @unshared_groups.each do |group| %>
-        <li>
-          <%= group.name %>（<%= group.slot_duration_minutes %>分交代・<%= group.start_time.strftime("%H:%M") %>〜<%= group.end_time.strftime("%H:%M") %>）
-          <%= link_to "時間割の設定", edit_settings_rotation_group_path(group, return_to: board_rotation_groups_path) %>
-        </li>
-      <% end %>
-    </ul>
-    <p>交代間隔と時間をほかの班にそろえてから、自動配置画面で時間割を作り直すと、全員の休憩がそろいます。</p>
-  </div>
-<% end %>
-
 <% if @boards.empty? %>
-  <div class="empty-state" style="max-width: 1000px; margin: 0 auto;">
-    <div class="empty-icon">📅</div>
-    <h3>まだ時間割がありません</h3>
-    <p><%= link_to "自動配置画面", rotation_path %>で配置を確定し「⚡ この配置で時間割を作成」を押すと作成されます。</p>
+  <div class="board-page">
+    <div class="empty-state">
+      <h3>まだ時間割がありません</h3>
+      <p><%= link_to "配置の画面", rotation_path %>で配置を決めて「この配置で時間割を作る」を押すと、ここに出ます。</p>
+    </div>
   </div>
 <% else %>
   <% @boards.each_with_index do |board, i| %>
     <%= render "matrix", **board, return_to: board_rotation_groups_path %>
     <% unless i == @boards.size - 1 %>
-      <hr style="max-width: 1000px; margin: 30px auto; border: none; border-top: 2px solid #dee2e6;">
+      <hr class="board-divider">
     <% end %>
   <% end %>
 <% end %>

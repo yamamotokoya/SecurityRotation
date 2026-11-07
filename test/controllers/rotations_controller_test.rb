@@ -19,7 +19,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
   test "create runs auto assignment and redirects back to the rotation screen" do
     post rotation_url, params: { policy: "target_just" }
     assert_redirected_to rotation_path
-    assert_match(/目標スコアぴったり/, flash[:notice])
+    assert_match(/目標の点ぴったり/, flash[:notice])
   end
 
   test "a post switched from multi_post to single_post shows up as standalone, not still under its old circulating group" do
@@ -31,13 +31,14 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     # ポスト編集画面と同じ経路(PostsController#update)で単独交代へ変更する
     patch post_url(post), params: { post: { name: post.name, required_count: post.required_count, rotation_type: "single_post", rotation_group_code: "" } }
     assert post.reload.rotation_group_code.nil?
+    post.post_activations.create!(active_date: Date.current)
 
     post rotation_path, params: { policy: "target_just" }
     get rotation_path
     assert_response :success
 
-    assert_select "span", text: "🔄 東園エリア", count: 0
-    assert_select "span", text: "👤 単独", minimum: 1
+    assert_select ".cluster-title", text: "東園エリア", count: 0
+    assert_select "[data-post-card='#{post.id}'] .pill", text: "単独"
   end
 
   test "自動配置の理由を保存し、手動で動かした人は「手動で変更」になる" do

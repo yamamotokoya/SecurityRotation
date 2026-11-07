@@ -241,15 +241,11 @@ export default class extends Controller {
     }
   }
 
+  // 動かした名札の見た目を、落とした先に合わせる(待機は点線の名札)。色は CSS 側で決める
   updateItemStyles(el, postId) {
     if (!el) return
-    if (postId === "unassigned" || !postId || postId.startsWith("standby:")) {
-      el.style.border = "1px dashed #adb5bd"
-      el.style.backgroundColor = "#f1f3f5"
-    } else {
-      el.style.border = "1px solid #ccc"
-      el.style.backgroundColor = "#ffffff"
-    }
+    const isStandby = postId === "unassigned" || !postId || postId.startsWith("standby:")
+    el.classList.toggle("slot-item-rest", isStandby)
   }
 
   checkNgPairsAllPosts() {
@@ -295,21 +291,19 @@ export default class extends Controller {
           if (ngConfig) {
             hasNgPair = true
             const reasonStr = ngConfig.reason ? `（${ngConfig.reason}）` : ''
-            conflictingDetails.push(`${staffA.name} ❌ ${staffB.name}${reasonStr}`)
+            conflictingDetails.push(`${staffA.name} と ${staffB.name}${reasonStr}`)
           }
         }
       }
 
       if (card && alertBanner && reasonDetails) {
+        // 枠と背景の色は CSS の .is-ng で付ける(セルの色分けを上書きしないよう、style は触らない)
+        card.classList.toggle("is-ng", hasNgPair)
         if (hasNgPair) {
-          card.style.border = "2px solid #dc3545"
-          card.style.backgroundColor = "#fff5f5"
           alertBanner.style.display = "block"
           const uniqueDetails = [...new Set(conflictingDetails)]
           reasonDetails.innerText = uniqueDetails.join(' / ')
         } else {
-          card.style.border = ""
-          card.style.backgroundColor = "#ffffff"
           alertBanner.style.display = "none"
           reasonDetails.innerText = ""
         }

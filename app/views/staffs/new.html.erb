@@ -1,14 +1,14 @@
-<% content_for :title, "新規スタッフ登録" %>
+<% content_for :title, "スタッフを登録" %>
 
 <div class="page-container">
   <div class="page-header">
-    <h1 class="page-title">＋ 新規スタッフを登録</h1>
+    <h1 class="page-title">スタッフを登録</h1>
   </div>
 
   <% if @roster_match %>
     <div class="form-card">
       <p>同じ人なら、会社の名簿の「<%= @roster_match.name %>」さんをこの現場に加えてください。別の人なら、社員番号を変えて登録してください。</p>
-      <%= button_to "「#{@roster_match.name}」さんをこの現場に加える", join_staffs_path, params: { staff_id: @roster_match.id }, class: "btn btn-primary" %>
+      <%= button_to "「#{@roster_match.name}」さんをこの現場に加える", join_staffs_path, params: { staff_id: @roster_match.id }, class: "btn btn-outline" %>
     </div>
   <% end %>
 

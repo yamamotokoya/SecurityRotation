@@ -2,12 +2,12 @@
 
 <div class="page-container">
   <div class="page-header">
-    <h1 class="page-title">✏️ 「<%= @staff.name %>」を編集</h1>
+    <h1 class="page-title">「<%= @staff.name %>」を編集</h1>
   </div>
 
   <%= render "form", staff: @staff %>
 
-  <h3 class="section-heading staff-ng-heading">🚫 NGペア（この現場）</h3>
+  <h3 class="section-heading staff-ng-heading">NGペア（この現場）</h3>
   <p class="form-help">ここで選んだ人とは、自動配置で同じ配置場所になりません。ほかの人どうしのNGペアは<%= link_to "NGペアの画面", ng_pairs_path %>で見られます。</p>
   <div class="form-card">
     <% if @ng_pairs.any? %>
@@ -31,7 +31,7 @@
         <%= f.hidden_field :staff_id %>
         <%= f.collection_select :ng_staff_id, @ng_candidates, :id, :name, { prompt: "NGにする相手を選ぶ" }, { required: true, class: "form-control", aria: { label: "NGにする相手" } } %>
         <%= f.text_field :reason, class: "form-control", placeholder: "理由（任意）", aria: { label: "NGの理由" } %>
-        <%= f.submit "NGペアに追加", class: "btn btn-danger btn-sm" %>
+        <%= f.submit "NGペアに追加", class: "btn btn-outline btn-sm" %>
       <% end %>
     <% end %>
   </div>

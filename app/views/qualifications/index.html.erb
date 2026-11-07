@@ -3,13 +3,16 @@
 <div class="page-container">
   <div class="page-header">
     <div>
-      <h1 class="page-title">🎓 資格</h1>
+      <h1 class="page-title">資格</h1>
       <p class="page-subtitle">
         スタッフが持つ資格と、配置場所ごとに必要な有資格者の人数に使います。
         資格はスタッフの編集画面で、必要な人数は配置場所の編集画面で設定します。
       </p>
     </div>
-    <%= link_to "スタッフ一覧へ", staffs_path, class: "btn btn-outline" %>
+    <div class="header-actions">
+      <%= link_to "配置場所へ", posts_path, class: "btn btn-outline" %>
+      <%= link_to "スタッフへ", staffs_path, class: "btn btn-outline" %>
+    </div>
   </div>
 
   <%= onboarding_hint(:qualifications) %>
@@ -17,10 +20,10 @@
   <div class="form-card">
     <h3>＋ 資格を追加</h3>
     <%= form_with model: @qualification, local: true do |f| %>
-      <div class="form-row" style="align-items: flex-end;">
+      <div class="form-row form-row-end">
         <div class="form-group col">
           <%= f.label :name, "資格名", class: "form-label" %>
-          <%= f.text_field :name, class: "form-control", placeholder: "例: フォークリフト免許、施設警備2級 など", required: true %>
+          <%= f.text_field :name, class: "form-control", placeholder: "例: 普通救命講習、フォークリフト、施設警備2級", required: true %>
         </div>
         <div class="form-group">
           <%= f.submit "追加する", class: "btn btn-primary" %>

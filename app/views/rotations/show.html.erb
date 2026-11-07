@@ -1,266 +1,268 @@
+<% content_for :title, "#{work_day_word}の配置" %>
 <div id="rotation-board" data-ng-pairs="<%= @ng_pairs_json %>" class="rotation-show-container">
 
-  <div class="page-header">
-    <h2 class="page-title">📋 <%= work_day_word %>の自動ローテーション配置表 (<%= Current.work_date.strftime("%Y/%m/%d") %>)</h2>
-    <div>
-      <%= link_to "⚠️ NGペア設定", ng_pairs_path, class: "btn btn-outline" %>
+  <div class="rotation-head">
+    <h1 class="page-title"><%= work_day_word %>の配置</h1>
+    <div class="rotation-head-meta">
+      <span>出勤 <%= @today_staffs.count %>人 ／ 配置場所 <%= @posts.count %>カ所</span>
+      <%= link_to "NGペアの設定", ng_pairs_path, class: "btn btn-outline btn-sm" %>
     </div>
   </div>
+
+  <%# 手順。1・2 は別の画面で行い、終わったらこの画面に戻ってくる(各一覧の上に「配置に戻る」がある) %>
+  <%
+    step1_done = @total_posts_for_rotation.positive? && @posts.count.positive?
+    step2_done = @today_staffs.count.positive?
+    step3_done = @assignments.present? && !@assignments_stale
+    step4_done = step3_done && onboarding_checklist.items.find { |item| item.key == :schedule }&.done?
+    steps = [
+      { title: "配置場所を選ぶ", count: "必要 #{@posts.count} ／ 登録 #{@total_posts_for_rotation}カ所", href: posts_path, done: step1_done },
+      { title: "出勤を選ぶ", count: "出勤 #{@today_staffs.count} ／ 登録 #{@total_staffs}名", href: staffs_path, done: step2_done },
+      { title: "自動で配置する", count: @assignments.present? ? (@assignments_stale ? "やり直しが必要" : "配置済み") : "まだ", href: "#step3", done: step3_done },
+      { title: "時間割を作る", count: step4_done ? "作成済み" : "まだ", href: @assignments.present? ? "#step4" : "#step3", done: step4_done }
+    ]
+    current_index = steps.index { |step| !step[:done] }
+  %>
+  <ol class="steps" aria-label="手順">
+    <% steps.each_with_index do |step, i| %>
+      <% state = step[:done] ? "is-done" : (i == current_index ? "is-current" : "is-todo") %>
+      <li>
+        <a href="<%= step[:href] %>" class="step <%= state %>"<%= ' aria-current="step"'.html_safe if i == current_index %>>
+          <span class="step-num" aria-hidden="true"><%= step[:done] ? icon(:check, small: true) : i + 1 %></span>
+          <span class="step-body">
+            <span class="step-title"><%= step[:title] %></span>
+            <span class="step-count"><%= step[:count] %><span class="sr-only"><%= step[:done] ? "（済み）" : "（まだ）" %></span></span>
+          </span>
+        </a>
+      </li>
+    <% end %>
+  </ol>
 
   <% if show_onboarding? %>
     <%= render "onboarding/checklist" %>
   <% end %>
 
-  <!-- STEP 1・STEP 2: 配置場所登録・出勤スタッフ登録は別ページで行い、
-       終わったらこの画面に戻ってくる（戻り先の各一覧ページには「自動配置
-       画面に戻る」リンクを設置） -->
-  <div class="step-card-row">
-    <% step1_done = @total_posts_for_rotation.positive? && @posts.count.positive? %>
-    <div class="step-card <%= step1_done ? "step-card-done" : "step-card-pending" %>">
-      <div class="step-card-head">
-        <span class="daily-setup-step">STEP 1</span>
-        <span class="step-card-status"><%= step1_done ? "✅ 完了" : "⚠️ 未設定" %></span>
-      </div>
-      <h3 class="step-card-title">📍 <%= work_day_word %>必要な配置場所を選ぶ</h3>
-      <p class="step-card-count"><%= work_day_word %>必要: <strong><%= @posts.count %></strong> / 登録済み: <%= @total_posts_for_rotation %> カ所</p>
-      <%= link_to "配置場所を登録する →", posts_path, class: "btn btn-outline step-card-link" %>
-    </div>
+  <div class="rotation-layout<%= ' rotation-layout-single' if @assignments.blank? %>">
+    <div class="rotation-main">
 
-    <div class="step-card <%= @today_staffs.count.positive? ? "step-card-done" : "step-card-pending" %>">
-      <div class="step-card-head">
-        <span class="daily-setup-step">STEP 2</span>
-        <span class="step-card-status"><%= @today_staffs.count.positive? ? "✅ 完了" : "⚠️ 未設定" %></span>
-      </div>
-      <h3 class="step-card-title">👤 <%= work_day_word %>出勤するスタッフを選ぶ</h3>
-      <p class="step-card-count"><%= work_day_word %>出勤: <strong><%= @today_staffs.count %></strong> / 登録済み: <%= @total_staffs %> 名</p>
-      <%= link_to "スタッフを登録する →", staffs_path, class: "btn btn-outline step-card-link" %>
-    </div>
-  </div>
-
-  <% if @assignments_stale %>
-    <div class="alert alert-warning" style="margin-bottom: 16px;">
-      ⚠️ STEP1/STEP2の内容が前回の自動割り当てから変更されています（<%= work_day_word %>必要な配置場所や出勤スタッフが変わりました）。下の内容は古いままなので、STEP3の「⚡ 実行」を再度押して割り当てをやり直してください。
-    </div>
-  <% end %>
-
-  <!-- 自動割り当ての方針選択フォーム -->
-  <div class="policy-card" id="step3">
-    <%= form_with url: rotation_path, method: :post, local: true do |f| %>
-      <div class="policy-form-row">
-        <div class="policy-select-col">
-          <label for="policy_select" class="form-label">
-            ⚙️ STEP 3: 自動割り当ての方針選択:
-          </label>
-          <div class="policy-select-row">
-            <%= f.select :policy, [
-              ["🎯 目標スコアぴったり（目標達成＆ベテラン温存）", "target_just"],
-              ["⚖️ ペア重視（ベテラン＋新人の交互配置）", "balanced_pair"],
-              ["🛡️ とにかくベテラン温存", "reserve_veteran"],
-              ["🔥 重要な配置場所を最優先（ベテラン集中投入）", "reserve_rookie"]
-            ], { selected: @work_day.policy || "target_just" }, { id: "policy_select" } %>
-
-            <%= f.submit "⚡ 実行" %>
-          </div>
+      <% if @assignments_stale %>
+        <div class="alert alert-warning">
+          前回の自動配置のあとに、<%= work_day_word %>必要な配置場所か出勤の人が変わりました。下の配置は古いままなので、「自動配置をやり直す」を押してください。
         </div>
+      <% end %>
 
-        <div class="policy-description-card">
-          <div class="policy-description-label">
-            <span>💡 この方針の特徴</span>
-          </div>
-          <p id="policy_description" class="policy-description-text"></p>
-        </div>
-      </div>
-    <% end %>
-  </div>
-
-  <script>
-    document.addEventListener("turbo:load", function() {
-      const selectEl = document.getElementById("policy_select");
-      const descEl = document.getElementById("policy_description");
-
-      if (!selectEl || !descEl) return;
-
-      const descriptions = {
-        "target_just": "<strong>【目標達成＆ベテラン温存】</strong> 厳しい現場から優先配置。目標達成後は新人を組ませてベテランの過剰消費を防ぎます。",
-        "balanced_pair": "<strong>【ベテラン ＋ 新人ペア】</strong> 高スコア者と低スコア者を交互に配置します。（OJT指導向け）",
-        "reserve_veteran": "<strong>【ベテラン温存優先】</strong> スコアの低いスタッフから現場を埋めていきます。",
-        "reserve_rookie": "<strong>【重要な配置場所に手厚く集中】</strong> 目標スコアの高い現場から順に高スコア者を集中投入します。"
-      };
-
-      function updateDescription() {
-        descEl.innerHTML = descriptions[selectEl.value] || "";
-      }
-
-      selectEl.addEventListener("change", updateDescription);
-      updateDescription();
-    });
-  </script>
-
-  <p class="attendance-summary">
-    <%= work_day_word %>の出勤スタッフ数: <strong><%= @today_staffs.count %> 名</strong> ／ 配置場所数: <strong><%= @posts.count %> カ所</strong>
-  </p>
-
-  <!-- 🎨 班の凡例（ガイド） -->
-  <div class="rotation-legend">
-    <strong>ローテーション区分:</strong>
-    <span class="legend-item">
-      <span class="legend-chip" style="background-color: #0d6efd;">🔄 班名</span>
-      <span class="legend-text">＝ 同じ色の配置場所を順番に回る</span>
-    </span>
-    <span class="legend-item">
-      <span class="legend-chip legend-chip-muted">👤 単独</span>
-      <span class="legend-text">＝ 独立して配置（単独ローテ）</span>
-    </span>
-  </div>
-
-  <% if @assignments.blank? %>
-    <div class="empty-state">
-      <div class="empty-icon">🎯</div>
-      <h3>まだ自動割り当てが実行されていません</h3>
-      <p>上のボタンを押して「自動割り当て」を実行してください。</p>
-    </div>
-  <% else %>
-
-    <%
-      # その日に回る班で分ける(班に入っていても、単独で使う日は単独のカード)
-      group_codes = @posts.map { |p| p.cycle_code_on(Current.work_date) }.compact.uniq
-      group_colors = ["#0d6efd", "#198754", "#fd7e14", "#6f42c1", "#d63384", "#0dcaf0", "#20c997"]
-      posts_by_group = @posts.group_by { |p| p.cycle_code_on(Current.work_date) }
-      single_posts = posts_by_group.delete(nil) || []
-    %>
-
-    <p class="relief-mode-note">
-      ☕ 休憩の回し方: <strong><%= Current.site.shared_relief? ? "休憩回しが班をまたいで全部の持ち場を回る" : "班の中で休憩を回す" %></strong>
-      <%= link_to "変更", posts_path(anchor: "relief-mode") %>
-    </p>
-
-    <% if (suggestion = @rest_forecast&.suggestion) %>
-      <p class="rest-suggestion">
-        💡 「<%= suggestion.staff.name %>」さんを「<%= suggestion.from_label %>」から「<%= suggestion.to_label %>」へ移すと、
-        休憩の差が <%= suggestion.before.join("%↔") %>% から <%= suggestion.after.join("%↔") %>% に縮まります（名札をドラッグして移せます）。
-      </p>
-    <% end %>
-
-    <!-- 1. 配置カード・待機エリアの一覧（同じ班はまとめて表示） -->
-    <div class="cluster-group">
-
-      <% group_codes.each do |group_code| %>
-        <% posts_in_group = posts_by_group[group_code] || [] %>
-        <% next if posts_in_group.empty? %>
-        <% color_index = (group_codes.index(group_code) || 0) % group_colors.size %>
-        <% accent_color = group_colors[color_index] %>
-        <% group_assigned_count = posts_in_group.sum { |p| (@assignments[p.id.to_s] || []).size } %>
-        <% group_required_count = posts_in_group.sum { |p| p.required_count.to_i } %>
-
-        <div class="cluster-card" style="--cluster-color: <%= accent_color %>4d; --cluster-bg: <%= accent_color %>0d;">
-          <div class="cluster-header">
-            <div class="cluster-header-left">
-              <span class="cluster-badge" style="--cluster-color: <%= accent_color %>;">
-                🔄 <%= group_code %>
-              </span>
-              <span class="cluster-note">同じ班で <%= posts_in_group.size %> カ所を順番に回る</span>
+      <%# 自動配置の方針を選んで実行する %>
+      <div class="policy-card" id="step3">
+        <h2>自動で配置する</h2>
+        <%= form_with url: rotation_path, method: :post, local: true do |f| %>
+          <div class="policy-form-row">
+            <div class="policy-select-col">
+              <label for="policy_select" class="form-label">方針</label>
+              <div class="policy-select-row">
+                <%= f.select :policy, [
+                  [ "目標の点ぴったり（目標を満たしてベテランを温存）", "target_just" ],
+                  [ "ペア重視（ベテランと新人を交互に）", "balanced_pair" ],
+                  [ "とにかくベテランを温存", "reserve_veteran" ],
+                  [ "重要な配置場所を最優先（ベテランを集中）", "reserve_rookie" ]
+                ], { selected: @work_day.policy || "target_just" }, { id: "policy_select", class: "form-control" } %>
+                <%# まだ配置していないときは、これが一番押してほしいボタン %>
+                <%= f.submit @assignments.blank? ? "自動で配置する" : "自動配置をやり直す",
+                      class: "btn #{@assignments.blank? || @assignments_stale ? 'btn-primary' : 'btn-outline'}" %>
+              </div>
             </div>
-            <span class="cluster-status">
-              配置状況: <strong><%= group_assigned_count %></strong> / <%= group_required_count %> 名
-              <% if (forecast = @rest_forecast&.for_post(posts_in_group.first)) %>
-                <%= render "rest_forecast", unit: forecast %>
+            <div class="policy-description-card">
+              <p id="policy_description" class="policy-description-text"></p>
+            </div>
+          </div>
+        <% end %>
+      </div>
+
+      <script>
+        document.addEventListener("turbo:load", function() {
+          const selectEl = document.getElementById("policy_select");
+          const descEl = document.getElementById("policy_description");
+
+          if (!selectEl || !descEl) return;
+
+          const descriptions = {
+            "target_just": "<strong>目標を満たしてベテランを温存</strong>　難しい配置場所から先に埋めます。目標の点を満たしたら新人を組ませ、ベテランを使いすぎないようにします。",
+            "balanced_pair": "<strong>ベテランと新人のペア</strong>　点の高い人と低い人を交互に入れます。現場で教えながら回したいとき向け。",
+            "reserve_veteran": "<strong>ベテランを温存</strong>　点の低い人から配置場所を埋めていきます。",
+            "reserve_rookie": "<strong>重要な配置場所に手厚く</strong>　目標の点が高い配置場所から順に、点の高い人を集めます。"
+          };
+
+          function updateDescription() {
+            descEl.innerHTML = descriptions[selectEl.value] || "";
+          }
+
+          selectEl.addEventListener("change", updateDescription);
+          updateDescription();
+        });
+      </script>
+
+      <% if @assignments.blank? %>
+        <div class="empty-state">
+          <h3>まだ自動配置をしていません</h3>
+          <p>方針を選んで「自動で配置する」を押すと、出勤の人を配置場所に割り振ります。</p>
+        </div>
+      <% else %>
+        <%
+          # その日に回る班で分ける(班に入っていても、単独で使う日は単独のカード)
+          group_codes = @posts.map { |p| p.cycle_code_on(Current.work_date) }.compact.uniq
+          posts_by_group = @posts.group_by { |p| p.cycle_code_on(Current.work_date) }
+          single_posts = posts_by_group.delete(nil) || []
+        %>
+
+        <p class="relief-mode-note">
+          休憩の回し方: <strong><%= Current.site.shared_relief? ? "休憩回しが班をまたいで全部の持ち場を回る" : "班の中で休憩を回す" %></strong>
+          <%= link_to "変更", posts_path(anchor: "relief-mode") %>
+        </p>
+
+        <% if (suggestion = @rest_forecast&.suggestion) %>
+          <p class="rest-suggestion">
+            「<%= suggestion.staff.name %>」さんを「<%= suggestion.from_label %>」から「<%= suggestion.to_label %>」へ移すと、
+            休憩の差が <%= suggestion.before.join("%↔") %>% から <%= suggestion.after.join("%↔") %>% に縮まります（名札をドラッグして移せます）。
+          </p>
+        <% end %>
+
+        <%# 配置のカードと待機の一覧(同じ班はまとめて1枚のカード) %>
+        <div class="cluster-group">
+
+          <% group_codes.each do |group_code| %>
+            <% posts_in_group = posts_by_group[group_code] || [] %>
+            <% next if posts_in_group.empty? %>
+            <% group_assigned_count = posts_in_group.sum { |p| post_assignment_check(p).staffs.size } %>
+            <% group_required_count = posts_in_group.sum { |p| p.required_count.to_i } %>
+
+            <section class="cluster-card" aria-label="班「<%= group_code %>」">
+              <div class="cluster-header">
+                <div class="cluster-header-left">
+                  <span class="pill pill-group">班で回す</span>
+                  <h2 class="cluster-title"><%= group_code %></h2>
+                </div>
+                <span class="cluster-status">
+                  <span>配置 <%= group_assigned_count %> ／ <%= group_required_count %>人・<%= posts_in_group.size %>カ所を順に回る</span>
+                  <% if (forecast = @rest_forecast&.for_post(posts_in_group.first)) %>
+                    <%= render "rest_forecast", unit: forecast %>
+                  <% end %>
+                </span>
+              </div>
+
+              <div class="post-card-grid">
+                <%= render partial: "post_card", collection: posts_in_group, as: :post %>
+              </div>
+              <%# 班の中で休憩を回すときは、この班の待機メンバーをカードの中に出す %>
+              <% if @rest_forecast && !@rest_forecast.shared_post?(posts_in_group.first) %>
+                <%= render "standby_list", cluster_id: @rest_forecast.cluster_id_for(posts_in_group.first),
+                                           members: @rest_forecast.standby_members_for(posts_in_group.first) %>
               <% end %>
-            </span>
-          </div>
+            </section>
+          <% end %>
 
+          <% if single_posts.any? %>
+            <section aria-label="単独で配置する場所">
+              <h2 class="cluster-section-title">単独・固定の配置場所</h2>
+              <div class="post-card-grid">
+                <%= render partial: "post_card", collection: single_posts, as: :post, locals: { show_rest_forecast: true } %>
+              </div>
+            </section>
+          <% end %>
 
-          <div class="post-card-grid">
-            <%= render partial: "post_card", collection: posts_in_group, as: :post, locals: { accent_color: accent_color } %>
-          </div>
-          <%# 班の中で休憩を回すときは、この班の待機メンバーをカードの中に出す %>
-          <% if @rest_forecast && !@rest_forecast.shared_post?(posts_in_group.first) %>
-            <%= render "standby_list", cluster_id: @rest_forecast.cluster_id_for(posts_in_group.first),
-                                       members: @rest_forecast.standby_members_for(posts_in_group.first) %>
+          <%# 待機の人は、時間割を作るときに班の休憩要員(または班をまたぐ休憩回し)になる。
+              どこへ回るかを名札に出し、行き先ごとに並べる(ドラッグで移せるよう、1つの一覧のまま) %>
+          <% unassigned_ids = @work_day.unassigned_staff_ids %>
+          <% unassigned_staffs = unassigned_ids.filter_map { |id| @staffs_by_id[id.to_i] } %>
+          <% destinations = unassigned_staffs.index_with { |staff| @rest_forecast&.destination_for(staff) } %>
+          <% kind_order = { fill: 0, rest: 1, shared: 2 } %>
+          <% unassigned_staffs = unassigned_staffs.sort_by { |staff| d = destinations[staff]; [ d ? kind_order[d.kind] : 3, d&.label.to_s ] } %>
+          <%# 班の中で休憩を回す人は各班のカードに出したので、ここには班をまたぐ休憩回しの人と、
+              どの班にも入らない人だけを出す %>
+          <% unassigned_staffs = unassigned_staffs.select { |staff| @rest_forecast.nil? || destinations[staff].nil? || destinations[staff].kind == :shared } %>
+          <% if unassigned_staffs.any? || @rest_forecast&.shared? %>
+            <div class="standby-pool">
+              <h3>待機（休憩を回す人）</h3>
+              <p class="standby-pool-count"><%= unassigned_staffs.size %>人</p>
+              <p class="form-help standby-pool-help">
+                <% if @rest_forecast&.shared? %>
+                  時間割を作るとき、待機の人は<strong>休憩回し</strong>として班をまたいで全部の持ち場を回り、みんなの休憩を回します。
+                <% else %>
+                  時間割を作るとき、待機の人は名札に出ている班へ入り、その班の<strong>休憩要員</strong>として順番に交代します。
+                <% end %>
+                ほかの班へ入れたいときは、名札をその班の待機か配置場所へドラッグしてください。
+              </p>
+
+              <ul data-controller="drag" data-drag-id="unassigned" class="slot-list-container standby-pool-list">
+                <% unassigned_staffs.each do |staff| %>
+                  <% destination = destinations[staff] %>
+                  <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item slot-item-rest person-row">
+                    <span class="grip"><%= icon(:grip, small: true) %></span>
+                    <strong><%= staff.name %></strong>
+                    <% case destination&.kind %>
+                    <% when :shared %>
+                      <span class="standby-destination standby-destination-shared">休憩回し（全部の持ち場）</span>
+                    <% when :rest %>
+                      <span class="standby-destination">「<%= destination.label %>」の休憩要員</span>
+                    <% when :fill %>
+                      <span class="standby-destination standby-destination-fill">「<%= destination.label %>」の空いた席</span>
+                    <% end %>
+                    <span class="person-score"><%= @score_book.score(staff) %>点</span>
+                  </li>
+                <% end %>
+              </ul>
+            </div>
           <% end %>
         </div>
       <% end %>
+    </div>
 
-      <% if single_posts.any? %>
-        <div>
-          <div class="cluster-header-left" style="margin-bottom: 14px;">
-            <span class="cluster-badge" style="--cluster-color: #6c757d;">
-              👤 単独
-            </span>
-            <span class="cluster-note">単独で配置する場所</span>
-          </div>
-
-          <div class="post-card-grid">
-            <%= render partial: "post_card", collection: single_posts, as: :post, locals: { accent_color: "#6c757d", show_rest_forecast: true } %>
+    <% if @assignments.present? %>
+      <aside class="rotation-aside" aria-label="時間割づくり">
+        <div class="aside-card" id="step4">
+          <h2>配置が決まったら</h2>
+          <p>この配置（ドラッグで動かした分も含む）をもとに、班ごとに交代と休憩の時間割を作ります。単独の配置場所は、場所ごとに1つの時間割になります。</p>
+          <%= button_to "この配置で時間割を作る",
+                        generate_by_code_rotation_groups_path,
+                        method: :post,
+                        class: "btn btn-submit-schedule btn-large",
+                        data: { turbo_confirm: "班ごとに時間割を作ります。班ごとの交代の間隔・始業と終業の時刻は、あとから「時間割の設定」で変えられます。よろしいですか？" } %>
+          <div class="aside-links">
+            <%= link_to "班の一覧を見る", rotation_groups_path %>
           </div>
         </div>
-      <% end %>
 
-      <!-- 待機エリア -->
-      <% unassigned_ids = @work_day.unassigned_staff_ids %>
-      <% unassigned_staffs = unassigned_ids.filter_map { |id| @staffs_by_id[id.to_i] } %>
-      <%# 待機の人は、時間割を作るときに班の休憩要員(または班をまたぐ休憩回し)になる。
-          どこへ回るかを名札に出し、行き先ごとに並べる(ドラッグで移せるよう、1つの一覧のまま) %>
-      <% destinations = unassigned_staffs.index_with { |staff| @rest_forecast&.destination_for(staff) } %>
-      <% kind_order = { fill: 0, rest: 1, shared: 2 } %>
-      <% unassigned_staffs = unassigned_staffs.sort_by { |staff| d = destinations[staff]; [ d ? kind_order[d.kind] : 3, d&.label.to_s ] } %>
-      <%# 班の中で休憩を回す人は各班のカードに出したので、ここには班をまたぐ休憩回しの人と、
-          どの班にも入らない人だけを出す %>
-      <% unassigned_staffs = unassigned_staffs.select { |staff| @rest_forecast.nil? || destinations[staff].nil? || destinations[staff].kind == :shared } %>
-      <% if unassigned_staffs.any? || @rest_forecast&.shared? %>
-      <div class="standby-pool">
-        <h3>💤 待機（余剰メンバー）</h3>
-        <p class="standby-pool-count">現在: <%= unassigned_staffs.size %>名</p>
-        <p class="form-help standby-pool-help">
-          <% if @rest_forecast&.shared? %>
-            🔁 時間割を作るとき、待機の人は<strong>休憩回し</strong>として班をまたいで全部の持ち場を回り、みんなの休憩を回します。
-          <% else %>
-            時間割を作るとき、待機の人は名札に出ている班へ入り、その班の<strong>休憩要員</strong>として順番に交代します。
-          <% end %>
-          ほかの班へ入れたいときは、名札をその班の待機メンバーか配置場所へドラッグしてください。
-        </p>
-
-        <ul data-controller="drag" data-drag-id="unassigned" class="standby-pool-list">
-          <% unassigned_staffs.each do |staff| %>
-            <% score_val = @score_book.score(staff) %>
-            <% destination = destinations[staff] %>
-            <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item slot-item-rest">
-              ⠿ <strong><%= staff.name %></strong> （スコア: <%= score_val %>点）
-              <% case destination&.kind %>
-              <% when :shared %>
-                <span class="standby-destination standby-destination-shared">🔁 休憩回し（全部の持ち場）</span>
-              <% when :rest %>
-                <span class="standby-destination">→ 「<%= destination.label %>」の休憩要員</span>
-              <% when :fill %>
-                <span class="standby-destination standby-destination-fill">→ 「<%= destination.label %>」の空いた席</span>
-              <% end %>
-            </li>
-          <% end %>
-        </ul>
-      </div>
-      <% end %>
-
-    </div>
-
-    <!-- 2. ✅ 時間割生成カード -->
-    <div class="cta-banner" id="step4">
-      <div>
-        <h3>
-          <span>✅ STEP 4: 配置案が確定したら時間割を作成</span>
-        </h3>
-        <p>
-          上記の配置（およびドラッグ変更した内容）をもとに、班（🔄バッジの名前）ごとに1日のタイムスケジュール（コマ割り時間割）を作り分けます。単独配置の場所は、場所ごとに1つの時間割になります。
-        </p>
-      </div>
-      <div class="cta-banner-actions">
-        <%= link_to "🔄 班", rotation_groups_path, class: "btn btn-outline" %>
-
-        <%= button_to "⚡ この配置で時間割を作成",
-                      generate_by_code_rotation_groups_path,
-                      method: :post,
-                      class: "btn btn-submit-schedule btn-large",
-                      data: { turbo_confirm: "班ごとに時間割を作成します。班ごとの交代時間・始業/終業時刻は、あとから「時間割の設定」で個別に調整できます。よろしいですか？" } %>
-      </div>
-    </div>
-
-  <% end %>
+        <%
+          cautions = []
+          @posts.each do |post|
+            check = post_assignment_check(post)
+            cautions << "「#{post.name}」は#{post_status_label(post, check)}。" unless check.all_ok
+          end
+          if @rest_forecast
+            seen = []
+            @posts.each do |post|
+              unit = @rest_forecast.for_post(post)
+              next if unit.nil? || seen.any? { |u| u.equal?(unit) }
+              seen << unit
+              label = unit.label
+              if unit.fixed
+                cautions << "「#{label}」は固定なので、休憩は時間割の画面で入れてください。"
+              elsif unit.no_relief?
+                cautions << "「#{label}」は交代がなく、休憩が0になります。"
+              end
+            end
+          end
+        %>
+        <div class="aside-card">
+          <h2>気をつけること</h2>
+          <ul class="caution-list">
+            <% if cautions.empty? %>
+              <li class="caution-ok"><%= icon(:check, small: true) %><span>今のところ、気になるところはありません。</span></li>
+            <% end %>
+            <% cautions.each do |caution| %>
+              <li><%= icon(:alert, small: true) %><span><%= caution %></span></li>
+            <% end %>
+          </ul>
+        </div>
+      </aside>
+    <% end %>
+  </div>
 </div>

@@ -36,7 +36,7 @@ class RestSummaryDisplayTest < ActionDispatch::IntegrationTest
     fixed = group_with("モニター室", "fixed", 1)
 
     get rotation_group_url(fixed)
-    assert_select ".rest-warning", text: /固定配置のため休憩が入っていません.*☕ 休憩にする/
+    assert_select ".rest-warning", text: /固定配置のため休憩が入っていません.*休憩にする/
 
     staff = fixed.staffs_on(@date).first
     fixed.schedule_overrides.create!(staff:, work_date: @date, start_time: Time.zone.parse("09:00"), slot_type: :rest)

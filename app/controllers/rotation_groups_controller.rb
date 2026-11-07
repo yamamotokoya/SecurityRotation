@@ -447,9 +447,9 @@ class RotationGroupsController < ApplicationController
     time_label = start_time.strftime("%H:%M")
 
     if actual > required
-      "⚠️ 「#{post.name}」の#{time_label}台は必要人数#{required}名に対して#{actual}名になり、#{actual - required}名過剰です。"
+      "「#{post.name}」の#{time_label}台は必要人数#{required}名に対して#{actual}名になり、#{actual - required}名過剰です。"
     else
-      "⚠️ 「#{post.name}」の#{time_label}台は必要人数#{required}名に対して#{actual}名で、#{required - actual}名不足しています。"
+      "「#{post.name}」の#{time_label}台は必要人数#{required}名に対して#{actual}名で、#{required - actual}名不足しています。"
     end
   end
 

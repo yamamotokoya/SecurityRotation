@@ -155,12 +155,12 @@ class PostsController < ApplicationController
     end
 
     if regenerated_names.any?
-      parts << "⚠️ 班「#{regenerated_names.join('」「')}」の時間割を作り直しました(手動で調整していた内容はリセットされています)。"
+      parts << "班「#{regenerated_names.join('」「')}」の時間割を作り直しました(手動で調整していた内容はリセットされています)。"
     end
 
     if orphaned_staffs.any?
-      parts << "⚠️ 以下のスタッフはどの班にも所属しなくなりました：#{orphaned_staffs.map(&:name).join('、')}。" \
-        "自動配置画面で「時間割作成」をやり直すか、班の編集から配置先を割り当ててください。"
+      parts << "次のスタッフはどの班にも所属しなくなりました：#{orphaned_staffs.map(&:name).join('、')}。" \
+        "配置の画面で「この配置で時間割を作る」をやり直すか、班の編集から配置先を割り当ててください。"
     end
 
     parts.join

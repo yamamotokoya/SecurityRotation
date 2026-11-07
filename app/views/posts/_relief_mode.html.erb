@@ -1,6 +1,6 @@
 <%# 休憩の回し方(現場ごと)。広い現場では移動の時間で休憩が短くなるので、班の中で回すのが標準 %>
 <div class="form-card relief-mode-card" id="relief-mode">
-  <h3>☕ 休憩の回し方</h3>
+  <h3>休憩の回し方</h3>
   <%= form_with url: relief_mode_posts_path, method: :patch, class: "relief-mode-form" do %>
     <label class="type-radio-card">
       <%= radio_button_tag :shared_relief, "0", !Current.site.shared_relief?, class: "type-radio-input", onchange: "this.form.requestSubmit()" %>
