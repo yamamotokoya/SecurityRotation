@@ -1,0 +1,4 @@
+<p>ローテポンの個人プランの解約を取り消しました。このまま続きます。</p>
+<% if @next_payment_at %><p>次のお支払い日は<strong><%= @next_payment_at.strftime("%Y年%-m月%-d日") %></strong>です。</p><% end %>
+<p><a href="<%= billing_url %>">お支払いの画面を開く</a></p>
+<p>ローテポン 運営者 山本紘也（RotePon）</p>

@@ -1,6 +1,8 @@
 require "test_helper"
 
 class BillingTest < ActionDispatch::IntegrationTest
+  include ActionMailer::TestHelper
+
   STRIPE_ENV = { "STRIPE_SECRET_KEY" => "sk_test_dummy", "STRIPE_WEBHOOK_SECRET" => "whsec_test", "STRIPE_PRICE_ID" => "price_test" }.freeze
 
   setup do
@@ -13,11 +15,18 @@ class BillingTest < ActionDispatch::IntegrationTest
 
   teardown { @saved_env.each { |k, v| ENV[k] = v } }
 
-  def fake_subscription(status:, organization_id: @organization.id)
+  PERIOD_END = Time.zone.local(2026, 12, 7, 9, 0)
+
+  def fake_subscription(status:, organization_id: @organization.id, **extra)
     Stripe::Subscription.construct_from(
       id: "sub_123", status:, customer: "cus_123", metadata: { organization_id: organization_id.to_s },
-      items: { data: [ { current_period_end: 30.days.from_now.to_i } ] }
+      items: { data: [ { current_period_end: PERIOD_END.to_i } ] }, **extra
     )
+  end
+
+  def sync_with(subscription)
+    Stripe::Subscription.stub(:retrieve, subscription) { post_webhook(subscription_event("customer.subscription.updated")) }
+    assert_response :ok
   end
 
   def post_webhook(payload, secret: STRIPE_ENV["STRIPE_WEBHOOK_SECRET"])
@@ -130,5 +139,120 @@ class BillingTest < ActionDispatch::IntegrationTest
     post_webhook(subscription_event("customer.subscription.updated"), secret: "whsec_wrong")
     assert_response :bad_request
     assert_nil @organization.reload.subscription_status
+  end
+
+  test "Webhook: お試し中に「期間の終わりに解約」すると解約予定になり、画面に終わる日が出て次の支払い日は出ない" do
+    @organization.update!(subscription_status: "trialing", current_period_end: PERIOD_END)
+    sync_with(fake_subscription(status: "trialing", cancel_at_period_end: true, cancel_at: PERIOD_END.to_i))
+
+    @organization.reload
+    assert @organization.cancel_at_period_end?
+    assert_equal PERIOD_END, @organization.cancel_at
+    assert @organization.in_trial?, "終わる日まではお試しのまま"
+    assert @organization.paid?
+
+    sign_in_as users(:one)
+    get billing_url
+    assert_match "解約の手続きが済んでいます。", response.body
+    assert_match "お試しは2026年12月7日まで今のまま使えます。お試しのあとの請求はありません。", response.body
+    assert_match "続けたいときは「お支払いの管理」から解約を取り消せます。", response.body
+    assert_no_match "次の支払い日", response.body
+    assert_no_match "お試しのあとは個人プラン", response.body
+    assert_select ".account-notice", text: /解約の手続きが済んでいるので、お試しのあとの請求はありません/
+    assert_select ".account-notice a", text: "お支払いの登録", count: 0
+  end
+
+  test "Webhook: 支払い中に解約予定になると、終わる日まで個人プランのままで、帯に終わる日が出る" do
+    @organization.update!(trial_ends_at: 10.days.ago, subscription_status: "active", current_period_end: PERIOD_END)
+    sync_with(fake_subscription(status: "active", cancel_at_period_end: true, cancel_at: PERIOD_END.to_i))
+
+    @organization.reload
+    assert @organization.personal_paid?
+    assert_equal Organization::PERSONAL_ATTENDANCE_LIMIT, @organization.attendance_limit
+
+    sign_in_as users(:one)
+    get billing_url
+    assert_select ".pill", text: "解約予定"
+    assert_match "2026年12月7日まで今のまま使えます。それ以降の請求はありません。", response.body
+    assert_no_match "次の支払い日", response.body
+    assert_select ".account-notice", text: /個人プランは12月7日で終わります（解約の手続き済み）/
+  end
+
+  test "Webhook: cancel_at_period_end が無く cancel_at だけでも解約予定。cancel_at が無ければ期間の終わりを使う" do
+    @organization.update!(subscription_status: "active")
+    sync_with(fake_subscription(status: "active", cancel_at: (PERIOD_END - 1.day).to_i))
+    assert @organization.reload.cancel_scheduled?
+    assert_equal PERIOD_END - 1.day, @organization.cancel_at
+
+    @organization.update!(cancel_at_period_end: false, cancel_at: nil)
+    sync_with(fake_subscription(status: "active", cancel_at_period_end: true, cancel_at: nil))
+    assert @organization.reload.cancel_scheduled?
+    assert_equal PERIOD_END, @organization.cancel_at
+  end
+
+  test "Webhook: 解約予定になったときだけ管理者にメールを1通。同じ通知の2回目では送らない" do
+    @organization.update!(subscription_status: "active", current_period_end: PERIOD_END)
+    canceling = fake_subscription(status: "active", cancel_at_period_end: true, cancel_at: PERIOD_END.to_i)
+
+    assert_emails 1 do
+      perform_enqueued_jobs { 2.times { sync_with(canceling) } }
+    end
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal [ users(:one).email_address ], mail.to, "現場の責任者には送らない"
+    assert_equal "【ローテポン】解約を受け付けました", mail.subject
+    assert_match "2026年12月7日まで、今のまま使えます。", mail.text_part.body.to_s
+    assert_match "それ以降の請求はありません。", mail.text_part.body.to_s
+  end
+
+  test "Webhook: 解約予定を取り消すとメールが1通届き、次の支払い日の表示に戻る" do
+    @organization.update!(subscription_status: "active", current_period_end: PERIOD_END, cancel_at_period_end: true, cancel_at: PERIOD_END)
+    users(:one).update!(email_verified_at: nil) # 確認前でも送る
+
+    assert_emails 1 do
+      perform_enqueued_jobs { 2.times { sync_with(fake_subscription(status: "active", cancel_at_period_end: false, cancel_at: nil)) } }
+    end
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal "【ローテポン】解約を取り消しました", mail.subject
+    assert_match "次のお支払い日は2026年12月7日です。", mail.text_part.body.to_s
+
+    @organization.reload
+    assert_not @organization.cancel_at_period_end?
+    assert_nil @organization.cancel_at
+    users(:one).update!(email_verified_at: Time.current)
+    sign_in_as users(:one)
+    get billing_url
+    assert_match "次の支払い日:</strong> 2026年12月7日", response.body
+    assert_no_match "解約の手続きが済んでいます", response.body
+  end
+
+  test "Webhook: 最初の作成で解約予定でなければメールは送らない" do
+    assert_no_emails do
+      perform_enqueued_jobs do
+        Stripe::Subscription.stub(:retrieve, fake_subscription(status: "trialing", cancel_at_period_end: false)) do
+          post_webhook(subscription_event("customer.subscription.created"))
+        end
+      end
+    end
+    assert_not @organization.reload.cancel_at_period_end?
+  end
+
+  test "Webhook: 終わる日に解約が届くと無料プランになり、取り消しのメールは送らない" do
+    @organization.update!(trial_ends_at: 40.days.ago, subscription_status: "active", current_period_end: PERIOD_END,
+                          cancel_at_period_end: true, cancel_at: PERIOD_END)
+    assert_no_emails do
+      perform_enqueued_jobs do
+        Stripe::Subscription.stub(:retrieve, fake_subscription(status: "canceled", cancel_at_period_end: true, cancel_at: PERIOD_END.to_i)) do
+          post_webhook(subscription_event("customer.subscription.deleted"))
+        end
+      end
+    end
+    @organization.reload
+    assert @organization.free_tier?
+    assert_not @organization.cancel_scheduled?
+
+    sign_in_as users(:one)
+    get billing_url
+    assert_no_match "解約の手続きが済んでいます", response.body
+    assert_select ".account-notice", text: /無料プラン/
   end
 end

@@ -7,6 +7,13 @@
 #   - お試しのあと、支払いが無ければ無料プラン。1日の出勤 FREE_ATTENDANCE_LIMIT 人まで
 #   - 月 MONTHLY_PRICE_YEN 円を払えば、1日の出勤 PERSONAL_ATTENDANCE_LIMIT 人まで
 #     (カード払い。Stripe Checkout で申し込む)
+#   - 解約予定: Stripe のカスタマーポータルで「期間の終わりに解約」すると、cancel_at_period_end を
+#     立て、終わる日を cancel_at に入れる(Stripe の cancel_at が無ければ current_period_end)。
+#     終わる日までは今まで通り使える(お試し中ならお試しのまま、支払い中なら個人プランのまま。
+#     paid?・in_trial? の判定は変えない)。終わる日に Stripe から解約(customer.subscription.deleted)
+#     が届き、subscription_status が canceled になれば無料プランになる。
+#     解約予定になったとき・取り消したときは、会社の管理者全員にお知らせのメールを送る
+#     (StripeSubscriptionSync で、保存済みの値と Stripe の最新の値が変わったときだけ)
 # - corporate(法人): 1事業所(支社・営業所ごと)に1契約。月 CORPORATE_MONTHLY_PRICE_YEN 円、
 #   年払いは CORPORATE_YEARLY_PRICE_YEN 円。現場・出勤人数・管理者すべて上限なし。
 #   カードか請求書で払う。申し込みはメールで受け、運営者が Stripe から請求書を送り、
@@ -51,6 +58,12 @@ class Organization < ApplicationRecord
 
   # 個人プランで月額を払っている(お試しが終わる前に登録した人も含む)
   def personal_paid? = personal? && paid?
+
+  # 期間の終わりに解約する手続きが済んでいて、まだ終わる日が来ていない
+  def cancel_scheduled? = cancel_at_period_end? && paid?
+
+  # 解約予定のとき、使える最後の日時
+  def cancel_effective_at = cancel_at || current_period_end
 
   # 無料プラン(個人のお試しが終わって支払いが無い)
   def free_tier? = personal? && !in_trial? && !paid?

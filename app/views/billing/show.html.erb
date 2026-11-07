@@ -17,14 +17,26 @@
         法人プラン（現場・出勤の人数・ログインできる人の上限なし）
       <% elsif @organization.in_trial? %>
         お試し中（出勤の人数の上限なしで使えます。あと<%= @organization.trial_days_left %>日）
-        <% if @organization.paid? %>お支払いは登録済みで、お試しのあとは個人プラン（1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）になります。<% end %>
+        <% if @organization.paid? && !@organization.cancel_scheduled? %>お支払いは登録済みで、お試しのあとは個人プラン（1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）になります。<% end %>
       <% elsif @organization.paid? %>
         個人プラン（月<%= Organization::MONTHLY_PRICE_YEN %>円・1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）
+        <% if @organization.cancel_scheduled? %><span class="pill pill-warn">解約予定</span><% end %>
       <% else %>
         無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）
       <% end %>
     </p>
-    <% if @organization.personal? && @organization.paid? && @organization.current_period_end %>
+    <% if @organization.personal? && @organization.cancel_scheduled? %>
+      <% ends_on = @organization.cancel_effective_at&.strftime("%Y年%-m月%-d日") %>
+      <p>
+        <strong>解約の手続きが済んでいます。</strong>
+        <% if @organization.in_trial? %>
+          お試しは<%= ends_on ? "#{ends_on}まで" : "終わる日まで" %>今のまま使えます。お試しのあとの請求はありません。
+        <% else %>
+          <%= ends_on ? "#{ends_on}まで" : "今の期間の終わりまで" %>今のまま使えます。それ以降の請求はありません。
+        <% end %>
+        そのあとは無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）になります。
+      </p>
+    <% elsif @organization.personal? && @organization.paid? && @organization.current_period_end %>
       <p><strong>次の支払い日:</strong> <%= @organization.current_period_end.strftime("%Y年%-m月%-d日") %></p>
     <% end %>
     <% if @organization.personal? && @organization.subscription_status == "past_due" %>
@@ -37,7 +49,11 @@
       <% if !@configured %>
         <p class="text-muted">お支払いの受け付けは準備中です。</p>
       <% elsif @organization.paid? %>
-        <p class="form-help">カードの変更・領収書の確認・解約は、Stripe（決済サービス）の画面で行えます。</p>
+        <% if @organization.cancel_scheduled? %>
+          <p class="form-help">続けたいときは「お支払いの管理」から解約を取り消せます。</p>
+        <% else %>
+          <p class="form-help">カードの変更・領収書の確認・解約は、Stripe（決済サービス）の画面で行えます。</p>
+        <% end %>
         <%= button_to "お支払いの管理（カード・領収書・解約）", portal_billing_path, class: "btn btn-outline", data: { turbo: false } %>
       <% else %>
         <h3>個人プラン 月<%= Organization::MONTHLY_PRICE_YEN %>円（税込）</h3>

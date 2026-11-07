@@ -99,7 +99,17 @@
     <% end %>
 
     <% organization = authenticated? ? Current.user.organization : nil %>
-    <% if organization&.in_trial? %>
+    <% if organization&.personal? && organization.cancel_scheduled? %>
+      <% ends_on = organization.cancel_effective_at&.strftime("%-m月%-d日") %>
+      <div class="account-notice">
+        <% if organization.in_trial? %>
+          お試し中です（あと<%= organization.trial_days_left %>日）。解約の手続きが済んでいるので、お試しのあとの請求はありません。そのあとは1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までの無料プランになります。
+        <% else %>
+          個人プランは<%= ends_on || "今の期間の終わり" %>で終わります（解約の手続き済み）。そのあとは1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までの無料プランになります。
+        <% end %>
+        <% if Current.user.admin? %><%= link_to "続ける場合はこちら", billing_path %><% end %>
+      </div>
+    <% elsif organization&.in_trial? %>
       <div class="account-notice">
         出勤の人数の上限なしで無料で試せます（あと<%= organization.trial_days_left %>日）。そのあとも1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料、月<%= Organization::MONTHLY_PRICE_YEN %>円で<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人までです。
         <% if Current.user.admin? && !organization.paid? %><%= link_to "お支払いの登録", billing_path %><% end %>

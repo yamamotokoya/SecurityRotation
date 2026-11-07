@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_06_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_07_090000) do
   create_table "corporate_applications", force: :cascade do |t|
     t.string "billing_cycle", null: false
     t.string "company_name", null: false
@@ -61,6 +61,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_06_090000) do
   end
 
   create_table "organizations", force: :cascade do |t|
+    t.datetime "cancel_at"
+    t.boolean "cancel_at_period_end", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "current_period_end"
     t.string "name", null: false
