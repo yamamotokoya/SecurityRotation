@@ -1,10 +1,33 @@
 require "csv"
+# 会社の名簿のスタッフ。働く現場ごとの記録(備考・評価の手入力)は SiteStaff に持つ。
+#
+# ■ スタッフの評価 S〜D(現場ごと。配置の任せ方はこれで決める)
+#
+#   S 班のリーダーを任せられる … 責任者が手で付ける
+#   A 一人前                   … 自動: この現場での出勤日数が A の目安(既定 90日)以上
+#   B 仕事にも慣れてきた       … 自動: B の目安(既定 30日)以上
+#   C 新人                     … 自動: それ未満(初めは全員。社員かアルバイトかは関係ない)
+#   D 要注意人物               … 責任者が手で付ける
+#
+# - 出勤日数は、この現場で実際に出勤した日数。その日より前の出勤だけを数える(当日は数えない)。
+#   目安の日数は現場の設定(Site)。
+# - 責任者は、どの評価にでも手で固定できる(「自動」に戻すこともできる。site_staffs.grade_override)。
+#   手で固定した人は、出勤日数でもしばらく来ていなくても、自動では上げ下げしない。
+# - 自動の人は、前の出勤から「下げる日数」(既定 90日)以上あいたら1段下げる(C より下はない)。
+# - その日数以上あいて出勤した人には、手で付けた人も自動の人も「久しぶり」の札を出す。
+# - 配置での扱い: D の人は「重要な配置場所」(Post#important。班単位の扱いを含む)に自動配置で入れない。
+#   重要な配置場所には S → A → B → C の順に置く(StaffAllocator)。
+# - 評価はスタッフ本人には見せない。責任者の画面だけに出し、共有ページ(s/:token)・メール・
+#   書き出し(JSON など)には出さない。
+#
+# 以前の「慣れ度スコア」(社員は10点・最後の出勤の近さで1〜8点・スコア補正)はやめた。
+# site_staffs.score_adjustment は引き継ぎのために残しているだけで、使わない。
 class Staff < ApplicationRecord
   include OrganizationScoped
   # 勤務履歴とのリレーション（スタッフが削除されたら勤務履歴も消える設定）
-  # 出勤は現場ごと。慣れ度スコアもその現場での出勤だけで計算する
+  # 出勤は現場ごと。評価もその現場での出勤だけで決める
   has_many :work_histories, dependent: :destroy
-  # このスタッフが働く現場と、その現場での備考・スコア補正
+  # このスタッフが働く現場と、その現場での備考・評価の手入力
   has_many :site_staffs, dependent: :destroy
   has_many :sites, through: :site_staffs
 
@@ -39,14 +62,15 @@ class Staff < ApplicationRecord
   # 既存レコードを検索してから更新するため元々重複しないが、手動登録フォームや
   # 取込時の誤読による意図しない重複を防ぐための保険)
   validates :employee_number, uniqueness: { scope: :organization_id }, allow_nil: true
+  validate { errors.add(:grade_override, "を選んでください") unless grade_override.nil? || GRADES.key?(grade_override) }
 
-  # 新しく登録した人は、登録した現場のスタッフにする。備考・スコア補正の変更もここで保存する
+  # 新しく登録した人は、登録した現場のスタッフにする。備考・評価の手入力の変更もここで保存する
   after_save :save_site_record
 
   # 今の現場のスタッフ(会社の名簿のうち、この現場で働く人)
   scope :in_current_site, -> { where(id: SiteStaff.where(site_id: Current.site&.id).select(:staff_id)) }
 
-  # 今の現場での記録(備考・スコア補正)。この現場のスタッフでなければ nil
+  # 今の現場での記録(備考・評価の手入力)。この現場のスタッフでなければ nil
   def site_record
     return nil unless Current.site
 
@@ -71,14 +95,18 @@ class Staff < ApplicationRecord
   end
 
   def notes = site_record&.notes
-  def score_adjustment = site_record&.score_adjustment
   def notes=(value)
     writable_site_record.notes = value
   end
 
-  def score_adjustment=(value)
-    writable_site_record.score_adjustment = value
+  # 責任者が手で付けた評価("S"〜"D")。nil なら出勤日数で自動
+  def grade_override = site_record&.grade_override
+  def grade_override=(value)
+    writable_site_record.grade_override = value.presence
   end
+
+  # 要注意人物(D)か。D は手で付けたときだけなので、出勤日数を数えなくても分かる
+  def caution? = grade_override == "D"
 
   # 会社の名簿から消す。コマ・出勤などは現場ごとに絞られているので、
   # 全現場の分を絞り込みなしで消してから消す
@@ -98,41 +126,54 @@ class Staff < ApplicationRecord
     super
   end
 
-  # ★ 修正: 編集中の日付(Current.work_date、リクエスト外では今日)時点の
-  # 「慣れ度スコア」。前日に翌日分を準備するときは、翌日時点で計算する。
-  def today_score
-    score_on(Current.work_date)
+  # 評価と、その意味(高い順)
+  GRADES = {
+    "S" => "班のリーダーを任せられる",
+    "A" => "一人前",
+    "B" => "仕事にも慣れてきた",
+    "C" => "新人",
+    "D" => "要注意人物"
+  }.freeze
+  # 並べたり比べたりするときの高さ(D がいちばん低い)
+  GRADE_RANKS = { "S" => 4, "A" => 3, "B" => 2, "C" => 1, "D" => 0 }.freeze
+
+  # その日のスタッフの評価。
+  # days: この現場での出勤日数、last_work: 前の出勤日(なければ nil)
+  # manual: 責任者が手で付けた、dropped: しばらく来ていないので1段下げた
+  # gap: 前の出勤から何日あいたか、returning: 下げる日数以上あいて久しぶりに来た
+  Grade = Data.define(:letter, :days, :last_work, :manual, :dropped, :gap, :returning) do
+    def meaning = GRADES.fetch(letter)
+    def rank = GRADE_RANKS.fetch(letter)
+    def a_or_above? = rank >= GRADE_RANKS["A"]
+    def c? = letter == "C"
+    def d? = letter == "D"
   end
 
-  # 指定日時点の「慣れ度スコア」を計算するメソッド
-  def score_on(date)
-    last_work = staff_type == "社員" ? nil : work_histories.where("work_date < ?", date).maximum(:work_date)
-    self.class.score_from(staff_type:, last_work:, date:, adjustment: score_adjustment)
+  # 編集中の日付(Current.work_date、リクエスト外では今日)時点の評価。
+  # 前日に翌日分を準備するときは、翌日時点で決める
+  def today_grade
+    grade_on(Current.work_date)
   end
 
-  # 慣れ度スコアの計算式(Staff#score_on と、複数人をまとめて計算する
-  # ScoreBook の両方から使う)。last_work はその日より前の最新出勤日
-  def self.score_from(staff_type:, last_work:, date:, adjustment:)
-    # 1. 社員の場合は無条件で 10点
-    base_score = if staff_type == "社員"
-                   10
-                 else
-                   # アルバイトメンバーの場合：過去の最新出勤日で決める
-                   if last_work.nil?
-                     1 # 履歴がない（初日）
-                   elsif last_work >= date - 7
-                     8 # 直近7日以内に勤務あり
-                   elsif last_work >= date - 30
-                     5 # 直近30日以内に勤務あり
-                   elsif last_work >= date - 180
-                     3 # 半年以内に勤務あり
-                   else
-                     1 # 半年以上ぶり
-                   end
-                 end
+  def grade_on(date)
+    ScoreBook.new([ self ], date).grade(self)
+  end
 
-    # 2. 自動計算スコア ＋ 手動補正点（nilの場合は0とする）
-    base_score + (adjustment || 0)
+  # 評価の決め方(Staff#grade_on と、複数人をまとめて決める ScoreBook の両方から使う)。
+  # days・last_work はその日より前の出勤だけで数える
+  def self.grade_from(days:, last_work:, date:, override:, site:)
+    gap = last_work && (date - last_work).to_i
+    returning = gap.present? && gap >= site.grade_drop_gap_days
+    return Grade.new(letter: override, days:, last_work:, manual: true, dropped: false, gap:, returning:) if GRADES.key?(override)
+
+    letter =
+      if days >= site.grade_a_days then "A"
+      elsif days >= site.grade_b_days then "B"
+      else "C"
+      end
+    dropped = returning && letter != "C"
+    letter = { "A" => "B", "B" => "C" }.fetch(letter) if dropped
+    Grade.new(letter:, days:, last_work:, manual: false, dropped:, gap:, returning:)
   end
 
   # ==============================================================================

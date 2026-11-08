@@ -71,7 +71,7 @@
                 <td class="sticky-col staff-cell">
                   <strong><%= post.name %></strong>
                   <span style="font-size: 0.8em; color: #666; display: block;">
-                    (<%= post.required_count || 1 %>名枠 / 目標: <%= post.min_score || 0 %>点)
+                    (<%= [ "#{post.required_count || 1}名枠", post.condition_text ].compact.join(" / ") %>)
                   </span>
                 </td>
 

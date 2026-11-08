@@ -19,8 +19,11 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
 
   test "should create post" do
     assert_difference("Post.count") do
-      post posts_url, params: { post: { min_score: @post.min_score, name: @post.name, notes: @post.notes, required_count: @post.required_count, rotation_type: @post.rotation_type } }
+      post posts_url, params: { post: { important: "1", min_a_count: 1, name: @post.name, notes: @post.notes, required_count: @post.required_count, rotation_type: @post.rotation_type } }
     end
+    created = Post.order(:id).last
+    assert created.important?
+    assert_equal 1, created.min_a_count
 
     # ★ 修正: 作成・更新後は詳細画面ではなく配置場所一覧へ戻る仕様に
     # なっているため、scaffold 時代の期待値(post_url)から合わせる
@@ -44,8 +47,29 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should update post" do
-    patch post_url(@post), params: { post: { min_score: @post.min_score, name: @post.name, notes: @post.notes, required_count: @post.required_count, rotation_type: @post.rotation_type } }
+    patch post_url(@post), params: { post: { important: "0", min_a_count: 0, name: @post.name, notes: @post.notes, required_count: @post.required_count, rotation_type: @post.rotation_type } }
     assert_redirected_to posts_url
+  end
+
+  test "配置場所の編集で、重要の印とA以上の人数を付けられる" do
+    get edit_post_url(@post)
+    assert_select "input[type=checkbox][name='post[important]']"
+    assert_select "input[type=number][name='post[min_a_count]']"
+    assert_no_match "目標", response.body
+
+    patch post_url(@post), params: { post: { name: @post.name, required_count: 2, important: "1", min_a_count: 2 } }
+    assert_redirected_to posts_url
+    assert_equal [ true, 2 ], @post.reload.then { |p| [ p.important?, p.min_a_count ] }
+
+    get posts_url
+    assert_select "td", text: "重要・A以上2人"
+  end
+
+  test "A以上の人数は、必要人数より多くできない" do
+    patch post_url(@post), params: { post: { name: @post.name, required_count: 1, min_a_count: 2 } }
+    assert_response :unprocessable_content
+    assert_includes response.body, "必要人数（1名）までにしてください"
+    assert_equal 0, @post.reload.min_a_count
   end
 
   test "should destroy post" do

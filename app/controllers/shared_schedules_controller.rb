@@ -1,6 +1,6 @@
 # ★ 追加: 隊員向けの閲覧専用ページ(/s/:token)。ログイン不要で、その日の
 # 時間割を見るだけ。日替わりの応援隊員にもアカウントを作らずに送れる。
-# 表示するのは氏名と持ち場だけで、社員番号・スコア・NG理由などは出さない。
+# 表示するのは氏名と持ち場だけで、社員番号・評価(S〜D)・NG理由などは出さない。
 class SharedSchedulesController < ApplicationController
   allow_unauthenticated_access
   skip_before_action :set_work_date

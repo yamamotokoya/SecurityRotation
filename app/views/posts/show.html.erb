@@ -13,7 +13,7 @@
     <table class="data-table detail-table">
       <tbody>
         <tr><th>必要人数</th><td><%= @post.required_count %>名</td></tr>
-        <tr><th>目標スコア</th><td><%= @post.min_score || 0 %>点</td></tr>
+        <tr><th>任せる条件</th><td><%= @post.condition_text || "なし" %></td></tr>
         <tr><th>交代のしかた</th><td><%= @post.rotation_type_text %></td></tr>
         <% if @post.rotation_group_code.present? %>
           <tr><th>班</th><td><%= @post.rotation_group_code %></td></tr>

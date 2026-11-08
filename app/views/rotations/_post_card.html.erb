@@ -15,6 +15,7 @@
     <div class="post-card-title">
       <% if solo %><span class="pill pill-solo"><%= fixed ? "固定" : "単独" %></span><% end %>
       <h3><%= post.name %></h3>
+      <% if post.important? %><span class="pill pill-warn" title="要注意の人は自動では入れません">重要</span><% end %>
       <%= link_to "編集", edit_post_path(post, return_to: rotation_path), class: "post-card-edit", aria: { label: "「#{post.name}」を編集" } %>
     </div>
     <span class="pill <%= check.all_ok ? 'pill-ok' : 'pill-warn' %>"><%= post_status_label(post, check) %></span>
@@ -46,11 +47,10 @@
       <% check.staffs.each do |staff| %>
         <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item person-row">
           <span class="grip"><%= icon(:grip, small: true) %></span>
-          <strong><%= staff.name %></strong> <%= experience_badge(@score_book, staff, post) %>
+          <strong><%= staff.name %></strong> <%= grade_badge(@score_book, staff) %> <%= returning_badge(@score_book, staff) %> <%= first_time_badge(@score_book, staff, post) %>
           <% if (qual_names = @qualification_book.names_for(staff)).any? %>
             <span class="qual-badge" title="<%= qual_names.join("、") %>">資格<%= qual_names.size %></span>
           <% end %>
-          <span class="person-score"><%= @score_book.score(staff) %>点</span>
           <% reasons = post_notes.dig("reasons", staff.id.to_s) %>
           <% if reasons.present? %>
             <small class="assign-reason"><%= reasons.join("／") %></small>
@@ -61,7 +61,7 @@
   </div>
 
   <p class="post-card-meta">
-    必要 <%= post.required_count %>人（今 <%= check.staffs.size %>人）・目標 <%= post.min_score || 0 %>点（今 <%= check.total_score %>点）
+    <%= post_condition_summary(post, check) %>
   </p>
 
   <%# 単独の配置場所は、それ自体が1つの班。班の中で休憩を回すときは、待機メンバーをこのカードに出す %>

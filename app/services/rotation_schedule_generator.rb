@@ -248,12 +248,15 @@ class RotationScheduleGenerator
         unassigned_staffs -= pinned
       end
 
-      # Step 1: 各グループの「最低必要人数」を満たすようプールから補充
-      cluster_data.each_value do |data|
+      # Step 1: 各グループの「最低必要人数」を満たすようプールから補充。
+      # 重要な配置場所を含む班を先に埋める(D 以外の人を、ほかの班に先に使われないように)
+      cluster_data.values.sort_by.with_index { |data, i| [ data[:posts].any?(&:important?) ? 0 : 1, i ] }.each do |data|
         missing_count = data[:required_count] - data[:staffs].size
         next unless missing_count > 0 && unassigned_staffs.any?
 
-        sorted_pool = unassigned_staffs.sort_by { |s| -score_book.score(s) }
+        # 重要な配置場所を含む班へは、D(要注意人物)の人を後回しにする(ほかにいなければ入れる)
+        important = data[:posts].any?(&:important?)
+        sorted_pool = unassigned_staffs.sort_by { |s| [ important && s.caution? ? 1 : 0, *score_book.sort_key(s) ] }
         added = sorted_pool.shift(missing_count)
         data[:staffs].concat(added)
         added.each { |s| unassigned_staffs.delete(s) }
@@ -271,22 +274,28 @@ class RotationScheduleGenerator
     # ★ 追加: 固定配置(fixed)は終日同じ顔ぶれで固定するタイプで、休憩要員を
     # 回す仕組みが無い(role_idxが常にstaff_idx固定＝待機要員が一日中待機の
     # ままになるだけ)。分配先の候補から外し、必要人数ぶんだけで完結させる。
+    # 休憩要員は交代で班の持ち場に入るので、評価 D(要注意人物)の人は、重要な配置場所の
+    # ない班へ先に回す(どの班にも重要な配置場所があるときは、ほかの人と同じに回す)。
     def distribute_surplus!(cluster_data, surplus, shared_keys: [])
       relievers = []
       shared_data = cluster_data.values_at(*shared_keys)
       units = cluster_data.reject { |key, data| data[:type] == "fixed" || shared_keys.include?(key) }.values
-        .map { |data| { data:, size: -> { data[:staffs].size }, required: data[:required_count] } }
+        .map { |data| { data:, size: -> { data[:staffs].size }, required: data[:required_count], important: data[:posts].any?(&:important?) } }
       if shared_keys.any?
         units << { data: nil, size: -> { shared_data.sum { |d| d[:staffs].size } + relievers.size },
-                   required: shared_data.sum { |d| d[:required_count] } }
+                   required: shared_data.sum { |d| d[:required_count] }, important: shared_data.any? { |d| d[:posts].any?(&:important?) } }
       end
 
       surplus = surplus.dup
       while surplus.any?
-        target = units.min_by { |unit| unit[:size].call.to_f / [ unit[:required], 1 ].max }
+        staff = surplus.shift
+        choices = units
+        if staff.caution? && units.any? { |unit| !unit[:important] }
+          choices = units.reject { |unit| unit[:important] }
+        end
+        target = choices.min_by { |unit| unit[:size].call.to_f / [ unit[:required], 1 ].max }
         break unless target
 
-        staff = surplus.shift
         target[:data] ? target[:data][:staffs] << staff : relievers << staff
       end
       relievers
@@ -364,8 +373,8 @@ class RotationScheduleGenerator
   def create_slots_for_group(type, posts, staffs, time_slots)
     return if staffs.empty?
 
-    # スコア順に並べておく（表示・ローテーションの基準化）
-    staffs = staffs.sort_by { |s| -@score_book.score(s) }
+    # 評価が高い順に並べておく（表示・ローテーションの基準化）
+    staffs = staffs.sort_by { |s| @score_book.sort_key(s) }
 
     # 役割配列（勤務枠 ＋ 余剰休憩枠）の構築
     role_sequence = build_role_sequence(posts)

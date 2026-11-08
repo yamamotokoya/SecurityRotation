@@ -15,7 +15,9 @@
         <tr><th>社員番号</th><td><%= @staff.employee_number %></td></tr>
         <tr><th>区分</th><td><%= @staff.staff_type %></td></tr>
         <tr><th>所属先</th><td><%= @staff.branch_name %></td></tr>
-        <tr><th><%= work_day_word %>スコア</th><td><%= @staff.today_score %>点</td></tr>
+        <% book = ScoreBook.new([ @staff ], Current.work_date) %>
+        <% grade = book.grade(@staff) %>
+        <tr><th>評価</th><td><%= grade_badge(book, @staff) %> <%= grade.meaning %><%= grade.manual ? "（責任者が固定）" : "（自動・出勤 #{grade.days}日）" %>　<span class="text-muted">責任者だけが見られます（スタッフには見えません）</span></td></tr>
         <tr><th>資格</th><td><%= @staff.qualifications.order(:name).pluck(:name).join("、").presence || "なし" %></td></tr>
         <% if @staff.notes.present? %>
           <tr><th>この現場での備考</th><td><%= simple_format(@staff.notes, {}, wrapper_tag: "span") %></td></tr>

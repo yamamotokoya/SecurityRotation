@@ -52,7 +52,7 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
 
   test "11人以上出勤している日は、自動配置と時間割作成が止まる" do
     attend!(11)
-    post rotation_url, params: { policy: "target_just" }
+    post rotation_url, params: { policy: "standard" }
     assert_match "1日10人まで", flash[:alert]
     post generate_by_code_rotation_groups_url
     assert_match "1日10人まで", flash[:alert]
@@ -91,7 +91,7 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
   test "個人プランで21人以上出勤している日は、自動配置が止まり、20人までにするよう出る" do
     @organization.update!(subscription_status: "active")
     attend!(21)
-    post rotation_url, params: { policy: "target_just" }
+    post rotation_url, params: { policy: "standard" }
     assert_match "出勤を20人までにしてから実行してください", flash[:alert]
     post generate_by_code_rotation_groups_url
     assert_match "出勤を20人までにしてから作成してください", flash[:alert]

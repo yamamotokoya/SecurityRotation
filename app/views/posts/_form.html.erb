@@ -19,15 +19,31 @@
       <%= f.text_field :name, class: "form-control", required: true, placeholder: "例: 正面ゲート, 受付, 駐車場A" %>
     </div>
 
-    <div class="form-row">
-      <div class="form-group col">
-        <%= f.label :required_count, "必要人数", class: "form-label required" %>
-        <%= f.number_field :required_count, class: "form-control", min: 1, required: true %>
-      </div>
-      <div class="form-group col">
-        <%= f.label :min_score, "目標（最低）スコア", class: "form-label" %>
-        <%= f.number_field :min_score, class: "form-control" %>
-      </div>
+    <div class="form-group">
+      <%= f.label :required_count, "必要人数", class: "form-label required" %>
+      <%= f.number_field :required_count, class: "form-control", min: 1, required: true %>
+    </div>
+  </div>
+
+  <%# 自動配置で守る条件(以前の「目標スコア」の代わり) %>
+  <div class="form-card">
+    <h3>任せる人の条件</h3>
+    <p class="form-help">
+      自動配置で、ここに入れる人の条件です。どちらも付けなくても、2人以上の配置場所は C（新人）だけにならないように組みます。
+      スタッフの評価（S〜D）は、この現場での出勤日数と責任者の手入力で決まります（<%= link_to "スタッフの画面", staffs_path(anchor: "grade-settings") %>で目安を変えられます）。
+    </p>
+
+    <div class="form-group">
+      <label class="checkbox-card">
+        <%= f.check_box :important %>
+        <span>重要な配置場所にする<small class="checkbox-desc">評価が D（要注意人物）の人は、自動配置でここに入れません。この配置場所を含む班の、ほかの配置場所にも入れません（班の中で交代で回るため）。人は S → A → B → C の順に置きます。</small></span>
+      </label>
+    </div>
+
+    <div class="form-group">
+      <%= f.label :min_a_count, "A以上（S・A の人）が何人は必要か（人）", class: "form-label" %>
+      <%= f.number_field :min_a_count, class: "form-control form-control-narrow", min: 0, required: true %>
+      <p class="form-help">0 なら条件なし。必要人数までにしてください。自動で配置するときの人数で、この人数の A以上を先に入れます。休憩や交代で一時的に下回ることがあります。</p>
     </div>
   </div>
 

@@ -36,6 +36,10 @@
         <p class="lp-industries">警備・イベント・物流倉庫・商業施設・工場など、交代制の現場に</p>
         <h1 class="lp-catch">顔ぶれが毎日変わっても、<br>配置と休憩は迷わず決まる。</h1>
         <p class="lp-sub">朝の配置決め、休憩の偏り、スタッフへの説明。<br class="lp-br">出勤した人を割り振り、休憩の時間割まで自動で作ります。</p>
+        <p class="lp-hero-point">
+          <svg class="lp-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l5 5 9-10"></path></svg>
+          <span>出勤日数と責任者の見立てで付く<b>S〜D の評価</b>を見て、重要な配置場所には任せられる人から置きます。</span>
+        </p>
         <%= render "landing/cta" %>
       </div>
 
@@ -116,25 +120,80 @@
     <div class="lp-wrap">
       <h2 class="lp-h2">ローテポンでできること</h2>
 
-      <div class="lp-feature">
+      <%# いちばんの売り: スタッフの評価 S〜D を考えた自動配置。ほかの「できること」より大きく見せる %>
+      <div class="lp-feature lp-feature-main">
         <div class="lp-feature-text">
-          <span class="lp-num">1</span>
-          <h3>出勤した人を、配置場所へ自動で割り振る</h3>
-          <p>出勤にチェックを付けてボタンを押すだけ。資格のいる場所には資格のある人を優先し、自動で配置するとき、一緒にできない2人は同じ配置場所に入れません。</p>
+          <p class="lp-feature-head"><span class="lp-num">1</span><span class="lp-feature-flag">いちばん大事にしたこと</span></p>
+          <h3>誰をどこに任せるか。<br>S〜D の評価で、自動で決める。</h3>
+          <p>出勤した人を配置場所へ自動で割り振ります。そのとき見るのは、空いている人数だけではありません。スタッフ一人ひとりの評価（S〜D）を見て、重要な配置場所には S から順に置き、そうでない配置場所には評価の低い人から入れて、S・A の人を残しておきます。</p>
+          <ul class="lp-points">
+            <li>
+              <b>C・B・A は、出勤の記録から自動で</b>
+              <span>この現場で実際に出勤した日数で、C から B、A へ上がります（目安は30日で B、90日で A。現場ごとに変えられます）。社員でも、初めての現場では C から始まります。90日以上空いた人は1段下がり、しばらくぶりに来た人には「久しぶり（◯日ぶり）」の印が出ます。</span>
+            </li>
+            <li>
+              <b>S と D は、責任者が手で付ける</b>
+              <span>勤務態度や仕事への理解度を見て、班のリーダーを任せられる人に S、要注意の人に D を付けます。どの評価にでも手で固定でき、固定した人は自動では上げ下げしません。D の人は重要な配置場所に自動では入れず、人が足りないときは画面で知らせます。</span>
+            </li>
+            <li>
+              <b>配置場所ごとに、必要な条件を決めておける</b>
+              <span>「重要な配置場所」の印と「A以上（S・A の人）が◯人は必要」を決めておくと、条件を満たすように割り振ります。2人以上の配置場所は C の人だけにならないように組み、選んだ理由を一行で出します。</span>
+            </li>
+          </ul>
+          <p>資格のいる場所には資格のある人を優先し、自動で配置するとき、一緒にできない2人は同じ配置場所に入れません。</p>
           <p class="lp-feature-sub">結果は手で入れ替えられます。</p>
         </div>
-        <div class="lp-mock" aria-label="自動配置の見本(架空のデータ)" role="img">
+        <div class="lp-mock lp-mock-main" aria-label="スタッフの評価を考えた自動配置の見本(架空のデータ)" role="img">
           <p class="lp-mock-title">今日の配置</p>
-          <ul class="lp-assign">
-            <li><span class="lp-assign-post">正面入口</span><span class="lp-assign-tag">資格</span><b>佐藤</b><b>鈴木</b></li>
-            <li><span class="lp-assign-post">受付</span><b>高橋</b><b>田中</b></li>
-            <li><span class="lp-assign-post">搬入口</span><b>伊藤</b><b>渡辺</b></li>
+          <ul class="lp-assign lp-assign-level">
+            <li>
+              <p class="lp-assign-row">
+                <span class="lp-assign-post">正面入口</span>
+                <span class="lp-assign-tag is-key">重要</span>
+              </p>
+              <p class="lp-assign-row">
+                <b>山本<i class="lp-level is-s">S</i></b>
+                <b>渡辺<i class="lp-level is-b">B</i></b>
+              </p>
+              <p class="lp-reason">重要な配置場所のため、S の山本さんを選択</p>
+            </li>
+            <li>
+              <p class="lp-assign-row">
+                <span class="lp-assign-post">搬入口</span>
+                <span class="lp-assign-tag">A以上 1人</span>
+              </p>
+              <p class="lp-assign-row">
+                <b>鈴木<i class="lp-level is-a">A</i></b>
+                <b>高橋<i class="lp-level is-c">C</i></b>
+              </p>
+              <p class="lp-reason">A以上が1人必要なため、A の鈴木さんを選択</p>
+            </li>
+            <li>
+              <p class="lp-assign-row">
+                <span class="lp-assign-post">受付</span>
+              </p>
+              <p class="lp-assign-row">
+                <b>田中<i class="lp-level is-b">B</i></b>
+                <b>伊藤<i class="lp-level is-c">C</i><i class="lp-level is-back">久しぶり（120日ぶり）</i></b>
+              </p>
+            </li>
           </ul>
+          <dl class="lp-level-legend">
+            <div><dt><i class="lp-level is-s">S</i></dt><dd>班のリーダーを任せられる</dd></div>
+            <div><dt><i class="lp-level is-a">A</i></dt><dd>一人前</dd></div>
+            <div><dt><i class="lp-level is-b">B</i></dt><dd>仕事にも慣れてきた</dd></div>
+            <div><dt><i class="lp-level is-c">C</i></dt><dd>新人</dd></div>
+            <div><dt><i class="lp-level is-d">D</i></dt><dd>要注意（責任者が付ける）</dd></div>
+          </dl>
           <p class="lp-mock-note">
             <svg class="lp-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12l5 5 9-10"></path></svg>
-            一緒にできない組み合わせは、別の場所へ
+            評価は責任者だけが見られます。スタッフの共有ページには出ません
           </p>
         </div>
+        <blockquote class="lp-feature-voice">
+          <p>出勤の多さだけでなく、態度や仕事への理解度を見て、任せる場所を決めてきました。その判断を、そのまま道具にしました。</p>
+          <cite>作った人（交代制の現場で20年、責任者）</cite>
+        </blockquote>
       </div>
 
       <div class="lp-feature">
@@ -270,6 +329,14 @@
         <div class="lp-faq-item">
           <dt>スタッフもログインが必要ですか？</dt>
           <dd>いりません。責任者が発行した共有リンクを開くだけで、その日の時間割を見られます。共有のページは古いスマホのブラウザでも見られます。リンクを発行し直すと、古いリンクは見られなくなります。</dd>
+        </div>
+        <div class="lp-faq-item">
+          <dt>経験の浅い人とベテランの組み合わせも考えてくれますか？</dt>
+          <dd>はい。配置場所ごとに「重要な配置場所」の印や「A以上が◯人は必要」を決めておくと、条件を満たすように割り振り、2人以上の配置場所は C（新人）の人だけにならないように組みます。C・B・A はこの現場で出勤した日数から自動で決まるので、毎日付け直す必要はありません。結果が気に入らなければ、手で入れ替えられます。</dd>
+        </div>
+        <div class="lp-faq-item">
+          <dt>スタッフへの評価は、スタッフ本人に見えますか？</dt>
+          <dd>見えません。S〜D の評価は、ログインして使う責任者側の画面にだけ出ます。スタッフに渡す共有のページには出ません。</dd>
         </div>
         <div class="lp-faq-item">
           <dt>お試しが終わると、勝手にお金がかかりますか？</dt>

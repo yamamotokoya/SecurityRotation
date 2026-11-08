@@ -1,20 +1,23 @@
 module RotationsHelper
-  # 配置場所ごとの「足りているか」。配置のカードと、右側の「気をつけること」の両方で使う
-  PostCheck = Struct.new(:staffs, :total_score, :count_ok, :score_ok, :qualification_coverage, keyword_init: true) do
+  # 配置場所ごとの「足りているか」。配置のカードと、右側の「気をつけること」の両方で使う。
+  # 手で動かしたあとも正しく出るよう、その場の顔ぶれで数える
+  PostCheck = Struct.new(:staffs, :a_count, :count_ok, :a_ok, :caution_ok, :qualification_coverage, keyword_init: true) do
     def qualification_ok = qualification_coverage.all? { |req, count| count >= req.required_count }
-    def all_ok = count_ok && score_ok && qualification_ok
+    def all_ok = count_ok && a_ok && caution_ok && qualification_ok
   end
 
   def post_assignment_check(post)
     @post_assignment_checks ||= {}
     @post_assignment_checks[post.id] ||= begin
       staffs = (@assignments[post.id.to_s] || []).filter_map { |id| @staffs_by_id[id.to_i] }
-      total_score = staffs.sum { |s| @score_book.score(s) }
+      a_count = staffs.count { |s| @score_book.a_or_above?(s) }
       PostCheck.new(
         staffs: staffs,
-        total_score: total_score,
+        a_count: a_count,
         count_ok: staffs.size >= post.required_count.to_i,
-        score_ok: total_score >= (post.min_score || 0),
+        a_ok: a_count >= post.min_a_count.to_i,
+        # 重要な配置場所(を含む班)に D(要注意人物)の人が入ったとき
+        caution_ok: important_posts_in_cluster(post).empty? || staffs.none? { |s| @score_book.caution?(s) },
         qualification_coverage: @qualification_book.coverage(@requirements_by_post.fetch(post.id, []), staffs)
       )
     end
@@ -25,7 +28,65 @@ module RotationsHelper
     return "足りている" if check.all_ok
     return "#{post.required_count.to_i - check.staffs.size}人足りない" unless check.count_ok
     return "資格者が足りない" unless check.qualification_ok
+    return "A以上が足りない" unless check.a_ok
 
-    "目標の点に届かない"
+    "任せ方を確かめる"
+  end
+
+  # 「気をつけること」に出す文(なければ空)
+  def post_caution_texts(post, check)
+    texts = []
+    texts << "「#{post.name}」は#{post_status_label(post, check)}。" unless check.count_ok && check.qualification_ok && check.a_ok
+    texts
+  end
+
+  # 配置場所の条件と、今の顔ぶれでの数(配置のカードの下の行)
+  def post_condition_summary(post, check)
+    parts = [ "必要 #{post.required_count}人（今 #{check.staffs.size}人）" ]
+    parts << "A以上 #{post.min_a_count}人（今 #{check.a_count}人）" if post.min_a_count.to_i.positive?
+    parts.join("・")
+  end
+
+  # その配置場所と同じ班(その日の回り方)の重要な配置場所。班の全員が班の持ち場を交代で回るので、
+  # 重要な配置場所を1つでも含む班は、班全体を D の人を入れない所として見る
+  def important_posts_in_cluster(post)
+    @important_posts_by_key ||= @posts.group_by { |p| RotationScheduleGenerator.group_key_for(p, Current.work_date) }
+      .transform_values { |ps| ps.select(&:important?) }
+    @important_posts_by_key.fetch(RotationScheduleGenerator.group_key_for(post, Current.work_date), [])
+  end
+
+  # 重要な配置場所のある班に、D(要注意人物)の人が(持ち場・待機・休憩回しで)入るときの知らせ
+  def important_caution_texts(posts, forecast)
+    texts = posts.group_by { |post| RotationScheduleGenerator.group_key_for(post, Current.work_date) }.filter_map do |key, cluster_posts|
+      important = cluster_posts.select(&:important?)
+      next if important.empty?
+
+      members = cluster_posts.flat_map { |post| post_assignment_check(post).staffs }
+      members += forecast.standby_members_for(cluster_posts.first).map(&:first) if forecast && !forecast.shared_post?(cluster_posts.first)
+      names = caution_names(members)
+      next if names.nil?
+
+      if cluster_posts.size == 1
+        "「#{important.first.name}」は重要な配置場所ですが、要注意（D）の#{names}が入ります。"
+      else
+        "「#{key.last}」班には重要な配置場所「#{important.map(&:name).join('」「')}」があり、要注意（D）の#{names}が交代で入ります。"
+      end
+    end
+
+    # 班をまたぐ休憩回しの人は、共有する班の持ち場をすべて回る
+    if forecast&.shared?
+      shared_important = posts.select { |post| post.important? && forecast.shared_post?(post) }
+      relievers = @work_day.unassigned_staff_ids.filter_map { |id| @staffs_by_id[id.to_i] }
+        .select { |staff| forecast.destination_for(staff)&.kind == :shared }
+      names = caution_names(relievers)
+      if shared_important.any? && names
+        texts << "休憩回しを共有する班には重要な配置場所「#{shared_important.map(&:name).join('」「')}」があり、要注意（D）の#{names}が休憩回しで入ります。"
+      end
+    end
+    texts
+  end
+
+  def caution_names(staffs)
+    staffs.uniq.select { |staff| @score_book.caution?(staff) }.map { |staff| "#{staff.name}さん" }.join("、").presence
   end
 end

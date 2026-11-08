@@ -15,7 +15,7 @@ class PostTest < ActiveSupport::TestCase
   test "rotation_group_code is preserved while rotation_type stays multi_post" do
     post = Post.create!(name: "東園巡回", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園エリア")
 
-    post.update!(min_score: 5)
+    post.update!(min_a_count: 1)
 
     assert_equal "東園エリア", post.rotation_group_code
   end

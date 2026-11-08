@@ -6,7 +6,7 @@ class StaffsController < ApplicationController
     staffs = Staff.in_current_site.includes(:site_staffs).to_a
     # 会社の名簿にいて、この現場にはまだいない人(ほかの現場の応援隊員など)の人数
     @joinable_count = joinable_staffs.count
-    # 一覧の各行で出勤状況・スコアを1人ずつ問い合わせないよう、まとめて読み込む
+    # 一覧の各行で出勤状況・評価を1人ずつ問い合わせないよう、まとめて読み込む
     @attending_ids = Staff.attending_on(Current.work_date).ids.to_set
     @filter = StaffListFilter.new(staffs, params)
     @site_staff_count = staffs.size
@@ -26,6 +26,18 @@ class StaffsController < ApplicationController
     end
   end
 
+  # 評価の目安(この現場の設定)。次に評価を見るときから使う
+  def grade_settings
+    site = Current.site
+    if site.update(params.expect(site: [ :grade_b_days, :grade_a_days, :grade_drop_gap_days ]))
+      redirect_to staffs_path(anchor: "grade-settings"),
+        notice: "評価の目安を「B 出勤#{site.grade_b_days}日・A 出勤#{site.grade_a_days}日・" \
+                "#{site.grade_drop_gap_days}日あいたら1段下げる」にしました。"
+    else
+      redirect_to staffs_path(anchor: "grade-settings"), alert: site.errors.full_messages.join("。")
+    end
+  end
+
   # GET /staffs/1 or /staffs/1.json
   def show
   end
@@ -37,9 +49,7 @@ class StaffsController < ApplicationController
 
   # GET /staffs/1/edit
   def edit
-    @ng_pairs = NgPair.involving(@staff).includes(:staff, :ng_staff)
-    paired_ids = @ng_pairs.flat_map { |pair| [ pair.staff_id, pair.ng_staff_id ] }
-    @ng_candidates = Staff.in_current_site.where.not(id: [ @staff.id, *paired_ids ]).order(:name)
+    load_ng_pairs
   end
 
   # POST /staffs or /staffs.json
@@ -65,7 +75,10 @@ class StaffsController < ApplicationController
         format.html { redirect_to @staff, notice: "Staff was successfully updated.", status: :see_other }
         format.json { render :show, status: :ok, location: @staff }
       else
-        format.html { render :edit, status: :unprocessable_content }
+        format.html do
+          load_ng_pairs
+          render :edit, status: :unprocessable_content
+        end
         format.json { render json: @staff.errors, status: :unprocessable_content }
       end
     end
@@ -243,6 +256,13 @@ class StaffsController < ApplicationController
   end
 
   private
+    # 編集画面の「NGペア（この現場）」の欄
+    def load_ng_pairs
+      @ng_pairs = NgPair.involving(@staff).includes(:staff, :ng_staff)
+      paired_ids = @ng_pairs.flat_map { |pair| [ pair.staff_id, pair.ng_staff_id ] }
+      @ng_candidates = Staff.in_current_site.where.not(id: [ @staff.id, *paired_ids ]).order(:name)
+    end
+
     # 会社の名簿にいて、この現場にはまだいない人
     def joinable_staffs = Staff.where.not(id: Staff.in_current_site.select(:id))
 
@@ -257,7 +277,7 @@ class StaffsController < ApplicationController
 
     # Only allow a list of trusted parameters through.
     # 社員番号が会社の名簿にすでにある人(ほかの現場で登録済みの人)を新規登録しようとしたとき。
-    # 氏名も同じなら同じ人としてこの現場に加え、フォームの備考・スコア補正をこの現場の分として保存する。
+    # 氏名も同じなら同じ人としてこの現場に加え、フォームの備考・評価をこの現場の分として保存する。
     # 氏名が違うときは打ち間違いかもしれないので加えず、名簿の人を見せて選んでもらう
     def handle_roster_match
       existing = @staff.employee_number.presence && Staff.find_by(employee_number: @staff.employee_number)
@@ -267,10 +287,13 @@ class StaffsController < ApplicationController
         @staff.errors.add(:base, "社員番号「#{existing.employee_number}」の「#{existing.name}」さんは、この現場にすでに登録されています。")
       elsif same_name?(existing.name, @staff.name)
         existing.join_current_site!
-        site_params = staff_params.slice(:notes, :score_adjustment).compact_blank
-        existing.update!(site_params) if site_params.present?
-        redirect_to staffs_path, notice: "「#{existing.name}」さんはほかの現場で登録済みだったので、会社の名簿からこの現場に加えました。"
-        return true
+        site_params = staff_params.slice(:notes, :grade_override).compact_blank
+        if site_params.blank? || existing.update(site_params)
+          redirect_to staffs_path, notice: "「#{existing.name}」さんはほかの現場で登録済みだったので、会社の名簿からこの現場に加えました。"
+          return true
+        end
+
+        @staff.errors.add(:base, "「#{existing.name}」さんをこの現場に加えましたが、備考・評価は保存できませんでした（#{existing.errors.full_messages.join('、')}）。")
       else
         @roster_match = existing
         @staff.errors.add(:base, "社員番号「#{existing.employee_number}」は、会社の名簿ではすでに「#{existing.name}」さんです。")
@@ -283,6 +306,6 @@ class StaffsController < ApplicationController
     def same_name?(a, b) = a.to_s.gsub(/[[:space:]]/, "") == b.to_s.gsub(/[[:space:]]/, "")
 
     def staff_params
-      params.expect(staff: [ :employee_number, :name, :name_kana, :staff_type, :branch_name, :score_adjustment, :notes, qualification_ids: [] ])
+      params.expect(staff: [ :employee_number, :name, :name_kana, :staff_type, :branch_name, :grade_override, :notes, qualification_ids: [] ])
     end
 end

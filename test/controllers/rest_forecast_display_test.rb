@@ -80,7 +80,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     a, b, staffs = two_singles_with_standby(date)
     WorkDay.find_by!(date:).update!(standby_groups: { "single_post:SINGLE_POST_#{b.id}" => [ staffs[2].id ] })
 
-    post rotation_url, params: { policy: "target_just" }
+    post rotation_url, params: { policy: "standard" }
     assert_equal({}, WorkDay.find_by!(date:).standby_groups)
   end
 
@@ -95,5 +95,35 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     get rotation_url
     assert_select ".standby-pool-help", text: /休憩回し.*班をまたいで全部の持ち場/
     assert_select ".standby-pool-list li", text: /回し3.*休憩回し/
+  end
+
+  test "班をまたいで回す現場で、休憩回しに D の人がいて、重要な配置場所があれば知らせる" do
+    sites(:one).update!(shared_relief: true)
+    date = Date.current
+    a, b = %w[単独A 単独B].map { |name| Post.create!(name:, rotation_type: "single_post").tap { |p| p.post_activations.create!(active_date: date) } }
+    a.update!(important: true)
+    staffs = 3.times.map { |i| Staff.create!(name: "回し#{i + 1}").tap { |s| s.work_histories.create!(work_date: date) } }
+    staffs[2].update!(grade_override: "D")
+    WorkDay.create!(site: sites(:one), date:, assignments: { a.id.to_s => [ staffs[0].id ], b.id.to_s => [ staffs[1].id ] },
+                    unassigned_staff_ids: [ staffs[2].id ])
+
+    get rotation_url
+    assert_select ".caution-list", text: /休憩回しを共有する班には重要な配置場所「単独A」があり、要注意（D）の回し3さんが休憩回しで入ります。/
+  end
+
+  test "重要な配置場所を含む班に D の人がいれば、班の名前と重要な配置場所を出して知らせる" do
+    date = Date.current
+    gate = Post.create!(name: "正面ゲート", rotation_type: "multi_post", rotation_group_code: "西園", important: true)
+    lot = Post.create!(name: "駐車場", rotation_type: "multi_post", rotation_group_code: "西園")
+    [ gate, lot ].each { |p| p.post_activations.create!(active_date: date) }
+    holder = Staff.create!(name: "ゲート担当")
+    careful = Staff.create!(name: "大川", grade_override: "D")
+    [ holder, careful ].each { |s| s.work_histories.create!(work_date: date) }
+    # 手で駐車場へ入れた形
+    WorkDay.create!(site: sites(:one), date:, assignments: { gate.id.to_s => [ holder.id ], lot.id.to_s => [ careful.id ] })
+
+    get rotation_url
+    assert_select ".caution-list", text: /「西園」班には重要な配置場所「正面ゲート」があり、要注意（D）の大川さんが交代で入ります。/
+    assert_select "[data-post-card='#{lot.id}'] .pill-warn", text: "任せ方を確かめる"
   end
 end

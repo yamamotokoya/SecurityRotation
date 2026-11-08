@@ -39,10 +39,47 @@
       </div>
     </div>
 
-    <div class="form-group">
-      <%= f.label :score_adjustment, "スコア補正（この現場）", class: "form-label" %>
-      <%= f.number_field :score_adjustment, class: "form-control" %>
-    </div>
+    <%# ★ 評価 S〜D(現場ごと)。B・A・C は出勤日数で自動、責任者は手で固定できる。スタッフ本人には見せない %>
+    <fieldset class="form-group">
+      <legend class="form-label">評価（この現場）</legend>
+      <p class="form-help">責任者だけが見られます（スタッフには見えません）。</p>
+      <% site = Current.site %>
+      <% if staff.persisted? %>
+        <% book = ScoreBook.new([ staff ], Current.work_date) %>
+        <% grade = book.grade(staff) %>
+        <p class="grade-summary">
+          <span>今の評価</span> <%= grade_badge(book, staff) %> <strong><%= grade.meaning %></strong>
+          <span class="text-muted"><%= grade.manual ? "（責任者が固定）" : "（自動）" %></span>
+          <span>出勤 <%= grade.days %>日（<%= work_day_word %>より前）</span>
+          <% if grade.last_work %><span class="text-muted">前の出勤 <%= grade.last_work.year != Current.work_date.year ? "#{grade.last_work.year}年" : "" %><%= japanese_date_label(grade.last_work) %></span><% end %>
+        </p>
+        <% if grade.dropped %><p class="form-help">前の出勤から<%= site.grade_drop_gap_days %>日以上あいているので、自動の評価を1段下げています。</p><% end %>
+      <% end %>
+      <div class="type-radio-group">
+        <label class="type-radio-card">
+          <%= f.radio_button :grade_override, "", checked: staff.grade_override.nil?, class: "type-radio-input" %>
+          <div class="type-radio-content">
+            <span class="type-title">自動（出勤日数で決める・はじめはこれ）</span>
+            <span class="type-desc">この現場での出勤 <%= site.grade_b_days %>日で B、<%= site.grade_a_days %>日で A。それまでは C（新人）。社員かどうかは関係ありません。<%= site.grade_drop_gap_days %>日以上あいたら1段下げます。</span>
+          </div>
+        </label>
+        <% Staff::GRADES.each do |letter, meaning| %>
+          <label class="type-radio-card">
+            <%= f.radio_button :grade_override, letter, class: "type-radio-input" %>
+            <div class="type-radio-content">
+              <span class="type-title"><span class="grade-badge grade-badge-<%= letter.downcase %>"><%= letter %></span> <%= meaning %></span>
+              <span class="type-desc"><%= {
+                "S" => "班のリーダーを任せられる人。重要な配置場所にいちばん先に置きます。",
+                "A" => "出勤日数に関係なく一人前として扱います。",
+                "B" => "出勤日数に関係なく、仕事にも慣れてきた人として扱います。",
+                "C" => "出勤日数に関係なく、新人として扱います。",
+                "D" => "要注意人物。「重要な配置場所」（それを含む班も）には、自動配置で入れません。"
+              }[letter] %>手で固定すると、出勤日数やあいた日数では上げ下げしません。</span>
+            </div>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
 
     <%# ★ 追加: 持っている資格 %>
     <div class="form-group">

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_07_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_07_100000) do
   create_table "corporate_applications", force: :cascade do |t|
     t.string "billing_cycle", null: false
     t.string "company_name", null: false
@@ -101,6 +101,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_090000) do
   create_table "posts", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.boolean "exception_only", default: false, null: false
+    t.boolean "important", default: false, null: false
+    t.integer "min_a_count", default: 0, null: false
     t.integer "min_score"
     t.string "name"
     t.text "notes"
@@ -221,6 +223,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_090000) do
 
   create_table "site_staffs", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.string "grade_override"
     t.text "notes"
     t.integer "score_adjustment"
     t.integer "site_id", null: false
@@ -233,6 +236,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_090000) do
 
   create_table "sites", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.integer "grade_a_days", default: 90, null: false
+    t.integer "grade_b_days", default: 30, null: false
+    t.integer "grade_drop_gap_days", default: 90, null: false
     t.string "name", null: false
     t.integer "organization_id", null: false
     t.boolean "shared_relief", default: false, null: false

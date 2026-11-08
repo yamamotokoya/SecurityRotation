@@ -24,7 +24,7 @@ class RotationsController < ApplicationController
     @assignments = @work_day.assignments
     @assignment_notes = @work_day.assignment_notes
 
-    # ★ 追加: ポストカード・待機エリアで使うスタッフとスコアをまとめて読み込む
+    # ★ 追加: ポストカード・待機エリアで使うスタッフと評価をまとめて読み込む
     # (ポストごと・人ごとにSQLを発行しないため)
     shown_staff_ids = @assignments.values.flatten.map(&:to_i) + @work_day.unassigned_staff_ids.map(&:to_i)
     @staffs_by_id = Staff.where(id: shown_staff_ids).index_by(&:id)
@@ -64,7 +64,7 @@ class RotationsController < ApplicationController
     staffs = Staff.attending_on(Current.work_date).to_a
     posts = Post.for_rotation.active_on(Current.work_date).to_a
 
-    policy = params[:policy] || "target_just"
+    policy = StaffAllocator.normalize_policy(params[:policy])
 
     # ★ 修正: 割り当て処理は StaffAllocator に移し、選んだ理由も記録する
     result = StaffAllocator.new(posts:, staffs:, policy:, date: Current.work_date).call
@@ -74,14 +74,7 @@ class RotationsController < ApplicationController
     Current.work_day.update!(assignments: result.assignments, unassigned_staff_ids: result.unassigned.map(&:id),
                              policy: policy, assignment_notes: result.notes, standby_groups: {})
 
-    policy_names = {
-      "target_just"     => "目標の点ぴったり",
-      "balanced_pair"   => "ペア重視",
-      "reserve_veteran" => "とにかくベテランを温存",
-      "reserve_rookie"  => "重要な配置場所を最優先"
-    }
-
-    redirect_to rotation_path, notice: "「#{policy_names[policy]}」方針で自動割り当てを実行しました！"
+    redirect_to rotation_path, notice: "「#{StaffAllocator::POLICIES[policy]}」の方針で自動配置しました。"
   end
 
   # ★ 移動・入れ替え処理(編集中の日付の WorkDay を更新する)

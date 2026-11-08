@@ -82,4 +82,27 @@ class RestForecastTest < ActiveSupport::TestCase
     assert_not_equal "単独B", suggestion.to_label
     assert a_id
   end
+
+  test "D(要注意人物)の人を、重要な配置場所のある班へ移す提案はしない" do
+    s = @staffs.map(&:id)
+    @a.update!(important: true)
+    @staffs[1].update!(grade_override: "D")
+    assignments = { @a.id.to_s => [ s[0] ], @b.id.to_s => s[1..3], @cycle[0].id.to_s => s[4..5], @cycle[1].id.to_s => [ s[6] ], @cycle[2].id.to_s => [ s[7] ] }
+
+    suggestion = forecast(assignments).suggestion
+    assert suggestion
+    assert_equal "単独A", suggestion.to_label
+    assert_equal @staffs[2], suggestion.staff, "D の見込み2さんではなく、次の人を移す"
+  end
+
+  test "A以上の人を移すと「A以上◯人」が足りなくなる提案はしない" do
+    s = @staffs.map(&:id)
+    @b.update!(min_a_count: 1)
+    @staffs[1].update!(grade_override: "A")
+    assignments = { @a.id.to_s => [ s[0] ], @b.id.to_s => s[1..3], @cycle[0].id.to_s => s[4..5], @cycle[1].id.to_s => [ s[6] ], @cycle[2].id.to_s => [ s[7] ] }
+
+    suggestion = forecast(assignments).suggestion
+    assert suggestion
+    assert_equal @staffs[2], suggestion.staff, "単独Bのただ1人の A(見込み2さん)は動かさない"
+  end
 end

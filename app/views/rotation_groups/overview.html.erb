@@ -38,7 +38,7 @@
             <tr>
               <th>配置場所名</th>
               <th class="text-center">必要人数</th>
-              <th class="text-center">目標スコア</th>
+              <th class="text-center">任せる条件</th>
               <th class="text-center"><%= work_day_word %>の必要状況</th>
               <th>操作</th>
             </tr>
@@ -48,7 +48,7 @@
               <tr>
                 <td><strong><%= post.name %></strong></td>
                 <td class="text-center"><%= post.required_count %>名</td>
-                <td class="text-center"><%= post.min_score || 0 %>点</td>
+                <td class="text-center"><%= post.condition_text || "—" %></td>
                 <td class="text-center">
                   <% if post.active_on?(Current.work_date) && post.solo_on?(Current.work_date) %>
                     <span class="badge badge-secondary" title="この日は班で回さず、単独交代で使います"><%= work_day_word %>は単独で使用</span>

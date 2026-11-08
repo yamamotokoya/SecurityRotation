@@ -27,7 +27,8 @@ ja:
       post:
         name: 配置場所名
         required_count: 必要人数
-        min_score: 目標スコア
+        important: 重要な配置場所
+        min_a_count: A以上の人数
         notes: 備考
         rotation_type: 配置タイプ
         rotation_group_code: 班名
@@ -67,6 +68,9 @@ ja:
       site:
         name: 現場名
         staff_sort: スタッフ一覧の並び順
+        grade_b_days: 「B」になる出勤日数
+        grade_a_days: 「A」になる出勤日数
+        grade_drop_gap_days: 1段下げる、あいた日数
       staff:
         name: 氏名
         name_kana: ふりがな
@@ -74,7 +78,7 @@ ja:
         branch_name: 所属先
         staff_type: 区分
         notes: 備考
-        score_adjustment: スコア補正
+        grade_override: 評価
       user:
         email_address: メールアドレス
         password: パスワード

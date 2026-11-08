@@ -137,10 +137,10 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     post_a = Post.create!(name: "検証A門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "SEQ_TEST")
     post_b = Post.create!(name: "検証B門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "SEQ_TEST")
 
-    # スコアを明示的に固定して、並び順（スコア降順）を確定させる
-    top_staff  = Staff.create!(name: "検証太郎", staff_type: "社員", score_adjustment: 3)
-    mid_staff  = Staff.create!(name: "検証次郎", staff_type: "社員", score_adjustment: 2)
-    low_staff  = Staff.create!(name: "検証三郎", staff_type: "社員", score_adjustment: 1)
+    # 評価を明示的に分けて、並び順（評価が高い順）を確定させる
+    top_staff  = Staff.create!(name: "検証太郎", staff_type: "社員", grade_override: "S")
+    mid_staff  = Staff.create!(name: "検証次郎", staff_type: "社員", grade_override: "A")
+    low_staff  = Staff.create!(name: "検証三郎", staff_type: "社員", grade_override: "B")
     [ top_staff, mid_staff, low_staff ].each { |s| s.work_histories.find_or_create_by!(work_date: Date.current) }
 
     group = RotationGroup.create!(
@@ -321,5 +321,59 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
 
     assert_equal yesterday_ids.sort, group.slots_on(yesterday).ids.sort
     assert_equal [ staffs(:two).id ], group.slots_on(Date.current).pluck(:staff_id).uniq
+  end
+
+  test "D の人は、重要な配置場所のない班の休憩要員へ先に回す" do
+    gate = Post.create!(name: "重要ゲート", required_count: 1, rotation_type: "single_post", important: true)
+    lot = Post.create!(name: "駐車場", required_count: 1, rotation_type: "single_post")
+    holders = [ Staff.create!(name: "ゲート担当"), Staff.create!(name: "駐車場担当") ]
+    careful = Staff.create!(name: "要注意さん", grade_override: "D")
+    plain = Staff.create!(name: "ふつうさん")
+    assignments = { gate.id.to_s => [ holders[0].id ], lot.id.to_s => [ holders[1].id ] }
+
+    # D の人が先に並んでいても、重要な配置場所の班には入れない
+    data = RotationScheduleGenerator.build_cluster_data([ gate, lot ], [ *holders, careful, plain ], assignments)
+    staff_of = ->(post) { data.values.find { |d| d[:posts].include?(post) }[:staffs] }
+    assert_not_includes staff_of.(gate), careful
+    assert_includes staff_of.(lot), careful
+    assert_includes staff_of.(gate), plain
+  end
+
+  test "足りない席を待機から埋めるとき、重要な配置場所を含む班へはD の人を後回しにする" do
+    gate = Post.create!(name: "重要ゲート", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園", important: true)
+    lot = Post.create!(name: "東園駐車場", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園")
+    careful = Staff.create!(name: "要注意さん", grade_override: "D")
+    40.times { |n| careful.work_histories.create!(work_date: Date.current - 1 - n) } # 出勤が多く、ふだんなら先に選ばれる
+    plain = Staff.create!(name: "ふつうさん")
+    holder = Staff.create!(name: "ゲート担当")
+
+    # 駐車場の席が空いたまま(手で外した形)。待機の2人のうち、要注意でない人で埋める
+    data = RotationScheduleGenerator.build_cluster_data([ gate, lot ], [ holder, careful, plain ], { gate.id.to_s => [ holder.id ] }, hold_surplus: true)
+    cluster, surplus = data
+    assert_includes cluster.values.first[:staffs], plain
+    assert_equal [ careful ], surplus
+  end
+
+  test "重要な配置場所を含む班でも、D の人しかいなければ席を埋める" do
+    gate = Post.create!(name: "重要ゲート", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園", important: true)
+    lot = Post.create!(name: "東園駐車場", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園")
+    careful = Staff.create!(name: "要注意さん", grade_override: "D")
+    holder = Staff.create!(name: "ゲート担当")
+
+    cluster, = RotationScheduleGenerator.build_cluster_data([ gate, lot ], [ holder, careful ], { gate.id.to_s => [ holder.id ] }, hold_surplus: true)
+    assert_includes cluster.values.first[:staffs], careful
+  end
+
+  test "足りない席を待機から埋めるときは、重要な配置場所を含む班を先に埋める" do
+    lot = Post.create!(name: "駐車場", required_count: 1, rotation_type: "single_post")
+    gate = Post.create!(name: "重要ゲート", required_count: 1, rotation_type: "single_post", important: true)
+    careful = Staff.create!(name: "要注意さん", grade_override: "D")
+    plain = Staff.create!(name: "ふつうさん")
+
+    # 駐車場が先に並んでいても、重要ゲートが先に D でない人を取る
+    cluster, = RotationScheduleGenerator.build_cluster_data([ lot, gate ], [ careful, plain ], {}, hold_surplus: true)
+    staff_of = ->(post) { cluster.values.find { |d| d[:posts].include?(post) }[:staffs] }
+    assert_equal [ plain ], staff_of.(gate)
+    assert_equal [ careful ], staff_of.(lot)
   end
 end

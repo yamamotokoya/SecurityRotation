@@ -1,10 +1,10 @@
-# スタッフ一覧の並べ替え。スコアは計算で出すので、DB ではなくここでまとめて並べる
+# スタッフ一覧の並べ替え。評価は計算で出すので、DB ではなくここでまとめて並べる
 class StaffListOrder
   KEYS = {
     "name" => "名前順（あいうえお）",
     "employee_number" => "社員番号順",
     "attendance" => "出勤が多い順",
-    "score" => "スコアが高い順"
+    "grade" => "評価が高い順"
   }.freeze
   ATTENDANCE_DAYS = 30
 
@@ -27,7 +27,7 @@ class StaffListOrder
     case key
     when "employee_number" then @staffs.sort_by { |s| [ s.employee_number.nil? ? 1 : 0, natural_key(s.employee_number), name_key(s) ] }
     when "attendance" then @staffs.sort_by { |s| [ -attendance_count(s), name_key(s) ] }
-    when "score" then @staffs.sort_by { |s| [ -@score_book.score(s), name_key(s) ] }
+    when "grade" then @staffs.sort_by { |s| [ *@score_book.sort_key(s).first(2), name_key(s) ] }
     else @staffs.sort_by { |s| name_key(s) }
     end
   end

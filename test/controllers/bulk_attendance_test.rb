@@ -7,9 +7,9 @@ class BulkAttendanceTest < ActionDispatch::IntegrationTest
   def attending?(staff) = Staff.attending_on(Date.current).exists?(staff.id)
 
   test "選んだ人をまとめて出勤にし、元の画面に戻る" do
-    post attend_staffs_url, params: { staff_ids: [ staffs(:one).id, staffs(:two).id ] }, headers: { "Referer" => staffs_url(sort: "score") }
+    post attend_staffs_url, params: { staff_ids: [ staffs(:one).id, staffs(:two).id ] }, headers: { "Referer" => staffs_url(sort: "grade") }
 
-    assert_redirected_to staffs_url(sort: "score")
+    assert_redirected_to staffs_url(sort: "grade")
     assert attending?(staffs(:one))
     assert attending?(staffs(:two))
     assert_match "『出勤』にしました", flash[:notice]

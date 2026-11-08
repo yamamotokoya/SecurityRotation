@@ -23,7 +23,7 @@
     <div class="help-card-body">
       <h3 class="card-title">会社の名簿から加える</h3>
       <% if @joinable_count > 0 %>
-        <p class="form-help">ほかの現場に登録されている人を、この現場のスタッフにも加えます。名前や資格は共通で、備考とスコア補正は現場ごとに別です。</p>
+        <p class="form-help">ほかの現場に登録されている人を、この現場のスタッフにも加えます。名前や資格は共通で、備考と評価は現場ごとに別です。</p>
         <p><%= link_to "名簿から選んで加える（#{@joinable_count}名）", roster_staffs_path, class: "btn btn-outline" %></p>
       <% else %>
         <p class="form-help">会社の名簿の人は、全員この現場に入っています。新しい人は「＋ スタッフを登録」か、CSV・写真の取り込みで登録してください。</p>
@@ -48,7 +48,38 @@
     </div>
   </details>
 
+  <%# 評価(S〜D)の目安。現場ごとの設定で、ふだんは畳んでおく %>
+  <% site = Current.site %>
+  <details class="help-card" id="grade-settings">
+    <summary><%= icon(:info) %>評価の目安（この現場）: B 出勤<%= site.grade_b_days %>日・A 出勤<%= site.grade_a_days %>日</summary>
+    <div class="help-card-body">
+      <p class="form-help">
+        スタッフの評価は S〜D の5つです。B・A・C は、この現場で実際に出勤した日数で自動で決まります（社員かどうかは関係ありません）。
+        S（班のリーダーを任せられる）と D（要注意人物）は、スタッフの編集で責任者が付けます。どの評価にも手で固定できます。
+        自動の人は、前の出勤から長くあいたら1段下げます。評価は責任者だけが見られます（スタッフには見えません）。
+      </p>
+      <%= form_with model: site, url: grade_settings_staffs_path, method: :patch, class: "grade-settings-form" do |f| %>
+        <div class="form-group">
+          <%= f.label :grade_b_days, "B（仕事にも慣れてきた）になる出勤日数", class: "form-label" %>
+          <%= f.number_field :grade_b_days, min: 1, max: 3650, required: true, class: "form-control form-control-narrow" %>
+        </div>
+        <div class="form-group">
+          <%= f.label :grade_a_days, "A（一人前）になる出勤日数", class: "form-label" %>
+          <%= f.number_field :grade_a_days, min: 2, max: 3650, required: true, class: "form-control form-control-narrow" %>
+        </div>
+        <div class="form-group">
+          <%= f.label :grade_drop_gap_days, "何日あいたら1段下げるか", class: "form-label" %>
+          <%= f.number_field :grade_drop_gap_days, min: 7, max: 3650, required: true, class: "form-control form-control-narrow" %>
+        </div>
+        <div class="form-group">
+          <%= f.submit "目安を保存する", class: "btn btn-outline btn-sm" %>
+        </div>
+      <% end %>
+    </div>
+  </details>
+
   <!-- 一覧テーブル -->
+  <%= grade_legend %>
   <% pagination = paginate_staffs(@staffs) %>
   <div class="table-card staff-list-card" data-controller="bulk-select">
     <%= form_with url: staffs_path, method: :get, class: "staff-filter-form", role: "search" do |f| %>
@@ -84,7 +115,7 @@
             <th>社員番号</th>
             <th>氏名</th>
             <th>区分</th>
-            <th><%= work_day_word %>スコア</th>
+            <th>評価</th>
             <th><%= StaffListOrder::ATTENDANCE_DAYS %>日の出勤</th>
             <th class="text-center"><%= work_day_word %>の出勤状況</th>
             <th>操作</th>

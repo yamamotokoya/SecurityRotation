@@ -1,34 +1,42 @@
-# 指定日時点の「慣れ度スコア」を、複数のスタッフぶんまとめて計算する。
+# 指定日時点のスタッフの評価(S〜D)と、配置場所ごとの経験日数を、複数のスタッフぶんまとめて引く。
+# (決め方は Staff の先頭のコメント。計算式は Staff.grade_from)
 #
-# Staff#score_on は1人ごとに勤務履歴のSQLを発行するため、自動配置や
-# 一覧表示のように出勤者全員のスコアを何度も参照する場面では遅くなる。
-# ここでは「最後の出勤日」を1回のSQLでまとめて取り、計算式は
-# Staff.score_from(Staff#score_on と共通)を使う。
+# 自動配置・一覧・名札では出勤者全員の評価を何度も見るので、1人ずつSQLを出さず、
+# 出勤日数と前の出勤日を1回のSQLでまとめて取る。
 class ScoreBook
-  attr_reader :date
+  attr_reader :date, :site
 
-  def initialize(staffs, date = Current.work_date)
+  def initialize(staffs, date = Current.work_date, site: Current.site || Site.new)
     @date = date
+    @site = site
     @staffs_by_id = staffs.index_by(&:id)
-    # スコア補正は現場ごとの記録(site_staffs)にあるので、1人ずつ引かないようまとめて読む
+    # 手で付けた評価は現場ごとの記録(site_staffs)にあるので、1人ずつ引かないようまとめて読む
     ActiveRecord::Associations::Preloader.new(records: @staffs_by_id.values, associations: :site_staffs).call
-    @last_work_dates = WorkHistory
+    @attendance = WorkHistory
       .where(staff_id: @staffs_by_id.keys)
       .where("work_date < ?", date)
       .group(:staff_id)
-      .maximum(:work_date)
-    @scores = {}
+      .pluck(:staff_id, Arel.sql("COUNT(DISTINCT work_date)"), Arel.sql("MAX(work_date)"))
+      .to_h { |staff_id, days, last_work| [ staff_id, [ days, last_work && Date.parse(last_work.to_s) ] ] }
+    @grades = {}
   end
 
-  def score(staff)
-    return 0 if staff.nil?
+  # その日の評価(Staff::Grade)
+  def grade(staff)
+    @grades[staff.id] ||= begin
+      days, last_work = @attendance.fetch(staff.id, [ 0, nil ])
+      Staff.grade_from(days:, last_work:, date:, override: staff.grade_override, site:)
+    end
+  end
 
-    @scores[staff.id] ||= Staff.score_from(
-      staff_type: staff.staff_type,
-      last_work: @last_work_dates[staff.id],
-      date: date,
-      adjustment: staff.score_adjustment
-    )
+  def rank(staff) = grade(staff).rank
+  def a_or_above?(staff) = grade(staff).a_or_above?
+  def c?(staff) = grade(staff).c?
+  def caution?(staff) = grade(staff).d?
+
+  # 評価が高い順に並べるときの並び方。同じ評価なら、この現場での出勤日数が多い順
+  def sort_key(staff)
+    [ -rank(staff), -grade(staff).days, staff.id ]
   end
 
   # ★ 追加: ポストごとの慣れ度。その日より前に、そのポストで勤務した日数

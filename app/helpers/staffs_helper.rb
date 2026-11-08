@@ -19,15 +19,41 @@ module StaffsHelper
     url_for(request.query_parameters.merge("page" => page, only_path: true))
   end
 
-  # ★ 追加: そのポストでの慣れ度を「初」「3回目」のような小さな札で表示する
-  def experience_badge(score_book, staff, post)
-    return "" if post.nil?
-
-    count = score_book.experience(staff, post)
-    if count.zero?
-      tag.span("初", class: "exp-badge exp-badge-first", title: "この配置場所は初めて")
-    else
-      tag.span("#{count + 1}回目", class: "exp-badge", title: "この配置場所での勤務は#{count + 1}日目")
+  # 評価の札(S〜D の文字)。意味はマウスを乗せると出る(読み上げにも意味を入れる)。
+  # 責任者の画面だけで使う(共有ページなど、スタッフが見る所では使わない)
+  def grade_badge(score_book, staff)
+    grade = score_book.grade(staff)
+    note = [ "#{grade.letter} #{grade.meaning}" ]
+    note << (grade.manual ? "責任者が付けた評価" : "この現場で出勤#{grade.days}日")
+    note << "しばらく来ていないので1段下げています" if grade.dropped
+    tag.span(class: "grade-badge grade-badge-#{grade.letter.downcase}", title: note.join("。")) do
+      safe_join([ grade.letter, tag.span("（#{grade.meaning}）", class: "sr-only") ])
     end
+  end
+
+  # 前の出勤から下げる日数以上あいている人の「久しぶり（◯日ぶり）」の札。
+  # 出勤しているかは見ないので、その日に出勤している人だけに付けるのは呼ぶ側で絞る
+  # (配置画面は出勤者だけを出す。スタッフ一覧は出勤の人だけに付ける)
+  def returning_badge(score_book, staff)
+    grade = score_book.grade(staff)
+    return "" unless grade.returning
+
+    tag.span("久しぶり（#{grade.gap}日ぶり）", class: "return-badge", title: "前の出勤から#{grade.gap}日あいています")
+  end
+
+  # 評価の札の意味(名札の近くに出す凡例)
+  def grade_legend
+    tag.p(class: "grade-legend") do
+      safe_join(Staff::GRADES.map { |letter, meaning|
+        tag.span(class: "grade-legend-item") { safe_join([ tag.span(letter, class: "grade-badge grade-badge-#{letter.downcase}"), meaning ], " ") }
+      } + [ tag.span("責任者だけが見られます（スタッフには見えません）", class: "grade-legend-note") ])
+    end
+  end
+
+  # その配置場所が初めての人にだけ「初」を付ける
+  def first_time_badge(score_book, staff, post)
+    return "" if post.nil? || !score_book.first_time?(staff, post)
+
+    tag.span("初", class: "exp-badge exp-badge-first", title: "この配置場所は初めて")
   end
 end

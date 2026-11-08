@@ -18,7 +18,7 @@ class SharedReliefScheduler
   Seat = Struct.new(:group, :post, :index, keyword_init: true)
 
   # groups: 共有する RotationGroup
-  # regulars: { group_id => [スタッフ, ...] } 各班の持ち場の人(スコアの高い順)
+  # regulars: { group_id => [スタッフ, ...] } 各班の持ち場の人(評価が高い順)
   # relievers: 休憩回しの人
   # 班のメンバー(staffs_on)に、どちらにも入っていない人がいれば(あとから班に加えた人など)、
   # 休憩回しの人として扱う

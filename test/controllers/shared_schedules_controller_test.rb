@@ -6,7 +6,7 @@ class SharedSchedulesControllerTest < ActionDispatch::IntegrationTest
       start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("09:00"), slot_duration_minutes: 30)
     @post = Post.create!(name: "正門", required_count: 1, rotation_type: "single_post")
     @group.posts << @post
-    @staff = Staff.create!(name: "共有太郎", employee_number: "SECRET-0042", score_adjustment: 3)
+    @staff = Staff.create!(name: "共有太郎", employee_number: "SECRET-0042", grade_override: "D")
     @other = Staff.create!(name: "共有花子", employee_number: "SECRET-0043")
     @group.set_staffs_on!(Date.current, [ @staff.id, @other.id ])
     RotationScheduleGenerator.new(@group, date: Date.current).call
@@ -34,6 +34,19 @@ class SharedSchedulesControllerTest < ActionDispatch::IntegrationTest
     get shared_schedule_path(issue_link)
     assert_no_match "SECRET-0042", response.body
     assert_no_match "スコア", response.body
+  end
+
+  test "共有ページに評価(S〜D)や久しぶりの札は出さない" do
+    @other.work_histories.create!(work_date: Date.current - 200) # 久しぶりに来た人
+    token = issue_link
+
+    [ shared_schedule_path(token), shared_schedule_path(token, staff_id: @staff.id) ].each do |path|
+      get path
+      assert_response :success
+      %w[要注意 リーダー 評価 新人 慣れてきた 一人前 久しぶり grade-badge return-badge grade-legend].each do |word|
+        assert_no_match word, response.body, "#{path} に「#{word}」が出ている"
+      end
+    end
   end
 
   test "名前を選ぶと、その人の1日の流れだけを表示する" do

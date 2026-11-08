@@ -105,7 +105,7 @@ class TwoSitesFlowTest < ActionDispatch::IntegrationTest
     sites.each do |site|
       patch current_site_url, params: { site_id: site.id }
       post load_sample_onboarding_url
-      post rotation_url, params: { policy: "target_just" }
+      post rotation_url, params: { policy: "standard" }
       post generate_by_code_rotation_groups_url
       get board_rotation_groups_url
       # 説明文ではなく、時間割の表のセルに配置場所の名前が出ていること(救護室は説明文に出てこない)

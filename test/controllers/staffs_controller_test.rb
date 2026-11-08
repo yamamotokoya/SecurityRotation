@@ -20,7 +20,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   test "should create staff" do
     assert_difference("Staff.count") do
       # employee_numberはユニーク制約があるため、既存フィクスチャと重複しない値を使う
-      post staffs_url, params: { staff: { branch_name: @staff.branch_name, employee_number: "NewString", name: @staff.name, notes: @staff.notes, score_adjustment: @staff.score_adjustment, staff_type: @staff.staff_type } }
+      post staffs_url, params: { staff: { branch_name: @staff.branch_name, employee_number: "NewString", name: @staff.name, notes: @staff.notes, grade_override: @staff.grade_override, staff_type: @staff.staff_type } }
     end
 
     assert_redirected_to staff_url(Staff.last)
@@ -30,13 +30,13 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     patch current_site_url, params: { site_id: sites(:two).id }
 
     assert_no_difference("Staff.count") do
-      post staffs_url, params: { staff: { employee_number: @staff.employee_number, name: "My String", notes: "腰痛あり", score_adjustment: "2" } }
+      post staffs_url, params: { staff: { employee_number: @staff.employee_number, name: "My String", notes: "腰痛あり", grade_override: "A" } }
     end
 
     assert_redirected_to staffs_url
     record = SiteStaff.find_by!(site: sites(:two), staff: @staff)
     assert_equal "腰痛あり", record.notes
-    assert_equal 2, record.score_adjustment
+    assert_equal "A", record.grade_override
     assert_equal "MyText", SiteStaff.find_by!(site: sites(:one), staff: @staff).notes, "ほかの現場の備考は変わらないこと"
   end
 
@@ -72,7 +72,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "should update staff" do
-    patch staff_url(@staff), params: { staff: { branch_name: @staff.branch_name, employee_number: @staff.employee_number, name: @staff.name, notes: @staff.notes, score_adjustment: @staff.score_adjustment, staff_type: @staff.staff_type } }
+    patch staff_url(@staff), params: { staff: { branch_name: @staff.branch_name, employee_number: @staff.employee_number, name: @staff.name, notes: @staff.notes, grade_override: @staff.grade_override, staff_type: @staff.staff_type } }
     assert_redirected_to staff_url(@staff)
   end
 
@@ -85,13 +85,94 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_not @staff.reload.in_current_site?
   end
 
-  test "新しく登録した人は今の現場のスタッフになり、備考とスコア補正はこの現場の記録に入る" do
-    post staffs_url, params: { staff: { employee_number: "N1", name: "新人", staff_type: "アルバイト", notes: "腰痛あり", score_adjustment: 2 } }
+  test "新しく登録した人は今の現場のスタッフになり、備考と評価はこの現場の記録に入る" do
+    post staffs_url, params: { staff: { employee_number: "N1", name: "新人", staff_type: "アルバイト", notes: "腰痛あり", grade_override: "D" } }
 
     staff = Staff.find_by!(employee_number: "N1")
     record = staff.site_staffs.find_by!(site: sites(:one))
     assert_equal "腰痛あり", record.notes
-    assert_equal 2, record.score_adjustment
+    assert_equal "D", record.grade_override
+  end
+
+  test "評価は現場ごとに手で付け、「自動」に戻せる。ほかの現場の評価は変わらない" do
+    patch staff_url(@staff), params: { staff: { name: @staff.name, grade_override: "D" } }
+    assert_equal "D", SiteStaff.find_by!(site: sites(:one), staff: @staff).grade_override
+
+    Current.set(site: sites(:two)) { @staff.join_current_site! }
+    assert_nil SiteStaff.find_by!(site: sites(:two), staff: @staff).grade_override
+
+    patch staff_url(@staff), params: { staff: { name: @staff.name, grade_override: "" } }
+    assert_nil SiteStaff.find_by!(site: sites(:one), staff: @staff).grade_override, "自動に戻る"
+  end
+
+  test "S〜D 以外の評価は保存しない" do
+    patch staff_url(@staff), params: { staff: { name: @staff.name, grade_override: "E" } }
+    assert_response :unprocessable_content
+    assert_nil SiteStaff.find_by!(site: sites(:one), staff: @staff).grade_override
+  end
+
+  test "スタッフの編集で、評価を自動か S〜D に決められ、今の評価と出勤日数が出る" do
+    3.times { |n| @staff.work_histories.create!(work_date: Current.work_date - (n + 1)) }
+    days = @staff.work_histories.where("work_date < ?", Current.work_date).distinct.count(:work_date)
+    get edit_staff_url(@staff)
+
+    assert_select "input[type=radio][name='staff[grade_override]']", 6
+    assert_select "input[type=radio][name='staff[grade_override]'][value=''][checked]"
+    assert_select "fieldset", text: /責任者だけが見られます（スタッフには見えません）/
+    assert_select ".grade-summary .grade-badge", text: /\AC/
+    assert_select ".grade-summary", text: /新人.*（自動）.*出勤 #{days}日/m
+  end
+
+  test "スタッフ一覧には、点数の代わりに評価の札と凡例を出し、久しぶりに来た人に札を付ける" do
+    @staff.update!(grade_override: "D")
+    @staff.work_histories.create!(work_date: Current.work_date - 120)
+    WorkHistory.where(staff: @staff).where("work_date > ?", Current.work_date - 120).where("work_date < ?", Current.work_date).delete_all
+    @staff.work_histories.find_or_create_by!(work_date: Current.work_date)
+    get staffs_url
+
+    assert_response :success
+    assert_select "td[data-label=評価] .grade-badge-d", 1
+    assert_select "td[data-label=評価] .return-badge", text: "久しぶり（120日ぶり）"
+    assert_select ".grade-legend", text: /S\s*班のリーダーを任せられる.*D\s*要注意人物/m
+    assert_no_match(/\d+点/, css_select("table.staff-table").text)
+  end
+
+  test "評価の目安を、この現場の設定として変えられる" do
+    patch grade_settings_staffs_url, params: { site: { grade_b_days: 20, grade_a_days: 60, grade_drop_gap_days: 45 } }
+
+    assert_redirected_to staffs_url(anchor: "grade-settings")
+    site = sites(:one).reload
+    assert_equal [ 20, 60, 45 ], [ site.grade_b_days, site.grade_a_days, site.grade_drop_gap_days ]
+    assert_equal [ 30, 90, 90 ], sites(:two).reload.then { |s| [ s.grade_b_days, s.grade_a_days, s.grade_drop_gap_days ] }, "ほかの現場は変わらない"
+  end
+
+  test "目安の日数を空欄で送ったときは、空欄のことだけを知らせる" do
+    patch grade_settings_staffs_url, params: { site: { grade_b_days: "", grade_a_days: 90, grade_drop_gap_days: 90 } }
+
+    assert_equal 1, flash[:alert].split("。").size, flash[:alert]
+    assert_equal 30, sites(:one).reload.grade_b_days
+  end
+
+  test "1段下げる日数は7日より短くできない" do
+    patch grade_settings_staffs_url, params: { site: { grade_b_days: 30, grade_a_days: 90, grade_drop_gap_days: 6 } }
+
+    assert_match "7日から3650日の間で入れてください", flash[:alert]
+    assert_equal 90, sites(:one).reload.grade_drop_gap_days
+  end
+
+  test "ほかの現場の人を加えるとき、評価が保存できなければ500にせず画面で知らせる" do
+    patch current_site_url, params: { site_id: sites(:two).id }
+    post staffs_url, params: { staff: { employee_number: @staff.employee_number, name: @staff.name, grade_override: "E" } }
+
+    assert_response :unprocessable_content
+    assert_includes response.body, "備考・評価は保存できませんでした"
+  end
+
+  test "「A」の日数が「B」より少ない目安は保存しない" do
+    patch grade_settings_staffs_url, params: { site: { grade_b_days: 50, grade_a_days: 40, grade_drop_gap_days: 90 } }
+
+    assert_match "「A」の日数", flash[:alert]
+    assert_equal 30, sites(:one).reload.grade_b_days
   end
 
   test "会社の名簿から加えると両方の現場に出て、備考は現場ごとに別になる" do

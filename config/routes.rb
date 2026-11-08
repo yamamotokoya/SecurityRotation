@@ -55,6 +55,7 @@ Rails.application.routes.draw do
       get  :roster        # 会社の名簿から、この現場に加える人を選ぶ画面
       post :join          # 会社の名簿にいる人を、この現場に加える
       patch :default_sort # 一覧の並び順を、この現場の既定にする
+      patch :grade_settings # スタッフの評価の目安(この現場)
       post :attend        # チェックを付けた人をまとめて出勤にする
     end
     member do

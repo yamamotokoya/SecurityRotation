@@ -348,7 +348,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
 
     # 自動配置画面でも「循環グループ」としては表示されないこと
     @staff1.work_histories.find_or_create_by!(work_date: Date.current)
-    post rotation_path, params: { policy: "target_just" }
+    post rotation_path, params: { policy: "standard" }
     get rotation_path
     assert_response :success
     assert_select ".cluster-title", text: "東園エリア", count: 0

@@ -35,13 +35,13 @@ class StaffListSortTest < ActionDispatch::IntegrationTest
     assert_select "td", text: "3日"
   end
 
-  test "the score order puts the highest score first" do
-    @nokana.update!(score_adjustment: 50)
-    get staffs_url(sort: "score")
+  test "評価の順は、評価が高い人から、同じ評価なら出勤が多い人から並べる" do
+    @aoki.update!(grade_override: "S")
+    @yamada.update!(grade_override: "D") # 出勤はあるが要注意人物はいちばん後ろ
+    get staffs_url(sort: "grade")
 
-    assert_equal "名無 権兵衛", listed_names.first
-    scores = css_select("table.data-table tbody tr td:nth-child(4)").map { |td| td.text.to_i }
-    assert_equal scores.sort.reverse, scores
+    assert_equal [ "青木 花子", "名無 権兵衛", "山田 太郎" ], listed_names
+    assert_equal %w[S C D], css_select("td[data-label=評価] .grade-badge").map { |b| b.text[0] }
   end
 
   test "the site's default order is used, and can be changed for everyone in the site" do

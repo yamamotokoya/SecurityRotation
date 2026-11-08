@@ -10,7 +10,8 @@
     <% if staff.name_kana %><span class="staff-kana"><%= staff.name_kana %></span><% end %>
   </td>
   <td class="staff-meta"><%= staff.staff_type %></td>
-  <td class="staff-meta" data-label="<%= work_day_word %>スコア"><%= @score_book ? @score_book.score(staff) : staff.today_score %>点</td>
+  <% book = @score_book || ScoreBook.new([ staff ], Current.work_date) %>
+  <td class="staff-meta" data-label="評価"><%= grade_badge(book, staff) %><% if is_working %> <%= returning_badge(book, staff) %><% end %></td>
   <% if @order %><td class="staff-meta" data-label="<%= StaffListOrder::ATTENDANCE_DAYS %>日の出勤"><%= @order.attendance_count(staff) %>日</td><% end %>
 
   <td class="text-center staff-attendance-cell">

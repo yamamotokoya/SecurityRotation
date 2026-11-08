@@ -59,12 +59,8 @@
             <div class="policy-select-col">
               <label for="policy_select" class="form-label">方針</label>
               <div class="policy-select-row">
-                <%= f.select :policy, [
-                  [ "目標の点ぴったり（目標を満たしてベテランを温存）", "target_just" ],
-                  [ "ペア重視（ベテランと新人を交互に）", "balanced_pair" ],
-                  [ "とにかくベテランを温存", "reserve_veteran" ],
-                  [ "重要な配置場所を最優先（ベテランを集中）", "reserve_rookie" ]
-                ], { selected: @work_day.policy || "target_just" }, { id: "policy_select", class: "form-control" } %>
+                <%= f.select :policy, StaffAllocator::POLICIES.invert.to_a,
+                      { selected: StaffAllocator.normalize_policy(@work_day.policy) }, { id: "policy_select", class: "form-control" } %>
                 <%# まだ配置していないときは、これが一番押してほしいボタン %>
                 <%= f.submit @assignments.blank? ? "自動で配置する" : "自動配置をやり直す",
                       class: "btn #{@assignments.blank? || @assignments_stale ? 'btn-primary' : 'btn-outline'}" %>
@@ -85,10 +81,8 @@
           if (!selectEl || !descEl) return;
 
           const descriptions = {
-            "target_just": "<strong>目標を満たしてベテランを温存</strong>　難しい配置場所から先に埋めます。目標の点を満たしたら新人を組ませ、ベテランを使いすぎないようにします。",
-            "balanced_pair": "<strong>ベテランと新人のペア</strong>　点の高い人と低い人を交互に入れます。現場で教えながら回したいとき向け。",
-            "reserve_veteran": "<strong>ベテランを温存</strong>　点の低い人から配置場所を埋めていきます。",
-            "reserve_rookie": "<strong>重要な配置場所に手厚く</strong>　目標の点が高い配置場所から順に、点の高い人を集めます。"
+            "standard": "<strong>標準（条件を守る）</strong>　配置場所の条件（重要・A以上の人数・資格）を先に満たします。重要な配置場所（それを含む班も）には S → A → B → C の順に入れ、D の人は入れません。ほかの配置場所は評価の低い人から入れて、S・A を残します。",
+            "balanced_pair": "<strong>A以上と C を組ませる</strong>　条件を満たしたうえで、重要でない配置場所に A以上の人と C（新人）を交互に入れます。現場で教えながら回したいとき向け。重要な配置場所（それを含む班も）は、標準と同じく S → A → B → C の順です。"
           };
 
           function updateDescription() {
@@ -112,6 +106,8 @@
           posts_by_group = @posts.group_by { |p| p.cycle_code_on(Current.work_date) }
           single_posts = posts_by_group.delete(nil) || []
         %>
+
+        <%= grade_legend %>
 
         <p class="relief-mode-note">
           休憩の回し方: <strong><%= Current.site.shared_relief? ? "休憩回しが班をまたいで全部の持ち場を回る" : "班の中で休憩を回す" %></strong>
@@ -205,7 +201,7 @@
                     <% when :fill %>
                       <span class="standby-destination standby-destination-fill">「<%= destination.label %>」の空いた席</span>
                     <% end %>
-                    <span class="person-score"><%= @score_book.score(staff) %>点</span>
+                    <%= grade_badge(@score_book, staff) %> <%= returning_badge(@score_book, staff) %>
                   </li>
                 <% end %>
               </ul>
@@ -234,8 +230,9 @@
           cautions = []
           @posts.each do |post|
             check = post_assignment_check(post)
-            cautions << "「#{post.name}」は#{post_status_label(post, check)}。" unless check.all_ok
+            cautions.concat(post_caution_texts(post, check))
           end
+          cautions.concat(important_caution_texts(@posts, @rest_forecast))
           if @rest_forecast
             seen = []
             @posts.each do |post|

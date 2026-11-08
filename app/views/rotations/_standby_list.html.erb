@@ -11,7 +11,7 @@
         <span class="grip"><%= icon(:grip, small: true) %></span>
         <strong><%= staff.name %></strong>
         <% if kind == :fill %><span class="standby-destination standby-destination-fill">席が足りないので持ち場に入ります</span><% end %>
-        <span class="person-score"><%= @score_book.score(staff) %>点</span>
+        <%= grade_badge(@score_book, staff) %> <%= returning_badge(@score_book, staff) %>
       </li>
     <% end %>
   </ul>

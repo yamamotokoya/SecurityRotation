@@ -36,7 +36,7 @@ class RosterJoinTest < ActionDispatch::IntegrationTest
     get roster_staffs_url(sort: "employee_number")
     assert_equal [ "山田 太郎", "青木 一郎", "川口 次郎" ], listed_names
 
-    get roster_staffs_url(sort: "score")
+    get roster_staffs_url(sort: "grade")
     assert_equal [ "青木 一郎", "川口 次郎", "山田 太郎" ], listed_names, "この画面にない並び順は名前順にする"
   end
 

@@ -156,8 +156,13 @@ class RestForecast
 
     best = nil
     moves.each do |staff_id, from_post_id, from_key|
+      staff = @staffs.find { |s| s.id == staff_id }
+      next if staff.nil? || breaks_a_count?(staff, from_post_id)
+
       targets.each do |to_key, to_post|
         next if to_key == from_key || (@shared_keys.include?(to_key) && @shared_keys.include?(from_key))
+        # D(要注意人物)の人を、重要な配置場所のある班(共有するまとまり)へは移さない
+        next if @score_book.caution?(staff) && important_key?(to_key)
 
         trial, trial_standby = trial_move(staff_id, from_post_id, to_key, to_post)
         units = units_for(trial, trial_standby)
@@ -172,6 +177,21 @@ class RestForecast
     Suggestion.new(staff: @staffs.find { |staff| staff.id == best[:staff_id] },
                    from_label: best[:from_key] ? unit_label(best[:from_key]) : "待機",
                    to_label: unit_label(best[:to_key]), before: extremes(@units), after: extremes(best[:units]))
+  end
+
+  # その班(休憩回しを共有する班は、共有するまとまり全体)に重要な配置場所があるか
+  def important_key?(key)
+    keys = @shared_keys.include?(key) ? @shared_keys : [ key ]
+    @posts.any? { |post| keys.include?(@key_by_post[post.id]) && post.important? }
+  end
+
+  # A以上の人を移すと、元の配置場所の「A以上◯人」が足りなくなるか
+  def breaks_a_count?(staff, from_post_id)
+    return false unless from_post_id && @score_book.a_or_above?(staff)
+
+    post = @posts.find { |p| p.id.to_s == from_post_id.to_s }
+    need = post&.min_a_count.to_i
+    need.positive? && @assignments[from_post_id].count { |id| (s = @staffs.find { |x| x.id == id }) && @score_book.a_or_above?(s) } - 1 < need
   end
 
   # 割り当て済みの人は移す先の配置場所へ、待機の人は移す先の班の待機メンバーへ移した形

@@ -171,7 +171,8 @@ class PostsController < ApplicationController
     permitted = params.require(:post).permit(
       :name,
       :required_count,
-      :min_score,
+      :important,
+      :min_a_count,
       :rotation_type,
       :exception_only,
       post_qualification_requirements_attributes: [ :id, :qualification_id, :required_count, :_destroy ]

@@ -17,9 +17,9 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "create runs auto assignment and redirects back to the rotation screen" do
-    post rotation_url, params: { policy: "target_just" }
+    post rotation_url, params: { policy: "standard" }
     assert_redirected_to rotation_path
-    assert_match(/目標の点ぴったり/, flash[:notice])
+    assert_match(/標準（条件を守る）/, flash[:notice])
   end
 
   test "a post switched from multi_post to single_post shows up as standalone, not still under its old circulating group" do
@@ -33,7 +33,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     assert post.reload.rotation_group_code.nil?
     post.post_activations.create!(active_date: Date.current)
 
-    post rotation_path, params: { policy: "target_just" }
+    post rotation_path, params: { policy: "standard" }
     get rotation_path
     assert_response :success
 
@@ -47,7 +47,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     staff = Staff.create!(name: "理由検証さん", staff_type: "アルバイト")
     staff.work_histories.create!(work_date: Date.current)
 
-    post rotation_path, params: { policy: "reserve_veteran" }
+    post rotation_path, params: { policy: "standard" }
     work_day = WorkDay.find_by!(date: Date.current)
     holder = work_day.assignments[target.id.to_s].first
     assert work_day.assignment_notes.dig(target.id.to_s, "reasons", holder.to_s).present?
@@ -59,5 +59,84 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     get rotation_path
     assert_response :success
     assert_match "手動で変更", response.body
+  end
+
+  test "配置のカードに、点数の代わりに評価の札と配置場所の条件を出す" do
+    Post.update_all(exception_only: true) # ほかの配置場所は使わない
+    gate = Post.create!(name: "正面ゲート", required_count: 2, rotation_type: "single_post", important: true, min_a_count: 1)
+    gate.post_activations.create!(active_date: Date.current)
+    skilled = Staff.create!(name: "鈴木", staff_type: "アルバイト")
+    90.times { |n| skilled.work_histories.create!(work_date: Date.current - 1 - n) }
+    careful = Staff.create!(name: "要注意さん", staff_type: "社員", grade_override: "D")
+    rookie = Staff.create!(name: "新人さん", staff_type: "社員")
+    [ skilled, careful, rookie ].each { |s| s.work_histories.create!(work_date: Date.current) }
+
+    post rotation_path, params: { policy: "standard" }
+    work_day = WorkDay.find_by!(date: Date.current)
+    assert_equal [ skilled.id, rookie.id ], work_day.assignments[gate.id.to_s]
+    assert_includes work_day.unassigned_staff_ids.map(&:to_i), careful.id
+
+    get rotation_path
+    card = "[data-post-card='#{gate.id}']"
+    assert_select "#{card} .pill", text: "重要"
+    assert_select "#{card} .post-card-members .grade-badge-a", 1
+    assert_select "#{card} .post-card-members .grade-badge-c", 1
+    assert_select "#{card} .post-card-members .grade-badge[title*='A 一人前']", 1
+    assert_select "#{card} .post-card-meta", text: "必要 2人（今 2人）・A以上 1人（今 1人）"
+    assert_select "#{card} .assign-reason", text: /A以上が1人必要なため、A の鈴木さんを選択/
+    assert_select ".slot-item .grade-badge-d", 1
+    assert_select ".grade-legend", 1
+    assert_no_match(/\d+点/, css_select(".rotation-main").text)
+  end
+
+  test "重要な配置場所に D の人を手で入れたら、気をつけることに出す" do
+    Post.update_all(exception_only: true)
+    gate = Post.create!(name: "正面ゲート", required_count: 1, rotation_type: "single_post", important: true)
+    gate.post_activations.create!(active_date: Date.current)
+    careful = Staff.create!(name: "大川", grade_override: "D")
+    careful.work_histories.create!(work_date: Date.current)
+
+    post rotation_path, params: { policy: "standard" }
+    patch rotation_path, params: { staff_id: careful.id, from_id: "unassigned", to_id: gate.id.to_s }, as: :json
+
+    get rotation_path
+    assert_select ".caution-list", text: /「正面ゲート」は重要な配置場所ですが、要注意（D）の大川さんが入ります。/
+    assert_select "[data-post-card='#{gate.id}'] .pill-warn", text: "任せ方を確かめる"
+  end
+
+  test "以前の方針の名前で保存した日も、方針の選択肢は新しい名前で選ばれる" do
+    WorkDay.find_or_create_by!(date: Date.current).update!(policy: "reserve_rookie", assignments: {})
+    get rotation_path
+    assert_select "#policy_select option[selected]", text: "標準（条件を守る）"
+    assert_select "#policy_select option", 2
+  end
+
+  test "重要な配置場所の待機に D の人を手で入れたら、交代で入ることを気をつけることに出す" do
+    Post.update_all(exception_only: true)
+    gate = Post.create!(name: "正面ゲート", required_count: 1, rotation_type: "single_post", important: true)
+    gate.post_activations.create!(active_date: Date.current)
+    holder = Staff.create!(name: "ゲート担当")
+    careful = Staff.create!(name: "大川", grade_override: "D")
+    [ holder, careful ].each { |s| s.work_histories.create!(work_date: Date.current) }
+
+    post rotation_path, params: { policy: "standard" }
+    get rotation_path
+    assert_select ".caution-list", text: /「正面ゲート」は重要な配置場所ですが、要注意（D）の大川さんが入ります。/
+  end
+
+  test "久しぶりに来た人には、手で付けた評価でも配置画面の名札に「久しぶり」の札を出す" do
+    Post.update_all(exception_only: true)
+    gate = Post.create!(name: "正面ゲート", required_count: 2, rotation_type: "single_post")
+    gate.post_activations.create!(active_date: Date.current)
+    back = Staff.create!(name: "戻り", grade_override: "S")
+    back.work_histories.create!(work_date: Date.current - 100)
+    regular = Staff.create!(name: "常連")
+    regular.work_histories.create!(work_date: Date.current - 1)
+    [ back, regular ].each { |s| s.work_histories.create!(work_date: Date.current) }
+
+    post rotation_path, params: { policy: "standard" }
+    get rotation_path
+    assert_select ".slot-item", text: /戻り.*久しぶり（100日ぶり）/m
+    assert_select ".return-badge", 1
   end
 end

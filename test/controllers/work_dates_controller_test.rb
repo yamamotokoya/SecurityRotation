@@ -37,7 +37,7 @@ class WorkDatesControllerTest < ActionDispatch::IntegrationTest
     post_record.post_activations.create!(active_date: Date.current)
     staff.work_histories.create!(work_date: Date.current)
 
-    post rotation_path, params: { policy: "target_just" }
+    post rotation_path, params: { policy: "standard" }
     today = WorkDay.find_by!(date: Date.current)
     assert_equal [ staff.id ], today.assignments[post_record.id.to_s]
 

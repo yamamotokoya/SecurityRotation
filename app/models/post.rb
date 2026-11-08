@@ -1,3 +1,15 @@
+# 配置場所(持ち場)。
+#
+# ■ 配置場所の条件(自動配置で守ること。以前の「目標スコア」の代わり)
+# - important(重要な配置場所): 評価が D(要注意人物)の人を自動配置で入れない。
+#   班で回す配置場所は班の全員が班のすべての持ち場を交代で回るので、重要な配置場所を1つでも
+#   含む班は、班全体を重要として扱う。重要な配置場所には S → A → B → C の順に人を置く。
+#   手で動かして D の人が入ったときは、配置の画面で知らせる。
+# - min_a_count(A以上が◯人は必要。既定 0): 評価が S か A の人を、この人数ぶん先に入れる。
+#   必要人数より多くはできない。自動で配置するときの人数で、休憩や交代で一時的に下回ることはある。
+# どちらの条件も付けていなくても、2人以上の配置場所を C(新人)だけ・その場所が初めての人だけで
+# 組ませないようにする(StaffAllocator)。
+# posts.min_score(以前の目標スコア)は引き継ぎのために残しているだけで、使わない。
 class Post < ApplicationRecord
   include SiteScoped
   belongs_to :rotation_group, optional: true
@@ -40,6 +52,12 @@ class Post < ApplicationRecord
   # 空のまま保存されると自動配置が止まっていた。新しく作るときは1名を入れておく
   attribute :required_count, :integer, default: 1
   validate { errors.add(:base, "必要人数は1名以上で入れてください") unless required_count.to_i.positive? }
+  validates :min_a_count, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validate do
+    if min_a_count.to_i > required_count.to_i && required_count.to_i.positive?
+      errors.add(:base, "「A以上」の人数は、必要人数（#{required_count}名）までにしてください")
+    end
+  end
   validates :rotation_type, inclusion: { in: %w[multi_post single_post fixed], message: "を選んでください" }
 
   # ★ 追加: 循環グループ以外に変更したら rotation_group_code は無条件でクリアする。
@@ -75,6 +93,14 @@ class Post < ApplicationRecord
   def rotation_type_on(date = Current.work_date) = solo_on?(date) ? "single_post" : rotation_type
 
   def cycle_group = (RotationGroup.multi_post.find_by(name: rotation_group_code) if in_cycle?)
+
+  # 配置場所の条件を短く(一覧・配置のカードで使う)。条件がなければ nil
+  def condition_text
+    parts = []
+    parts << "重要" if important?
+    parts << "A以上#{min_a_count}人" if min_a_count.to_i.positive?
+    parts.join("・").presence
+  end
 
   def rotation_type_text
     case rotation_type

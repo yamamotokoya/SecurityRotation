@@ -41,7 +41,7 @@ class QualificationsControllerTest < ActionDispatch::IntegrationTest
     staff = Staff.create!(name: "資格なしさん", staff_type: "アルバイト")
     staff.work_histories.create!(work_date: Date.current)
 
-    post rotation_path, params: { policy: "target_just" }
+    post rotation_path, params: { policy: "standard" }
     get rotation_path
     assert_match "施設警備2級: 0/1名", response.body
 
