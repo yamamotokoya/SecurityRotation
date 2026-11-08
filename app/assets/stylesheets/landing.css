@@ -225,7 +225,8 @@
 }
 .lp .lp-points b { display: block; font-size: 16px; font-weight: 900; color: var(--lp-navy); }
 .lp .lp-points span { display: block; margin-top: 4px; font-size: 14px; color: var(--lp-muted); }
-.lp .lp-mock-main { position: sticky; top: 24px; }
+/* 見本はスクロールに付いてこさせない(下の「作った人のひとこと」に重なるため) */
+.lp .lp-mock-main { position: static; }
 
 /* 見本の名札に付ける評価 S〜D */
 .lp .lp-assign.lp-assign-level li { display: block; padding: 16px 0; }
