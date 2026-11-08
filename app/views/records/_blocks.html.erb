@@ -1,0 +1,14 @@
+<%# 時間帯ごとの並び(ScheduleRecordBook::Block)。locals: blocks, show_place(休憩・待機の区分も出す) %>
+<% show_place = local_assigns[:show_place] %>
+<table class="data-table record-blocks">
+  <thead><tr><th>時間</th><% if show_place %><th>区分</th><% end %><th>スタッフ</th></tr></thead>
+  <tbody>
+    <% blocks.each do |block| %>
+      <tr>
+        <td class="nowrap"><%= block.time_range %></td>
+        <% if show_place %><td class="nowrap"><%= block.entries.first.slot_type_text %></td><% end %>
+        <td><%= record_people(block.entries) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

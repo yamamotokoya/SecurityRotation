@@ -23,6 +23,14 @@ class Site < ApplicationRecord
     has_many :work_days
     has_many :work_histories
   end
+  # 時間割の記録(ScheduleRecordDay)・変更の記録・その日のメモ。書き換えない記録なので、
+  # 現場を消すときだけ、まとめて消す(記録が先、書き写しの印があと)
+  with_options dependent: :delete_all do
+    has_many :schedule_records
+    has_many :schedule_record_days
+    has_many :schedule_change_logs
+    has_many :day_notes
+  end
 
   validates :name, presence: true
   # スタッフ一覧の既定の並び順

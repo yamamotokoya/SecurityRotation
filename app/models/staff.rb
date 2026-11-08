@@ -112,6 +112,8 @@ class Staff < ApplicationRecord
   # 全現場の分を絞り込みなしで消してから消す
   def destroy_from_roster!
     transaction do
+      # まだ記録になっていない日のコマを、消す前に記録へ先に残す(ScheduleRecordDay の先頭)
+      ScheduleRecorder.preserve!(ScheduleSlot.unscoped.where(staff_id: id))
       [ ScheduleSlot, ScheduleOverride, RotationGroupStaff, WorkHistory, SiteStaff ].each do |model|
         model.unscoped.where(staff_id: id).delete_all
       end

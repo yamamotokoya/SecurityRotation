@@ -20,6 +20,8 @@ class RotationGroup < ApplicationRecord
   has_many :rotation_group_staffs, dependent: :destroy
   has_many :staffs, through: :rotation_group_staffs
 
+  # 消す前に、まだ記録になっていない日のコマを記録へ先に残す(ScheduleRecordDay の先頭)
+  before_destroy :preserve_unrecorded_slots, prepend: true
   has_many :schedule_slots, dependent: :destroy
 
   has_many :rotation_group_time_rules, dependent: :destroy
@@ -167,6 +169,10 @@ class RotationGroup < ApplicationRecord
   end
 
   private
+
+  def preserve_unrecorded_slots
+    ScheduleRecorder.preserve!(schedule_slots) unless destroyed_by_association&.active_record.in?([ Site, Organization ])
+  end
 
   def cycle_name_not_taken
     return if name.blank?

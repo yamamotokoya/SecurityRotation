@@ -83,4 +83,10 @@
   <% end %>
 <% end %>
 
+<%# その日のメモ(責任者向け)。スタッフに配る印刷には出さない %>
+<div class="board-page board-notes no-print">
+  <%= render "day_notes/notes", notes: @day_notes, date: Current.work_date, return_to: board_rotation_groups_path %>
+  <p class="text-muted board-notes-link">書いたメモと手動の変更は、<%= link_to "記録", records_path(date: Current.work_date) %>の画面でも見られます。</p>
+</div>
+
 <%= render "unassigned_staff_pool", unassigned_staffs: @unassigned_staffs %>

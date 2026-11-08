@@ -1,5 +1,8 @@
 class ScheduleSlotsController < ApplicationController
+  include ScheduleChangeRecording
   before_action :set_schedule_slot, only: %i[update swap]
+  record_schedule_changes(only: :update) { "コマの担当の変更" }
+  record_schedule_changes(only: :swap) { "名札の入れ替え" }
 
   # テキスト入力等での単体更新用
   def update
@@ -35,6 +38,9 @@ class ScheduleSlotsController < ApplicationController
   end
 
   private
+
+  # 変更の記録は、動かしたコマの日付の時間割で比べる
+  def schedule_change_date = @schedule_slot&.work_date || Current.work_date
 
   def set_schedule_slot
     @schedule_slot = ScheduleSlot.find(params[:id])

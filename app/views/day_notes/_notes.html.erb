@@ -1,0 +1,25 @@
+<%# その日のメモ(時間割の画面・記録の画面)。書き足していく。locals: notes, date, return_to %>
+<section class="card day-notes" aria-labelledby="day-notes-title-<%= date %>">
+  <h2 class="card-title" id="day-notes-title-<%= date %>"><%= japanese_date_label(date) %>のメモ</h2>
+  <% if notes.any? %>
+    <ul class="day-note-list">
+      <% notes.each do |note| %>
+        <li class="day-note">
+          <p class="day-note-body"><%= note.body %></p>
+          <p class="day-note-meta text-muted"><%= note.created_at.strftime("%-m月%-d日 %-H:%M") %>・<%= note.writer %></p>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="text-muted day-note-empty">まだメモはありません。</p>
+  <% end %>
+  <%= form_with model: DayNote.new(work_date: date), url: day_notes_path, class: "day-note-form no-print" do |f| %>
+    <%= f.hidden_field :work_date %>
+    <%= hidden_field_tag :return_to, return_to %>
+    <%= f.label :body, "メモを書き足す", class: "form-label" %>
+    <%= f.text_area :body, rows: 2, maxlength: DayNote::BODY_LIMIT, class: "form-control",
+          placeholder: "例: 13時に正面ゲートで来場者とトラブル、鈴木さん対応" %>
+    <p class="form-help">書いたメモはあとから直したり消したりできません（記録として残ります）。書いた人と時刻も残ります。</p>
+    <%= f.submit "メモを残す", class: "btn btn-secondary btn-sm" %>
+  <% end %>
+</section>

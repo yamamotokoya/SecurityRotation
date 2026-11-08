@@ -1,0 +1,177 @@
+<% content_for :title, "#{japanese_date_label(@date)}の記録" %>
+<div class="page-container record-page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">時間割の記録</h1>
+      <p class="page-subtitle">その日のその時間、どの配置場所に誰がいたかを調べられます。取引先への説明などに使えます。</p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-outline btn-sm" onclick="window.print()"><%= icon(:print, small: true) %>印刷</button>
+    </div>
+  </div>
+
+  <%# 印刷したときだけ出す見出し(現場と日付) %>
+  <div class="record-print-head">
+    <strong><%= Current.site.name %></strong>　<%= japanese_date_label(@date) %>の時間割の記録
+    <% if @record_day %>（<%= @record_day.recorded_at.strftime("%-m月%-d日 %-H:%M") %>に記録）<% end %>
+  </div>
+
+  <%= form_with url: records_path, method: :get, class: "card record-filter no-print" do |f| %>
+    <div class="form-row form-row-end">
+      <div class="form-group">
+        <%= f.label :date, "日付", class: "form-label" %>
+        <%= f.date_field :date, value: @date, min: @viewable_since, max: @today, class: "form-control" %>
+      </div>
+      <div class="form-group">
+        <%= f.label :post, "配置場所", class: "form-label" %>
+        <%= f.select :post, options_for_select(@book&.post_names.to_a, @post_name), { include_blank: "すべて" }, class: "form-control" %>
+      </div>
+      <div class="form-group">
+        <%= f.label :time, "時間", class: "form-label" %>
+        <%= f.time_field :time, value: @time, class: "form-control" %>
+      </div>
+      <div class="form-group record-filter-actions">
+        <%= f.submit "絞り込む", name: nil, class: "btn btn-primary" %>
+        <% if @post_name || @time %>
+          <%= link_to "日付だけにする", records_path(date: @date), class: "btn btn-outline" %>
+        <% end %>
+      </div>
+    </div>
+    <p class="form-help">配置場所と時間を選ぶと、その時間その場所にいた人と、その前後の交代・休憩が出ます。日付を変えたら、配置場所はもう一度選んでください。</p>
+  <% end %>
+
+  <% if !@viewable %>
+    <div class="notice-card notice-card-warning">
+      <p><strong><%= japanese_date_label(@date) %>の記録は、今のプランでは見られません</strong>（今のプランで見られるのは今日を含めて直近<%= @organization.record_view_days %>日、<%= japanese_date_label(@viewable_since) %>からです。記録は消えずに残っています）。</p>
+      <p>個人プランなら1年分、法人プランなら期間の制限なく見られます。</p>
+      <% if @organization.free_tier? %>
+        <% if Current.user.admin? %>
+          <%= link_to "お支払いの画面へ", billing_path, class: "btn btn-outline btn-sm" %>
+        <% else %>
+          <p>お支払いは会社の管理者が登録できます。</p>
+        <% end %>
+      <% else %>
+        <%= link_to "法人プランの申し込み", apply_path, class: "btn btn-outline btn-sm" %>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="record-status">
+      <% if @record_day %>
+        <span class="pill pill-ok"><%= icon(:check, small: true) %>記録済み</span>
+        <span class="text-muted"><%= @record_day.recorded_at.strftime("%-m月%-d日 %-H:%M") %>に書き写した記録です。このあと時間割を作り直しても変わりません。</span>
+      <% elsif @book.empty? %>
+        <span class="pill">記録なし</span>
+        <span class="text-muted">この日の時間割はありません。</span>
+      <% elsif @recordable_at > Time.current %>
+        <span class="pill pill-warn">まだ記録になっていません</span>
+        <span class="text-muted">この日の勤務が終わったあと（<%= recordable_time_label(@recordable_at, @date) %>ごろ）に記録になります。下は今の時間割を参考に出しています（まだ変わることがあります）。</span>
+      <% else %>
+        <span class="pill pill-warn">まもなく記録になります</span>
+        <span class="text-muted">勤務が終わった日は15分ごとに記録に書き写しています。下は今の時間割を参考に出しています。</span>
+      <% end %>
+    </div>
+
+    <% if @post_name && @time %>
+      <% around = @book.around(@post_name, @time) %>
+      <section class="card record-focus">
+        <h2 class="card-title"><%= @time %>に「<%= @post_name %>」にいた人</h2>
+        <% if around %>
+          <ul class="record-focus-list">
+            <% around[:current].entries.each do |entry| %>
+              <% neighbors = @book.person_neighbors(entry) %>
+              <li>
+                <p class="record-focus-name"><strong><%= record_person(entry) %></strong>　<%= entry.time_range %></p>
+                <p class="text-muted record-focus-flow">
+                  その前: <%= neighbors[:previous] ? "#{neighbors[:previous].time_range} #{neighbors[:previous].place_label}" : "この日の最初" %>
+                  ／ そのあと: <%= neighbors[:next] ? "#{neighbors[:next].time_range} #{neighbors[:next].place_label}" : "この日の最後" %>
+                </p>
+              </li>
+            <% end %>
+          </ul>
+          <h3 class="record-subheading">「<%= @post_name %>」の前後の交代</h3>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead><tr><th></th><th>時間</th><th>スタッフ</th></tr></thead>
+              <tbody>
+                <% [ [ "前", around[:previous] ], [ "その時間", around[:current] ], [ "あと", around[:next] ] ].each do |label, block| %>
+                  <tr class="<%= 'record-row-focus' if label == 'その時間' %>">
+                    <th class="nowrap"><%= label %></th>
+                    <td class="nowrap"><%= block ? block.time_range : "—" %></td>
+                    <td><%= block ? record_people(block.entries) : (label == "前" ? "この日の最初" : "この日の最後") %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        <% else %>
+          <p class="text-muted">この時間、「<%= @post_name %>」には誰も入っていませんでした（時間割の外か、配置場所を使っていない時間です）。</p>
+        <% end %>
+      </section>
+    <% elsif @time %>
+      <section class="card record-focus">
+        <h2 class="card-title"><%= @time %>に入っていた人</h2>
+        <% entries = @book.at(@time) %>
+        <% if entries.any? %>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead><tr><th>場所</th><th>時間</th><th>スタッフ</th></tr></thead>
+              <tbody>
+                <% entries.each do |entry| %>
+                  <tr><td><%= entry.place_label %></td><td class="nowrap"><%= entry.time_range %></td><td><%= record_person(entry) %></td></tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        <% else %>
+          <p class="text-muted">この時間に入っていた人はいません。</p>
+        <% end %>
+      </section>
+    <% elsif @post_name %>
+      <section class="card record-focus">
+        <h2 class="card-title">「<%= @post_name %>」の1日</h2>
+        <%= render "records/blocks", blocks: @book.timeline(@post_name) %>
+      </section>
+    <% elsif !@book.empty? %>
+      <h2 class="section-heading">配置場所ごとの一覧</h2>
+      <div class="record-post-grid">
+        <% @book.by_post.each do |post_name, blocks| %>
+          <section class="card record-post">
+            <h3 class="card-title"><%= link_to post_name, records_path(date: @date, post: post_name), class: "record-post-link" %></h3>
+            <%= render "records/blocks", blocks: %>
+          </section>
+        <% end %>
+        <% @book.off_duty_by_group.each do |group_name, blocks| %>
+          <section class="card record-post">
+            <h3 class="card-title">休憩・待機（<%= group_name %>）</h3>
+            <%= render "records/blocks", blocks:, show_place: true %>
+          </section>
+        <% end %>
+      </div>
+    <% end %>
+
+    <section class="card record-changes">
+      <h2 class="card-title">変更の記録</h2>
+      <% if @change_logs.any? %>
+        <ul class="record-change-list">
+          <% @change_logs.each do |log| %>
+            <li>
+              <p class="record-change-head"><strong><%= log.created_at.strftime("%-m月%-d日 %-H:%M") %></strong>　<%= log.summary %>（<%= log.changer %>）</p>
+              <% if log.details.any? %>
+                <ul class="record-change-details">
+                  <% log.details.each do |line| %><li><%= line %></li><% end %>
+                  <% if log.details_omitted.positive? %><li class="text-muted">ほか<%= log.details_omitted %>件</li><% end %>
+                </ul>
+              <% else %>
+                <p class="text-muted record-change-none">担当の顔ぶれは変わりませんでした。</p>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="text-muted">この日の時間割に、手動の変更はありません。</p>
+      <% end %>
+    </section>
+
+    <%= render "day_notes/notes", notes: @notes, date: @date, return_to: request.fullpath %>
+  <% end %>
+</div>

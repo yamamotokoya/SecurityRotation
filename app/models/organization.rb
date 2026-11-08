@@ -24,6 +24,13 @@
 #   (subscription_status が active か past_due)のときだけ。お試し中・無料プランの人は対象外。
 #   判定は CorporateApplication#switch_discount? で、運営者が確かめてから案内する
 # - complimentary: サービスの持ち主など。すべて上限なし・支払いなし
+#
+# 時間割の記録(「記録」の画面)を見られる期間(record_view_days。今日を含めて数える):
+# - 無料プラン: 直近 RECORD_VIEW_DAYS_FREE 日(今日と前の6日)
+# - 個人プラン(支払い中)・お試し中: 直近 RECORD_VIEW_DAYS_PERSONAL 日(1年。今日と前の364日)
+# - 法人・complimentary: 期間の制限なし
+# 記録そのものは消さない。期間の外は見せないだけなので、支払えばまた見られる。
+# 書き写す時刻などの決まりは ScheduleRecordDay の先頭に書いている
 class Organization < ApplicationRecord
   TRIAL_DAYS = 30
   FREE_ATTENDANCE_LIMIT = 10
@@ -34,6 +41,8 @@ class Organization < ApplicationRecord
   CORPORATE_MONTHLY_PRICE_YEN = 9800
   CORPORATE_YEARLY_PRICE_YEN = 98_000
   CORPORATE_SWITCH_DISCOUNT_YEN = 9800
+  RECORD_VIEW_DAYS_FREE = 7
+  RECORD_VIEW_DAYS_PERSONAL = 365
   # 支払いが済んでいるとみなす Stripe の状態(past_due は支払いの再試行中の猶予)
   PAID_STATUSES = %w[active trialing past_due].freeze
 
@@ -74,6 +83,24 @@ class Organization < ApplicationRecord
     return nil if unlimited? || in_trial?
 
     paid? ? PERSONAL_ATTENDANCE_LIMIT : FREE_ATTENDANCE_LIMIT
+  end
+
+  # 時間割の記録を何日前まで見られるか。制限が無ければ nil
+  def record_view_days
+    return nil if unlimited?
+
+    free_tier? ? RECORD_VIEW_DAYS_FREE : RECORD_VIEW_DAYS_PERSONAL
+  end
+
+  # 記録を見られる一番古い日(今日を含めて record_view_days 日)。制限が無ければ nil
+  def record_viewable_since(today = Date.current)
+    days = record_view_days
+    days && today - (days - 1)
+  end
+
+  def record_viewable?(date, today = Date.current)
+    since = record_viewable_since(today)
+    since.nil? || date >= since
   end
 
   def trial_days_left

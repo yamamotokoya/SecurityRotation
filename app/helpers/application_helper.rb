@@ -52,6 +52,7 @@ module ApplicationHelper
     when "posts", "day_templates", "qualifications" then :posts
     when "organizations" then :organization
     when "billing" then :billing
+    when "records", "day_notes" then :records
     end
   end
 

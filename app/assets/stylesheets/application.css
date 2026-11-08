@@ -2044,3 +2044,61 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   .header-actions .btn { flex: 1 1 auto; }
   .form-actions .btn { flex: 1 1 auto; }
 }
+
+/* ==================================================================
+   時間割の記録(records/show)・その日のメモ
+================================================================== */
+.record-filter .form-row { margin-bottom: 8px; }
+.record-filter .form-help { margin: 0; }
+.record-filter-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.record-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.record-print-head { display: none; }
+.record-post-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.record-post-grid .card { margin-bottom: 0; }
+.record-post { padding: 16px; }
+.record-post-link { color: var(--navy); text-decoration: none; }
+.record-post-link:hover { text-decoration: underline; }
+.record-blocks th, .record-blocks td { padding: 8px 10px; }
+.record-focus-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.record-focus-list li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.record-focus-list li:last-child { border-bottom: none; }
+.record-focus-name, .record-focus-flow { margin: 0; }
+.record-focus-flow { font-size: 13px; }
+.record-subheading { font-size: 14px; font-weight: 700; color: var(--navy); margin: 8px 0; }
+.record-row-focus td, .record-row-focus th { background: var(--group-bg); }
+.record-change-list { list-style: none; margin: 0; padding: 0; }
+.record-change-list > li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.record-change-list > li:last-child { border-bottom: none; }
+.record-change-head { margin: 0 0 4px; font-size: 14px; }
+.record-change-details { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.7; }
+.record-change-none { margin: 0; font-size: 13px; }
+.day-note-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.day-note { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.day-note-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.day-note-meta { margin: 2px 0 0; font-size: 12px; }
+.day-note-empty { margin: 0 0 12px; }
+.day-note-form .form-control { width: 100%; margin-bottom: 6px; }
+.day-note-form .form-help { margin-bottom: 8px; }
+
+@media print {
+  .record-print-head { display: block; margin: 0 0 12px; font-size: 14px; }
+  .record-page .page-subtitle { display: none; }
+  .record-page .card { break-inside: avoid; border-color: #999; }
+  .record-post-grid { grid-template-columns: 1fr 1fr; }
+  .record-row-focus td, .record-row-focus th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.board-notes { margin-top: 24px; }
+.board-notes-link { font-size: 13px; margin: -8px 0 16px; }

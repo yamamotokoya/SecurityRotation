@@ -2,6 +2,7 @@
 ja:
   activerecord:
     models:
+      day_note: その日のメモ
       day_template: 日のひな形
       ng_pair: NGペア
       organization: 会社
@@ -16,6 +17,9 @@ ja:
       staff: スタッフ
       user: ユーザー
     attributes:
+      day_note:
+        body: メモ
+        work_date: 日付
       day_template:
         name: 名前
       ng_pair:

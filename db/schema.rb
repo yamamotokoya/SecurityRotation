@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_07_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_08_090000) do
   create_table "corporate_applications", force: :cascade do |t|
     t.string "billing_cycle", null: false
     t.string "company_name", null: false
@@ -25,6 +25,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_100000) do
     t.string "payment_method", null: false
     t.string "phone"
     t.datetime "updated_at", null: false
+  end
+
+  create_table "day_notes", force: :cascade do |t|
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.integer "site_id", null: false
+    t.datetime "updated_at", null: false
+    t.string "user_email"
+    t.integer "user_id"
+    t.date "work_date", null: false
+    t.index ["site_id", "work_date"], name: "index_day_notes_on_site_id_and_work_date"
   end
 
   create_table "day_template_posts", force: :cascade do |t|
@@ -170,6 +181,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_100000) do
     t.index ["site_id"], name: "index_rotation_groups_on_site_id"
   end
 
+  create_table "schedule_change_logs", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.json "details", default: [], null: false
+    t.integer "details_omitted", default: 0, null: false
+    t.integer "site_id", null: false
+    t.string "summary", null: false
+    t.datetime "updated_at", null: false
+    t.string "user_email"
+    t.integer "user_id"
+    t.date "work_date", null: false
+    t.index ["site_id", "work_date"], name: "index_schedule_change_logs_on_site_id_and_work_date"
+  end
+
   create_table "schedule_overrides", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "post_id"
@@ -183,6 +207,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_100000) do
     t.index ["rotation_group_id", "staff_id", "work_date", "start_time"], name: "index_schedule_overrides_on_group_staff_date_time", unique: true
     t.index ["rotation_group_id"], name: "index_schedule_overrides_on_rotation_group_id"
     t.index ["staff_id"], name: "index_schedule_overrides_on_staff_id"
+  end
+
+  create_table "schedule_record_days", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "recorded_at", null: false
+    t.integer "records_count", default: 0, null: false
+    t.integer "site_id", null: false
+    t.datetime "updated_at", null: false
+    t.date "work_date", null: false
+    t.index ["site_id", "work_date"], name: "index_schedule_record_days_on_site_id_and_work_date", unique: true
+  end
+
+  create_table "schedule_records", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.boolean "early", default: false, null: false
+    t.string "employee_number"
+    t.string "end_time", null: false
+    t.string "group_name"
+    t.string "post_name"
+    t.integer "schedule_record_day_id"
+    t.integer "site_id", null: false
+    t.string "slot_type", null: false
+    t.string "staff_name"
+    t.string "start_time", null: false
+    t.datetime "updated_at", null: false
+    t.date "work_date", null: false
+    t.index ["schedule_record_day_id"], name: "index_schedule_records_on_schedule_record_day_id"
+    t.index ["site_id", "work_date"], name: "index_schedule_records_on_site_id_and_work_date"
   end
 
   create_table "schedule_slots", force: :cascade do |t|
@@ -312,6 +364,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_100000) do
     t.index ["staff_id"], name: "index_work_histories_on_staff_id"
   end
 
+  add_foreign_key "day_notes", "sites"
   add_foreign_key "day_template_posts", "day_templates"
   add_foreign_key "day_template_posts", "posts"
   add_foreign_key "day_templates", "sites"
@@ -329,9 +382,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_100000) do
   add_foreign_key "rotation_group_staffs", "staffs"
   add_foreign_key "rotation_group_time_rules", "rotation_groups"
   add_foreign_key "rotation_groups", "sites"
+  add_foreign_key "schedule_change_logs", "sites"
   add_foreign_key "schedule_overrides", "posts"
   add_foreign_key "schedule_overrides", "rotation_groups"
   add_foreign_key "schedule_overrides", "staffs"
+  add_foreign_key "schedule_record_days", "sites"
+  add_foreign_key "schedule_records", "schedule_record_days"
+  add_foreign_key "schedule_records", "sites"
   add_foreign_key "schedule_slots", "posts"
   add_foreign_key "schedule_slots", "rotation_groups"
   add_foreign_key "schedule_slots", "staffs"

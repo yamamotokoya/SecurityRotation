@@ -13,6 +13,9 @@
 class Post < ApplicationRecord
   include SiteScoped
   belongs_to :rotation_group, optional: true
+  # 消す前に、まだ記録になっていない日のコマを記録へ先に残す(ScheduleRecordDay の先頭)。
+  # コマを消す dependent より先に動かす
+  before_destroy :preserve_unrecorded_slots, prepend: true
   has_many :schedule_slots, dependent: :destroy
   # ★ 追加: rotation_group_posts(ポスト⇄ローテーショングループの中間テーブル)
   # への関連が無く、destroy時にこの行が残ったままFK制約違反
@@ -109,5 +112,11 @@ class Post < ApplicationRecord
     when "fixed" then "固定配置"
     else "未設定"
     end
+  end
+
+  private
+
+  def preserve_unrecorded_slots
+    ScheduleRecorder.preserve!(schedule_slots) unless destroyed_by_association&.active_record.in?([ Site, Organization ])
   end
 end

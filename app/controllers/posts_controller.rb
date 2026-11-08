@@ -1,5 +1,9 @@
 class PostsController < ApplicationController
   before_action :set_post, only: %i[show edit update destroy toggle_activation]
+  # 配置場所を消すと、その日の時間割も作り直すので、変更の記録に残す
+  include ScheduleChangeRecording
+  record_schedule_changes(only: :destroy) { "配置場所「#{@post.name}」の削除" }
+  record_schedule_changes(only: :update) { "配置場所「#{@post.name}」の変更" }
 
   def index
     @posts = Post.includes(:post_activations).to_a

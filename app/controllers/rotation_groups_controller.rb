@@ -1,6 +1,19 @@
 class RotationGroupsController < ApplicationController
   before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff swap_staff_schedules set_staff_override edit_sequence update_sequence overview]
 
+  # 時間割のコマを変える操作は、変更の記録に残す(ScheduleChangeRecording)
+  include ScheduleChangeRecording
+  record_schedule_changes(only: :generate_schedule, always: true) { "班「#{@rotation_group.name}」の時間割の作成" }
+  record_schedule_changes(only: :generate_by_code, always: true) { "時間割の一括作成" }
+  record_schedule_changes(only: :update_settings) { "班「#{@rotation_group.name}」の交代時間・始業・終業の変更" }
+  record_schedule_changes(only: :update_time_slot) { "班「#{@rotation_group.name}」のコマの交代時間の変更" }
+  record_schedule_changes(only: :update_sequence) { "班「#{@rotation_group.name}」のローテーション順の変更" }
+  record_schedule_changes(only: :set_staff_override) { "班「#{@rotation_group.name}」の例外配置" }
+  record_schedule_changes(only: :add_staff) { "班「#{@rotation_group.name}」にスタッフを追加" }
+  record_schedule_changes(only: :swap_staff_schedules) { "2人の担当を丸ごと入れ替え" }
+  record_schedule_changes(only: :update) { "班「#{@rotation_group.name}」の変更" }
+  record_schedule_changes(only: :destroy) { "班「#{@rotation_group.name}」の削除" }
+
   # ★ 修正: 単独交代・固定配置のポストにも内部管理用に専用のRotationGroupが
   # 自動的に作られるが、これらはユーザーが「グループ」として意識して管理する
   # 対象ではない(配置場所一覧の方で個別に管理する)。一覧には本来の循環
@@ -46,6 +59,7 @@ class RotationGroupsController < ApplicationController
     @boards = RotationGroup.where(id: active_group_ids).order(:name).map { |group| build_board(group) }
     @rest_summary = RestSummary.new(Current.work_date)
     @unshared_groups = SharedReliefScheduler.unshared_groups(@boards.map { |board| board[:rotation_group] }, Current.work_date)
+    @day_notes = DayNote.where(work_date: Current.work_date).order(:created_at)
     @ng_pairs_json = ng_pairs_json
     @unassigned_staffs = Staff.attending_and_unassigned_on(Current.work_date)
   end

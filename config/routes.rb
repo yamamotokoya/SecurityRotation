@@ -108,6 +108,10 @@ Rails.application.routes.draw do
     end
   end
 
+  # 時間割の記録(その日その時間その場所に誰がいたか)と、その日のメモ
+  get "records", to: "records#show", as: :records
+  resources :day_notes, only: :create
+
   resources :schedule_slots, only: [:update] do
     member do
       patch :swap
