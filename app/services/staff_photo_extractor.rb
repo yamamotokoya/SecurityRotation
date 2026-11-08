@@ -4,8 +4,14 @@
 # 読み取り精度はCSV取込より落ちるため、ここでは保存は行わない。
 # 結果は確認画面(StaffsController#photo_extract -> photo_confirm)で
 # 人間が内容を確認・修正してから Staff.upsert_from_roster_row! に渡す。
+#
+# いまは使わない機能として止めている(画面にも出さない)。使うときは環境変数
+# STAFF_PHOTO_IMPORT_ENABLED を付ける。写真を海外の AI サービス(Anthropic)に送るので、
+# 使い始める前にプライバシーポリシーの「外部のサービスへの預け入れ」に書き足すこと。
 class StaffPhotoExtractor
   class UnsupportedImageError < StandardError; end
+
+  def self.enabled? = ENV["STAFF_PHOTO_IMPORT_ENABLED"].present?
 
   SUPPORTED_CONTENT_TYPES = %w[image/jpeg image/png image/webp image/gif].freeze
 

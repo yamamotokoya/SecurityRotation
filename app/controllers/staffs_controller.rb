@@ -1,5 +1,6 @@
 class StaffsController < ApplicationController
   before_action :set_staff, only: %i[ show edit update destroy ]
+  before_action :require_photo_import_enabled, only: %i[ photo_extract photo_confirm photo_save ]
 
   # GET /staffs or /staffs.json
   def index
@@ -307,5 +308,12 @@ class StaffsController < ApplicationController
 
     def staff_params
       params.expect(staff: [ :employee_number, :name, :name_kana, :staff_type, :branch_name, :grade_override, :notes, qualification_ids: [] ])
+    end
+
+    # 名簿写真の AI 読み取りは今は止めている(StaffPhotoExtractor.enabled? を参照)
+    def require_photo_import_enabled
+      return if StaffPhotoExtractor.enabled?
+
+      redirect_to staffs_path, alert: "名簿の写真の読み取りは、今は使えません。CSV の取り込みか「＋ スタッフを登録」から登録してください。"
     end
 end

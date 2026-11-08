@@ -19,14 +19,14 @@
   <%# 会社の名簿にいて、この現場にはまだいない人を加える(別の現場の応援スタッフなど)。
       朝の出勤の切り替えをすぐできるよう、取り込みは畳んでおく %>
   <details class="help-card" <%= "open" if @site_staff_count.to_i.zero? %>>
-    <summary><%= icon(:plus) %>スタッフを増やす（会社の名簿・CSV・写真）</summary>
+    <summary><%= icon(:plus) %>スタッフを増やす（会社の名簿・CSV<%= "・写真" if StaffPhotoExtractor.enabled? %>）</summary>
     <div class="help-card-body">
       <h3 class="card-title">会社の名簿から加える</h3>
       <% if @joinable_count > 0 %>
         <p class="form-help">ほかの現場に登録されている人を、この現場のスタッフにも加えます。名前や資格は共通で、備考と評価は現場ごとに別です。</p>
         <p><%= link_to "名簿から選んで加える（#{@joinable_count}名）", roster_staffs_path, class: "btn btn-outline" %></p>
       <% else %>
-        <p class="form-help">会社の名簿の人は、全員この現場に入っています。新しい人は「＋ スタッフを登録」か、CSV・写真の取り込みで登録してください。</p>
+        <p class="form-help">会社の名簿の人は、全員この現場に入っています。新しい人は「＋ スタッフを登録」か、CSV<%= "・写真" if StaffPhotoExtractor.enabled? %>の取り込みで登録してください。</p>
       <% end %>
 
       <h3 class="card-title">名簿の CSV を取り込む</h3>
@@ -37,6 +37,7 @@
         </div>
       <% end %>
 
+      <% if StaffPhotoExtractor.enabled? %>
       <h3 class="card-title">名簿の写真から取り込む（AIで読み取り）</h3>
       <p class="form-help">スマホで名簿を撮った写真を選ぶと、AIが氏名・社員番号・所属先を読み取ります。読み取った内容は、確かめて直してから保存します。</p>
       <%= form_with url: photo_extract_staffs_path, multipart: true do |f| %>
@@ -44,6 +45,7 @@
           <%= f.file_field :image, accept: "image/*", required: true, aria: { label: "名簿の写真" } %>
           <%= f.submit "写真を読み取る", class: "btn btn-outline btn-sm" %>
         </div>
+      <% end %>
       <% end %>
     </div>
   </details>

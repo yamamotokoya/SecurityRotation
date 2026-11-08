@@ -7,6 +7,24 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     @staff = staffs(:one)
   end
 
+  # 名簿写真の AI 読み取りは既定で止めている。読み取りのテストでは一時的に有効にする
+  teardown { ENV.delete("STAFF_PHOTO_IMPORT_ENABLED") }
+
+  def enable_photo_import = ENV["STAFF_PHOTO_IMPORT_ENABLED"] = "1"
+
+  test "名簿写真の読み取りは止めてあり、画面に出さず、送っても使えない" do
+    get staffs_url
+    assert_select "form[action='#{photo_extract_staffs_path}']", count: 0
+    assert_no_match "名簿の写真から取り込む", response.body
+
+    post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
+    assert_redirected_to staffs_url
+    get photo_confirm_staffs_url
+    assert_redirected_to staffs_url
+    post photo_save_staffs_url
+    assert_redirected_to staffs_url
+  end
+
   test "should get index" do
     get staffs_url
     assert_response :success
@@ -201,12 +219,14 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "photo_extract requires an image" do
+    enable_photo_import
     post photo_extract_staffs_url
     assert_redirected_to staffs_url
     assert_equal "名簿の写真を選んでください。", flash[:alert]
   end
 
   test "photo_extract redirects to the confirmation screen, which shows the extracted rows" do
+    enable_photo_import
     extracted_rows = [ { "employee_number" => "9001", "name" => "テスト太郎", "branch_name" => "テスト支社" } ]
     fake_extractor = Object.new
     fake_extractor.define_singleton_method(:call) { extracted_rows }
@@ -227,6 +247,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "photo_extract redirects with an alert for an unsupported image" do
+    enable_photo_import
     StaffPhotoExtractor.stub :new, ->(_image) { raise StaffPhotoExtractor::UnsupportedImageError } do
       post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
     end
@@ -236,6 +257,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "photo_confirm flags rows that match an existing staff vs brand-new ones" do
+    enable_photo_import
     extracted_rows = [
       { "employee_number" => staffs(:one).employee_number, "name" => "誤読チェック太郎", "branch_name" => nil },
       { "employee_number" => "brand-new-9999", "name" => "新規花子", "branch_name" => nil }
@@ -253,12 +275,14 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "photo_confirm redirects back with an alert when there is nothing to review" do
+    enable_photo_import
     get photo_confirm_staffs_url
     assert_redirected_to staffs_url
     assert_match(/読み取り結果が見つかりませんでした/, flash[:alert])
   end
 
   test "photo_save saves checked rows and marks today's attendance" do
+    enable_photo_import
     assert_difference("Staff.count", 1) do
       post photo_save_staffs_url, params: {
         rows: { "0" => { include: "1", employee_number: "9002", name: "写真太郎", branch_name: "写真支社" } }
@@ -272,6 +296,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "photo_save skips unchecked rows" do
+    enable_photo_import
     assert_no_difference("Staff.count") do
       post photo_save_staffs_url, params: {
         rows: { "0" => { include: "0", employee_number: "9003", name: "除外太郎", branch_name: "除外支社" } }
