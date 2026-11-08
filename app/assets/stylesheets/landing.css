@@ -225,8 +225,11 @@
 }
 .lp .lp-points b { display: block; font-size: 16px; font-weight: 900; color: var(--lp-navy); }
 .lp .lp-points span { display: block; margin-top: 4px; font-size: 14px; color: var(--lp-muted); }
-/* 見本はスクロールに付いてこさせない(下の「作った人のひとこと」に重なるため) */
-.lp .lp-mock-main { position: static; }
+/* 見本はスクロールに付いてこさせない(下の「作った人のひとこと」に重なるため)。
+   左の説明が長いので、縦の真ん中にそろえて釣り合いをとる */
+.lp .lp-mock-main { position: static; align-self: center; }
+/* 説明文の中の太字は、見出し用の太字(ブロック)にせず文の中で強調するだけ */
+.lp .lp-points span b { display: inline; font-size: inherit; font-weight: 900; color: var(--lp-navy); }
 
 /* 見本の名札に付ける評価 S〜D */
 .lp .lp-assign.lp-assign-level li { display: block; padding: 16px 0; }
