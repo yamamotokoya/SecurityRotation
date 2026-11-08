@@ -24,7 +24,7 @@
           <% @selected_slots.each do |slot| %>
             <li class="shared-timeline-item <%= slot.color_class %>">
               <span class="shared-timeline-time"><%= slot.start_time.strftime("%H:%M") %>〜<%= slot.end_time.strftime("%H:%M") %></span>
-              <span class="shared-timeline-place"><%= slot.display_name.presence || "—" %></span>
+              <span class="shared-timeline-place"><%= render "posts/staff_guide", post: (slot.post if slot.duty?), label: slot.display_name.presence || "—" %></span>
             </li>
           <% end %>
         </ol>
@@ -55,7 +55,7 @@
                     <td class="sticky-col shared-time"><%= start_time %>〜<%= end_time %></td>
                     <% staff_columns.each do |staff| %>
                       <% slot = slot_map[[ staff.id, start_time ]] %>
-                      <td class="<%= slot&.color_class %>"><%= slot&.display_name %></td>
+                      <td class="<%= slot&.color_class %>"><%= render "posts/staff_guide", post: (slot.post if slot&.duty?), label: slot&.display_name %></td>
                     <% end %>
                   </tr>
                 <% end %>

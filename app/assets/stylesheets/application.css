@@ -1991,6 +1991,60 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 }
 .shared-timeline-time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 7.5em; margin-right: 12px; }
 
+/* 配置場所の「スタッフ向けの説明」。名前を押すとその場で開く(details/summary だけで、JS は使わない) */
+.post-guide { display: inline-block; max-width: 100%; vertical-align: top; text-align: left; }
+.post-guide-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  list-style: none;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.post-guide-name::-webkit-details-marker { display: none; }
+.post-guide-name::marker { content: ""; }
+.post-guide-mark { display: inline-flex; color: var(--navy-2); transition: transform 0.15s ease; }
+.post-guide[open] .post-guide-mark { transform: rotate(90deg); }
+.post-guide-body {
+  margin-top: 6px;
+  padding: 8px 10px;
+  min-width: 13em;
+  max-width: 22em;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.7;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.post-guide-body p, .post-guide-text { margin: 0 0 4px; }
+.post-guide-body p:last-child { margin-bottom: 0; }
+.shared-timeline-time { flex: none; white-space: nowrap; }
+.shared-timeline-place { flex: 1; min-width: 0; }
+.shared-timeline-place .post-guide-body { font-size: 15px; max-width: none; }
+.post-guide-list { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 14px; margin: 8px 0 0; font-size: 14px; }
+.post-guide-list-label { flex-basis: 100%; color: var(--muted); font-size: 12px; font-weight: 700; }
+@media (max-width: 480px) {
+  .post-guide-body { min-width: 11em; max-width: calc(100vw - 64px); }
+}
+.guide-caution {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.guide-caution .icon { flex: none; margin-top: 2px; }
+
 /* 共有ページの一番下の紹介(小さく目立たせない) */
 .shared-footer { margin: 32px 0 16px; font-size: 12px; color: var(--muted); text-align: center; }
 .shared-footer a { color: inherit; text-decoration: underline; }
@@ -2009,9 +2063,14 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   .override-editor,
   .time-slot-edit-form,
   .ng-alert-banner,
+  .post-guide-body,
+  .post-guide-mark,
   .no-print {
     display: none !important;
   }
+
+  /* 説明は印刷しない(開いていても)。名前はふつうの文字にする */
+  .post-guide-name { text-decoration: none; }
 
   body { background: #FFFFFF; }
 

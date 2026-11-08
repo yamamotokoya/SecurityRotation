@@ -483,4 +483,14 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     get rotation_group_path(@group)
     assert_select ".staff-slot-elsewhere", text: /駐車場検証.*駐車場検証G/m
   end
+
+  test "時間割の画面で、班の配置場所のスタッフ向けの説明を開ける" do
+    get board_rotation_groups_url
+    assert_select ".post-guide-list", false
+
+    @post.update!(staff_guide: "入館証を確認")
+    get board_rotation_groups_url
+    assert_select ".post-guide-list.no-print details.post-guide summary", text: "検証用ポスト"
+    assert_select ".post-guide-list .post-guide-body", text: "入館証を確認"
+  end
 end

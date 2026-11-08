@@ -66,6 +66,17 @@
       <p class="qual-status qual-status-short">資格者が足りません: <%= qualification_shortages.join("、") %></p>
     <% end %>
 
+    <%# 配置場所の名前を押すとスタッフ向けの説明が開く。表のコマはドラッグと押して入れ替えに使うので、ここに並べる %>
+    <% guide_posts = posts.select { |p| p.staff_guide.present? } %>
+    <% if guide_posts.any? %>
+      <div class="post-guide-list no-print">
+        <span class="post-guide-list-label">配置場所の説明</span>
+        <% guide_posts.each do |guide_post| %>
+          <%= render "posts/staff_guide", post: guide_post %>
+        <% end %>
+      </div>
+    <% end %>
+
     <div class="header-actions">
       <% if posts.size > 1 %>
         <%= link_to "ローテーション順", edit_sequence_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline btn-sm" %>

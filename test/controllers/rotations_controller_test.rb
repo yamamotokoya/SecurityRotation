@@ -139,4 +139,19 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".slot-item", text: /戻り.*久しぶり（100日ぶり）/m
     assert_select ".return-badge", 1
   end
+
+  test "配置のカードで、配置場所の名前からスタッフ向けの説明を開ける" do
+    Post.update_all(exception_only: true)
+    gate = Post.create!(name: "正面ゲート", required_count: 1, rotation_type: "single_post", staff_guide: "入館証を確認")
+    gate.post_activations.create!(active_date: Date.current)
+    plain = Post.create!(name: "裏門", required_count: 1, rotation_type: "single_post")
+    plain.post_activations.create!(active_date: Date.current)
+
+    post rotation_path, params: { policy: "standard" }
+    get rotation_path
+    assert_select "[data-post-card='#{gate.id}'] h3 details.post-guide summary", text: "正面ゲート"
+    assert_select "[data-post-card='#{gate.id}'] .post-guide-body", text: "入館証を確認"
+    assert_select "[data-post-card='#{plain.id}'] h3", text: "裏門"
+    assert_select "[data-post-card='#{plain.id}'] details.post-guide", false
+  end
 end

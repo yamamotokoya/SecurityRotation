@@ -10,6 +10,13 @@
 # どちらの条件も付けていなくても、2人以上の配置場所を C(新人)だけ・その場所が初めての人だけで
 # 組ませないようにする(StaffAllocator)。
 # posts.min_score(以前の目標スコア)は引き継ぎのために残しているだけで、使わない。
+#
+# ■ スタッフ向けの説明(staff_guide。空でよい・500字まで)
+# 応援で初めて来たスタッフが、自分の持ち場で何をするかを自分のスマホで確かめるための文。
+# 共有リンク(ログイン不要)の時間割で、配置場所の名前を押すと開く。配置・時間割の画面でも開ける。
+# 共有リンクを知っている人は誰でも読めるので、外に出て困ることは書かない(入力欄に注意書きを出す)。
+# 改行はそのまま出し、HTML は文字として出す。印刷には出さない。
+# 備考(notes)は責任者向けのメモで、スタッフには見せない(共有ページに出さない)。
 class Post < ApplicationRecord
   include SiteScoped
   belongs_to :rotation_group, optional: true
@@ -52,6 +59,9 @@ class Post < ApplicationRecord
   # fixed: 固定配置（終日同じメンバーで固定）
   normalizes :name, with: ->(name) { name.strip }
   validates :name, presence: true
+  STAFF_GUIDE_MAX = 500
+  normalizes :staff_guide, with: ->(text) { text.gsub("\r\n", "\n").strip.presence }
+  validates :staff_guide, length: { maximum: STAFF_GUIDE_MAX, message: "は%{count}字までにしてください" }
   # 空のまま保存されると自動配置が止まっていた。新しく作るときは1名を入れておく
   attribute :required_count, :integer, default: 1
   validate { errors.add(:base, "必要人数は1名以上で入れてください") unless required_count.to_i.positive? }

@@ -234,4 +234,26 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     patch relief_mode_posts_url, params: { shared_relief: "0" }
     assert_not sites(:one).reload.shared_relief?
   end
+
+  test "配置場所の編集で、スタッフ向けの説明を書いて保存でき、詳細にも出る" do
+    get edit_post_url(@post)
+    assert_select "label", text: "スタッフ向けの説明"
+    assert_select "textarea[name='post[staff_guide]'][maxlength='500']"
+    assert_match "共有リンクを知っている人は誰でも読めます。暗証番号や鍵の場所など、外に出て困ることは書かないでください。", response.body
+
+    patch post_url(@post), params: { post: { staff_guide: "入口で入館証を確認。\r\n無線は2ch" } }
+    assert_redirected_to posts_url
+    assert_equal "入口で入館証を確認。\n無線は2ch", @post.reload.staff_guide
+
+    get post_url(@post)
+    assert_select ".post-guide-text", text: /入口で入館証を確認。/
+    assert_select ".post-guide-text br", 1
+  end
+
+  test "スタッフ向けの説明が長すぎると、日本語で知らせて保存しない" do
+    patch post_url(@post), params: { post: { staff_guide: "あ" * 501 } }
+    assert_response :unprocessable_entity
+    assert_match "スタッフ向けの説明は500字までにしてください", response.body
+    assert_nil @post.reload.staff_guide
+  end
 end

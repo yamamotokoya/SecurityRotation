@@ -25,6 +25,19 @@
     </div>
   </div>
 
+  <%# 共有リンクからスタッフが読む説明。備考(責任者向け)とは別で、こちらは誰でも読める %>
+  <div class="form-card">
+    <h3><%= f.label :staff_guide, "スタッフ向けの説明" %></h3>
+    <p class="form-help">
+      スタッフが共有リンクから、配置場所の名前を押して読めます。仕事の内容や注意点を書いてください（例: 入口で入館証を確認。混雑時は右側の列に誘導。無線は2ch）。
+    </p>
+    <div class="form-group">
+      <%= f.textarea :staff_guide, class: "form-control", rows: 5, maxlength: Post::STAFF_GUIDE_MAX %>
+      <p class="form-help">空のままでも使えます。<%= Post::STAFF_GUIDE_MAX %>字まで。改行はそのまま出ます。</p>
+      <p class="guide-caution"><%= icon(:alert, small: true) %><span>共有リンクを知っている人は誰でも読めます。暗証番号や鍵の場所など、外に出て困ることは書かないでください。</span></p>
+    </div>
+  </div>
+
   <%# 自動配置で守る条件(以前の「目標スコア」の代わり) %>
   <div class="form-card">
     <h3>任せる人の条件</h3>

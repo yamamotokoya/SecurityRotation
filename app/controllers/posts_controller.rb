@@ -179,6 +179,7 @@ class PostsController < ApplicationController
       :min_a_count,
       :rotation_type,
       :exception_only,
+      :staff_guide,
       post_qualification_requirements_attributes: [ :id, :qualification_id, :required_count, :_destroy ]
     )
     permitted.delete(:rotation_type) unless %w[single_post fixed].include?(permitted[:rotation_type])

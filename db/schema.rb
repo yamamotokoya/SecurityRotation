@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_08_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_08_100000) do
   create_table "corporate_applications", force: :cascade do |t|
     t.string "billing_cycle", null: false
     t.string "company_name", null: false
@@ -122,6 +122,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_090000) do
     t.string "rotation_type"
     t.boolean "sample", default: false, null: false
     t.integer "site_id", null: false
+    t.text "staff_guide"
     t.datetime "updated_at", null: false
     t.index ["site_id"], name: "index_posts_on_site_id"
   end

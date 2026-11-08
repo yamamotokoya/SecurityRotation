@@ -36,4 +36,22 @@ class PostTest < ActiveSupport::TestCase
     assert_not post.valid?
     assert_includes post.errors.full_messages, "配置場所名を入力してください"
   end
+
+  test "スタッフ向けの説明は500字まで保存でき、改行はそのまま残す" do
+    post = Post.create!(name: "正門", required_count: 1, rotation_type: "single_post",
+      staff_guide: "入口で入館証を確認。\r\n無線は2ch")
+    assert_equal "入口で入館証を確認。\n無線は2ch", post.staff_guide
+
+    post.staff_guide = "あ" * 500
+    assert post.valid?
+
+    post.staff_guide = "あ" * 501
+    assert_not post.valid?
+    assert_includes post.errors.full_messages, "スタッフ向けの説明は500字までにしてください"
+  end
+
+  test "スタッフ向けの説明は空でよく、空白だけなら空として扱う" do
+    post = Post.create!(name: "正門", required_count: 1, rotation_type: "single_post", staff_guide: "  \n ")
+    assert_nil post.staff_guide
+  end
 end

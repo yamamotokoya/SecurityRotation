@@ -116,4 +116,43 @@ class SharedSchedulesControllerTest < ActionDispatch::IntegrationTest
     get shared_schedule_url(work_day.share_token)
     assert_select ".shared-footer", false
   end
+
+  test "配置場所の名前を押すと、スタッフ向けの説明が開く(説明が空なら普通の文字)" do
+    @post.update!(staff_guide: "入口で入館証を確認。\n無線は2ch", notes: "責任者だけのメモ")
+    token = issue_link
+
+    get shared_schedule_path(token)
+    assert_response :success
+    # 同じ配置場所がコマごとに出る。id に頼らず、どれもそれぞれ開ける
+    assert_select "details.post-guide", minimum: 2
+    assert_select "details.post-guide summary.post-guide-name", text: "正門"
+    assert_select "details.post-guide .post-guide-body", text: /入口で入館証を確認。/
+    assert_select "details.post-guide .post-guide-body br"
+    assert_select "details.post-guide[id]", false
+    assert_no_match "責任者だけのメモ", response.body
+    assert_no_match(/<script\b/, response.body)
+
+    get shared_schedule_path(token, staff_id: @staff.id)
+    assert_select ".shared-timeline-item details.post-guide summary", text: "正門"
+    assert_no_match "責任者だけのメモ", response.body
+
+    @post.update!(staff_guide: "")
+    get shared_schedule_path(token)
+    assert_select "details.post-guide", false
+    assert_match "正門", response.body
+  end
+
+  test "スタッフ向けの説明の HTML は文字として出す" do
+    @post.update!(staff_guide: "<script>alert(1)</script><b>太字</b>")
+    get shared_schedule_path(issue_link)
+    assert_select ".post-guide-body script", false
+    assert_select ".post-guide-body b", false
+    assert_match "&lt;script&gt;alert(1)&lt;/script&gt;", response.body
+  end
+
+  test "印刷ではスタッフ向けの説明を出さない" do
+    css = Rails.root.join("app/assets/stylesheets/application.css").read
+    print_block = css[/@media print \{.*?\n\}/m]
+    assert_match ".post-guide-body", print_block
+  end
 end

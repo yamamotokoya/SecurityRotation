@@ -18,6 +18,10 @@
         <% if @post.rotation_group_code.present? %>
           <tr><th>班</th><td><%= @post.rotation_group_code %></td></tr>
         <% end %>
+        <tr>
+          <th>スタッフ向けの説明</th>
+          <td><%= @post.staff_guide.present? ? simple_format(h(@post.staff_guide), class: "post-guide-text") : "なし" %></td>
+        </tr>
         <% if @post.notes.present? %>
           <tr><th>備考</th><td><%= @post.notes %></td></tr>
         <% end %>

@@ -1,0 +1,16 @@
+<%#
+  配置場所の名前を押すと「スタッフ向けの説明」が開く(もう一度押すと閉じる)。
+  共有ページは JavaScript を使わないので、details/summary だけで開け閉めする。
+  id は使わないので、同じ配置場所が何度出てもそれぞれ開く。説明が空なら名前を文字のまま出す。
+  印刷では説明を出さない(application.css の @media print)。
+  locals: post, label(出す名前。省略すると配置場所名)
+%>
+<% label = local_assigns[:label].presence || post&.name.to_s %>
+<% if post&.staff_guide.present? %>
+  <details class="post-guide">
+    <summary class="post-guide-name" title="押すと説明が開きます"><%= label %><span class="post-guide-mark"><%= icon(:chevron_right, small: true) %></span></summary>
+    <div class="post-guide-body"><%= simple_format(h(post.staff_guide)) %></div>
+  </details>
+<% else %>
+  <%= label %>
+<% end %>
