@@ -1373,6 +1373,21 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   color: var(--navy);
 }
 .help-card[open] { padding-bottom: 12px; }
+/* 畳んだカードを開けることが一目で分かるボタン風の札 */
+.help-card .summary-toggle {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.help-card summary:hover .summary-toggle { border-color: var(--navy); }
+.help-card[open] .summary-toggle .when-closed,
+.help-card:not([open]) .summary-toggle .when-open { display: none; }
 .help-card-body { font-size: 14px; line-height: 1.8; }
 .help-card-body p { margin: 0 0 8px; }
 .help-card-body ul { margin: 4px 0; padding-left: 1.4em; }

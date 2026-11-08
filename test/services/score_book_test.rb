@@ -66,7 +66,7 @@ class ScoreBookTest < ActiveSupport::TestCase
     assert_equal "B", grade_of(Staff.find(staff.id)).letter
   end
 
-  test "責任者はどの評価にでも手で固定でき、固定した人は出勤日数でもあいた日数でも上げ下げしない" do
+  test "責任者はどの評価にでも手動で固定でき、固定した人は出勤日数でもあいた日数でも上げ下げしない" do
     { "S" => [ 0, 1 ], "A" => [ 2, 1 ], "B" => [ 200, 1 ], "C" => [ 120, 1 ], "D" => [ 95, 300 ] }.each do |letter, (days, gap)|
       grade = grade_of(staff_with(days, last_gap: gap, grade: letter))
       assert_equal letter, grade.letter, "#{letter} に固定"

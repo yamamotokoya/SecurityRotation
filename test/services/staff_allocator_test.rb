@@ -11,7 +11,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
     Current.site = sites(:one).reload
   end
 
-  # 評価 C・B・A は出勤日数で自動。S・D は責任者が手で付ける
+  # 評価 A・B・C は出勤日数で自動。S・D は責任者が手で付ける
   DAYS = { "C" => 0, "B" => 3, "A" => 15 }.freeze
 
   def staff(name, grade = "C", type: "アルバイト")
