@@ -91,8 +91,9 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
 
   test "紹介ページの「できること」の1番目に、スタッフの評価 S〜D を考えた自動配置を大きく出す" do
     get root_url
-    assert_select "section#features .lp-feature-main h3", text: /経験と能力を考えた配置を、自動で作る/
-    assert_select ".lp-feature-main .lp-feature-lead", text: /スタッフの評価（S〜D）をもとに、重要な配置場所には任せられる人を優先/
+    assert_select "section#features .lp-feature-main h3", text: /人の経験や能力を考えて、配置を自動で作る/
+    assert_select ".lp-feature-main .lp-feature-lead", text: /スタッフの評価（S〜D）・資格・一緒にできない組み合わせを考えて割り振ります/
+    assert_select ".lp-feature-main .lp-feature-lead", text: /大切な持ち場には経験のある人を優先し、2人以上の配置場所が新人だけにならないように組みます/
     %w[S A B C].each do |grade|
       assert_select ".lp-feature-main .lp-assign .lp-level", text: grade
     end
@@ -112,6 +113,27 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "任せられる・ふつう・要注意"
     # 一緒にできない組み合わせの言い方は変えない
     assert_includes response.body, "自動で配置するとき、一緒にできない2人は同じ配置場所に入れません"
+    assert_not_includes response.body, "相性"
+  end
+
+  test "評価の詳しい決まり4つは消さずに、開閉できる「評価の仕組みを見る」の中に入れる" do
+    get root_url
+    # 最初は閉じていて、押すと開けると分かる札を出す
+    assert_select ".lp-feature-main details.lp-detail:not([open])", count: 1
+    assert_select ".lp-feature-main details.lp-detail > summary.lp-detail-toggle .lp-detail-open", text: "評価の仕組みを見る"
+    assert_select ".lp-feature-main details.lp-detail > summary.lp-detail-toggle .lp-detail-close", text: "閉じる"
+    assert_select ".lp-feature-main details.lp-detail .lp-points li", count: 4
+    assert_select ".lp-feature-main .lp-points", count: 1
+    [ "A・B・C は、出勤の記録から自動で", "S と D は、責任者が手動で付ける",
+      "配置場所ごとに、必要な条件を決めておける", "資格と、一緒にできない組み合わせも守る" ].each do |title|
+      assert_select "details.lp-detail .lp-points li > b", text: title
+    end
+    # 日数は例で、現場ごとに決められる(説明の中の太字は文の中で強調するだけ)
+    assert_select "details.lp-detail .lp-points span b", text: "何日で上がるかは、現場ごとに自由に決められます"
+    # 右の見本と凡例は残し、作った人の欄と重なるひとことの引用は出さない
+    assert_select ".lp-feature-main .lp-mock-main .lp-level-legend"
+    assert_select ".lp-feature-voice", count: 0
+    assert_select "blockquote", count: 0
   end
 
   test "よくある質問に、経験の浅い人とベテランの組み合わせと、評価が本人に見えるかを載せる" do
@@ -124,6 +146,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
   test "ファーストビューは、責任者の負担が減ることを先に言い、チェックの3点を出す" do
     get root_url
     assert_select ".lp-hero .lp-sub-lead", text: "交代制の現場に特化した、配置・休憩の時間割の自動作成サービス。"
+    assert_select ".lp-hero .lp-sub", text: "経験・能力・資格・一緒にできない組み合わせを考えて、スタッフの配置と休憩の時間割を自動で作ります。毎日の段取りにかかる時間を減らし、責任者が本来の仕事に集中できるようにします。"
     assert_select ".lp-hero .lp-hero-checks li", count: 3
     assert_select ".lp-hero .lp-hero-checks li svg.lp-check", count: 3
     assert_select ".lp-hero .lp-hero-checks li", text: "休憩の偏りを事前にチェック"
@@ -153,7 +176,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select "section#features .lp-forecast li", count: 3
     assert_select "section#features .lp-share .lp-phone"
     # 言い切れないことは書かない
-    %w[最適 公平な 必ず].each do |word|
+    %w[最適 公平な 必ず 防ぎます].each do |word|
       assert_not_includes response.body, word
     end
   end
@@ -169,6 +192,59 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes maker, "交代制"
     assert_not_includes maker, "警備"
     assert_not_includes maker, "動物園"
+  end
+
+  test "悩みの次に、導入前と導入後を2列で4行並べ、測っていない数字は出さない" do
+    get root_url
+    assert_select ".lp-compare-section h2", text: "毎日の段取りは、こう変わります。"
+    assert_select ".lp-compare .lp-compare-row", count: 4
+    assert_select ".lp-compare-row .lp-compare-before", count: 4
+    assert_select ".lp-compare-row .lp-compare-after", count: 4
+    [
+      [ "毎朝、スタッフの能力を確認する", "登録した評価をもとに、自動で配置" ],
+      [ "誰をどこに置くか、一人ずつ配置を考える", "条件に沿って、配置を自動で決める" ],
+      [ "休憩の時間を手作業で調整する", "休憩の偏りを事前にチェック" ],
+      [ "スタッフから「次はどこ？」と何度も聞かれる", "スタッフはリンクから各自で確認" ]
+    ].each_with_index do |(before, after), i|
+      assert_select ".lp-compare-row:nth-child(#{i + 1}) .lp-compare-before p", text: before
+      assert_select ".lp-compare-row:nth-child(#{i + 1}) .lp-compare-main", text: after
+    end
+    # 悩みの欄のすぐ後、できることの前に置く
+    body = response.body
+    assert body.index("こんな悩み、毎日のようにありませんか？") < body.index("lp-compare-section")
+    assert body.index("lp-compare-section") < body.index('id="features"')
+    # 時間が何分・何割減るといった数字は載せない
+    compare = css_select(".lp-compare-section").text
+    assert_no_match(/\d+\s*(分|時間|%|％|割)/, compare)
+  end
+
+  test "法人プランの欄の下に、導入するときに確かめたいことを、実装と規約に合う言い方で出す" do
+    get root_url
+    assert_select ".lp-plan-corp a[href='#corporate']"
+    assert_select "section#price .lp-corp#corporate h3", text: "法人プランで導入するときのこと"
+    %w[契約の単位 人数と現場の数 辞めた人のアカウント スタッフの評価 データの保存 アカウントとデータの削除 申し込みと支払い お問い合わせ].each do |title|
+      assert_select ".lp-corp-list dt", text: title
+    end
+    corp = css_select(".lp-corp").text
+    assert_includes corp, "1事業所（支社・営業所）ごとの契約です。その事業所の複数の現場を、1つの契約でまとめて管理できます。"
+    assert_includes corp, "ほかの事業所でも使うときは、事業所ごとに契約が必要です。"
+    assert_includes corp, "現場の数・1日の出勤人数・ログインできる人数に上限はありません。"
+    assert_includes corp, "会社の管理者が「会社の設定」の画面から削除できます。"
+    assert_includes corp, "スタッフに渡す共有のページには出ません。"
+    assert_includes corp, "国内のデータセンターにあるサーバーに保存します。"
+    assert_includes corp, "ローテポンのサーバーには保存しません。"
+    assert_includes corp, "運営者にご連絡いただければ、アカウントとデータを削除します"
+    assert_includes corp, "2営業日以内に運営者からご連絡します。"
+    assert_includes corp, "クレジットカードか請求書を選べます。"
+    assert_includes corp, "メールで受け付けています"
+    assert_select ".lp-corp a[href='#{terms_path}']", text: "利用規約"
+    assert_select ".lp-corp a[href='#{apply_path(type: "corporate")}']", text: "法人プランの申し込み"
+    # 主ボタン(オレンジ)は使わない
+    assert_select ".lp-corp .lp-btn-primary", count: 0
+    # できないことは書かない(電話の窓口・専任の担当・稼働率の約束はない)
+    %w[電話サポート 専任 24時間 99.9].each do |word|
+      assert_not_includes corp, word
+    end
   end
 
   test "料金の表の下に、お試しは無料・カード不要と、そのまま無料プランで使い続けられることを出す" do
