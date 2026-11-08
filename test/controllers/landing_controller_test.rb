@@ -4,8 +4,8 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
   test "ログインしていない人が / を開くと紹介ページが出る" do
     get root_url
     assert_response :success
-    assert_select "h1", text: /配置と休憩は迷わず決まる/
-    assert_select "h2", text: "料金"
+    assert_select "h1", text: /毎朝の配置決めも、休憩回しも。もう、頭を悩ませない。/
+    assert_select "section#price h2", text: /まずは、1つの現場から始めてみませんか？/
     assert_select "h2", text: "よくある質問"
     assert_select "meta[property='og:url'][content='https://app.rotepon.com/']"
     assert_select "meta[name='description']"
@@ -38,7 +38,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     user.sessions.destroy_all
     get root_url
     assert_response :success
-    assert_select "h1", text: /配置と休憩は迷わず決まる/
+    assert_select "h1", text: /もう、頭を悩ませない/
   end
 
   test "ログイン中の人が / を開くと、今まで通り配置画面が出る" do
@@ -67,14 +67,18 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
       ENV.delete("SIGNUP_ENABLED")
     end
     assert_response :success
-    assert_select ".lp-cta a[href='#{signup_path}']", text: "#{Organization::TRIAL_DAYS}日間 無料で試す"
+    assert_select ".lp-cta a[href='#{signup_path}']", text: "#{Organization::TRIAL_DAYS}日間無料で試す"
+    # 「勝手に請求されない」とだけ言い、「自動課金なし」とは書かない(お試し中にカードを登録した人は、お試しのあと支払いが始まる)
+    assert_select ".lp-cta .lp-cta-note", text: "カードの登録はいりません・お試しのあと勝手に請求されません"
+    assert_not_includes response.body, "自動課金"
     assert_not_includes response.body, "個人の申し込みは準備中です"
   end
 
   test "紹介ページの上の「料金」から、料金の欄へ飛べる" do
     get root_url
     assert_select ".lp-nav a[href='#price']", text: "料金"
-    assert_select "section#price h2", text: "料金"
+    assert_select "section#price .lp-eyebrow", text: "料金"
+    assert_select "section#price h2", text: /1つの現場から/
   end
 
   test "紹介ページの上のメニューに「できること」があり、ロゴはページの中に書いた図で出す" do
@@ -87,7 +91,8 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
 
   test "紹介ページの「できること」の1番目に、スタッフの評価 S〜D を考えた自動配置を大きく出す" do
     get root_url
-    assert_select "section#features .lp-feature-main h3", text: /S〜D の評価で、自動で決める/
+    assert_select "section#features .lp-feature-main h3", text: /経験と能力を考えた配置を、自動で作る/
+    assert_select ".lp-feature-main .lp-feature-lead", text: /スタッフの評価（S〜D）をもとに、重要な配置場所には任せられる人を優先/
     %w[S A B C].each do |grade|
       assert_select ".lp-feature-main .lp-assign .lp-level", text: grade
     end
@@ -101,7 +106,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select ".lp-feature-main .lp-assign li:nth-child(1) .lp-level", text: /\A[SB]\z/, count: 2
     assert_select ".lp-feature-main .lp-assign li:nth-child(2) .lp-level", text: /\A[AC]\z/, count: 2
     assert_select ".lp-feature-main .lp-mock-note", text: /評価は責任者だけが見られます/
-    assert_select ".lp-hero .lp-hero-point", text: /S〜D の評価/
+    assert_select ".lp-hero .lp-hero-checks li", text: "経験や評価に合わせて配置を自動で決める"
     # 前の言い方(信頼の3段階)は使わない
     assert_not_includes response.body, "信頼"
     assert_not_includes response.body, "任せられる・ふつう・要注意"
@@ -114,5 +119,71 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select ".lp-faq dt", text: "経験の浅い人とベテランの組み合わせも考えてくれますか？"
     assert_select ".lp-faq dt", text: "スタッフへの評価は、スタッフ本人に見えますか？"
     assert_select ".lp-faq dd", text: /\A見えません。S〜D の評価は/
+  end
+
+  test "ファーストビューは、責任者の負担が減ることを先に言い、チェックの3点を出す" do
+    get root_url
+    assert_select ".lp-hero .lp-sub-lead", text: "交代制の現場に特化した、配置・休憩の時間割の自動作成サービス。"
+    assert_select ".lp-hero .lp-hero-checks li", count: 3
+    assert_select ".lp-hero .lp-hero-checks li svg.lp-check", count: 3
+    assert_select ".lp-hero .lp-hero-checks li", text: "休憩の偏りを事前にチェック"
+    assert_select ".lp-hero .lp-hero-checks li", text: "スタッフへの共有はリンクを送るだけ"
+    # 業種の札と、時間割・スマホの見本は残す
+    assert_select ".lp-hero .lp-industries", text: /交代制の現場に/
+    assert_select ".lp-hero .lp-sheet .lp-sheet-grid"
+    assert_select ".lp-hero .lp-phone"
+  end
+
+  test "悩みは4つをアイコン付きのカードで出し、ローテポンに任せる呼びかけで締める" do
+    get root_url
+    assert_select "h2", text: "こんな悩み、毎日のようにありませんか？"
+    assert_select ".lp-grid2 .lp-pain", count: 4
+    assert_select ".lp-grid2 .lp-pain svg.lp-icon", count: 4
+    %w[朝の配置決めに時間がかかる 休憩の順番を考えるのが大変 スタッフへの説明に追われる 配置の判断が自分にしかできない].each do |title|
+      assert_select ".lp-pain h3", text: title
+    end
+    assert_select ".lp-pain-close", text: "その毎日の段取り、ローテポンに任せてみませんか？"
+  end
+
+  test "できることの2番目と3番目は、何が楽になるかを見出しにし、見本を添える" do
+    get root_url
+    assert_select "section#features .lp-feature h3", text: /偏りの少ない休憩の時間割を、自動で作る/
+    assert_select "section#features .lp-feature h3", text: "スタッフへの連絡・説明の手間を減らす。"
+    assert_select "section#features .lp-mock .lp-sheet-grid"
+    assert_select "section#features .lp-forecast li", count: 3
+    assert_select "section#features .lp-share .lp-phone"
+    # 言い切れないことは書かない
+    %w[最適 公平な 必ず].each do |word|
+      assert_not_includes response.body, word
+    end
+  end
+
+  test "作った人の欄は、現場の判断を仕組みにしたことを伝え、交代制や施設の名前は出さない" do
+    get root_url
+    assert_select ".lp-maker h2", text: "現場を知っているからこそ、作れたサービス。"
+    assert_select ".lp-maker-years b", text: "20"
+    assert_select ".lp-maker-list li", count: 4
+    assert_select ".lp-maker-list li", text: "一緒に配置できないスタッフの組み合わせも考えたい"
+    assert_select ".lp-maker-message strong", text: "現場の責任者が大切にしてきた判断を、誰でも使える仕組みに。それがローテポンです。"
+    maker = css_select(".lp-maker").text
+    assert_not_includes maker, "交代制"
+    assert_not_includes maker, "警備"
+    assert_not_includes maker, "動物園"
+  end
+
+  test "料金の表の下に、お試しは無料・カード不要と、そのまま無料プランで使い続けられることを出す" do
+    get root_url
+    assert_select ".lp-plan-main .lp-plan-catch", text: "毎日の配置決めと休憩回しを、わずかな費用で効率化。"
+    assert_select ".lp-plan-corp .lp-plan-catch", text: "現場数・出勤人数・ログイン人数の上限なし。事業所単位で導入できます。"
+    assert_select ".lp-trial-box strong", text: "最初の#{Organization::TRIAL_DAYS}日間は無料。クレジットカードの登録も不要です。"
+    assert_select ".lp-trial-box p", text: "気に入らなければ、そのまま無料プラン（1日の出勤#{Organization::FREE_ATTENDANCE_LIMIT}人まで）で使い続けられます。"
+    assert_select ".lp-switch"
+  end
+
+  test "最後の呼びかけで、もう一度お試しに誘う" do
+    get root_url
+    assert_select ".lp-final h2", text: "毎朝の配置決めに、悩む時間を減らしませんか？"
+    assert_select ".lp-final .lp-final-trial strong", text: "まずは#{Organization::TRIAL_DAYS}日間、無料で体験。"
+    assert_select ".lp-final .lp-cta a[href='#{signup_path}']"
   end
 end
