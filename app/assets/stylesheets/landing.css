@@ -260,6 +260,13 @@
   align-items: start;
 }
 .lp .lp-feature-main + .lp-feature { border-top: 0; padding-top: 0; }
+/* できること②③も①と同じ白いカードにそろえる */
+.lp #features .lp-feature:not(.lp-feature-main) {
+  margin-bottom: 40px; padding: 48px;
+  background: #FFFFFF; border: 1px solid var(--lp-line); border-top: 6px solid var(--lp-navy);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(20, 33, 61, 0.08);
+}
 .lp .lp-feature-text .lp-feature-head { margin-top: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .lp .lp-feature-flag {
   padding: 4px 14px; border-radius: 999px;
@@ -540,6 +547,7 @@
   .lp .lp-hero-visual { max-width: 560px; }
   .lp .lp-feature { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .lp .lp-feature.lp-feature-main { padding: 36px 32px; }
+  .lp #features .lp-feature:not(.lp-feature-main) { padding: 36px 32px; }
   .lp .lp-mock-main { position: static; }
   .lp .lp-grid2, .lp .lp-plans, .lp .lp-more { grid-template-columns: minmax(0, 1fr); }
   .lp .lp-plans { gap: 32px; max-width: 560px; }
@@ -588,6 +596,7 @@
   .lp .lp-feature { padding: 32px 0; }
   .lp .lp-feature h3 { font-size: 21px; }
   .lp .lp-feature.lp-feature-main { padding: 24px 16px; margin-bottom: 32px; }
+  .lp #features .lp-feature:not(.lp-feature-main) { padding: 24px 16px; margin-bottom: 32px; }
   .lp .lp-feature-main h3 { font-size: 22px; }
   .lp .lp-mock { padding: 18px; }
   .lp .lp-forecast li { gap: 8px; font-size: 14px; }
