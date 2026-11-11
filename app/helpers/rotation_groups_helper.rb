@@ -119,9 +119,11 @@ module RotationGroupsHelper
     arrows =
       if style.to_sym == :stay
         # 休憩回しの人(下の真ん中)から、A・B・C のそれぞれへ点線の矢印を伸ばす(休む人の場所へ入る)
-        %(<path class="rs-arrow rs-arrow-dashed" d="M106 108 Q56 108 42 82" marker-end="url(##{marker})"/>) +
-          %(<path class="rs-arrow rs-arrow-dashed" d="M120 100 L120 82" marker-end="url(##{marker})"/>) +
-          %(<path class="rs-arrow rs-arrow-dashed" d="M134 108 Q184 108 198 82" marker-end="url(##{marker})"/>) +
+        # 班をまたぐ休憩回しの図と同じ形: 点線の弧のあと短い実線、線は三角の底辺の真ん中に届く
+        [ [ 106, 110, 40 ], [ 120, 104, 120 ], [ 134, 110, 200 ] ].map do |sx, sy, ex|
+          %(<path class="rs-arrow rs-arrow-dashed" d="M#{sx} #{sy} Q#{ex} #{sy} #{ex} 92"/>) +
+            %(<path class="rs-arrow" d="M#{ex} 92 L#{ex} 86" marker-end="url(##{marker})"/>)
+        end.join +
           rotation_style_person(120, 118, relief: true) +
           %(<text class="rs-caption" x="120" y="146" text-anchor="middle">休憩回し</text>) +
           %(<text class="rs-note" x="120" y="14" text-anchor="middle">持ち場の人は動かない</text>)
@@ -135,7 +137,7 @@ module RotationGroupsHelper
     <<~SVG.html_safe
       <svg class="rotation-style-diagram" viewBox="0 0 240 #{style.to_sym == :stay ? 150 : 126}" aria-hidden="true" focusable="false">
         <defs>
-          <marker id="#{marker}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <marker id="#{marker}" viewBox="0 0 10 10" refX="#{style.to_sym == :stay ? 0 : 8}" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path class="rs-arrow-head" d="M0 0 L10 5 L0 10 z"/>
           </marker>
         </defs>
@@ -150,7 +152,11 @@ module RotationGroupsHelper
   # 意味は横の文章で伝えるので、読み上げでは飛ばす(aria-hidden)
   def relief_mode_diagram(mode)
     marker = "rm-arrow-#{mode}"
-    arrow = ->(d) { %(<path class="rs-arrow rs-arrow-dashed" d="#{d}" marker-end="url(##{marker})"/>) }
+    # (sx, sy) から箱 ex の下へ。点線の弧のあと、短い実線の先に三角を付け、線が三角の底辺の真ん中に届くようにする
+    arrow = lambda do |sx, sy, ex|
+      %(<path class="rs-arrow rs-arrow-dashed" d="M#{sx} #{sy} Q#{ex} #{sy} #{ex} 90"/>) +
+        %(<path class="rs-arrow" d="M#{ex} 90 L#{ex} 84" marker-end="url(##{marker})"/>)
+    end
     # 自分の班の中だけのときは、休憩回しの人も班の枠の中に入れる(班の外へ出ないことを見せる)
     frame_height = mode.to_sym == :cross ? 60 : 140
     groups = [ [ 4, "班1", %w[A B] ], [ 124, "班2", %w[C D] ] ].map do |gx, gname, names|
@@ -166,13 +172,13 @@ module RotationGroupsHelper
 
     relief =
       if mode.to_sym == :cross
-        # 休憩回しの人の頭の上から、4つの箱の下の真ん中へまっすぐ伸ばす
-        [ 34, 86, 154, 206 ].map { |bx| arrow.("M#{120 + (bx - 120) / 8} 97 L#{bx} 76") }.join +
+        # 休憩回しの人の肩から、4つの箱の下の真ん中へ弧で伸ばす。先の三角は真上を向けて箱に入るように見せる
+        arrow.(108, 110, 34) + arrow.(112, 102, 86) + arrow.(128, 102, 154) + arrow.(132, 110, 206) +
           rotation_style_person(120, 116, relief: true) +
           %(<text class="rs-caption" x="120" y="146" text-anchor="middle">休憩回し</text>)
       else
         [ 60, 180 ].map do |cx|
-          arrow.("M#{cx - 4} 97 L#{cx - 26} 76") + arrow.("M#{cx + 4} 97 L#{cx + 26} 76") +
+          arrow.(cx - 10, 110, cx - 26) + arrow.(cx + 10, 110, cx + 26) +
             rotation_style_person(cx, 116, relief: true) +
             %(<text class="rs-caption" x="#{cx}" y="146" text-anchor="middle">休憩回し</text>)
         end.join
@@ -181,7 +187,7 @@ module RotationGroupsHelper
     <<~SVG.html_safe
       <svg class="rotation-style-diagram relief-mode-diagram" viewBox="0 0 240 #{mode.to_sym == :cross ? 152 : 162}" aria-hidden="true" focusable="false">
         <defs>
-          <marker id="#{marker}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <marker id="#{marker}" viewBox="0 0 10 10" refX="0" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path class="rs-arrow-head" d="M0 0 L10 5 L0 10 z"/>
           </marker>
         </defs>
