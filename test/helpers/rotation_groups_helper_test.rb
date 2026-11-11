@@ -27,4 +27,18 @@ class RotationGroupsHelperTest < ActionView::TestCase
     assert_includes rotation_style_diagram(:stay), "rs-person-relief"
     assert_not_includes rotation_style_diagram(:rotate), "rs-person-relief"
   end
+
+  test "班をまたぐ休憩回しの図: 自分の班だけなら休憩回しは班ごとに2人、ほかの班にも入るなら1人から4か所へ矢印" do
+    own = rotation_style_diagram_count(relief_mode_diagram(:own))
+    cross = rotation_style_diagram_count(relief_mode_diagram(:cross))
+    assert_equal [ 2, 4 ], own
+    assert_equal [ 1, 4 ], cross
+  end
+
+  private
+
+  # [休憩回しの人の数, 矢印の数]
+  def rotation_style_diagram_count(svg)
+    [ svg.scan("rs-person-relief").size, svg.scan("rs-arrow rs-arrow-dashed").size ]
+  end
 end

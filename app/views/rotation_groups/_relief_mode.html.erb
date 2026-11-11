@@ -8,6 +8,7 @@
       <%= radio_button_tag :shared_relief, "0", !Current.site.shared_relief?, class: "type-radio-input", onchange: "this.form.requestSubmit()" %>
       <div class="type-radio-content">
         <span class="type-title">休憩回しは、自分の班の中だけで入る（標準）</span>
+        <%= relief_mode_diagram(:own) %>
         <span class="type-desc">班ごとに、余っている人が順番に休憩に入ります（例: 3カ所を5人で回す）。</span>
       </div>
     </label>
@@ -15,6 +16,7 @@
       <%= radio_button_tag :shared_relief, "1", Current.site.shared_relief?, class: "type-radio-input", onchange: "this.form.requestSubmit()" %>
       <div class="type-radio-content">
         <span class="type-title">休憩回しは、ほかの班の休憩にも入る</span>
+        <%= relief_mode_diagram(:cross) %>
         <span class="type-desc">小さい現場向け。全員の休憩がそろいやすくなります。広い現場では移動の時間で休憩が短くなるので、標準がおすすめです。</span>
       </div>
     </label>

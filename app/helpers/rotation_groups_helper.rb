@@ -144,6 +144,52 @@ module RotationGroupsHelper
     SVG
   end
 
+  # 班をまたぐ休憩回しを選ぶカードの小さな図。班が2つ(配置場所2つずつ)並ぶ。
+  #   :own   … 休憩回しの人が班ごとに班の枠の中にいて、自分の班の配置場所にだけ入る
+  #   :cross … 休憩回しの人が、2つの班の配置場所のどれにも入る
+  # 意味は横の文章で伝えるので、読み上げでは飛ばす(aria-hidden)
+  def relief_mode_diagram(mode)
+    marker = "rm-arrow-#{mode}"
+    arrow = ->(d) { %(<path class="rs-arrow rs-arrow-dashed" d="#{d}" marker-end="url(##{marker})"/>) }
+    # 自分の班の中だけのときは、休憩回しの人も班の枠の中に入れる(班の外へ出ないことを見せる)
+    frame_height = mode.to_sym == :cross ? 60 : 140
+    groups = [ [ 4, "班1", %w[A B] ], [ 124, "班2", %w[C D] ] ].map do |gx, gname, names|
+      %(<rect class="rs-group" x="#{gx}" y="18" width="112" height="#{frame_height}" rx="8"/>) +
+        %(<text class="rs-note" x="#{gx + 56}" y="13" text-anchor="middle">#{gname}</text>) +
+        names.each_with_index.map do |name, i|
+          x = gx + 6 + i * 52
+          %(<rect class="rs-box" x="#{x}" y="26" width="48" height="44" rx="6"/>) +
+            %(<text class="rs-label" x="#{x + 5}" y="38">#{name}</text>) +
+            rotation_style_person(x + 28, 52)
+        end.join
+    end.join
+
+    relief =
+      if mode.to_sym == :cross
+        # 休憩回しの人の頭の上から、4つの箱の下の真ん中へまっすぐ伸ばす
+        [ 34, 86, 154, 206 ].map { |bx| arrow.("M#{120 + (bx - 120) / 8} 97 L#{bx} 76") }.join +
+          rotation_style_person(120, 116, relief: true) +
+          %(<text class="rs-caption" x="120" y="146" text-anchor="middle">休憩回し</text>)
+      else
+        [ 60, 180 ].map do |cx|
+          arrow.("M#{cx - 4} 97 L#{cx - 26} 76") + arrow.("M#{cx + 4} 97 L#{cx + 26} 76") +
+            rotation_style_person(cx, 116, relief: true) +
+            %(<text class="rs-caption" x="#{cx}" y="146" text-anchor="middle">休憩回し</text>)
+        end.join
+      end
+
+    <<~SVG.html_safe
+      <svg class="rotation-style-diagram relief-mode-diagram" viewBox="0 0 240 #{mode.to_sym == :cross ? 152 : 162}" aria-hidden="true" focusable="false">
+        <defs>
+          <marker id="#{marker}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path class="rs-arrow-head" d="M0 0 L10 5 L0 10 z"/>
+          </marker>
+        </defs>
+        #{groups}#{relief}
+      </svg>
+    SVG
+  end
+
   private
 
   # 図の中の人(頭と肩)。休憩回しの人は白抜きにして見分ける
