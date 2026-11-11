@@ -87,7 +87,8 @@ Rails.application.configure do
 
   # Enable DNS rebinding protection and other `Host` header attacks.
   # ★ 追加: 公開するホスト名以外(IPアドレス直打ちなど)からのアクセスは受け付けない
-  config.hosts = [ "app.rotepon.com" ]
+  # rotepon.com・www.rotepon.com は app.rotepon.com へ転送するためだけに受ける(config/routes.rb)
+  config.hosts = [ "app.rotepon.com", "rotepon.com", "www.rotepon.com" ]
 
   # Skip DNS rebinding protection for the default health check endpoint.
   config.host_authorization = { exclude: ->(request) { request.path == "/up" } }

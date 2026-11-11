@@ -24,7 +24,11 @@ servers:
 # (rotepon.com 本体は、宣伝用のページに使えるよう空けておく)
 proxy:
   ssl: true
-  host: app.rotepon.com
+  # rotepon.com と www.rotepon.com も受けて、アプリが app.rotepon.com へ転送する(config/routes.rb の先頭)
+  hosts:
+    - app.rotepon.com
+    - rotepon.com
+    - www.rotepon.com
 
 # ★ 追加: KAGOYA の Ubuntu イメージは root での SSH ログインを受け付けないため、
 # 既定ユーザー ubuntu (パスワード不要の sudo 可・docker グループ所属) で接続する。

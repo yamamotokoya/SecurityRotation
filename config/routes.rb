@@ -1,4 +1,11 @@
 Rails.application.routes.draw do
+  # rotepon.com・www.rotepon.com で来た人は、同じページの app.rotepon.com へ移す(名刺や口コミで打たれるアドレス)。
+  # ほかのどの道より先に置く
+  constraints(host: /\A(www\.)?rotepon\.com\z/) do
+    match "(*path)", via: :all, format: false,
+      to: redirect(status: 301) { |_params, request| "https://app.rotepon.com#{request.fullpath}" }
+  end
+
   # 開発中に送ったメールを見る
   mount LetterOpenerWeb::Engine, at: "/letter_opener" if Rails.env.development?
 
