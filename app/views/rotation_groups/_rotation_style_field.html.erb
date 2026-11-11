@@ -1,6 +1,6 @@
 <%# この班の回り方(班で回す班だけ)。図ごと押して選べるラジオのカード。
     「配置場所は固定」は、持ち場の人は動かず休憩回しの人が順に入るやり方。
-    休憩を手動で入れる「固定配置」の配置場所とは別物なので、図と補足で見分けられるようにする %>
+    休憩を手動で入れる「交代なしの配置」(rotation_type: fixed)とは別物なので、図で見分けられるようにする %>
 <div class="form-card rotation-style-card">
   <h3 id="rotation-style-heading">この班の回り方</h3>
   <div class="rotation-style-options" role="radiogroup" aria-labelledby="rotation-style-heading">
@@ -19,10 +19,7 @@
         <span class="type-title">配置場所は固定</span>
       </span>
       <%= rotation_style_diagram(:stay) %>
-      <span class="type-desc" id="rotation-style-stay-desc">持ち場の人は1日同じ配置場所にいます。休憩回しの人が順に入って、休憩を回します。休憩回しの人は、このやり方のほかの班とも分け合います。</span>
+      <span class="type-desc" id="rotation-style-stay-desc">持ち場の人は1日同じ配置場所にいます。休憩回しの人が順に入って、休憩を回します。休憩回しの人は、ほかの「配置場所は固定」の班の休憩にも入ります。</span>
     </label>
   </div>
-  <p class="form-help rotation-style-note">
-    「配置場所は固定」は、配置場所の種類の「固定配置」（例: 救護室。休憩回しの人は入らず、休憩は手動で入れる）とは別のものです。
-  </p>
 </div>

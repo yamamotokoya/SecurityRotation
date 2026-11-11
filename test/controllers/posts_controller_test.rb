@@ -171,7 +171,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/時間割を作り直しました/, flash[:notice])
   end
 
-  test "配置場所の画面で選べる型は単独交代と固定配置だけで、循環グループの欄は無い" do
+  test "配置場所の画面で選べる型は単独交代と交代なしの配置だけで、循環グループの欄は無い" do
     get new_post_url
     assert_response :success
 
@@ -222,17 +222,10 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_includes group.posts, other
   end
 
-  test "休憩の回し方は配置場所一覧で切り替えられ、現場ごとに保存される" do
+  test "配置場所の一覧には、班をまたぐ休憩回しの設定を出さない(班の画面へ移した)" do
     get posts_url
-    assert_select "#relief-mode input[name=shared_relief][value='0'][checked]"
-
-    patch relief_mode_posts_url, params: { shared_relief: "1" }
-    assert_redirected_to posts_url(anchor: "relief-mode")
-    assert sites(:one).reload.shared_relief?
-    assert_not sites(:two).reload.shared_relief?
-
-    patch relief_mode_posts_url, params: { shared_relief: "0" }
-    assert_not sites(:one).reload.shared_relief?
+    assert_select "#relief-mode", count: 0
+    assert_no_match "班をまたぐ休憩回し", response.body
   end
 
   test "配置場所の編集で、スタッフ向けの説明を書いて保存でき、詳細にも出る" do

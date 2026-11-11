@@ -32,11 +32,11 @@ class RestSummaryDisplayTest < ActionDispatch::IntegrationTest
     assert_select ".rest-overview", text: /いちばん少ない人 0分（.*一人班1さん.*）.*いちばん多い人 60分/
   end
 
-  test "固定配置の班には休憩を入れるよう促し、例外配置で休憩を入れると消える" do
+  test "交代なしの配置の班には休憩を入れるよう促し、例外配置で休憩を入れると消える" do
     fixed = group_with("モニター室", "fixed", 1)
 
     get rotation_group_url(fixed)
-    assert_select ".rest-warning", text: /固定配置のため休憩が入っていません.*休憩にする/
+    assert_select ".rest-warning", text: /交代なしの配置のため休憩が入っていません.*休憩にする/
 
     staff = fixed.staffs_on(@date).first
     fixed.schedule_overrides.create!(staff:, work_date: @date, start_time: Time.zone.parse("09:00"), slot_type: :rest)

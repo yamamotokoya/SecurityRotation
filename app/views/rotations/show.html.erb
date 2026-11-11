@@ -115,8 +115,8 @@
         <%= grade_legend %>
 
         <p class="relief-mode-note">
-          休憩の回し方: <strong><%= Current.site.shared_relief? ? "休憩回しが班をまたいで全部の持ち場を回る" : "班の中で休憩を回す" %></strong>
-          <%= link_to "変更", posts_path(anchor: "relief-mode") %>
+          班をまたぐ休憩回し: <strong><%= Current.site.shared_relief? ? "ほかの班にも入る" : "自分の班の中だけ" %></strong>
+          <%= link_to "変更", rotation_groups_path(anchor: "relief-mode") %>
         </p>
 
         <% if (suggestion = @rest_forecast&.suggestion) %>
@@ -167,7 +167,7 @@
 
           <% if single_posts.any? %>
             <section aria-label="単独で配置する場所">
-              <h2 class="cluster-section-title">単独・固定の配置場所</h2>
+              <h2 class="cluster-section-title">単独交代・交代なしの配置場所</h2>
               <div class="post-card-grid">
                 <%= render partial: "post_card", collection: single_posts, as: :post, locals: { show_rest_forecast: true } %>
               </div>
@@ -254,7 +254,7 @@
               seen << unit
               label = unit.label
               if unit.fixed
-                cautions << "「#{label}」は固定なので、休憩は時間割の画面で入れてください。"
+                cautions << "「#{label}」は交代なしの配置なので、休憩は時間割の画面で入れてください。"
               elsif unit.no_relief?
                 cautions << "「#{label}」は交代がなく、休憩が0になります。"
               end

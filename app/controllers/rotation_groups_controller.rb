@@ -22,6 +22,15 @@ class RotationGroupsController < ApplicationController
     @rotation_groups = RotationGroup.multi_post.order(:name)
   end
 
+  # 班をまたぐ休憩回し(現場ごと)。休憩回しの人が自分の班の中だけで入るか(標準)、
+  # ほかの班の休憩にも入るか(小さい現場向け)。次に時間割を作るときから使う
+  def relief_mode
+    shared = params[:shared_relief] == "1"
+    Current.site.update!(shared_relief: shared)
+    mode = shared ? "ほかの班の休憩にも入る" : "自分の班の中だけで入る"
+    redirect_to rotation_groups_path(anchor: "relief-mode"), notice: "班をまたぐ休憩回しを「#{mode}」にしました。次に時間割を作るときから使います。"
+  end
+
   def show
     @board = build_board(@rotation_group)
     @stay_warnings = SharedReliefScheduler.stay_warnings([ @rotation_group ], Current.work_date)

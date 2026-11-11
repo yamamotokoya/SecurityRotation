@@ -119,7 +119,7 @@ class Post < ApplicationRecord
     case rotation_type
     when "multi_post" then "班で回す"
     when "single_post" then "単独交代"
-    when "fixed" then "固定配置"
+    when "fixed" then "交代なしの配置"
     else "未設定"
     end
   end

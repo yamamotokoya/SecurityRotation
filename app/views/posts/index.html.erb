@@ -16,7 +16,6 @@
 
   <%= onboarding_hint(:posts) %>
   <%= render "day_templates/bar" %>
-  <%= render "relief_mode" %>
 
   <% if @posts.empty? %>
     <div class="empty-state">
@@ -83,6 +82,6 @@
       </div>
     <% end %>
 
-    <%= render "catchall_section", posts: catchall_posts, badge_label: "単独交代・固定配置・例外専用", param_name: :single_page %>
+    <%= render "catchall_section", posts: catchall_posts, badge_label: "単独交代・交代なし・例外専用", param_name: :single_page %>
   <% end %>
 </div>

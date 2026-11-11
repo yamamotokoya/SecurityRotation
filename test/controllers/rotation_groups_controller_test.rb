@@ -62,6 +62,24 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_select "td strong", text: @group.name, count: 0
   end
 
+  test "班をまたぐ休憩回しは班の画面で切り替えられ、現場ごとに保存されて班の画面へ戻る" do
+    get rotation_groups_url
+    assert_select "#relief-mode h3", text: "班をまたぐ休憩回し"
+    assert_select "#relief-mode input[name=shared_relief][value='0'][checked]"
+    assert_select "#relief-mode .type-title", text: "休憩回しは、自分の班の中だけで入る（標準）"
+    assert_select "#relief-mode .type-title", text: "休憩回しは、ほかの班の休憩にも入る"
+    assert_no_match "分け合", response.body
+
+    patch relief_mode_rotation_groups_url, params: { shared_relief: "1" }
+    assert_redirected_to rotation_groups_url(anchor: "relief-mode")
+    assert_match "ほかの班の休憩にも入る", flash[:notice]
+    assert sites(:one).reload.shared_relief?
+    assert_not sites(:two).reload.shared_relief?
+
+    patch relief_mode_rotation_groups_url, params: { shared_relief: "0" }
+    assert_not sites(:one).reload.shared_relief?
+  end
+
   test "board shows every rotation group's matrix on one page" do
     other_post = Post.create!(name: "検証用ポスト2", required_count: 1, rotation_type: "single_post")
     other_post.post_activations.create!(active_date: Date.current)
@@ -222,7 +240,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "循環グループは、1カ所だけ・固定配置・ほかのグループの配置場所・配置場所と同じ名前では作れない" do
+  test "循環グループは、1カ所だけ・交代なしの配置・ほかのグループの配置場所・配置場所と同じ名前では作れない" do
     gate = Post.create!(name: "正門", rotation_type: "single_post")
     east = Post.create!(name: "東口", rotation_type: "single_post")
     monitor = Post.create!(name: "モニター室", rotation_type: "fixed")
@@ -231,7 +249,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
 
     attempts = {
       "配置場所を2カ所以上" => { name: "A", post_ids: [ gate.id ] },
-      "固定配置・例外専用" => { name: "B", post_ids: [ gate.id, monitor.id ] },
+      "交代なしの配置・例外専用" => { name: "B", post_ids: [ gate.id, monitor.id ] },
       "ほかの班に入っています" => { name: "C", post_ids: [ gate.id, taken.id ] },
       "ほかの班か配置場所で使われています" => { name: "正門", post_ids: [ gate.id, east.id ] }
     }
@@ -257,7 +275,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_equal posts.sort, group.posts.sort
   end
 
-  test "作成画面では、ほかのグループの配置場所は選べず、固定配置は出ない" do
+  test "作成画面では、ほかのグループの配置場所は選べず、交代なしの配置は出ない" do
     Post.create!(name: "モニター室", rotation_type: "fixed")
     taken = Post.create!(name: "西口", rotation_type: "multi_post", rotation_group_code: "西エリア")
 

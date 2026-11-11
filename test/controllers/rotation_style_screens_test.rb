@@ -46,7 +46,7 @@ class RotationStyleScreensTest < ActionDispatch::IntegrationTest
     assert_select "input[type=radio][value=rotate][checked]"
   end
 
-  test "班で回さない班(単独・固定配置)の時間割の設定には、回り方を出さない" do
+  test "班で回さない班(単独・交代なしの配置)の時間割の設定には、回り方を出さない" do
     single = RotationGroup.create!(name: "検証単独", rotation_type: "single_post", start_time: Time.zone.parse("08:00"),
                                    end_time: Time.zone.parse("10:00"), slot_duration_minutes: 30)
 

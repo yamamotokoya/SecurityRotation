@@ -63,7 +63,7 @@
     <%# 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手で入れてもらう %>
     <% no_rest = schedule_slots.any? && @rest_summary ? @rest_summary.resting_none_in(rotation_group) : [] %>
     <% if no_rest.any? && rotation_group.fixed? %>
-      <p class="rest-warning">固定配置のため休憩が入っていません（<%= no_rest.map(&:name).join("、") %>）。各自の欄の「✎」から「休憩にする」を選んで休憩を入れてください。</p>
+      <p class="rest-warning">交代なしの配置のため休憩が入っていません（<%= no_rest.map(&:name).join("、") %>）。各自の欄の「✎」から「休憩にする」を選んで休憩を入れてください。</p>
     <% elsif no_rest.any? %>
       <p class="rest-warning">この班は交代がありません。休憩0分の人がいます（<%= no_rest.map(&:name).join("、") %>）。</p>
     <% end %>

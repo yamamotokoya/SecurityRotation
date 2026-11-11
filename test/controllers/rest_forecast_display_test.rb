@@ -37,7 +37,8 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     assert_select "[data-post-card='#{a.id}'] ul[data-drag-id='#{standby_id(a)}'] li", text: /待機3/
     assert_select "[data-post-card='#{b.id}'] ul[data-drag-id='#{standby_id(b)}'] li", text: /待機4/
     assert_select ".standby-pool", count: 0
-    assert_select ".relief-mode-note a[href=?]", posts_path(anchor: "relief-mode")
+    assert_select ".relief-mode-note", text: /班をまたぐ休憩回し:\s*自分の班の中だけ/
+    assert_select ".relief-mode-note a[href=?]", rotation_groups_path(anchor: "relief-mode"), text: "変更"
 
     # 実際に時間割を作っても、カードに出た班へ入る
     RotationScheduleGenerator.call_grouped_by_code(date:, assignments: WorkDay.find_by!(date:).assignments)

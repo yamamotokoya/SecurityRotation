@@ -26,7 +26,7 @@ class RotationGroup < ApplicationRecord
     case rotation_type
     when "single_post" then "単独配置"
     when "multi_post"  then "班で回す"
-    when "fixed"       then "固定配置"
+    when "fixed"       then "交代なしの配置"
     else rotation_type
     end
   end
@@ -204,7 +204,7 @@ class RotationGroup < ApplicationRecord
       errors.add(:base, "班には、配置場所を#{MIN_CYCLE_POSTS}カ所以上選んでください")
     end
     if chosen_posts.any? { |post| post.exception_only? || post.rotation_type == "fixed" }
-      errors.add(:base, "固定配置・例外専用の配置場所は班に入れられません")
+      errors.add(:base, "交代なしの配置・例外専用の配置場所は班に入れられません")
     end
     taken = chosen_posts.select { |post| post.in_cycle? && post.rotation_group_code != name_in_database }
     if taken.any?
