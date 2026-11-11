@@ -278,6 +278,19 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", edit_settings_rotation_group_path(@group, return_to: rotation_groups_path), text: "時間割の設定"
   end
 
+  test "settings screen's back and cancel links only follow paths inside the app" do
+    # 戻る・キャンセルのリンク先は return_to を使うが、外のサイトや javascript: は使わずに班の画面へ戻す
+    get edit_settings_rotation_group_url(@group, return_to: rotation_groups_path)
+    assert_select "a.back-link[href=?]", rotation_groups_path
+    assert_select "a[href=?]", rotation_groups_path, text: "キャンセル"
+
+    [ "javascript:alert(1)", "//evil.example.com", "https://evil.example.com", "/\t/evil.example.com", "/\n/evil.example.com" ].each do |bad|
+      get edit_sequence_rotation_group_url(@group, return_to: bad)
+      assert_select "a.back-link[href=?]", rotation_group_path(@group)
+      assert_select "a[href=?]", bad, count: 0
+    end
+  end
+
   test "settings screen only manages time settings, not staff assignment" do
     # スタッフの割り振りは自動配置画面の一括生成が担うため、
     # この画面にはスタッフ選択のチェックボックスを置かない

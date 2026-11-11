@@ -51,3 +51,7 @@
 /Dockerfile*
 
 /_削除予定/
+
+# Claude への申し送り（アプリの動きには関係ない）
+/CLAUDE.md
+/.claude

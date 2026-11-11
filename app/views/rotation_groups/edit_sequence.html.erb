@@ -1,5 +1,6 @@
 <% content_for :title, "ローテーション順" %>
 <div class="page-container">
+  <%= link_to safe_return_path(rotation_group_path(@rotation_group)), class: "back-link" do %><%= icon(:arrow_left, small: true) %>前の画面へ戻る<% end %>
   <div class="page-header">
     <div>
       <h1 class="page-title">「<%= @rotation_group.name %>」のローテーション順</h1>
@@ -60,7 +61,7 @@
 
     <div class="form-actions">
       <%= submit_tag "保存する", class: "btn btn-primary btn-large" %>
-      <%= link_to "キャンセル", params[:return_to].presence || @rotation_group, class: "btn btn-secondary" %>
+      <%= link_to "キャンセル", safe_return_path(rotation_group_path(@rotation_group)), class: "btn btn-secondary" %>
     </div>
   <% end %>
 </div>

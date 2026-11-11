@@ -36,7 +36,8 @@
   <section class="lp-hero">
     <div class="lp-wrap lp-hero-inner">
       <div class="lp-hero-text">
-        <p class="lp-industries">警備・イベント・物流倉庫・商業施設・工場など、交代制の現場に</p>
+        <%# スマホで「交代 / 制」の途中で折り返さないよう、句ごとに分ける %>
+        <p class="lp-industries"><span>警備・イベント・物流倉庫・商業施設・工場など、</span><span>交代制の現場に</span></p>
         <%# 句ごとに折り返す(スマホで「休憩回し」の途中で切れないように) %>
         <h1 class="lp-catch"><span>毎朝の配置決めも、</span><span>休憩回しも。</span><br><span>もう、頭を悩ませない。</span></h1>
         <p class="lp-sub-lead">交代制の現場に特化した、配置・休憩の時間割の自動作成サービス。</p>
@@ -62,7 +63,7 @@
               <span class="lp-sheet-label"><%= time %></span>
               <% sample_staffs.each_index do |s| %>
                 <% place = sample_cell.call(s, t) %>
-                <span class="lp-cell <%= sample_class[place] %>"><%= place %></span>
+                <span class="lp-cell <%= sample_class[place] %> lp-row-<%= t %>"><%= place %></span>
               <% end %>
             <% end %>
           </div>
@@ -141,8 +142,9 @@
   <%# 導入前と導入後(悩みの4つと同じ順で、何が変わるかを並べる)。時間が何分減るかなどの数字は、測っていないので書かない %>
   <section class="lp-section lp-compare-section">
     <div class="lp-wrap">
-      <p class="lp-eyebrow">導入前と導入後</p>
       <h2 class="lp-h2">毎日の段取りは、こう変わります。</h2>
+      <%# パソコン幅では列の見出しを上に1回だけ出す(行ごとの「導入前」「導入後」の札はスマホ幅で見せる) %>
+      <div class="lp-compare-head" aria-hidden="true"><span>導入前</span><span>導入後</span></div>
       <ol class="lp-compare">
 <% [
   [ "毎朝、スタッフの能力を確認する", "登録した評価をもとに、自動で配置",
@@ -179,7 +181,7 @@
       <%# いちばんの売り: スタッフの評価 S〜D を考えた自動配置。ほかの「できること」より大きく見せる %>
       <div class="lp-feature lp-feature-main">
         <div class="lp-feature-text">
-          <p class="lp-feature-head"><span class="lp-num">1</span><span class="lp-feature-flag">いちばん大事にしたこと</span></p>
+          <p class="lp-feature-head"><span class="lp-feature-flag">いちばん大事にしたこと</span></p>
           <h3>人の経験や能力を考えて、<br>配置を自動で作る。</h3>
           <p class="lp-feature-lead">スタッフの評価（S〜D）・資格・一緒にできない組み合わせを考えて割り振ります。大切な持ち場には経験のある人を優先し、2人以上の配置場所が新人だけにならないように組みます。</p>
           <%# 評価の詳しい決まりは、知りたい人だけが開いて読む(閉じていても開けると分かる札にする) %>
@@ -259,7 +261,6 @@
 
       <div class="lp-feature">
         <div class="lp-feature-text">
-          <span class="lp-num">2</span>
           <h3>偏りの少ない休憩の時間割を、<br>自動で作る。</h3>
           <p>班ごとのローテーション順を決めておくだけ。休憩の見込みを事前に確かめ、偏りがあれば入れ替えの案も出します。</p>
         </div>
@@ -287,7 +288,6 @@
 
       <div class="lp-feature">
         <div class="lp-feature-text">
-          <span class="lp-num">3</span>
           <h3>スタッフへの連絡・説明の手間を減らす。</h3>
           <p>作った時間割はリンクで共有。スタッフはログインもアプリのインストールも不要。自分の名前を選ぶだけで、その日の予定を確かめられます。</p>
           <p class="lp-feature-sub">印刷もできます。リンクを発行し直すと、古いリンクは見られなくなります。</p>
@@ -329,7 +329,6 @@
   <section class="lp-section lp-maker-section">
     <div class="lp-wrap lp-maker">
       <div class="lp-maker-side">
-        <p class="lp-eyebrow">作った人について</p>
         <p class="lp-maker-years"><b>20</b>年</p>
         <p class="lp-maker-caption">現場のリーダーとして、毎日の配置とスタッフの教育を受け持ってきました。</p>
       </div>
@@ -352,7 +351,6 @@
   <%# 5. 料金 %>
   <section class="lp-section lp-section-alt" id="price">
     <div class="lp-wrap">
-      <p class="lp-eyebrow">料金</p>
       <h2 class="lp-h2">まずは、1つの現場から<br class="lp-br">始めてみませんか？</h2>
       <p class="lp-lead">大がかりなシステム導入も、面倒な初期設定も必要ありません。まずは個人で使ってみて、現場で役立つことを実感してから会社での導入を検討できます。料金はすべて税込です。</p>
 

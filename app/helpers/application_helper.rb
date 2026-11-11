@@ -32,7 +32,8 @@ module ApplicationHelper
     print: "M7 9V4h10v5 M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2 M7 14h10v6H7z",
     link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
     grip: "M9 6.5v.1 M9 12v.1 M9 17.5v.1 M15 6.5v.1 M15 12v.1 M15 17.5v.1",
-    plus: "M12 5v14 M5 12h14"
+    plus: "M12 5v14 M5 12h14",
+    menu: "M4 7h16 M4 12h16 M4 17h16"
   }.freeze
 
   def icon(name, small: false)
@@ -59,5 +60,12 @@ module ApplicationHelper
   def nav_link(label, path, section)
     active = nav_section == section
     link_to label, path, class: [ "nav-link", ("nav-link-active" if active) ], aria: { current: (active ? "page" : nil) }
+  end
+
+  # 「戻る」「キャンセル」のリンク先。return_to はこのアプリの中のパス(/ で始まるもの)だけ使い、
+  # それ以外(外のサイト・javascript: など)のときは fallback に戻す
+  def safe_return_path(fallback)
+    # 保存後の戻り先(コントローラの url_from)と同じ判定にそろえる。タブや改行を混ぜた値も通さない
+    controller.url_from(params[:return_to].to_s) || fallback
   end
 end

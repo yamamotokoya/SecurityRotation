@@ -1,11 +1,11 @@
 <% content_for :title, @post.name %>
 
 <div class="page-container">
+  <%= link_to posts_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置場所の一覧へ<% end %>
   <div class="page-header">
     <h1 class="page-title"><%= @post.name %></h1>
     <div class="header-actions">
       <%= link_to "編集する", edit_post_path(@post), class: "btn btn-outline" %>
-      <%= link_to "配置場所の一覧へ", posts_path, class: "btn btn-outline" %>
     </div>
   </div>
 

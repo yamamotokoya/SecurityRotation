@@ -1,6 +1,7 @@
 <% content_for :title, "スタッフ情報の編集" %>
 
 <div class="page-container">
+  <%= link_to staffs_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>スタッフの一覧へ<% end %>
   <div class="page-header">
     <h1 class="page-title">「<%= @staff.name %>」を編集</h1>
   </div>

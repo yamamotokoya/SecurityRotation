@@ -20,6 +20,8 @@
     </p>
   <% end %>
 
+  <%# 全部済んだら、済んだ項目の一覧は畳んでおき、下の配置盤をすぐ見られるようにする %>
+  <% if checklist.complete? %><details class="onboarding-done-list"><summary>済んだ項目を見る</summary><% end %>
   <ol class="onboarding-list">
     <% next_item = checklist.next_item %>
     <% checklist.items.each do |item| %>
@@ -41,6 +43,7 @@
       </li>
     <% end %>
   </ol>
+  <% if checklist.complete? %></details><% end %>
 
   <% if SampleData.loadable? %>
     <div class="onboarding-sample">

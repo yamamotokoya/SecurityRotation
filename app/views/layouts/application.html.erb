@@ -33,6 +33,12 @@
           <span>ローテポン</span>
         <% end %>
         <% if authenticated? %>
+        <%# スマホでは、朝よく使う画面(配置〜記録)だけを並べ、会社の設定・使い方・ログアウトは
+            「その他」を押すと開く(JavaScript が動かないときは全部そのまま出る) %>
+        <button type="button" class="nav-more-toggle" data-controller="nav-menu" data-action="nav-menu#toggle"
+                aria-expanded="false" aria-controls="nav-account" hidden>
+          <%= icon(:menu, small: true) %>その他
+        </button>
         <div class="navbar-links">
           <%= nav_link "配置", rotation_path, :rotation %>
           <%= nav_link "時間割", board_rotation_groups_path, :board %>
@@ -41,6 +47,7 @@
           <%= nav_link "班", rotation_groups_path, :groups %>
           <%= nav_link "記録", records_path, :records %>
           <span class="nav-spacer" aria-hidden="true"></span>
+          <div class="nav-account" id="nav-account">
           <% if Current.user&.admin? %>
             <%= nav_link "会社の設定", organization_path, :organization %>
             <% unless Current.user.organization.complimentary? %>
@@ -49,6 +56,7 @@
           <% end %>
           <%= button_to "使い方", reopen_onboarding_path, class: "nav-link", form_class: "nav-logout-form" %>
           <%= button_to "ログアウト", session_path, method: :delete, class: "nav-link", form_class: "nav-logout-form" %>
+          </div>
         </div>
         <% end %>
       </div>
@@ -76,7 +84,7 @@
             </div>
           <% end %>
           <div class="work-date-controls">
-            <%= button_to work_date_path, method: :patch, params: { shift: "prev" }, class: "btn btn-secondary btn-sm", form_class: "inline-form", aria: { label: "前の日" } do %>
+            <%= button_to work_date_path, method: :patch, params: { shift: "prev" }, class: "btn btn-secondary btn-sm", form_class: "inline-form work-date-prev", aria: { label: "前の日" } do %>
               <%= icon(:chevron_left, small: true) %>前の日
             <% end %>
             <span class="work-date-current">
@@ -85,13 +93,13 @@
                 <span class="pill pill-warn"><%= work_day_word == japanese_date_label(Current.work_date) ? "今日ではない日" : work_day_word %></span>
               <% end %>
             </span>
-            <%= button_to work_date_path, method: :patch, params: { shift: "next" }, class: "btn btn-secondary btn-sm", form_class: "inline-form", aria: { label: "次の日" } do %>
+            <%= button_to work_date_path, method: :patch, params: { shift: "next" }, class: "btn btn-secondary btn-sm", form_class: "inline-form work-date-next", aria: { label: "次の日" } do %>
               次の日<%= icon(:chevron_right, small: true) %>
             <% end %>
             <% if other_day %>
-              <%= button_to "今日へ", work_date_path, method: :patch, params: { shift: "today" }, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
+              <%= button_to "今日へ", work_date_path, method: :patch, params: { shift: "today" }, class: "btn btn-outline btn-sm", form_class: "inline-form work-date-today" %>
             <% end %>
-            <%= form_with url: work_date_path, method: :patch, class: "inline-form" do |f| %>
+            <%= form_with url: work_date_path, method: :patch, class: "inline-form work-date-pick" do |f| %>
               <%= f.date_field :date, value: Current.work_date, class: "form-control work-date-input", onchange: "this.form.requestSubmit()", "aria-label": "日付を選ぶ" %>
             <% end %>
           </div>

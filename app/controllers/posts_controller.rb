@@ -37,7 +37,7 @@ class PostsController < ApplicationController
     if @post.update(post_params)
       PostGroupMembership.sync!(@post)
       # return_to があればそこへ、なければデフォルト（例: posts_path）へリダイレクト
-      redirect_to params[:return_to].presence || posts_path, notice: "配置場所の情報を更新しました。"
+      redirect_to url_from(params[:return_to]) || posts_path, notice: "配置場所の情報を更新しました。"
     else
       build_blank_requirement(@post)
       render :edit, status: :unprocessable_entity

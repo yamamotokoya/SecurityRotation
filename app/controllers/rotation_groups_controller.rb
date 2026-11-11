@@ -185,7 +185,7 @@ class RotationGroupsController < ApplicationController
                 else            "時間割の設定を更新しました。"
       end
 
-      redirect_to params[:return_to].presence || @rotation_group, notice: notice, alert: overnight_alert(@rotation_group)
+      redirect_to url_from(params[:return_to]) || @rotation_group, notice: notice, alert: overnight_alert(@rotation_group)
     else
       render :edit_settings, status: :unprocessable_entity
     end
@@ -196,7 +196,7 @@ class RotationGroupsController < ApplicationController
   # 基本の交代時間のまま、以降のコマは自動的に時間がズレて再計算される。
   def update_time_slot
     # ★ 追加：全グループ時間割画面(board)から編集した場合は、そちらへ戻す
-    redirect_target = params[:return_to].presence || @rotation_group
+    redirect_target = url_from(params[:return_to]) || @rotation_group
 
     new_duration = params[:slot_duration_minutes].to_i
     start_time = parse_column_start_time(params[:start_time])
@@ -248,7 +248,7 @@ class RotationGroupsController < ApplicationController
   # （一括生成・設定変更・巡回順序変更など）に毎回この配置場所が適用される。
   # post_id が空の場合は例外を解除し、通常の巡回順序に戻す。
   def set_staff_override
-    redirect_target = params[:return_to].presence || @rotation_group
+    redirect_target = url_from(params[:return_to]) || @rotation_group
 
     staff_id = params[:staff_id].to_i
     start_time = parse_column_start_time(params[:start_time])
@@ -299,7 +299,7 @@ class RotationGroupsController < ApplicationController
   end
 
   def update_sequence
-    redirect_target = params[:return_to].presence || @rotation_group
+    redirect_target = url_from(params[:return_to]) || @rotation_group
 
     @rotation_group.sequence_items = parse_sequence_params(params[:sequence_items])
 

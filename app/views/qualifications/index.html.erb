@@ -38,22 +38,22 @@
   <% else %>
     <div class="table-card">
       <div class="table-wrapper">
-        <table class="data-table">
+        <table class="data-table table-stack">
           <thead>
             <tr><th>資格名</th><th>持っている人</th><th>必要な配置場所</th><th>操作</th></tr>
           </thead>
           <tbody>
             <% @qualifications.each do |qualification| %>
               <tr>
-                <td>
+                <td class="cell-main">
                   <%= form_with model: qualification, local: true, class: "template-bar-form" do |f| %>
                     <%= f.text_field :name, class: "form-control", aria: { label: "資格名" } %>
                     <%= f.submit "名前を変更", class: "btn btn-outline btn-sm" %>
                   <% end %>
                 </td>
-                <td><%= @staff_counts[qualification.id] || 0 %>名</td>
-                <td><%= @post_counts[qualification.id] || 0 %>カ所</td>
-                <td>
+                <td data-label="持っている人"><%= @staff_counts[qualification.id] || 0 %>名</td>
+                <td data-label="必要な配置場所"><%= @post_counts[qualification.id] || 0 %>カ所</td>
+                <td class="cell-actions">
                   <%= button_to "削除", qualification_path(qualification), method: :delete, class: "link-danger",
                         form: { class: "inline-form", data: { turbo_confirm: "資格「#{qualification.name}」を削除します。スタッフの保有情報と配置場所の必要人数の設定も消えます。よろしいですか？" } } %>
                 </td>

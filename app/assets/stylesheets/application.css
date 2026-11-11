@@ -1093,7 +1093,7 @@ textarea.form-control { min-height: 0; }
   align-items: center;
   min-height: 32px;
   padding: 0 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--navy-2);
   text-decoration: none;
@@ -2161,3 +2161,277 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 }
 .board-notes { margin-top: 24px; }
 .board-notes-link { font-size: 13px; margin: -8px 0 16px; }
+
+/* ==================================================================
+   見直し(2): 全画面に効く共通部品の手直し
+   - スマホの日付の帯を2段にまとめる
+   - 小さな一覧の表を、スマホでは1行=1枚のカードにする(.table-stack)
+   - 開け閉めできる札(details)に、開くことが分かる印を付ける
+================================================================== */
+
+/* 見出しの段: 一覧へ戻るリンクと見出しの間をそろえる */
+.page-header .page-subtitle { line-height: 1.75; }
+.page-title + .page-subtitle { margin-top: 6px; }
+.section-heading { line-height: 1.45; }
+.form-card h3, .card-title { line-height: 1.45; }
+
+/* 表: 見出しの段を少し落ち着かせ、数字はけたをそろえる */
+.data-table thead th { letter-spacing: 0.02em; }
+.data-table td { font-variant-numeric: tabular-nums; }
+.data-table td.cell-actions,
+.data-table th:last-child { white-space: nowrap; }
+
+/* 「削除」などの文字だけのボタンが1字ずつ縦に折れないように */
+.link-danger { white-space: nowrap; }
+
+/* 開け閉めできる札: 右端に「開く」向きの矢印(線)を出し、開いたら上向きにする */
+.help-card > summary,
+.hint-banner > summary { list-style: none; }
+.help-card > summary::-webkit-details-marker,
+.hint-banner > summary::-webkit-details-marker { display: none; }
+.hint-banner > summary { min-height: var(--tap); gap: 8px; color: var(--navy); }
+details.hint-banner { padding-top: 0; padding-bottom: 0; }
+details.hint-banner[open] { padding-bottom: 12px; }
+.help-card > summary:not(:has(.summary-toggle))::after,
+.hint-banner > summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 4px auto;
+  border-right: 1.8px solid var(--muted);
+  border-bottom: 1.8px solid var(--muted);
+  transform: rotate(45deg);
+}
+.help-card[open] > summary:not(:has(.summary-toggle))::after,
+.hint-banner[open] > summary::after { margin-top: 6px; margin-bottom: 0; transform: rotate(-135deg); }
+.help-card > summary:hover::after,
+.hint-banner > summary:hover::after { border-color: var(--navy); }
+
+/* 空のときの枠: 線の印の丸を上に置けるようにし、文字の幅を読みやすく絞る */
+.empty-state p { max-width: 34em; margin-left: auto; margin-right: auto; line-height: 1.8; }
+.empty-state .btn { margin-top: 16px; }
+
+@media (max-width: 640px) {
+  /* ---- 日付の帯: 「前の日・日付・次の日」を1段目、「現場・日付を選ぶ・今日へ」を2段目に ---- */
+  .work-date-bar-inner { row-gap: 0; column-gap: 8px; padding: 8px 16px; }
+  .work-date-controls { display: contents; }
+  .work-date-prev, .work-date-current, .work-date-next { order: 0; }
+  .work-date-current {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    padding: 0;
+    font-size: 15px;
+    text-align: center;
+  }
+  .work-date-bar-inner::after { content: ""; order: 1; flex: 0 0 100%; height: 0; }
+  .work-site, .work-date-today, .work-date-pick { order: 2; margin-top: 8px; }
+  .work-site { flex: 1 1 0; min-width: 0; gap: 6px; }
+  .site-switcher { flex: 1 1 auto; }
+  .site-switcher select { width: 100%; max-width: none; min-width: 0; }
+  .work-date-pick .work-date-input { width: 148px; }
+  .work-date-bar .btn-sm { min-height: 40px; padding: 0 10px; }
+
+  /* ---- 小さな一覧の表: 1行を1枚に。項目名は左に小さく ---- */
+  .table-stack thead { display: none; }
+  .table-stack, .table-stack tbody, .table-stack tr { display: block; width: 100%; }
+  .table-stack tr { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .table-stack tbody tr:last-child { border-bottom: 0; }
+  .table-stack tbody tr:hover { background: none; }
+  .table-stack td {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 3px 0;
+    border: 0;
+    white-space: normal;
+    text-align: left;
+  }
+  .table-stack td.text-center { text-align: left; }
+  .table-stack td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 7.5em;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .table-stack td.cell-main { padding-bottom: 6px; font-size: 15px; overflow-wrap: anywhere; }
+  .table-stack td > .template-bar-form { flex: 1 1 auto; }
+  .table-stack td.cell-block { display: block; }
+  .table-stack td.cell-block::before { display: block; margin-bottom: 6px; }
+  .table-stack td.cell-actions { padding-top: 8px; flex-wrap: wrap; }
+  .table-stack td.cell-actions:empty { display: none; }
+  .table-stack td[colspan] { display: block; padding: 8px 0; text-align: center; }
+
+  /* 人数の多い表(会社の名簿): 1段目に名前と操作、2段目に番号などを小さく */
+  .table-stack-compact tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 10px 16px; }
+  .table-stack-compact td { display: block; padding: 0; }
+  .table-stack-compact td.cell-main { order: 0; flex: 1 1 calc(100% - 140px); min-width: 0; padding: 0; font-weight: 700; }
+  .table-stack-compact td.cell-actions { order: 1; padding: 0; }
+  .table-stack-compact td[data-label] { order: 2; font-size: 12px; color: var(--muted); }
+  .table-stack-compact td[data-label]::before { content: attr(data-label) " "; display: inline; flex: none; }
+
+  /* ログインできる人の入力欄は横幅いっぱいに */
+  .user-role-form .form-control { width: 100%; max-width: none; }
+  .user-role-form .checkbox-list { flex-basis: 100%; }
+
+  /* 特商法の表記など: 項目名を上、内容を下にして、内容を横幅いっぱいで読めるように */
+  .legal-page .data-table th,
+  .legal-page .data-table td { display: block; width: auto; }
+  .legal-page .data-table th { padding-bottom: 0; border-bottom: 0; }
+  .legal-page .data-table td { padding-top: 4px; }
+
+  /* 詳細画面の項目名の列を細く */
+  .detail-table th { width: 9.5em; padding-right: 8px; }
+}
+
+/* ==================================================================
+   見直し(3): 情報の重みで差をつける
+   - 文字の段を5つに決める(見出し・小見出し・カードの題・本文・補足)
+   - スマホの上の帯を2段に縮め、朝よく使う画面だけを並べる(「その他」で設定・ログアウト)
+   - 時間割は表だけをカードにし、班の名前は地の上の小見出しにする
+   - 補助の説明(この画面でやること・休憩の偏り)は枠を外して静かに
+   - キーボードのフォーカスを見えるように。動きを減らす設定を尊重する
+================================================================== */
+:root {
+  --fs-title: 26px;     /* 画面の見出し */
+  --fs-section: 19px;   /* 地の上の小見出し(班の名前・まとまりの名前) */
+  --fs-card: 16px;      /* カードの題 */
+  --fs-body: 15px;      /* 本文 */
+  --fs-small: 13px;     /* 補足 */
+  --fs-caption: 12px;   /* 表の見出し・札 */
+}
+
+.page-title { font-size: var(--fs-title); letter-spacing: 0.01em; }
+.section-heading { font-size: var(--fs-section); margin-top: 36px; }
+.card-title, .form-card h3, .policy-card h2, .empty-state h3 { font-size: var(--fs-card); }
+.legal-page h2 { font-size: 18px; }
+.page-subtitle, .legal-page p, .legal-page li { max-width: 44em; }
+
+/* ---- フォーカス: どこにいるかが見えるように ---- */
+a:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible,
+[tabindex]:focus-visible,
+.nav-more-toggle:focus-visible {
+  outline: 3px solid rgba(45, 74, 128, 0.45);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.navbar a:focus-visible, .navbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  .btn:active { transform: none; }
+}
+
+/* ---- 上の帯 ---- */
+.nav-account { display: flex; align-items: center; gap: 4px; }
+.nav-more-toggle { display: none; }
+
+@media (max-width: 960px) {
+  .navbar-inner { padding: 4px 12px 6px; column-gap: 8px; }
+  .navbar-links { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .navbar-links::-webkit-scrollbar { display: none; }
+  .nav-account { flex-wrap: wrap; gap: 2px; }
+  /* JavaScript が動いたら: 1段目 = ロゴと「その他」、2段目 = よく使う画面 */
+  .nav-collapsible .navbar-links { flex-wrap: wrap; }
+  .nav-collapsible .nav-more-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--on-navy);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .nav-collapsible.nav-account-open .nav-more-toggle { color: #FFFFFF; background: rgba(255, 255, 255, 0.12); }
+  .nav-collapsible .nav-spacer,
+  .nav-collapsible .nav-account { display: none; }
+  .nav-collapsible.nav-account-open .nav-spacer { display: block; }
+  .nav-collapsible.nav-account-open .nav-account { display: flex; flex-basis: 100%; }
+}
+@media (max-width: 400px) {
+  .nav-link { padding: 0 8px; }
+  .navbar-brand span { font-size: 16px; }
+}
+
+/* ---- 補助の説明は静かに: 枠と塗りを外し、左の細い線だけ ---- */
+.onboarding-hint {
+  padding: 2px 0 2px 12px;
+  border-radius: 0;
+  background: none;
+  border-left: 3px solid var(--line-strong);
+  color: var(--muted);
+}
+.onboarding-hint strong { color: var(--navy); font-weight: 700; }
+
+.rest-overview {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+.rest-overview strong, .rest-overview b { color: var(--navy); }
+
+/* 準備が全部済んだら、チェックリストは1行の知らせ程度に */
+.onboarding-done-list { margin: 4px 0 0; }
+.onboarding-done-list > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: var(--navy-2);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---- 時間割: 表が主役。班の名前は地の上の小見出しにして、表だけをカードに ---- */
+.matrix-board .header-card {
+  padding: 0;
+  margin: 0 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  align-items: flex-end;
+}
+.matrix-board .header-main h2 { font-size: var(--fs-section); margin-bottom: 4px; }
+.matrix-board .meta-badges .badge { background: none; padding: 0; color: var(--muted); font-size: var(--fs-small); font-weight: 500; }
+.matrix-board .meta-badges { gap: 4px 14px; }
+.matrix-board .rest-warning,
+.matrix-board .qual-status { flex-basis: 100%; }
+.matrix-card { border-color: var(--line-strong); }
+
+/* 時間は1行に(08:30〜09:15)。行が低くなり、1画面に見えるコマが増える */
+.time-row-label { padding: 6px 2px; white-space: nowrap; }
+.time-row-label .time-start,
+.time-row-label .time-sep,
+.time-row-label .time-end { display: inline; margin: 0; font-size: 12.5px; letter-spacing: -0.01em; }
+.time-row-label .time-sep { color: var(--muted); }
+.time-row-label .time-end { color: var(--text); font-weight: 700; }
+.time-slot-edit-form .time-slot-row { margin-top: 2px; }
+
+/* 班と班の間は、線ではなく余白で区切る */
+.board-divider { border-top-color: transparent; margin: 20px auto; }
+
+@media (max-width: 640px) {
+  :root { --fs-title: 22px; --fs-section: 18px; }
+  .matrix-board .header-card { align-items: stretch; }
+}

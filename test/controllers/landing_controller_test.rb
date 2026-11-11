@@ -77,7 +77,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
   test "紹介ページの上の「料金」から、料金の欄へ飛べる" do
     get root_url
     assert_select ".lp-nav a[href='#price']", text: "料金"
-    assert_select "section#price .lp-eyebrow", text: "料金"
+    assert_select "section#price .lp-eyebrow", count: 0
     assert_select "section#price h2", text: /1つの現場から/
   end
 

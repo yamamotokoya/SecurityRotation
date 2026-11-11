@@ -26,19 +26,19 @@
   <p class="form-help">時間割は現場ごとに作ります。配置場所・出勤・時間割・NGペア・スタッフの備考は現場ごとに分かれ、ほかの現場からは見えません。</p>
   <div class="table-card">
     <div class="table-wrapper">
-      <table class="data-table">
+      <table class="data-table table-stack">
         <thead><tr><th>現場名</th><th>スタッフ</th><th>操作</th></tr></thead>
         <tbody>
           <% @sites.each do |site| %>
             <tr>
-              <td>
+              <td class="cell-main">
                 <%= form_with model: site, url: organization_site_path(site), method: :patch, class: "template-bar-form" do |f| %>
                   <%= f.text_field :name, class: "form-control", required: true, aria: { label: "現場名" } %>
                   <%= f.submit "名前を変更", class: "btn btn-outline btn-sm" %>
                 <% end %>
               </td>
-              <td><%= site.site_staffs.size %>名</td>
-              <td>
+              <td data-label="スタッフ"><%= site.site_staffs.size %>名</td>
+              <td class="cell-actions">
                 <%= button_to "削除", organization_site_path(site), method: :delete, class: "link-danger",
                       form: { class: "inline-form", data: { turbo_confirm: "現場「#{site.name}」を削除します。この現場の配置場所・時間割・出勤・NGペア・備考もすべて消え、元に戻せません。会社の名簿のスタッフは残ります。よろしいですか？" } } %>
               </td>
@@ -52,7 +52,7 @@
     <% if @organization.can_add_site? %>
       <%= form_with model: Site.new, url: organization_sites_path, class: "template-bar-form" do |f| %>
         <%= f.text_field :name, class: "form-control", placeholder: "例: ○○ビル", required: true, aria: { label: "新しい現場名" } %>
-        <%= f.submit "＋ 現場を追加", class: "btn btn-primary btn-sm" %>
+        <%= f.submit "＋ 現場を追加", class: "btn btn-outline btn-sm" %>
       <% end %>
     <% else %>
       <p class="form-help">
@@ -68,13 +68,13 @@
   </p>
   <div class="table-card">
     <div class="table-wrapper">
-      <table class="data-table">
+      <table class="data-table table-stack">
         <thead><tr><th>メールアドレス</th><th>役割と担当の現場</th><th>操作</th></tr></thead>
         <tbody>
           <% @users.each do |user| %>
             <tr>
-              <td><%= user.email_address %><%= "（あなた）" if user == Current.user %></td>
-              <td>
+              <td class="cell-main"><%= user.email_address %><%= "（あなた）" if user == Current.user %></td>
+              <td class="cell-block" data-label="役割と担当の現場">
                 <%= form_with model: user, url: organization_user_path(user), method: :patch, class: "user-role-form" do |f| %>
                   <%= f.select :role, [ [ "管理者", "admin" ], [ "現場の責任者", "manager" ] ], {}, class: "form-control", aria: { label: "役割" } %>
                   <span class="checkbox-list">
@@ -86,7 +86,7 @@
                   <%= f.submit "保存", class: "btn btn-outline btn-sm" %>
                 <% end %>
               </td>
-              <td>
+              <td class="cell-actions">
                 <% unless user == Current.user %>
                   <%= button_to "削除", organization_user_path(user), method: :delete, class: "link-danger",
                         form: { class: "inline-form", data: { turbo_confirm: "「#{user.email_address}」を削除します。この人はログインできなくなります。よろしいですか？" } } %>
@@ -126,15 +126,15 @@
   <p class="form-help">スタッフは会社で1つの名簿です。各現場のスタッフ一覧で「会社の名簿から追加」すると、ほかの現場でも使えます。ここで削除すると、全部の現場の出勤・時間割からも消えます。</p>
   <div class="table-card">
     <div class="table-wrapper">
-      <table class="data-table">
+      <table class="data-table table-stack table-stack-compact">
         <thead><tr><th>社員番号</th><th>氏名</th><th>働いている現場</th><th>操作</th></tr></thead>
         <tbody>
           <% @roster.each do |staff| %>
             <tr>
-              <td><%= staff.employee_number %></td>
-              <td><%= staff.name %></td>
-              <td><%= staff.sites.map(&:name).join("、").presence || "なし" %></td>
-              <td>
+              <td data-label="社員番号"><%= staff.employee_number %></td>
+              <td class="cell-main"><%= staff.name %></td>
+              <td data-label="働いている現場"><%= staff.sites.map(&:name).join("、").presence || "なし" %></td>
+              <td class="cell-actions">
                 <%= button_to "名簿から削除", organization_staff_path(staff), method: :delete, class: "link-danger",
                       form: { class: "inline-form", data: { turbo_confirm: "「#{staff.name}」さんを会社の名簿から削除します。全部の現場の出勤・時間割・備考からも消え、元に戻せません。よろしいですか？" } } %>
               </td>

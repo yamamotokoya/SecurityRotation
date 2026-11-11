@@ -256,4 +256,13 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_match "スタッフ向けの説明は500字までにしてください", response.body
     assert_nil @post.reload.staff_guide
   end
+
+  test "更新のあとの戻り先に外のサイトや javascript: を渡しても、配置場所の一覧へ戻す" do
+    [ "https://evil.example.com/", "//evil.example.com/", "javascript:alert(1)" ].each do |bad|
+      patch post_url(@post), params: { post: { name: @post.name }, return_to: bad }
+      assert_redirected_to posts_url, bad
+    end
+    patch post_url(@post), params: { post: { name: @post.name }, return_to: "/rotation_groups" }
+    assert_redirected_to "/rotation_groups"
+  end
 end

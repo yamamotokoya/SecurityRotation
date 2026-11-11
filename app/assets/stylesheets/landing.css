@@ -65,15 +65,13 @@
 }
 .lp .lp-nav-links .lp-nav-login:hover { border-color: #FFFFFF; color: #FFFFFF; }
 
-.lp .lp-hero { padding: 40px 0 88px; }
+.lp .lp-hero { padding: 40px 0 96px; }
 .lp .lp-hero-inner {
-  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: 40px; align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+  gap: 48px; align-items: center;
 }
 .lp .lp-industries {
-  display: inline-block; padding: 6px 14px; border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1); color: var(--lp-on-navy);
-  font-size: 13px; line-height: 1.6;
+  font-size: 14px; font-weight: 700; line-height: 1.6; color: var(--lp-on-navy-muted);
 }
 .lp .lp-catch {
   margin-top: 24px;
@@ -83,7 +81,7 @@
   color: #FFFFFF;
 }
 /* 句の途中で折り返さない(幅が足りないときは句と句のあいだで折り返す) */
-.lp .lp-catch span { display: inline-block; }
+.lp .lp-catch span, .lp .lp-industries span { display: inline-block; }
 .lp .lp-sub-lead { margin-top: 24px; font-size: 18px; font-weight: 700; line-height: 1.7; color: #FFFFFF; }
 .lp .lp-sub { margin-top: 8px; font-size: 16px; line-height: 1.9; color: var(--lp-on-navy); max-width: 36em; }
 /* 結果のチェック3点(線のチェック) */
@@ -102,16 +100,30 @@
 }
 .lp .lp-hero .lp-cta { margin-top: 32px; align-items: flex-start; }
 
-/* 右側の見本(時間割カード + 少し重ねたスマホ) */
-.lp .lp-hero-visual { position: relative; height: 520px; }
+/* 右側の見本(時間割カード + 右下に少し重ねたスマホ)。
+   スマホは時間割の下の余白にだけ重ね、表のマス(高橋・田中の列)と下の一文を隠さない */
+.lp .lp-hero-visual {
+  position: relative; display: grid; justify-items: start;
+  padding: 28px 0 0 28px;
+}
+/* 時間割の用紙の罫線(30分ごとのマス目)。ロゴのマス目と同じ考え方の、細い線だけの下敷き */
+.lp .lp-hero-visual::before {
+  content: ""; position: absolute; inset: 0 -32px -40px 0; z-index: 0;
+  border-top: 1px solid rgba(220, 229, 245, 0.18); border-left: 1px solid rgba(220, 229, 245, 0.18);
+  background-image:
+    linear-gradient(rgba(220, 229, 245, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(220, 229, 245, 0.07) 1px, transparent 1px);
+  background-size: 44px 44px;
+  pointer-events: none;
+}
 .lp .lp-sheet {
-  position: absolute; left: 0; top: 30px; width: 92%; max-width: 500px;
+  position: relative; z-index: 1; width: 100%; max-width: 540px;
   background: #FFFFFF; color: var(--lp-text);
-  border-radius: 16px; padding: 20px;
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.25);
+  border-radius: 12px; padding: 22px 22px 24px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.28);
 }
 .lp .lp-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
-.lp .lp-sheet-title { font-size: 15px; font-weight: 700; color: var(--lp-navy); }
+.lp .lp-sheet-title { font-size: 15px; font-weight: 800; color: var(--lp-navy); }
 .lp .lp-sheet-grid {
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px; font-size: 13px; text-align: center; line-height: 1.4;
@@ -119,7 +131,9 @@
 .lp .lp-sheet-label { color: var(--lp-muted); padding: 8px 0; }
 .lp .lp-sheet-name { font-weight: 700; padding: 6px 0; }
 .lp .lp-cell { border-radius: 6px; padding: 8px 0; }
-.lp .lp-sheet-note { margin-top: 14px; font-size: 12px; color: var(--lp-muted); }
+.lp .lp-sheet-note { margin-top: 14px; font-size: 12px; line-height: 1.6; color: var(--lp-muted); }
+/* 重ねたスマホの下にもぐらないよう、ファーストビューの見本の一文は左半分に収める */
+.lp .lp-hero .lp-sheet-note { max-width: calc(100% - 210px); min-height: 3.2em; }
 
 .lp .is-a { background: var(--lp-a); }
 .lp .is-b { background: var(--lp-b); }
@@ -134,7 +148,7 @@
 .lp .lp-badge-warn { background: #FDEBDC; color: #8F420A; }
 
 .lp .lp-phone {
-  position: absolute; right: 0; top: 190px; width: 216px;
+  position: relative; width: 216px;
   display: flex; flex-direction: column; gap: 6px;
   background: #FFFFFF; color: var(--lp-text);
   border: 8px solid var(--lp-navy-deep); border-radius: 28px;
@@ -149,6 +163,27 @@
   border-radius: 6px; padding: 7px 10px; font-size: 12px;
 }
 .lp .lp-phone-foot { margin-top: 10px; font-size: 11px; color: var(--lp-muted); text-align: center; }
+.lp .lp-hero-visual .lp-phone { z-index: 1; justify-self: end; margin: -72px -12px 0 0; }
+
+/* 動きはここ1か所だけ: ページを開いたとき、時間割が上の行から順に埋まる(「自動で組む」の見せ場)。
+   動きを減らす設定の人には出さない */
+@media (prefers-reduced-motion: no-preference) {
+  .lp .lp-hero .lp-cell { animation: lp-cell-in 0.4s ease-out both; }
+  .lp .lp-hero .lp-row-1 { animation-delay: 0.12s; }
+  .lp .lp-hero .lp-row-2 { animation-delay: 0.24s; }
+  .lp .lp-hero .lp-row-3 { animation-delay: 0.36s; }
+  .lp .lp-hero .lp-row-4 { animation-delay: 0.48s; }
+}
+@keyframes lp-cell-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- フォーカス(キーボードで動かしたときの枠) ---------- */
+.lp a:focus-visible, .lp summary:focus-visible {
+  outline: 3px solid var(--lp-navy-soft); outline-offset: 3px; border-radius: 6px;
+}
+.lp .lp-top a:focus-visible, .lp .lp-final a:focus-visible { outline-color: #FFFFFF; }
 
 /* ---------- ボタン ---------- */
 /* ボタンの下に、お試しの約束を小さく添える */
@@ -172,64 +207,65 @@
 .lp .lp-section { padding: 96px 0; background: var(--lp-bg); }
 .lp .lp-section-alt { background: var(--lp-bg-alt); }
 .lp .lp-eyebrow {
-  font-size: 14px; font-weight: 700; letter-spacing: 0.08em; color: var(--lp-muted);
+  font-size: 14px; font-weight: 700; color: var(--lp-muted);
 }
 .lp .lp-h2 {
   margin-top: 8px; margin-bottom: 48px;
-  font-size: 36px; font-weight: 900; line-height: 1.4; color: var(--lp-navy);
+  font-size: 34px; font-weight: 800; line-height: 1.4; letter-spacing: 0.01em; color: var(--lp-navy);
 }
 .lp .lp-lead { margin-top: -28px; margin-bottom: 40px; color: var(--lp-muted); max-width: 720px; }
 .lp .lp-note { font-size: 13px; color: var(--lp-muted); }
 
 /* 悩み4つ(2列。左に線のアイコン) */
-.lp .lp-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.lp .lp-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px; }
 .lp .lp-pain {
   display: flex; align-items: flex-start; gap: 20px;
-  background: #FFFFFF; border: 1px solid var(--lp-line); border-radius: 16px;
-  padding: 32px 28px;
+  padding: 28px 0 32px;
+  border-top: 2px solid var(--lp-navy);
 }
-.lp .lp-pain .lp-icon {
-  flex-shrink: 0; width: 64px; height: 64px; padding: 8px;
-  border-radius: 14px; background: var(--lp-bg-alt);
-}
+.lp .lp-pain:nth-child(n+3) { border-top-width: 1px; border-top-color: var(--lp-line); }
+.lp .lp-pain .lp-icon { flex-shrink: 0; width: 44px; height: 44px; margin-top: 2px; }
 .lp .lp-pain-text { min-width: 0; }
 .lp .lp-pain-close {
   margin-top: 48px; text-align: center;
   font-size: 26px; font-weight: 900; line-height: 1.5; color: var(--lp-navy);
   word-break: auto-phrase;
 }
+.lp .lp-pain-close::before {
+  content: ""; display: block; width: 48px; height: 3px; margin: 0 auto 24px;
+  border-radius: 2px; background: var(--lp-navy);
+}
 .lp .lp-icon {
   display: block; width: 48px; height: 48px;
   fill: none; stroke: var(--lp-navy); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
 }
-.lp .lp-pain h3 { font-size: 21px; font-weight: 900; color: var(--lp-navy); line-height: 1.4; }
-.lp .lp-pain p { margin-top: 10px; font-size: 15px; color: var(--lp-muted); }
+.lp .lp-pain h3 { font-size: 20px; font-weight: 800; color: var(--lp-navy); line-height: 1.4; }
+.lp .lp-pain p { margin-top: 10px; font-size: 15px; color: var(--lp-muted); max-width: 30em; }
 
 /* 導入前と導入後(左に今の手間、右にローテポンでの形。スマホでは縦に積む) */
 .lp .lp-compare-section { border-top: 1px solid var(--lp-line); }
-.lp .lp-compare { margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; }
-.lp .lp-compare-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1.3fr);
-  align-items: stretch; gap: 12px;
+.lp .lp-compare-head, .lp .lp-compare-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1.3fr); gap: 0 24px;
 }
-.lp .lp-compare-before, .lp .lp-compare-after { border-radius: 14px; padding: 20px 24px; min-width: 0; }
-.lp .lp-compare-before {
-  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
-  background: var(--lp-bg-alt); border: 1px solid var(--lp-line); color: var(--lp-muted);
+.lp .lp-compare-head {
+  padding-bottom: 12px; border-bottom: 2px solid var(--lp-navy);
+  font-size: 14px; font-weight: 700; color: var(--lp-muted);
 }
-.lp .lp-compare-after { background: #FFFFFF; border: 1px solid var(--lp-line); border-left: 6px solid var(--lp-navy); }
+.lp .lp-compare-head span:last-child { grid-column: 3; color: var(--lp-navy); }
+.lp .lp-compare { margin: 0; padding: 0; list-style: none; }
+.lp .lp-compare-row { align-items: center; border-bottom: 1px solid var(--lp-line); }
+.lp .lp-compare-before, .lp .lp-compare-after { padding: 24px 0; min-width: 0; }
+.lp .lp-compare-before { color: var(--lp-muted); }
+/* 行ごとの札は、列の見出しがあるパソコン幅では読み上げ用にだけ残す */
 .lp .lp-compare-tag {
-  display: inline-block; padding: 1px 10px; border-radius: 999px;
-  font-size: 12px; font-weight: 700; line-height: 1.7;
-  background: #FFFFFF; color: var(--lp-muted); border: 1px solid var(--lp-line);
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
-.lp .lp-compare-after .lp-compare-tag { background: var(--lp-navy); color: #FFFFFF; border-color: var(--lp-navy); }
-.lp .lp-compare-before p { margin-top: 8px; font-size: 16px; font-weight: 700; line-height: 1.6; }
-.lp .lp-compare-after .lp-compare-main { margin-top: 8px; font-size: 18px; font-weight: 900; color: var(--lp-navy); line-height: 1.5; }
+.lp .lp-compare-before p { font-size: 16px; font-weight: 700; line-height: 1.6; }
+.lp .lp-compare-after .lp-compare-main { font-size: 18px; font-weight: 800; color: var(--lp-navy); line-height: 1.5; }
 .lp .lp-compare-after .lp-compare-detail { margin-top: 4px; font-size: 14px; color: var(--lp-muted); line-height: 1.7; }
 .lp .lp-compare-arrow {
   align-self: center; justify-self: center; width: 28px; height: 28px;
-  fill: none; stroke: var(--lp-navy-soft); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+  fill: none; stroke: var(--lp-navy); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 
 /* できること */
@@ -240,13 +276,7 @@
   border-top: 1px solid var(--lp-line);
 }
 .lp .lp-feature:first-of-type { border-top: 0; padding-top: 0; }
-.lp .lp-num {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 40px; height: 40px; border-radius: 10px;
-  background: var(--lp-navy); color: #FFFFFF;
-  font-size: 18px; font-weight: 900; line-height: 1;
-}
-.lp .lp-feature h3 { margin-top: 16px; font-size: 26px; font-weight: 900; line-height: 1.45; color: var(--lp-navy); }
+.lp .lp-feature h3 { font-size: 26px; font-weight: 800; line-height: 1.45; color: var(--lp-navy); }
 .lp .lp-feature-text p { margin-top: 14px; }
 .lp .lp-feature-text .lp-feature-lead { font-size: 18px; font-weight: 700; color: var(--lp-navy); line-height: 1.75; }
 .lp .lp-feature-text .lp-feature-sub { margin-top: 6px; font-size: 14px; color: var(--lp-muted); }
@@ -256,8 +286,8 @@
   margin-bottom: 40px; padding: 48px;
   background: #FFFFFF; border: 1px solid var(--lp-line); border-top: 6px solid var(--lp-navy);
   border-radius: 16px;
-  box-shadow: 0 16px 40px rgba(20, 33, 61, 0.08);
   align-items: start;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
 }
 .lp .lp-feature-main + .lp-feature { border-top: 0; padding-top: 0; }
 /* できること②③も①と同じ白いカードにそろえる */
@@ -265,14 +295,10 @@
   margin-bottom: 40px; padding: 48px;
   background: #FFFFFF; border: 1px solid var(--lp-line); border-top: 6px solid var(--lp-navy);
   border-radius: 16px;
-  box-shadow: 0 16px 40px rgba(20, 33, 61, 0.08);
 }
 .lp .lp-feature-text .lp-feature-head { margin-top: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.lp .lp-feature-flag {
-  padding: 4px 14px; border-radius: 999px;
-  background: var(--lp-navy); color: #FFFFFF;
-  font-size: 13px; font-weight: 700; letter-spacing: 0.04em; line-height: 1.6;
-}
+.lp .lp-feature-flag { font-size: 14px; font-weight: 700; line-height: 1.6; color: var(--lp-navy-soft); }
+.lp .lp-feature-head + h3 { margin-top: 8px; }
 .lp .lp-feature-main h3 { font-size: 32px; line-height: 1.4; }
 .lp .lp-points { margin-top: 20px; display: grid; gap: 14px; }
 .lp .lp-points li {
@@ -338,7 +364,7 @@
 }
 /* 札の意味(見本の下の凡例) */
 .lp .lp-level-legend {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 16px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 16px;
   margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--lp-line);
 }
 .lp .lp-level-legend div { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -350,9 +376,8 @@
 }
 
 .lp .lp-mock {
-  background: #FFFFFF; border: 1px solid var(--lp-line); border-radius: 16px;
+  background: #FFFFFF; border: 1px solid var(--lp-line); border-radius: 12px;
   padding: 24px; line-height: 1.5;
-  box-shadow: 0 12px 32px rgba(20, 33, 61, 0.08);
 }
 .lp .lp-mock-title { font-size: 15px; font-weight: 700; color: var(--lp-navy); margin-bottom: 14px; }
 .lp .lp-mock .lp-mock-title-sub { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--lp-line); margin-bottom: 4px; }
@@ -404,16 +429,19 @@
 .lp .lp-phone.lp-phone-inline { position: static; flex-shrink: 0; }
 
 .lp .lp-more {
-  margin-top: 24px; padding: 24px 28px;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px;
-  background: #FFFFFF; border: 1px solid var(--lp-line); border-radius: 16px;
-  font-size: 14px; line-height: 1.7;
+  margin-top: 16px; padding: 24px 0 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 32px;
+  border-top: 1px solid #C9D3E6;
+  font-size: 15px; font-weight: 700; line-height: 1.7; color: var(--lp-navy);
 }
-.lp .lp-more li { padding-left: 16px; position: relative; }
+.lp .lp-more li { padding-left: 28px; position: relative; }
 .lp .lp-more li::before {
-  content: ""; position: absolute; left: 0; top: 0.6em;
-  width: 6px; height: 6px; border-radius: 2px; background: var(--lp-navy-soft);
+  content: ""; position: absolute; left: 2px; top: 0.45em;
+  width: 12px; height: 7px;
+  border-left: 2px solid var(--lp-green); border-bottom: 2px solid var(--lp-green);
+  transform: rotate(-45deg);
 }
+
 
 /* 作った人 */
 .lp .lp-maker-section { padding: 120px 0; }
@@ -421,24 +449,24 @@
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 64px; align-items: start;
 }
-.lp .lp-maker-side { border-left: 4px solid var(--lp-orange); padding-left: 24px; }
+.lp .lp-maker-side { border-top: 2px solid var(--lp-navy); padding-top: 16px; }
 .lp .lp-maker-years { margin-top: 8px; font-size: 22px; font-weight: 900; color: var(--lp-navy); line-height: 1; }
-.lp .lp-maker-years b { font-size: 112px; font-weight: 900; letter-spacing: -0.02em; }
+.lp .lp-maker-years b { font-size: 96px; font-weight: 900; letter-spacing: -0.02em; }
 .lp .lp-maker-caption { margin-top: 16px; font-size: 15px; color: var(--lp-muted); }
 .lp .lp-maker-body .lp-h2 { margin-top: 0; margin-bottom: 24px; }
 .lp .lp-maker-body p + p { margin-top: 16px; }
-.lp .lp-maker-body .lp-h2 { font-size: 40px; }
+.lp .lp-maker-body .lp-h2 { font-size: 36px; }
 .lp .lp-maker-body p { font-size: 17px; max-width: 40em; }
 .lp .lp-maker-list {
-  margin-top: 20px; padding: 24px 28px; display: grid; gap: 12px; max-width: 40em;
-  background: var(--lp-bg-alt); border-radius: 12px;
+  margin-top: 20px; padding: 4px 0 4px 24px; display: grid; gap: 12px; max-width: 40em;
+  border-left: 2px solid var(--lp-line);
 }
 .lp .lp-maker-list li { display: flex; align-items: flex-start; gap: 12px; font-size: 17px; font-weight: 700; color: var(--lp-navy); line-height: 1.6; }
 .lp .lp-maker-list + p { margin-top: 20px; }
 .lp .lp-maker-body .lp-maker-message {
-  margin-top: 28px; padding: 24px 28px;
-  border-left: 6px solid var(--lp-orange); background: var(--lp-navy); color: #FFFFFF;
-  border-radius: 0 12px 12px 0;
+  margin-top: 32px; padding: 28px 32px;
+  background: var(--lp-navy); color: #FFFFFF;
+  border-radius: 12px;
   font-size: 22px; line-height: 1.6;
 }
 .lp .lp-maker-message strong { font-weight: 900; }
@@ -454,9 +482,14 @@
 .lp .lp-plan h3 { font-size: 18px; font-weight: 700; color: var(--lp-navy); }
 .lp .lp-price { margin-top: 8px; font-size: 40px; font-weight: 900; color: var(--lp-navy); line-height: 1.2; }
 .lp .lp-price small { font-size: 18px; font-weight: 700; margin-left: 2px; }
-.lp .lp-price-sub { font-size: 14px; color: var(--lp-muted); }
-.lp .lp-plan-catch { margin-top: 12px; font-size: 15px; font-weight: 700; color: var(--lp-navy); line-height: 1.6; }
-.lp .lp-plan ul { margin-top: 20px; margin-bottom: 28px; flex-grow: 1; font-size: 15px; }
+.lp .lp-price-sub { font-size: 14px; line-height: 22px; color: var(--lp-muted); }
+/* 3つのプランで、値段の下の一文の高さをそろえる(法人だけ「年払いは」の1行があるため、ほかはその分あける) */
+.lp .lp-plan-catch {
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--lp-line);
+  font-size: 15px; font-weight: 700; color: var(--lp-navy); line-height: 1.6;
+}
+.lp .lp-price + .lp-plan-catch { margin-top: 34px; }
+.lp .lp-plan ul { margin-top: 16px; margin-bottom: 28px; flex-grow: 1; font-size: 15px; }
 .lp .lp-plan li { padding: 8px 0 8px 24px; border-top: 1px solid var(--lp-line); position: relative; line-height: 1.6; }
 .lp .lp-plan li:first-child { border-top: 0; }
 .lp .lp-plan li::before {
@@ -465,14 +498,13 @@
   border-left: 2px solid var(--lp-green); border-bottom: 2px solid var(--lp-green);
   transform: rotate(-45deg);
 }
-.lp .lp-plan-main { border: 2px solid var(--lp-orange); box-shadow: 0 16px 40px rgba(242, 140, 40, 0.18); }
+.lp .lp-plan-main { border: 2px solid var(--lp-navy); padding-top: 31px; box-shadow: 0 12px 32px rgba(20, 33, 61, 0.10); }
 .lp .lp-plan-flag {
-  position: absolute; top: -14px; left: 28px;
+  position: absolute; top: -14px; left: 26px;
   padding: 2px 14px; border-radius: 999px;
-  background: var(--lp-orange); color: var(--lp-navy);
-  font-size: 13px; font-weight: 900; line-height: 1.8;
+  background: var(--lp-navy); color: #FFFFFF;
+  font-size: 13px; font-weight: 700; line-height: 1.8;
 }
-.lp .lp-plan-corp { border: 2px solid var(--lp-navy); }
 .lp .lp-soon {
   padding: 12px; border-radius: 10px; background: var(--lp-bg-alt);
   text-align: center; font-size: 14px; color: var(--lp-muted);
@@ -481,18 +513,18 @@
 /* お試しの約束(表の下) */
 .lp .lp-trial-box {
   margin-top: 32px; padding: 24px 28px; text-align: center;
-  background: #FFFFFF; border: 2px solid var(--lp-navy); border-radius: 16px;
+  border-top: 1px solid #C9D3E6; border-bottom: 1px solid #C9D3E6;
 }
 .lp .lp-trial-main { font-size: 20px; color: var(--lp-navy); line-height: 1.6; }
-.lp .lp-trial-main strong { font-weight: 900; }
+.lp .lp-trial-main strong { font-weight: 800; }
 .lp .lp-trial-box p + p { margin-top: 6px; font-size: 15px; color: var(--lp-muted); }
 
 .lp .lp-switch {
   margin-top: 40px; padding: 32px;
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: center;
-  background: #FFFFFF; border: 1px solid var(--lp-line); border-left: 6px solid var(--lp-navy); border-radius: 16px;
+  background: #FFFFFF; border: 1px solid var(--lp-line); border-radius: 16px;
 }
-.lp .lp-switch h3 { font-size: 22px; font-weight: 900; color: var(--lp-navy); line-height: 1.45; }
+.lp .lp-switch h3 { font-size: 22px; font-weight: 800; color: var(--lp-navy); line-height: 1.45; }
 .lp .lp-switch-text p { margin-top: 10px; }
 .lp .lp-switch-price {
   display: flex; flex-direction: column; align-items: center;
@@ -507,21 +539,26 @@
 .lp .lp-plan-more { margin-top: 12px; font-size: 14px; text-align: center; }
 .lp .lp-corp {
   margin-top: 40px; padding: 36px 32px;
-  background: #FFFFFF; border: 1px solid var(--lp-line); border-top: 6px solid var(--lp-navy); border-radius: 16px;
+  background: #FFFFFF; border: 1px solid var(--lp-line); border-radius: 16px;
 }
-.lp .lp-corp h3 { font-size: 22px; font-weight: 900; color: var(--lp-navy); line-height: 1.45; }
+.lp .lp-corp h3 { font-size: 22px; font-weight: 800; color: var(--lp-navy); line-height: 1.45; }
 .lp .lp-corp-lead { margin-top: 8px; font-size: 15px; color: var(--lp-muted); }
 .lp .lp-corp-list {
   margin: 24px 0 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px;
 }
 .lp .lp-corp-list div { padding: 16px 0; border-top: 1px solid var(--lp-line); min-width: 0; }
-.lp .lp-corp-list dt { font-size: 16px; font-weight: 900; color: var(--lp-navy); line-height: 1.5; }
+.lp .lp-corp-list dt { font-size: 16px; font-weight: 800; color: var(--lp-navy); line-height: 1.5; }
 .lp .lp-corp-list dd { margin-top: 4px; font-size: 15px; color: var(--lp-muted); line-height: 1.75; }
 
 /* よくある質問 */
 .lp .lp-faq-item { padding: 24px 0; border-top: 1px solid var(--lp-line); }
 .lp .lp-faq-item:last-child { border-bottom: 1px solid var(--lp-line); }
+.lp .lp-faq-item { position: relative; padding-left: 40px; }
 .lp .lp-faq dt { font-size: 18px; font-weight: 700; color: var(--lp-navy); line-height: 1.5; }
+.lp .lp-faq dt::before {
+  content: "Q"; position: absolute; left: 4px;
+  color: var(--lp-navy-soft); font-size: 20px; font-weight: 800; line-height: 1.35;
+}
 .lp .lp-faq dd { margin-top: 8px; font-size: 15px; color: var(--lp-muted); }
 
 /* 最後の呼びかけ(紺) */
@@ -544,14 +581,18 @@
 @media (max-width: 960px) {
   .lp .lp-hero-inner { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .lp .lp-catch { font-size: 38px; }
-  .lp .lp-hero-visual { max-width: 560px; }
+  .lp .lp-hero-visual { width: 100%; max-width: 600px; }
   .lp .lp-feature { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .lp .lp-feature.lp-feature-main { padding: 36px 32px; }
+  .lp .lp-feature.lp-feature-main { padding: 36px 32px; grid-template-columns: minmax(0, 1fr); }
   .lp #features .lp-feature:not(.lp-feature-main) { padding: 36px 32px; }
   .lp .lp-mock-main { position: static; }
   .lp .lp-grid2, .lp .lp-plans, .lp .lp-more { grid-template-columns: minmax(0, 1fr); }
   .lp .lp-plans { gap: 32px; max-width: 560px; }
   .lp .lp-maker { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .lp .lp-grid2 { gap: 0; }
+  .lp .lp-pain:nth-child(2) { border-top-width: 1px; border-top-color: var(--lp-line); }
+  .lp .lp-hero-visual { padding: 24px 0 0 24px; }
+  .lp .lp-hero-visual::before { right: -24px; }
   .lp .lp-corp-list { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -574,8 +615,13 @@
   .lp .lp-hero .lp-cta { margin-top: 24px; }
   .lp .lp-cta .lp-btn-large { width: 100%; }
 
-  .lp .lp-hero-visual { height: auto; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+  .lp .lp-hero-visual { height: auto; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 0; }
+  .lp .lp-hero-visual::before { display: none; }
+  .lp .lp-hero-visual .lp-phone { margin-right: 0; }
   .lp .lp-sheet, .lp .lp-phone { position: static; }
+  .lp .lp-hero-visual .lp-phone { margin-top: 0; }
+  .lp .lp-hero .lp-sheet-note { max-width: none; min-height: 0; }
+  .lp .lp-industries { font-size: 13px; }
   .lp .lp-sheet { width: 100%; max-width: none; padding: 14px; }
   .lp .lp-sheet-grid { gap: 4px; font-size: 12px; }
   .lp .lp-sheet-head { flex-wrap: wrap; }
@@ -584,8 +630,8 @@
   .lp .lp-section { padding: 64px 0; }
   .lp .lp-h2 { font-size: 26px; margin-bottom: 32px; }
   .lp .lp-lead { margin-top: -16px; margin-bottom: 32px; font-size: 15px; }
-  .lp .lp-pain { padding: 22px 18px; gap: 14px; }
-  .lp .lp-pain .lp-icon { width: 48px; height: 48px; padding: 6px; }
+  .lp .lp-pain { padding: 22px 0 24px; gap: 14px; }
+  .lp .lp-pain .lp-icon { width: 36px; height: 36px; }
   .lp .lp-pain h3 { font-size: 18px; }
   .lp .lp-pain p { font-size: 14px; }
   .lp .lp-pain-close { margin-top: 32px; font-size: 20px; }
@@ -599,27 +645,39 @@
   .lp #features .lp-feature:not(.lp-feature-main) { padding: 24px 16px; margin-bottom: 32px; }
   .lp .lp-feature-main h3 { font-size: 22px; }
   .lp .lp-mock { padding: 18px; }
+  /* 白いカードの中の見本は、影を消して入れ子の重さを減らす */
+  .lp #features .lp-feature .lp-mock { box-shadow: none; }
+  .lp .lp-faq-item { padding-left: 32px; }
+  .lp .lp-faq dt::before { left: 2px; font-size: 18px; line-height: 1.4; }
   .lp .lp-forecast li { gap: 8px; font-size: 14px; }
-  .lp .lp-more { padding: 20px; }
+  .lp .lp-more { padding: 20px 0 0; font-size: 14px; }
   .lp .lp-maker-section { padding: 72px 0; }
   .lp .lp-maker-years b { font-size: 72px; }
   .lp .lp-maker-body .lp-h2 { font-size: 26px; }
   .lp .lp-maker-body p { font-size: 16px; }
-  .lp .lp-maker-list { padding: 18px 16px; }
+  .lp .lp-maker-list { padding: 2px 0 2px 16px; }
   .lp .lp-maker-list li { font-size: 15px; gap: 10px; }
-  .lp .lp-maker-body .lp-maker-message { padding: 20px 16px; font-size: 17px; }
-  .lp .lp-trial-box { padding: 20px 16px; }
+  .lp .lp-maker-body .lp-maker-message { padding: 20px 18px; font-size: 17px; }
+  .lp .lp-trial-box { padding: 20px 0; }
   .lp .lp-trial-main { font-size: 17px; }
   .lp .lp-final .lp-final-trial { font-size: 19px; }
   .lp .lp-plan { padding: 28px 20px; }
+  .lp .lp-plan-main { padding-top: 27px; }
   .lp .lp-switch { grid-template-columns: minmax(0, 1fr); padding: 24px 20px; gap: 20px; }
   .lp .lp-switch h3 { font-size: 19px; }
   .lp .lp-final .lp-h2 { font-size: 26px; }
   .lp .lp-faq dt { font-size: 16px; }
-  .lp .lp-compare { gap: 24px; }
-  .lp .lp-compare-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .lp .lp-compare-arrow { transform: rotate(90deg); width: 24px; height: 24px; }
-  .lp .lp-compare-before, .lp .lp-compare-after { padding: 16px 18px; }
+  /* スマホでは列の見出しをやめ、行ごとに「導入前」「導入後」の札を出して縦に積む */
+  .lp .lp-compare-head { display: none; }
+  .lp .lp-compare { border-top: 2px solid var(--lp-navy); }
+  .lp .lp-compare-row { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 20px 0; }
+  .lp .lp-compare-arrow { transform: rotate(90deg); justify-self: start; width: 22px; height: 22px; margin: 6px 0 6px 2px; }
+  .lp .lp-compare-before, .lp .lp-compare-after { padding: 0; }
+  .lp .lp-compare-tag {
+    position: static; width: auto; height: auto; overflow: visible; clip: auto;
+    display: block; margin-bottom: 2px; font-size: 13px; font-weight: 700; color: var(--lp-muted);
+  }
+  .lp .lp-compare-after .lp-compare-tag { color: var(--lp-navy-soft); }
   .lp .lp-compare-before p { font-size: 15px; }
   .lp .lp-compare-after .lp-compare-main { font-size: 17px; }
   .lp .lp-detail-toggle { width: 100%; justify-content: space-between; }

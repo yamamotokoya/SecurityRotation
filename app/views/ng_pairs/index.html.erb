@@ -40,7 +40,7 @@
   <h3 class="section-heading">登録したNGペア</h3>
   <div class="table-card">
     <div class="table-wrapper">
-      <table class="data-table">
+      <table class="data-table table-stack">
         <thead>
           <tr>
             <th>スタッフ A</th>
@@ -58,13 +58,13 @@
           <% else %>
             <% @ng_pairs.each do |pair| %>
               <tr>
-                <td><strong><%= pair.staff.name %></strong></td>
-                <td class="text-center"><span class="badge badge-danger">同じ配置場所にしない</span></td>
-                <td><strong><%= pair.ng_staff.name %></strong></td>
-                <td class="text-muted">
+                <td data-label="スタッフ A"><strong><%= pair.staff.name %></strong></td>
+                <td class="text-center" data-label="判定"><span class="badge badge-danger">同じ配置場所にしない</span></td>
+                <td data-label="スタッフ B"><strong><%= pair.ng_staff.name %></strong></td>
+                <td class="text-muted" data-label="NG理由">
                   <%= pair.reason.present? ? pair.reason : "（指定なし）" %>
                 </td>
-                <td>
+                <td class="cell-actions">
                   <%= link_to "解除", ng_pair_path(pair), data: { turbo_method: :delete, turbo_confirm: "このNG設定を解除しますか？" }, class: "link-danger" %>
                 </td>
               </tr>
