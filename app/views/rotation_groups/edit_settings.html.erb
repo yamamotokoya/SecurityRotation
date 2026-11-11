@@ -4,7 +4,11 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">「<%= @rotation_group.name %>」の時間割の設定</h1>
-      <p class="page-subtitle">ここでは時間だけを変えられます。回る配置場所は班の「編集」で、担当の人は配置の画面の「この配置で時間割を作る」で決まります。</p>
+      <% if @rotation_group.multi_post? %>
+        <p class="page-subtitle">ここでは時間と、班の回り方を変えられます。回る配置場所は班の「編集」で、担当の人は配置の画面の「この配置で時間割を作る」で決まります。</p>
+      <% else %>
+        <p class="page-subtitle">ここでは時間だけを変えられます。担当の人は配置の画面の「この配置で時間割を作る」で決まります。</p>
+      <% end %>
     </div>
   </div>
 
@@ -53,6 +57,8 @@
         </div>
       </div>
     </div>
+
+    <%= render "rotation_style_field", f: f if @rotation_group.multi_post? %>
 
     <div class="form-actions">
       <%= f.submit "保存する", class: "btn btn-primary btn-large" %>

@@ -5,6 +5,11 @@
 
   # 列 = スタッフ。実際に時間割上に登場するスタッフだけを、名前順で列にする
   staff_columns = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
+
+  # 「配置場所は固定」の班は、持ち場の人 → 休憩回しの人の順に並べ、休憩回しの人に札を付ける
+  # (誰が休憩回しかは、時間割を作ったときの記録 WorkDay#shared_relief の "stay" から引く)
+  stay_reliever_ids = rotation_group.stays_put? ? stay_reliever_ids_for(rotation_group, schedule_slots.first&.work_date || Current.work_date) : Set.new
+  staff_columns = staff_columns.sort_by.with_index { |s, i| [ stay_reliever_ids.include?(s.id) ? 1 : 0, i ] } if stay_reliever_ids.any?
   slot_map_by_staff = schedule_slots.each_with_object({}) { |s, h| h[[s.staff_id, s.start_time.strftime("%H:%M")]] = s }
 
   # 🆕 基本はローテーション順通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
@@ -47,6 +52,7 @@
     <div class="header-main">
       <h2><%= rotation_group.name %></h2>
       <div class="meta-badges">
+        <%= rotation_style_pill(rotation_group) %>
         <span class="badge badge-secondary">基本: <%= rotation_group.slot_duration_minutes %>分交代</span>
         <span class="badge badge-secondary">
           <%= rotation_group.start_time.strftime("%H:%M") %> 〜 <%= rotation_group.end_time.strftime("%H:%M") %>
@@ -78,7 +84,7 @@
     <% end %>
 
     <div class="header-actions">
-      <% if posts.size > 1 %>
+      <% if posts.size > 1 && show_sequence_button?(rotation_group) %>
         <%= link_to "ローテーション順", edit_sequence_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline btn-sm" %>
       <% end %>
       <%= link_to "時間割の設定", edit_settings_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline btn-sm" %>
@@ -109,6 +115,9 @@
                     title="ドラッグして他のスタッフ（別の班の人も可）とローテーションを丸ごと入れ替え"
                     style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>;">
                   <%= staff.name %>
+                  <% if stay_reliever_ids.include?(staff.id) %>
+                    <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
+                  <% end %>
                   <% if @rest_summary %>
                     <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかの班の分も含む）">休憩 <%= @rest_summary.minutes_for(staff) %>分</small>
                   <% end %>
@@ -174,10 +183,18 @@
                     </ul>
 
                     <% if slot.nil? && (other = elsewhere_slots[staff.id]&.find { |o| o.start_time.strftime("%H:%M") < end_time && o.end_time.strftime("%H:%M") > start_time }) %>
-                      <div class="staff-slot-elsewhere" title="「<%= other.rotation_group.name %>」の時間割に入っています">
-                        <%= other.display_name.presence || "（名前なし）" %>
-                        <small>（<%= other.rotation_group.name %>）</small>
-                      </div>
+                      <% if stay_reliever_ids.include?(staff.id) && other.rotation_group.stays_put? %>
+                        <%# 休憩回しで別の「配置場所は固定」の班へ入っているコマ。空きに見えないよう、はっきり書く %>
+                        <div class="staff-slot-elsewhere staff-slot-relief" title="休憩回しで「<%= other.rotation_group.name %>」に入っています">
+                          <strong><%= other.rotation_group.name %>へ</strong>
+                          <small><%= other.display_name.presence || "（名前なし）" %></small>
+                        </div>
+                      <% else %>
+                        <div class="staff-slot-elsewhere" title="「<%= other.rotation_group.name %>」の時間割に入っています">
+                          <%= other.display_name.presence || "（名前なし）" %>
+                          <small>（<%= other.rotation_group.name %>）</small>
+                        </div>
+                      <% end %>
                     <% end %>
 
                     <details class="override-editor<%= ' override-active' if override %>">

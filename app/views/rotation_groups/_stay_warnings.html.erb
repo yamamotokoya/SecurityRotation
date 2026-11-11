@@ -1,0 +1,12 @@
+<%# 「配置場所は固定」の班の知らせ(休憩回しがいない・資格者がいない・刻みがそろわない など)。
+    文はコントローラで用意したもの(SharedReliefScheduler.stay_warnings)。空なら何も出さない %>
+<% if warnings.present? %>
+  <div class="rest-warning rest-unshared no-print" role="status">
+    <p><strong>「配置場所は固定」の班について</strong></p>
+    <ul>
+      <% warnings.each do |warning| %>
+        <li><%= warning %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>

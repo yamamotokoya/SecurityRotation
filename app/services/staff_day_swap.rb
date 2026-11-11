@@ -25,6 +25,8 @@ class StaffDaySwap
     ApplicationRecord.transaction do
       swap_slots!
       swap_overrides!
+      # 「配置場所は固定」の班は、持ち場(どの配置場所に留まるか)も記録から作り直すので、記録の2人も入れ替える
+      SharedReliefScheduler.swap_in_stay_records!(@group_a.site_id, @date, @a, @b)
       if cross_group?
         swap_memberships!
         swap_assignments!

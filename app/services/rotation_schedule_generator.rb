@@ -33,6 +33,8 @@ class RotationScheduleGenerator
     # 休憩回しを班をまたいで共有した日は、共有した班ごと作り直す
     return SharedReliefScheduler.regenerate!(@group, @date) if SharedReliefScheduler.shared_on?(@group, @date)
     return false if @staffs.empty? || @posts.empty?
+    # 「配置場所は固定」の班は、持ち場の人を動かさずに休憩回しの人だけで休憩を回す(SharedReliefScheduler の先頭)
+    return stay_in_place if @group.stays_put?
 
     ScheduleSlot.transaction do
       @group.slots_on(@date).destroy_all
@@ -73,6 +75,7 @@ class RotationScheduleGenerator
     score_book = ScoreBook.new(staffs, date)
     # 余った人はまだ配らずに持っておき、休憩回しを共有する班が決まってから配る
     # 休憩回しを共有する班では、待機の人は班をまたいで回るので、手で決めた班は使わない
+    # (「配置場所は固定」の班も、休憩回しの人をまとまりで回すので同じ)
     shared_ids = shared_cluster_ids(posts, date)
     standby = (standby || {}).reject { |cluster, _| shared_ids.include?(cluster) }
     cluster_data, surplus = build_cluster_data(posts, staffs, assignments || {}, score_book:, date:, hold_surplus: true, standby:)
@@ -93,13 +96,16 @@ class RotationScheduleGenerator
     # コマの刻みが同じ班)。共有する班には余った人を足さず、「休憩回し」の人にする
     shared = SharedReliefScheduler.shared_groups(groups.values.uniq, date)
     shared_keys = groups.select { |_, group| shared.include?(group) }.keys
-    relievers = distribute_surplus!(cluster_data, surplus, shared_keys:)
+    # 「配置場所は固定」の班は、コマの刻みがそろう班どうしで休憩回しの人を共有する(現場の設定に関係なく)
+    stay_bundles = SharedReliefScheduler.stay_bundles(groups.values.uniq, date)
+    stay_key_bundles = stay_bundles.map { |bundle| groups.select { |_, group| bundle.include?(group) }.keys }
+    relievers, stay_relievers = distribute_relievers!(cluster_data, surplus, shared_keys:, stay_bundles: stay_key_bundles)
     clear_shared_relief!(groups.values.map(&:id), date)
 
     results = cluster_data.filter_map do |key, data|
       rotation_group = groups[key]
       rotation_group.set_staffs_on!(date, data[:staffs].map(&:id))
-      next if shared_keys.include?(key)
+      next if shared_keys.include?(key) || stay_key_bundles.flatten(1).include?(key)
 
       { group: rotation_group, success: new(rotation_group, date: date).call }
     end
@@ -108,6 +114,13 @@ class RotationScheduleGenerator
       regulars = shared_keys.to_h { |key| [ groups[key].id, cluster_data[key][:staffs] ] }
       success = SharedReliefScheduler.new(shared, regulars:, relievers:, date:).call
       results.concat(shared.map { |group| { group:, success: } })
+    end
+
+    homes = homes_from(assignments || {})
+    stay_bundles.zip(stay_key_bundles, stay_relievers).each do |bundle, keys, bundle_relievers|
+      regulars = keys.to_h { |key| [ groups[key].id, cluster_data[key][:staffs] ] }
+      success = SharedReliefScheduler.new(bundle, regulars:, relievers: bundle_relievers, date:, stay: true, homes:).call
+      results.concat(bundle.map { |group| { group:, success: } })
     end
 
     # ★ 追加: 本日「不要」なポストも、現在選択しているグループ自体の存在・
@@ -205,13 +218,22 @@ class RotationScheduleGenerator
     # 班を文字で表す(自動配置画面で待機の人を班に決めて保存するときに使う)
     def cluster_id(key) = key.join(":")
 
-    # その日に休憩回しを共有する班の cluster_id(現場の設定が off なら空)
+    # その日に休憩回しを共有する班の cluster_id(現場の設定が off なら空)。
+    # 「配置場所は固定」の班も入れる(休憩回しの人は特定の班に入らない)
     def shared_cluster_ids(posts, date)
       groups = posts.group_by { |post| group_key_for(post, date) }.to_h do |key, group_posts|
         [ key, RotationGroup.find_by(name: key.first == "multi_post" ? key.last : group_posts.first.name) ]
       end.compact
       shared = SharedReliefScheduler.shared_groups(groups.values.compact, date)
-      groups.select { |_, group| shared.include?(group) }.keys.map { |key| cluster_id(key) }
+      groups.select { |_, group| shared.include?(group) || group.stays_put? }.keys.map { |key| cluster_id(key) }
+    end
+
+    # 自動配置の結果から、持ち場の人が入る配置場所({ スタッフID => 配置場所ID })。
+    # 「配置場所は固定」の班で、持ち場の人をその配置場所に置くために使う
+    def homes_from(assignments)
+      assignments.each_with_object({}) do |(post_id, ids), homes|
+        Array(ids).each { |id| homes[id.to_i] ||= post_id.to_s.to_i }
+      end
     end
 
     # hold_surplus: true なら、余った人を班に配らずに [cluster_data, 余った人] を返す
@@ -277,16 +299,36 @@ class RotationScheduleGenerator
     # 休憩要員は交代で班の持ち場に入るので、評価 D(要注意人物)の人は、重要な配置場所の
     # ない班へ先に回す(どの班にも重要な配置場所があるときは、ほかの人と同じに回す)。
     def distribute_surplus!(cluster_data, surplus, shared_keys: [])
+      distribute_relievers!(cluster_data, surplus, shared_keys:).first
+    end
+
+    # distribute_surplus! と同じ振り分けで、「配置場所は固定」のまとまり(stay_bundles: [[班のキー, ...], ...])も
+    # 1つずつのまとまりとして数える。そこへ回った人は班に足さずに、そのまとまりの休憩回しにする。
+    # 戻り値: [班をまたぐ休憩回しの人, [まとまりごとの休憩回しの人, ...]]
+    # 「配置場所は固定」の班の重要な配置場所は、持ち場の人が動かないので、休憩回しの人が入るのと同じく
+    # まとまりに重要な配置場所があれば D の人を後回しにする。
+    # まとまりに資格が要る配置場所があれば、その資格を持つ人を先にそのまとまりの休憩回しにする
+    # (資格ごとに1人。大きいまとまりから。自動配置が待機に残した資格者がここで入る。StaffAllocator の先頭)
+    def distribute_relievers!(cluster_data, surplus, shared_keys: [], stay_bundles: [])
       relievers = []
+      surplus = surplus.dup
+      stay_relievers = stay_bundles.map { |keys| take_qualified_relievers!(cluster_data.values_at(*keys).compact, surplus) }
+      stay_keys = stay_bundles.flatten(1)
       shared_data = cluster_data.values_at(*shared_keys)
-      units = cluster_data.reject { |key, data| data[:type] == "fixed" || shared_keys.include?(key) }.values
+      units = cluster_data.reject { |key, data| data[:type] == "fixed" || shared_keys.include?(key) || stay_keys.include?(key) }.values
         .map { |data| { data:, size: -> { data[:staffs].size }, required: data[:required_count], important: data[:posts].any?(&:important?) } }
       if shared_keys.any?
         units << { data: nil, size: -> { shared_data.sum { |d| d[:staffs].size } + relievers.size },
                    required: shared_data.sum { |d| d[:required_count] }, important: shared_data.any? { |d| d[:posts].any?(&:important?) } }
       end
+      stay_bundles.each_with_index do |keys, i|
+        bundle_data = cluster_data.values_at(*keys).compact
+        next if bundle_data.empty?
 
-      surplus = surplus.dup
+        units << { data: nil, into: stay_relievers[i], size: -> { bundle_data.sum { |d| d[:staffs].size } + stay_relievers[i].size },
+                   required: bundle_data.sum { |d| d[:required_count] }, important: bundle_data.any? { |d| d[:posts].any?(&:important?) } }
+      end
+
       while surplus.any?
         staff = surplus.shift
         choices = units
@@ -296,9 +338,29 @@ class RotationScheduleGenerator
         target = choices.min_by { |unit| unit[:size].call.to_f / [ unit[:required], 1 ].max }
         break unless target
 
-        target[:data] ? target[:data][:staffs] << staff : relievers << staff
+        target[:data] ? target[:data][:staffs] << staff : (target[:into] || relievers) << staff
       end
-      relievers
+      [ relievers, stay_relievers ]
+    end
+
+    # まとまりの配置場所に要る資格ごとに、その資格を持つ人を余った人(surplus)から1人ずつ取り出す。
+    # 1人で残りの資格をいちばん多く持つ人から取る
+    def take_qualified_relievers!(bundle_data, surplus)
+      posts = bundle_data.flat_map { |data| data[:posts] }
+      needed = QualificationBook.requirements_by_post(posts.map(&:id)).values.flatten.map(&:qualification_id).uniq
+      taken = []
+      return taken if needed.empty? || surplus.empty?
+
+      book = QualificationBook.new(surplus)
+      loop do
+        holder = surplus.max_by { |staff| needed.count { |qid| book.qualified?(staff, qid) } }
+        break if holder.nil? || needed.none? { |qid| book.qualified?(holder, qid) }
+
+        taken << surplus.delete(holder)
+        needed.reject! { |qid| book.qualified?(holder, qid) }
+        break if needed.empty?
+      end
+      taken
     end
 
     # その日の休憩回しの共有の記録を消す(一括生成で作り直す前に、古い共有で作り直さないように)
@@ -335,6 +397,16 @@ class RotationScheduleGenerator
   def time_slots = calculate_time_slots
 
   private
+
+  # 「配置場所は固定」の班を、この班だけで作る(一括生成以外で初めて作るとき・回り方を変えたとき)。
+  # 班のメンバーのうち、自動配置で入った配置場所のある人はそこへ、ほかの人は空いた席へ置き、
+  # 席より多い人を休憩回しにする
+  def stay_in_place
+    assignments = @assignments.presence || (WorkDay.find_by(date: @date)&.assignments || {}).select { |post_id, _| @posts.map(&:id).include?(post_id.to_s.to_i) }
+    staffs = @staffs.sort_by { |staff| @score_book.sort_key(staff) }
+    SharedReliefScheduler.new([ @group ], regulars: { @group.id => staffs }, relievers: [], date: @date, stay: true,
+                              homes: self.class.homes_from(assignments)).call
+  end
 
   def generate_all_slots
     time_slots = calculate_time_slots

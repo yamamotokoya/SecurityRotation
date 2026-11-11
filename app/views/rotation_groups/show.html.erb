@@ -10,6 +10,8 @@
       <li>時間の下の分数を変えると、そのコマだけ交代の間隔を変えられます（例: 12:00 のコマだけ60分交代に）。あとのコマの時間は自動でずれます。</li>
     </ul>
   </details>
+
+  <%= render "stay_warnings", warnings: @stay_warnings %>
 </div>
 
 <%= render "matrix", **@board %>

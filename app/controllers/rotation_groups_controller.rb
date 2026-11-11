@@ -24,6 +24,7 @@ class RotationGroupsController < ApplicationController
 
   def show
     @board = build_board(@rotation_group)
+    @stay_warnings = SharedReliefScheduler.stay_warnings([ @rotation_group ], Current.work_date)
     @rest_summary = RestSummary.new(Current.work_date)
     @ng_pairs_json = ng_pairs_json
     @unassigned_staffs = Staff.attending_and_unassigned_on(Current.work_date)
@@ -59,6 +60,8 @@ class RotationGroupsController < ApplicationController
     @boards = RotationGroup.where(id: active_group_ids).order(:name).map { |group| build_board(group) }
     @rest_summary = RestSummary.new(Current.work_date)
     @unshared_groups = SharedReliefScheduler.unshared_groups(@boards.map { |board| board[:rotation_group] }, Current.work_date)
+    # 「配置場所は固定」の班の知らせ(休憩回しがいない・資格者がいない・刻みがそろわない。SharedReliefScheduler.stay_warnings)
+    @stay_warnings = SharedReliefScheduler.stay_warnings(@boards.map { |board| board[:rotation_group] }, Current.work_date)
     @day_notes = DayNote.where(work_date: Current.work_date).order(:created_at)
     @ng_pairs_json = ng_pairs_json
     @unassigned_staffs = Staff.attending_and_unassigned_on(Current.work_date)
@@ -115,7 +118,11 @@ class RotationGroupsController < ApplicationController
     return redirect_to(edit_settings_rotation_group_path(@rotation_group)) unless @rotation_group.multi_post?
 
     @rotation_group.assign_attributes(cycle_params)
+    style_changed = @rotation_group.rotation_style_changed?
     save_cycle(:edit, "班「%s」を更新しました。")
+    # 回り方を変えたら、その日の時間割も作り直す(札と中身を合わせる。時間割の設定の保存と同じ)。
+    # 配置場所を入れ直すときにも作り直されるが、回り方だけ変えたときも確実に合わせる
+    regenerate_schedule if style_changed && response.redirect?
   end
 
   def destroy
@@ -486,15 +493,17 @@ class RotationGroupsController < ApplicationController
     @rotation_group = RotationGroup.find(params[:id])
   end
 
+  # 班の回り方(rotation_style)も受け取る。一覧にない値はモデルの検証で弾く(RotationGroup の先頭)
   def cycle_params
-    params.require(:rotation_group).permit(:name, :start_time, :end_time, :slot_duration_minutes)
+    params.require(:rotation_group).permit(:name, :start_time, :end_time, :slot_duration_minutes, :rotation_style)
   end
 
   def rotation_group_settings_params
     params.require(:rotation_group).permit(
       :start_time,
       :end_time,
-      :slot_duration_minutes
+      :slot_duration_minutes,
+      :rotation_style
     )
   end
 end

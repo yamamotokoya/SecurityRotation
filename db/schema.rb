@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_08_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_11_090000) do
   create_table "corporate_applications", force: :cascade do |t|
     t.string "billing_cycle", null: false
     t.string "company_name", null: false
@@ -174,6 +174,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_100000) do
     t.time "end_time", default: "2000-01-01 17:00:00", null: false
     t.string "name", null: false
     t.text "rotation_sequence"
+    t.integer "rotation_style", default: 0, null: false
     t.integer "rotation_type", default: 0, null: false
     t.integer "site_id", null: false
     t.integer "slot_duration_minutes", default: 30, null: false

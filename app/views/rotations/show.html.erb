@@ -105,6 +105,11 @@
           group_codes = @posts.map { |p| p.cycle_code_on(Current.work_date) }.compact.uniq
           posts_by_group = @posts.group_by { |p| p.cycle_code_on(Current.work_date) }
           single_posts = posts_by_group.delete(nil) || []
+          # 「配置場所は固定」の班(持ち場の人は動かず、休憩回しの人が順に入る)
+          stay_group_names = stay_rotation_group_names(group_codes)
+          # 休憩回しを分け合う②の班のまとまりごとの班名(見込みの Unit が同じなら同じまとまり)
+          stay_bundles = group_codes.select { |code| stay_group_names.include?(code) && posts_by_group[code].present? }
+                                    .group_by { |code| @rest_forecast&.for_post(posts_by_group[code].first).object_id }.values
         %>
 
         <%= grade_legend %>
@@ -133,11 +138,16 @@
             <section class="cluster-card" aria-label="班「<%= group_code %>」">
               <div class="cluster-header">
                 <div class="cluster-header-left">
-                  <span class="pill pill-group">班で回す</span>
+                  <%# 「配置場所は固定」の班は「班で回す」と並べると矛盾して見えるので、札は1つだけ %>
+                  <% if stay_group_names.include?(group_code) %>
+                    <span class="pill pill-stay">配置場所は固定</span>
+                  <% else %>
+                    <span class="pill pill-group">班で回す</span>
+                  <% end %>
                   <h2 class="cluster-title"><%= group_code %></h2>
                 </div>
                 <span class="cluster-status">
-                  <span>配置 <%= group_assigned_count %> ／ <%= group_required_count %>人・<%= posts_in_group.size %>カ所を順に回る</span>
+                  <span>配置 <%= group_assigned_count %> ／ <%= group_required_count %>人・<%= posts_in_group.size %>カ所<%= stay_group_names.include?(group_code) ? "に休憩回しが順に入る" : "を順に回る" %></span>
                   <% if (forecast = @rest_forecast&.for_post(posts_in_group.first)) %>
                     <%= render "rest_forecast", unit: forecast %>
                   <% end %>
@@ -184,6 +194,9 @@
                 <% else %>
                   時間割を作るとき、待機の人は名札に出ている班へ入り、その班の<strong>休憩要員</strong>として順番に交代します。
                 <% end %>
+                <% if @rest_forecast&.stay? %>
+                  「配置場所は固定」の班の休憩回しは、名札に出ている班の持ち場に順に入って休憩を回します。
+                <% end %>
                 ほかの班へ入れたいときは、名札をその班の待機か配置場所へドラッグしてください。
               </p>
 
@@ -195,7 +208,7 @@
                     <strong><%= staff.name %></strong>
                     <% case destination&.kind %>
                     <% when :shared %>
-                      <span class="standby-destination standby-destination-shared">休憩回し（全部の持ち場）</span>
+                      <span class="standby-destination standby-destination-shared"><%= destination.stay ? stay_relief_destination(stay_bundles) : "休憩回し（全部の持ち場）" %></span>
                     <% when :rest %>
                       <span class="standby-destination">「<%= destination.label %>」の休憩要員</span>
                     <% when :fill %>

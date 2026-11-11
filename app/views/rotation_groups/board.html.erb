@@ -65,6 +65,8 @@
       <p>交代の間隔と時間をほかの班にそろえてから、配置の画面で時間割を作り直すと、全員の休憩がそろいます。</p>
     </div>
   <% end %>
+
+  <%= render "stay_warnings", warnings: @stay_warnings %>
 </div>
 
 <% if @boards.empty? %>

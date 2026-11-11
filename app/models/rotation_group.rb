@@ -5,6 +5,23 @@ class RotationGroup < ApplicationRecord
   attribute :end_time, WallClockTime.new
   enum :rotation_type, { single_post: 0, multi_post: 1, fixed: 2 }
 
+  # ■ 班の回り方(班で回す班 multi_post だけで使う。単独交代・固定配置では使わない)
+  # - rotate(既定): 複数の配置場所を回る。班の全員が巡回順どおりに班の配置場所を回り、
+  #   余っている人が順番に休む(今までの動き)
+  # - stay: 配置場所は固定。持ち場の人はその日ずっと自動配置で入った配置場所にいて、
+  #   必要人数を超えた人(休憩回し)だけが動いて、持ち場の人の休憩に入る(D→E→F のように)。
+  #   「配置場所は固定」の班が2つ以上あれば、休憩回しの人はそれらの班ぜんぶで共有する
+  #   (コマの刻みがそろう班どうしだけ。くわしくは SharedReliefScheduler の先頭)。
+  #   現場の設定 Site#shared_relief の入・切には関係なく使える
+  # 「rotate」は Relation の rotate(配列の並べ替え)とぶつかるので、絞り込み(scope)は作らない。
+  # 絞り込むときは where(rotation_style: :stay) と書く
+  enum :rotation_style, { rotate: 0, stay: 1 }, validate: true, scopes: false
+
+  def rotation_style_text = stay? ? "配置場所は固定" : "複数の配置場所を回る"
+
+  # その班が「配置場所は固定」で回るか(班で回す班のときだけ)
+  def stays_put? = multi_post? && stay?
+
   def rotation_type_text
     case rotation_type
     when "single_post" then "単独配置"

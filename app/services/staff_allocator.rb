@@ -7,12 +7,24 @@
 # - 重要な配置場所に、評価 D(要注意人物)の人を入れない(入れられる人がいなければ空けておく)。
 #   班で回す配置場所は、時間割で班の全員が班のすべての持ち場を回るので、重要な配置場所を
 #   1つでも含む班は、班の配置場所すべてを重要として扱う(D 以外の人が足りないときだけ、
-#   重要でない配置場所に D の人を入れ、警告を残す)
+#   重要でない配置場所に D の人を入れ、警告を残す)。
+#   ただし「配置場所は固定」の班(RotationGroup#stays_put?)は持ち場の人が動かないので、
+#   配置場所ごとに見る(重要な配置場所だけに D の人を入れない。休憩回しの人は待機から出るので、
+#   D の人を後回しにするのは RotationScheduleGenerator.distribute_relievers! で行う)
 # - 「A以上(S・A)が◯人は必要」を先に満たす
 # - 2人以上の配置場所を、C(新人)と D(要注意人物)だけ・その配置場所が初めての人だけで組ませない
 # 条件を満たしたあと、残りの枠に誰を入れるかが方針ごとに違う(方針が効くのは重要でない配置場所だけ)。
 # 重要な配置場所(班単位の扱いを含む)では、どの方針でも S → A → B → C の順に置く。同じ評価の人の中では、
 # その配置場所の経験(ScoreBook#experience)が多い人を先に選ぶ。
+# 「配置場所は固定」の班(まとまりは SharedReliefScheduler.stay_bundles)に資格が要る配置場所があるときは、
+# 全部の配置場所を埋めたあと、その資格を持つ人を少なくとも1人、待機(休憩回し)に残す(keep_qualified_relievers!)。
+# - 資格が複数あれば資格ごとに1人(1人で両方持っていれば1人でよい)。まとまりが分かれていれば、まとまりごとに残す
+# - 待機に資格者がいなければ、そのまとまりの配置場所のうち、その資格が要らない席(または資格者が余っている席)に
+#   入った資格者を、待機の人と入れ替える(そのまとまりで見つからなければ、ほかの「配置場所は固定」の班の席から)。入れ替えた人もその配置場所の条件(資格・NGペア・重要・A以上)を
+#   満たすときだけ入れ替える(2人以上の配置場所を C・D だけ・初めての人だけの組にしないことも含む)。
+#   持ち場の資格者が足りなくなる入れ替えはしない(持ち場を優先)
+# - 残せなかったときは、時間割の知らせ(SharedReliefScheduler.stay_warnings)で知らせる
+# - 「複数の配置場所を回る」班・単独・固定の配置場所の割り振りは変えない
 # 選ぶたびに理由を記録し、自動配置画面で「なぜこの人がここに入ったか」を表示できるようにする。
 #
 # 戻り値の notes は { "ポストID" => { "reasons" => { "スタッフID" => [理由, ...] },
@@ -42,9 +54,13 @@ class StaffAllocator
     @posts = posts
     @staffs = staffs
     @policy = self.class.normalize_policy(policy)
+    @date = date
     @score_book = ScoreBook.new(staffs, date)
     # 班(その日の回り方)ごとの重要な配置場所
-    @key_by_post = posts.to_h { |post| [ post.id, RotationScheduleGenerator.group_key_for(post, date) ] }
+    stay_codes = RotationGroup.multi_post.where(rotation_style: :stay, name: posts.filter_map { |post| post.cycle_code_on(date) }).pluck(:name)
+    @key_by_post = posts.to_h do |post|
+      [ post.id, stay_codes.include?(post.cycle_code_on(date)) ? [ "stay", post.id ] : RotationScheduleGenerator.group_key_for(post, date) ]
+    end
     @important_by_key = posts.group_by { |post| @key_by_post[post.id] }.transform_values { |ps| ps.select(&:important?) }
     @ng_pairs = NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set
     @qualification_book = QualificationBook.new(staffs)
@@ -62,11 +78,78 @@ class StaffAllocator
       @later_a_need = posts.drop(i + 1).sum { |p| p.min_a_count.to_i }
       fill_post(post)
     end
+    keep_qualified_relievers!
 
     Result.new(assignments: @assignments, unassigned: @available, notes: @notes)
   end
 
   private
+
+  # 「配置場所は固定」のまとまりごとの、その日の配置場所(コマの刻みがそろう班どうし)
+  def stay_bundle_posts
+    codes = @posts.filter_map { |post| post.cycle_code_on(@date) }.uniq
+    groups = RotationGroup.multi_post.where(rotation_style: :stay, name: codes).to_a
+    SharedReliefScheduler.stay_bundles(groups, @date).map do |bundle|
+      names = bundle.map(&:name)
+      @posts.select { |post| names.include?(post.cycle_code_on(@date)) }
+    end
+  end
+
+  def keep_qualified_relievers!
+    kept = {} # 残した人 => まとまりの番号(1人は1つのまとまりの休憩回しになる)
+    bundles = stay_bundle_posts
+    bundles.each_with_index do |posts, i|
+      qualifications = posts.flat_map { |post| requirements_for(post) }.map(&:qualification).uniq
+      qualifications.each do |qualification|
+        holder = @available.find { |s| kept[s] == i && @qualification_book.qualified?(s, qualification.id) } ||
+                 @available.find { |s| !kept.key?(s) && @qualification_book.qualified?(s, qualification.id) } ||
+                 swap_out_qualified(posts + (bundles.flatten - posts), qualification, kept.keys)
+        kept[holder] = i if holder
+      end
+    end
+  end
+
+  # 「配置場所は固定」の班の配置場所(posts の順に見る)に入った資格者を、待機の人と入れ替えて待機に残す。
+  # 入れ替えた資格者を返す(できなければ nil)
+  def swap_out_qualified(posts, qualification, kept)
+    posts.each do |post|
+      current = @assignments[post.id.to_s].map { |id| @staffs.find { |s| s.id == id } }
+      current.select { |s| @qualification_book.qualified?(s, qualification.id) }.each do |holder|
+        others = current - [ holder ]
+        stand_in = (@available - kept).select { |s| can_replace?(post, others, holder, s) }
+        next if stand_in.empty?
+
+        chosen = lowest(stand_in, post)
+        @assignments[post.id.to_s] = current.map { |s| s == holder ? chosen : s }.map(&:id)
+        post_notes(post)["reasons"].delete(holder.id.to_s)
+        note(post, chosen, [ "#{who(chosen)}を選択", "休憩回しに資格者（#{qualification.name}）を残すため" ])
+        @available.delete(chosen)
+        @available << holder
+        return holder
+      end
+    end
+    nil
+  end
+
+  # 入れ替えても、その配置場所の条件(資格者の人数・NGペア・重要・A以上の人数)が崩れないか
+  def can_replace?(post, others, holder, stand_in)
+    return false if ng_with_any?(stand_in, others)
+    return false if guarded?(post) && @score_book.caution?(stand_in) && !@score_book.caution?(holder)
+
+    before = others + [ holder ]
+    after = others + [ stand_in ]
+    # 入れ替える前より悪くなって、必要な人数を割るなら入れ替えない
+    short = ->(need, &counted) { after.count(&counted) < [ need, before.count(&counted) ].min }
+    return false if requirements_for(post).any? { |req| short.(req.required_count) { |s| @qualification_book.qualified?(s, req.qualification_id) } }
+    return false if short.(post.min_a_count.to_i) { |s| a_or_above?(s) }
+    # 2人以上の配置場所を、C・D だけ・その配置場所が初めての人だけの組にしない(fill_post と同じ)
+    if after.size >= 2
+      return false if after.all? { |s| c_or_d?(s) } && !before.all? { |s| c_or_d?(s) }
+      return false if after.all? { |s| @score_book.first_time?(s, post) } && !before.all? { |s| @score_book.first_time?(s, post) }
+    end
+
+    true
+  end
 
   def grade(staff) = @score_book.grade(staff)
   def rank(staff) = @score_book.rank(staff)
