@@ -8,7 +8,7 @@
     </div>
   </div>
   <div class="form-card">
-    <p class="form-help">メールが届かないときは、迷惑メールのフォルダもご確認ください。お急ぎのときは <%= mail_to "koyayamamoto0@gmail.com" %> へご連絡ください。</p>
+    <p class="form-help">メールが届かないときは、迷惑メールのフォルダもご確認ください。お急ぎのときは <%= mail_to support_email %> へご連絡ください。</p>
     <% if authenticated? %>
       <%= link_to "配置の画面へ戻る", rotation_path, class: "btn btn-outline" %>
     <% end %>

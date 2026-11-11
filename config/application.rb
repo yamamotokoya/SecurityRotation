@@ -29,6 +29,9 @@ module SecurityRotation
     # 時刻だけの列(コマの開始・終了など)は「08:00」をそのまま保存している。
     # 時差で変換すると 08:00 が 17:00 になるので、日時の列だけを変換する
     config.active_record.time_zone_aware_types = [ :datetime ]
+    # お客さん向けに出す問い合わせ先(LP・特商法の表記・プライバシーポリシーなど)。
+    # rotepon.com に届いたメールは転送サービスで運営者の受信箱へ送る
+    config.x.support_email = "support@rotepon.com"
     # config.eager_load_paths << Rails.root.join("extras")
   end
 end

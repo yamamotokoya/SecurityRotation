@@ -62,6 +62,11 @@ module ApplicationHelper
     link_to label, path, class: [ "nav-link", ("nav-link-active" if active) ], aria: { current: (active ? "page" : nil) }
   end
 
+  # お客さん向けの問い合わせ先のメールアドレス(config/application.rb)
+  def support_email
+    Rails.application.config.x.support_email
+  end
+
   # 「戻る」「キャンセル」のリンク先。return_to はこのアプリの中のパス(/ で始まるもの)だけ使い、
   # それ以外(外のサイト・javascript: など)のときは fallback に戻す
   def safe_return_path(fallback)

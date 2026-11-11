@@ -12,6 +12,8 @@ class CorporateApplicationMailer < ApplicationMailer
 
   def received(application)
     @application = application
-    mail to: application.email_address, subject: "【ローテポン】法人プランのお申し込みを受け付けました"
+    # 送り元は返信を受けないアドレスなので、返信は問い合わせ先へ届くようにする
+    mail to: application.email_address, reply_to: Rails.application.config.x.support_email,
+      subject: "【ローテポン】法人プランのお申し込みを受け付けました"
   end
 end

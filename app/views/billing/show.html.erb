@@ -96,7 +96,7 @@
         <p><%= button_to "お支払いの管理（カード・領収書・解約）", portal_billing_path, class: "btn btn-outline", data: { turbo: false } %></p>
       <% end %>
       <p class="form-help">契約の内容・請求書・解約についてのご連絡は、メールでお願いします。</p>
-      <%= mail_to "koyayamamoto0@gmail.com", "運営者にメールする", class: "btn btn-outline", subject: "ローテポン法人プランの契約について" %>
+      <%= mail_to support_email, "運営者にメールする", class: "btn btn-outline", subject: "ローテポン法人プランの契約について" %>
     </div>
   <% end %>
 </div>

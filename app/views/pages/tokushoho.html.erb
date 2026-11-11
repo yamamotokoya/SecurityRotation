@@ -10,7 +10,7 @@
         <tr><th>運営責任者</th><td>山本紘也</td></tr>
         <tr><th>所在地</th><td>ご請求があれば、遅滞なく開示します（下のメールアドレスへご連絡ください）</td></tr>
         <tr><th>電話番号</th><td>ご請求があれば、遅滞なく開示します（お問い合わせはメールでお願いします）</td></tr>
-        <tr><th>メールアドレス</th><td><a href="mailto:koyayamamoto0@gmail.com">koyayamamoto0@gmail.com</a></td></tr>
+        <tr><th>メールアドレス</th><td><%= mail_to support_email %></td></tr>
         <tr><th>販売価格</th><td>
           個人プラン: 月額<%= Organization::MONTHLY_PRICE_YEN %>円（税込。1日の出勤スタッフ<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）<br>
           法人プラン: 1事業所ごとに月額<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円（税込）、年払いは年額<%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円（税込）。個人プランから年払いに切り替えると、初年度は<%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引きの<%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円（税込）<br>
