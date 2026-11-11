@@ -106,7 +106,7 @@ module RotationGroupsHelper
 
   # 班の回り方を選ぶカードの小さな図。配置場所の箱が3つ並ぶ。
   #   :rotate … 人が矢印で箱を順に回る
-  #   :stay   … 人は箱に留まり、休憩回しの人(白抜き)だけが点線の矢印で箱に順に入る
+  #   :stay   … 人は箱に留まり、休憩回しの人(白抜き)から各箱へ点線の矢印が伸びる
   # 意味は横の文章で伝えるので、読み上げでは飛ばす(aria-hidden)
   def rotation_style_diagram(style)
     marker = "rs-arrow-#{style}"
@@ -118,11 +118,12 @@ module RotationGroupsHelper
 
     arrows =
       if style.to_sym == :stay
-        %(<path class="rs-arrow rs-arrow-dashed" d="M24 98 Q40 98 40 80" marker-end="url(##{marker})"/>) +
-          %(<path class="rs-arrow rs-arrow-dashed" d="M48 80 Q80 104 112 80" marker-end="url(##{marker})"/>) +
-          %(<path class="rs-arrow rs-arrow-dashed" d="M128 80 Q160 104 192 80" marker-end="url(##{marker})"/>) +
-          rotation_style_person(13, 98, relief: true) +
-          %(<text class="rs-caption" x="2" y="122">休憩回し</text>) +
+        # 休憩回しの人(下の真ん中)から、A・B・C のそれぞれへ点線の矢印を伸ばす(休む人の場所へ入る)
+        %(<path class="rs-arrow rs-arrow-dashed" d="M106 108 Q56 108 42 82" marker-end="url(##{marker})"/>) +
+          %(<path class="rs-arrow rs-arrow-dashed" d="M120 100 L120 82" marker-end="url(##{marker})"/>) +
+          %(<path class="rs-arrow rs-arrow-dashed" d="M134 108 Q184 108 198 82" marker-end="url(##{marker})"/>) +
+          rotation_style_person(120, 118, relief: true) +
+          %(<text class="rs-caption" x="120" y="146" text-anchor="middle">休憩回し</text>) +
           %(<text class="rs-note" x="120" y="14" text-anchor="middle">持ち場の人は動かない</text>)
       else
         %(<path class="rs-arrow" d="M48 19 Q80 2 112 19" marker-end="url(##{marker})"/>) +
@@ -132,7 +133,7 @@ module RotationGroupsHelper
       end
 
     <<~SVG.html_safe
-      <svg class="rotation-style-diagram" viewBox="0 0 240 126" aria-hidden="true" focusable="false">
+      <svg class="rotation-style-diagram" viewBox="0 0 240 #{style.to_sym == :stay ? 150 : 126}" aria-hidden="true" focusable="false">
         <defs>
           <marker id="#{marker}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
             <path class="rs-arrow-head" d="M0 0 L10 5 L0 10 z"/>
