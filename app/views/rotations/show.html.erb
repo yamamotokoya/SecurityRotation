@@ -18,22 +18,27 @@
     steps = [
       { title: "配置場所を選ぶ", count: "必要 #{@posts.count} ／ 登録 #{@total_posts_for_rotation}カ所", href: posts_path, done: step1_done, key: "posts" },
       { title: "出勤者を選ぶ", count: "出勤 #{@today_staffs.count} ／ 登録 #{@total_staffs}名", href: staffs_path, done: step2_done, key: "staffs" },
-      { title: "自動で配置する", count: @assignments.present? ? (@assignments_stale ? "やり直しが必要" : "配置済み") : "まだ", href: "#step3", done: step3_done },
-      { title: "時間割を作る", count: step4_done ? "作成済み" : "まだ", href: @assignments.present? ? "#step4" : "#step3", done: step4_done }
+      { title: "自動で配置する", count: @assignments.present? ? (@assignments_stale ? "やり直しが必要" : "配置済み") : nil, href: "#step3", done: step3_done },
+      { title: "時間割を作る", count: step4_done ? "作成済み" : nil, href: @assignments.present? ? "#step4" : "#step3", done: step4_done }
     ]
     current_index = steps.index { |step| !step[:done] }
   %>
+  <%# 「まだ」は番号の色で分かるので書かない。済んだ手順・まだ先の手順は1行の小さな札にし、今やる手順(と足りなかった赤い手順)だけを大きく出す %>
   <ol class="steps" aria-label="手順">
     <% steps.each_with_index do |step, i| %>
       <% state = step[:done] ? "is-done" : (i == current_index ? "is-current" : "is-todo") %>
       <%# 自動配置を押したのに足りなかった手順は、赤く光らせて「ここが足りない」と示す %>
-      <% state += " is-missing" if Array(flash[:missing_steps]).include?(step[:key]) %>
-      <li>
+      <% missing = @missing_steps.include?(step[:key]) %>
+      <% state += " is-missing" if missing %>
+      <% wide = missing || state == "is-current" %>
+      <li class="<%= wide ? "steps-item steps-item-wide" : "steps-item" %>">
         <a href="<%= step[:href] %>" class="step <%= state %>"<%= ' aria-current="step"'.html_safe if i == current_index %>>
           <span class="step-num" aria-hidden="true"><%= step[:done] ? icon(:check, small: true) : i + 1 %></span>
           <span class="step-body">
             <span class="step-title"><%= step[:title] %></span>
-            <span class="step-count"><%= step[:count] %><span class="sr-only"><%= step[:done] ? "（済み）" : "（まだ）" %></span></span>
+            <%# 「必要 0 ／ 登録 14カ所」が狭い幅で数字の途中から折り返さないよう、「／」の前後でだけ折り返す %>
+            <% if step[:count] %><span class="step-count"><%= safe_join(step[:count].split(" ／ ").map { |part| tag.span(part, class: "step-count-part") }, " ／ ") %></span><% end %>
+            <span class="sr-only"><%= step[:done] ? "（済み）" : "（まだ）" %></span>
           </span>
         </a>
       </li>
@@ -60,6 +65,14 @@
           <div class="policy-form-row">
             <div class="policy-select-col">
               <label for="policy_select" class="form-label">方針</label>
+              <%# 方針の説明はふだん畳んでおく(JS が無くても開ける)。選んだ方針の説明だけを出す %>
+              <details class="policy-description-card">
+                <summary>方針の説明を見る</summary>
+                <% selected_policy = StaffAllocator.normalize_policy(@work_day.policy) %>
+                <% policy_descriptions.each do |key, html| %>
+                  <p class="policy-description-text" data-policy="<%= key %>"<%= " hidden" if key != selected_policy %>><%= html %></p>
+                <% end %>
+              </details>
               <div class="policy-select-row">
                 <%= f.select :policy, StaffAllocator::POLICIES.invert.to_a,
                       { selected: StaffAllocator.normalize_policy(@work_day.policy) }, { id: "policy_select", class: "form-control" } %>
@@ -68,27 +81,20 @@
                       class: "btn #{@assignments.blank? || @assignments_stale ? 'btn-primary' : 'btn-outline'}" %>
               </div>
             </div>
-            <div class="policy-description-card">
-              <p id="policy_description" class="policy-description-text"></p>
-            </div>
           </div>
         <% end %>
       </div>
 
       <script>
+        // 方針を切り替えたら、畳んだ説明の中身もその方針のものにする
         document.addEventListener("turbo:load", function() {
           const selectEl = document.getElementById("policy_select");
-          const descEl = document.getElementById("policy_description");
-
-          if (!selectEl || !descEl) return;
-
-          const descriptions = {
-            "standard": "<strong>標準（条件を守る）</strong>　配置場所の条件（重要・A以上の人数・資格）を先に満たします。重要な配置場所（それを含む班も）には S → A → B → C の順に入れ、D の人は入れません。ほかの配置場所は評価の低い人から入れて、S・A を残します。",
-            "balanced_pair": "<strong>A以上と C を組ませる</strong>　条件を満たしたうえで、重要でない配置場所に A以上の人と C（新人）を交互に入れます。現場で教えながら回したいとき向け。重要な配置場所（それを含む班も）は、標準と同じく S → A → B → C の順です。"
-          };
+          if (!selectEl) return;
 
           function updateDescription() {
-            descEl.innerHTML = descriptions[selectEl.value] || "";
+            document.querySelectorAll(".policy-description-text[data-policy]").forEach(function(el) {
+              el.hidden = el.dataset.policy !== selectEl.value;
+            });
           }
 
           selectEl.addEventListener("change", updateDescription);
@@ -231,11 +237,17 @@
         <div class="aside-card" id="step4">
           <h2>配置が決まったら</h2>
           <p>この配置（ドラッグで動かした分も含む）をもとに、班ごとに交代と休憩の時間割を作ります。単独の配置場所は、場所ごとに1つの時間割になります。</p>
+          <%# 出勤者が必要人数の合計より少ないときは、作る前にもう一度そのことを伝える(作ることはできる) %>
+          <% if @staff_shortage %>
+            <p class="alert alert-warning shortage-note"><%= shortage_message(@staff_shortage) %></p>
+          <% end %>
+          <% confirm = "班ごとに時間割を作ります。班ごとの交代の間隔・始業と終業の時刻は、あとから「時間割の設定」で変えられます。よろしいですか？" %>
+          <% confirm = "#{shortage_message(@staff_shortage)}このまま時間割を作りますか？" if @staff_shortage %>
           <%= button_to "この配置で時間割を作る",
                         generate_by_code_rotation_groups_path,
                         method: :post,
                         class: "btn btn-submit-schedule btn-large",
-                        data: { turbo_confirm: "班ごとに時間割を作ります。班ごとの交代の間隔・始業と終業の時刻は、あとから「時間割の設定」で変えられます。よろしいですか？" } %>
+                        data: { turbo_confirm: confirm } %>
           <div class="aside-links">
             <%= link_to "班の一覧を見る", rotation_groups_path %>
           </div>

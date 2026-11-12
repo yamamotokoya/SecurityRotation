@@ -1,4 +1,12 @@
 module RotationsHelper
+  # 自動配置の方針の説明(配置の画面で、畳んだ「方針の説明を見る」の中に出す)
+  def policy_descriptions
+    {
+      "standard" => safe_join([ tag.strong("標準（条件を守る）"), "　配置場所の条件（重要・A以上の人数・資格）を先に満たします。重要な配置場所（それを含む班も）には S → A → B → C の順に入れ、D の人は入れません。ほかの配置場所は評価の低い人から入れて、S・A を残します。" ]),
+      "balanced_pair" => safe_join([ tag.strong("A以上と C を組ませる"), "　条件を満たしたうえで、重要でない配置場所に A以上の人と C（新人）を交互に入れます。現場で教えながら回したいとき向け。重要な配置場所（それを含む班も）は、標準と同じく S → A → B → C の順です。" ])
+    }.slice(*StaffAllocator::POLICIES.keys)
+  end
+
   # 配置場所ごとの「足りているか」。配置のカードと、右側の「気をつけること」の両方で使う。
   # 手で動かしたあとも正しく出るよう、その場の顔ぶれで数える
   PostCheck = Struct.new(:staffs, :a_count, :count_ok, :a_ok, :caution_ok, :qualification_coverage, keyword_init: true) do

@@ -22,6 +22,21 @@ class OnboardingControllerTest < ActionDispatch::IntegrationTest
     assert_select "#onboarding"
   end
 
+  # 見出しの下の説明を1行に縮めた分は、慣れるまでのヒントに移してある
+  test "見出しの下から移した説明は、ヒントに出て、閉じると消える" do
+    get posts_path
+    assert_select ".onboarding-hint", text: /「班」で組み合わせます/
+    get staffs_path
+    assert_select ".onboarding-hint", text: /まとめて出勤にもできます/
+    get day_templates_path
+    assert_select ".onboarding-hint", text: /配置場所の画面の上の欄で保存し、当てはめます/
+
+    post dismiss_onboarding_path
+    get day_templates_path
+    assert_select ".onboarding-hint", count: 0
+    assert_select ".page-subtitle", text: "その日に必要な配置場所の組み合わせです。"
+  end
+
   test "空の状態でサンプルデータを入れて、消せる" do
     RotationGroup.destroy_all
     Post.destroy_all

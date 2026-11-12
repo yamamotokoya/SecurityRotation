@@ -42,6 +42,10 @@ class RotationsController < ApplicationController
     # 無いため、カード上は「配置0名・不足あり」と表示され、まるで割り当てに
     # 失敗したかのように見えてしまう(実際はまだ一度も割り当てを試みて
     # いないだけ)。再実行が必要なことが伝わるよう、ズレを検知しておく。
+    @missing_steps = missing_steps_to_highlight
+    # 配置場所の必要人数の合計より出勤者が少ないとき、時間割を作る前にもう一度知らせる
+    @staff_shortage = staff_shortage(@posts, @today_staffs.count)
+
     @assignments_stale = @assignments.present? &&
       @posts.any? { |post| !@assignments.key?(post.id.to_s) }
 
@@ -67,7 +71,8 @@ class RotationsController < ApplicationController
     # 配置場所か出勤の人(または両方)が無いまま押されたら、配置せずに何が足りないかを知らせる
     if (missing = missing_for_allocation(posts, staffs))
       # 足りない手順(配置場所を選ぶ・出勤者を選ぶ)のカードを赤く光らせるために、どれが足りないかも渡す
-      flash[:missing_steps] = [ ("posts" if posts.empty?), ("staffs" if staffs.empty?) ].compact
+      # 手順を1つ済ませて戻ってきても、まだ済んでいない手順は赤いままにする(現場・日付ごとに覚えておく)
+      session[:allocation_missing] = { "site_id" => Current.site.id, "date" => Current.work_date.iso8601 }
       return redirect_to rotation_path, alert: missing
     end
 
@@ -81,7 +86,14 @@ class RotationsController < ApplicationController
     Current.work_day.update!(assignments: result.assignments, unassigned_staff_ids: result.unassigned.map(&:id),
                              policy: policy, assignment_notes: result.notes, standby_groups: {})
 
-    redirect_to rotation_path, notice: "「#{StaffAllocator::POLICIES[policy]}」の方針で自動配置しました。"
+    session.delete(:allocation_missing)
+    notice = "「#{StaffAllocator::POLICIES[policy]}」の方針で自動配置しました。"
+    # 自動配置はするが、必要人数の合計に出勤者が足りないときは警告も出す
+    if (shortage = staff_shortage(posts, staffs.size))
+      redirect_to rotation_path, notice: notice, alert: shortage_message(shortage)
+    else
+      redirect_to rotation_path, notice: notice
+    end
   end
 
   # ★ 移動・入れ替え処理(編集中の日付の WorkDay を更新する)
@@ -186,28 +198,46 @@ class RotationsController < ApplicationController
     end
   end
 
+  # 配置場所の必要人数の合計と出勤者の数。出勤者が少なければ { required:, attending:, short: } を返す(足りていれば nil)
+  def staff_shortage(posts, attending)
+    required = posts.sum { |post| post.required_count.to_i }
+    return nil if posts.empty? || attending.zero? || attending >= required
+
+    { required:, attending:, short: required - attending }
+  end
+
+  def shortage_message(shortage)
+    "出勤者が#{shortage[:short]}人足りません（必要 #{shortage[:required]}人 ／ 出勤 #{shortage[:attending]}人）。" \
+      "人が入らない配置場所があります。"
+  end
+  helper_method :shortage_message
+
+  # 自動配置を押して足りなかった現場・日付なら、まだ済んでいない手順(配置場所・出勤者)を赤く出す。
+  # 両方そろったら覚えをやめる(自動配置ができたときも create でやめる)
+  def missing_steps_to_highlight
+    mark = session[:allocation_missing]
+    return [] unless mark.is_a?(Hash) && mark["site_id"] == Current.site.id && mark["date"] == Current.work_date.iso8601
+
+    steps = [ ("posts" if @posts.empty?), ("staffs" if @today_staffs.empty?) ].compact
+    session.delete(:allocation_missing) if steps.empty?
+    steps
+  end
+
   # 自動配置に足りないものの知らせ(足りていれば nil)。
   # 1つも登録が無いのか、登録はあるがその日の分が選ばれていないのかで、やることが違うので言い分ける
   def missing_for_allocation(posts, staffs)
     return nil if posts.any? && staffs.any?
 
-    day = "#{helpers.work_day_word}の"
-    post_text =
-      if Post.for_rotation.none?
-        "配置場所がまだ1つも登録されていません。「配置場所」の画面で登録してください。"
-      else
-        "#{day}配置場所が選ばれていません。「配置場所」の画面で、使う場所を「必要」にしてください。"
-      end
-    staff_text =
-      if Staff.in_current_site.none?
-        "スタッフがまだ1人も登録されていません。「スタッフ」の画面で登録してください。"
-      else
-        "#{day}出勤者が選ばれていません。「スタッフ」の画面で、出勤する人を「出勤」にしてください。"
-      end
+    # 赤く光る手順カードで場所は分かるので、知らせは1行に収める
+    day = helpers.work_day_word
+    posts_registered = Post.for_rotation.exists?
+    staffs_registered = Staff.in_current_site.exists?
+    return "#{day}の配置場所と出勤者が選ばれていません（赤い手順）。" if posts.empty? && staffs.empty? && posts_registered && staffs_registered
 
-    texts = [ (post_text if posts.empty?), (staff_text if staffs.empty?) ].compact
-    lead = texts.size == 2 ? "自動配置できません。配置場所と出勤者の両方が足りません（赤い手順）。" : "自動配置できません。"
-    lead + texts.join
+    texts = []
+    texts << (posts_registered ? "#{day}の配置場所が選ばれていません" : "配置場所がまだ登録されていません") if posts.empty?
+    texts << (staffs_registered ? "#{day}の出勤者が選ばれていません" : "スタッフがまだ登録されていません") if staffs.empty?
+    "#{texts.join("。")}（赤い手順）。"
   end
 
   def format_time(time_obj)

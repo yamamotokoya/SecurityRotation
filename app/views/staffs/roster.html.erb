@@ -6,7 +6,7 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">会社の名簿から加える</h1>
-      <p class="page-subtitle">会社の名簿にいて、この現場にまだいない人です。加えたい人にチェックを付けて「この現場に加える」を押してください。名前や資格は共通で、備考と評価は現場ごとに別です。</p>
+      <p class="page-subtitle">会社の名簿にいて、この現場にまだいない人です。</p>
     </div>
   </div>
 
@@ -70,6 +70,7 @@
       <% if @staffs.any? %>
         <div class="roster-join-actions">
           <%= f.submit "選んだ人をこの現場に加える", class: "btn btn-primary" %>
+          <p class="form-help">名前と資格は会社で共通、備考と評価は現場ごとです。</p>
         </div>
       <% end %>
     <% end %>

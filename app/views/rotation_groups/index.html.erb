@@ -4,7 +4,7 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">班</h1>
-      <p class="page-subtitle">単独交代の配置場所を<%= RotationGroup::MIN_CYCLE_POSTS %>カ所以上選んで、順番に回る組み合わせを作ります。</p>
+      <p class="page-subtitle">配置場所を順番に交代して回る組み合わせです。</p>
     </div>
     <div class="header-actions">
       <%= link_to "すべての班の時間割", board_rotation_groups_path, class: "btn btn-outline" %>
@@ -21,7 +21,7 @@
         たとえば「正面ゲート」と「受付」を3人で30分ごとに回すなら、それが1つの班（「正面ゲート・受付」）になります。
       </p>
       <ul>
-        <li><strong>作り方</strong>: まず<%= link_to "配置場所", posts_path %>を「単独交代」で登録し、ここで「＋ 班を作る」から一緒に回る配置場所を選びます。</li>
+        <li><strong>作り方</strong>: まず<%= link_to "配置場所", posts_path %>を「単独交代」で登録し、ここで「＋ 班を作る」から一緒に回る配置場所を<%= RotationGroup::MIN_CYCLE_POSTS %>カ所以上選びます。</li>
         <li>班に入れた配置場所も、<%= link_to "配置場所の一覧", posts_path %>の「単独交代」の欄で「必要」にすると、その日だけ単独交代で使えます（班の残りの配置場所は、いつもどおり回ります）。</li>
         <li>「交代なしの配置」の配置場所（例: 救護室）は終日同じ人が付くので、班には入れられません。</li>
         <li>この画面ですること:

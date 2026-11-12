@@ -44,7 +44,7 @@ class WorkDatesControllerTest < ActionDispatch::IntegrationTest
     # 明日はポストも出勤者も未登録なので、自動配置はせずに足りないものを知らせる。今日の割り当ては残ったまま
     patch work_date_path, params: { shift: "next" }
     post rotation_path, params: { policy: "balanced_pair" }
-    assert_match "配置場所と出勤者の両方が足りません", flash[:alert]
+    assert_match "の配置場所と出勤者が選ばれていません（赤い手順）", flash[:alert]
     assert_empty WorkDay.find_by(date: Date.current.tomorrow)&.assignments.to_h
     assert_equal [ staff.id ], today.reload.assignments[post_record.id.to_s]
   end

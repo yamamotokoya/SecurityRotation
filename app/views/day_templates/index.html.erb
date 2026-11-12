@@ -4,13 +4,12 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">ひな形</h1>
-      <p class="page-subtitle">
-        「平日」「イベント日」のような、その日に必要な配置場所の組み合わせです。
-        保存と当てはめは<%= link_to "配置場所", posts_path %>の画面の上で行います。
-      </p>
+      <p class="page-subtitle">その日に必要な配置場所の組み合わせです。</p>
     </div>
     <%= link_to "配置場所の画面へ", posts_path, class: "btn btn-outline" %>
   </div>
+
+  <%= onboarding_hint(:day_templates) %>
 
   <% if @day_templates.empty? %>
     <p class="text-muted">まだひな形がありません。配置場所の画面で必要な配置場所を選び、「今の内容をひな形に保存」を押すと作れます。</p>

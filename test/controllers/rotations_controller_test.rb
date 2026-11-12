@@ -164,9 +164,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     Staff.create!(name: "登録だけ")
     post rotation_url, params: { policy: "standard" }
     assert_redirected_to rotation_path
-    assert_match "配置場所と出勤者の両方が足りません", flash[:alert]
-    assert_match "の配置場所が選ばれていません", flash[:alert]
-    assert_match "の出勤者が選ばれていません", flash[:alert]
+    assert_equal "本日の配置場所と出勤者が選ばれていません（赤い手順）。", flash[:alert]
     assert_empty WorkDay.find_by(date: Date.current)&.assignments.to_h
 
     # 戻った画面では、足りない2つの手順のカードが赤く光る
@@ -180,23 +178,114 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     Post.create!(name: "正門", required_count: 1, rotation_type: "single_post")
     Staff.create!(name: "出勤太郎").work_histories.create!(work_date: Date.current)
     post rotation_url, params: { policy: "standard" }
-    assert_match "の配置場所が選ばれていません", flash[:alert]
-    assert_no_match "出勤者", flash[:alert]
+    assert_equal "本日の配置場所が選ばれていません（赤い手順）。", flash[:alert]
   end
 
   test "出勤だけ足りないときは、出勤のことだけ知らせる" do
     Post.create!(name: "正門", required_count: 1, rotation_type: "single_post").post_activations.create!(active_date: Date.current)
     Staff.create!(name: "登録だけ")
     post rotation_url, params: { policy: "standard" }
-    assert_match "の出勤者が選ばれていません", flash[:alert]
-    assert_no_match "配置場所", flash[:alert]
+    assert_equal "本日の出勤者が選ばれていません（赤い手順）。", flash[:alert]
 
     follow_redirect!
     assert_select ".step.is-missing .step-title", text: "出勤者を選ぶ"
     assert_select ".step.is-missing", count: 1
 
-    # もう一度開き直したら、光らせるのはやめる
+    # 開き直しても、出勤者を選ぶまでは赤いまま
+    get rotation_path
+    assert_select ".step.is-missing .step-title", text: "出勤者を選ぶ"
+  end
+
+  test "配置場所もスタッフも1つも登録が無いときは、登録が無いと短く知らせる" do
+    Post.update_all(exception_only: true) # 自動配置の対象の配置場所が1つも無い
+    SiteStaff.delete_all                   # この現場のスタッフが1人もいない
+    post rotation_url, params: { policy: "standard" }
+    assert_equal "配置場所がまだ登録されていません。スタッフがまだ登録されていません（赤い手順）。", flash[:alert]
+  end
+
+  test "配置場所が未登録で、出勤者だけ選ばれていないときは、それぞれを1行で知らせる" do
+    Post.update_all(exception_only: true)
+    Staff.create!(name: "登録だけ")
+    post rotation_url, params: { policy: "standard" }
+    assert_equal "配置場所がまだ登録されていません。本日の出勤者が選ばれていません（赤い手順）。", flash[:alert]
+  end
+
+  test "方針の説明はふだん畳んであり、開けば選んだ方針の説明が出る" do
+    get rotation_url
+    assert_select "#step3 details.policy-description-card:not([open]) summary", text: "方針の説明を見る"
+    # JS が無くても、選ばれている方針の説明だけが見える
+    assert_select ".policy-description-text[data-policy='standard']:not([hidden])", text: /標準（条件を守る）/
+    assert_select ".policy-description-text[data-policy='balanced_pair'][hidden]", text: /A以上と C を組ませる/
+    # 方針の選択と実行ボタンは畳まずに出す
+    assert_select "#step3 select#policy_select"
+    assert_select "#step3 input[type=submit][value='自動で配置する']"
+  end
+
+  test "手順は、今やる手順だけを大きく出し、済んだ手順は小さな札にする" do
+    Post.create!(name: "正門", required_count: 1, rotation_type: "single_post").post_activations.create!(active_date: Date.current)
+    Staff.create!(name: "出勤太郎").work_histories.create!(work_date: Date.current)
+    get rotation_url
+    assert_select "ol.steps li.steps-item", count: 4
+    assert_select "ol.steps li.steps-item-wide", count: 1
+    assert_select "ol.steps li.steps-item-wide .step.is-current .step-title", text: "自動で配置する"
+    assert_select "ol.steps li:not(.steps-item-wide) .step.is-done", count: 2
+    # 押せば各画面へ行ける
+    assert_select ".step.is-done[href='#{posts_path}']"
+    assert_select ".step.is-done[href='#{staffs_path}']"
+  end
+
+  test "足りなかった手順は、片方を済ませて戻ってきても、まだ済んでいないほうが赤いまま" do
+    gate = Post.create!(name: "正門", required_count: 1, rotation_type: "single_post")
+    staff = Staff.create!(name: "出勤太郎")
+    post rotation_url, params: { policy: "standard" }
+    follow_redirect!
+    assert_select ".step.is-missing", count: 2
+
+    # 配置場所だけ済ませて戻る(知らせはもう出ていない)
+    gate.post_activations.create!(active_date: Date.current)
+    get rotation_path
+    assert_select ".step.is-missing", count: 1
+    assert_select ".step.is-missing .step-title", text: "出勤者を選ぶ"
+
+    # 出勤者も済ませたら、赤はなくなる
+    staff.work_histories.create!(work_date: Date.current)
     get rotation_path
     assert_select ".step.is-missing", count: 0
+  end
+
+  test "足りなかった覚えは、ほかの日付では赤くしない" do
+    Post.create!(name: "正門", required_count: 1, rotation_type: "single_post")
+    post rotation_url, params: { policy: "standard" }
+    patch work_date_path, params: { shift: "next" }
+    get rotation_path
+    assert_select ".step.is-missing", count: 0
+  end
+
+  test "必要人数の合計より出勤者が少ないときは、自動配置したうえで人数が足りないと知らせ、時間割を作る前にもう一度確かめる" do
+    gate = Post.create!(name: "正門", required_count: 2, rotation_type: "single_post")
+    gate.post_activations.create!(active_date: Date.current)
+    east = Post.create!(name: "東門", required_count: 1, rotation_type: "single_post")
+    east.post_activations.create!(active_date: Date.current)
+    Staff.create!(name: "出勤一郎").work_histories.create!(work_date: Date.current)
+    Staff.create!(name: "出勤二郎").work_histories.create!(work_date: Date.current)
+
+    post rotation_url, params: { policy: "standard" }
+    assert_match "自動配置しました", flash[:notice]
+    assert_equal "出勤者が1人足りません（必要 3人 ／ 出勤 2人）。人が入らない配置場所があります。", flash[:alert]
+    assert WorkDay.find_by(date: Date.current).assignments.present?
+
+    follow_redirect!
+    assert_select ".shortage-note", text: /出勤者が1人足りません/
+    assert_select "[data-turbo-confirm=?]", "出勤者が1人足りません（必要 3人 ／ 出勤 2人）。人が入らない配置場所があります。このまま時間割を作りますか？"
+  end
+
+  test "人数が足りていれば、人数の警告は出さない" do
+    gate = Post.create!(name: "正門", required_count: 1, rotation_type: "single_post")
+    gate.post_activations.create!(active_date: Date.current)
+    Staff.create!(name: "出勤一郎").work_histories.create!(work_date: Date.current)
+    post rotation_url, params: { policy: "standard" }
+    assert_nil flash[:alert]
+    follow_redirect!
+    assert_select ".shortage-note", count: 0
   end
 end

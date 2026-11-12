@@ -965,26 +965,30 @@ textarea.form-control { min-height: 0; }
 }
 .rotation-head-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; color: var(--muted); font-size: 14px; }
 
-/* 手順(1列の小さな段)。済みは緑の丸、今の段は紺の枠 */
+/* 手順。済んだ手順・まだ先の手順は1行の小さな札、今やる手順(と足りなかった赤い手順)だけ大きく。
+   札は横に詰めて並べ、大きい手順が残りの幅を取る(スマホでも2〜3段に収まる) */
 .steps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0 0 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 16px;
   padding: 0;
   list-style: none;
 }
+.steps-item { flex: 0 1 auto; min-width: 0; display: flex; }
+.steps-item-wide { flex: 1 1 150px; }
 
 .step {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  width: 100%;
   min-height: var(--tap);
-  padding: 8px 12px;
-  background: var(--surface);
+  padding: 6px 12px 6px 10px;
+  background: transparent;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  color: var(--text);
+  color: var(--muted);
   font-size: 13px;
   text-decoration: none;
   min-width: 0;
@@ -996,41 +1000,55 @@ textarea.form-control { min-height: 0; }
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   background: var(--solo-bg);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
 }
 .step-body { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
-.step-title { font-weight: 700; }
-.step-count { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step-title { font-weight: 500; white-space: nowrap; }
+/* 数は、今やる手順と赤い手順にだけ出す(済んだ手順の数は見出しの横にも出ている) */
+.step-count { display: none; color: var(--muted); font-size: 12px; }
+.step-count-part { white-space: nowrap; }
 
 .step.is-done .step-num { background: var(--ok); color: #FFFFFF; }
-.step.is-current { border: 1.5px solid var(--navy); }
-.step.is-current .step-num { background: var(--navy); color: #FFFFFF; }
-.step.is-todo { color: var(--muted); }
-.step.is-todo .step-title { font-weight: 500; }
+
+/* 今やる手順: 白い札に紺の太い枠。番号も大きく */
+.step.is-current {
+  padding: 8px 14px 8px 12px;
+  background: var(--surface);
+  border: 2px solid var(--navy);
+  color: var(--navy);
+  gap: 10px;
+}
+.step.is-current .step-num { width: 26px; height: 26px; font-size: 13px; background: var(--navy); color: #FFFFFF; }
+.step.is-current .step-title,
+.step.is-missing .step-title { white-space: normal; }
+.step.is-current .step-title { font-size: 15px; font-weight: 800; }
+.step.is-current .step-count,
+.step.is-missing .step-count { display: block; }
+
 /* 自動配置を押したのに足りなかった手順: 赤く縁取り、何回か光らせる */
 .step.is-missing {
+  padding: 8px 14px 8px 12px;
   border: 2px solid var(--danger);
   background: var(--danger-bg);
   color: var(--danger-text);
+  gap: 10px;
   animation: step-missing-pulse 1.2s ease-in-out 3;
 }
-.step.is-missing .step-num { background: var(--danger); color: #FFFFFF; }
-.step.is-missing .step-title { font-weight: 700; }
+.step.is-missing .step-num { width: 26px; height: 26px; font-size: 13px; background: var(--danger); color: #FFFFFF; }
+.step.is-missing .step-title { font-size: 15px; font-weight: 800; }
 .step.is-missing .step-count { color: var(--danger-text); }
 @keyframes step-missing-pulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(180, 35, 24, 0); }
   50% { box-shadow: 0 0 0 6px rgba(180, 35, 24, 0.28); }
 }
-
-@media (max-width: 760px) {
-  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .step-count { white-space: normal; }
+@media (prefers-reduced-motion: reduce) {
+  .step.is-missing { animation: none; }
 }
 
 /* 本体と右側(PC幅)。狭い画面では右側は下に回る */
@@ -1079,13 +1097,37 @@ textarea.form-control { min-height: 0; }
 }
 .policy-card h2 { margin: 0 0 10px; font-size: 16px; }
 
-.policy-form-row { display: flex; gap: 12px 20px; align-items: flex-start; flex-wrap: wrap; }
+.policy-form-row { display: flex; gap: 4px 20px; align-items: flex-start; flex-wrap: wrap; }
 .policy-select-col { flex: 1 1 320px; min-width: 0; }
 .policy-select-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .policy-select-row select { flex: 1 1 220px; min-width: 0; }
 .policy-select-row .btn { flex: 0 0 auto; }
 
-.policy-description-card { flex: 1 1 260px; min-width: 0; padding-top: 2px; }
+/* 方針の説明: 「方針」のすぐ下に「方針の説明を見る」の1行だけ。押すとその場で開き、選ぶ欄の上に出る */
+.policy-description-card { margin: -2px 0 8px; min-width: 0; }
+.policy-description-card[open] { padding: 8px 12px 10px; background: var(--bg); border-radius: var(--radius-sm); }
+.policy-description-card > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--navy-2);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.policy-description-card > summary::-webkit-details-marker { display: none; }
+.policy-description-card > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin-top: -3px;
+}
+.policy-description-card[open] > summary::after { transform: rotate(-135deg); margin-top: 3px; }
 .policy-description-text { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.7; }
 .policy-description-text strong { color: var(--text); font-weight: 700; }
 
@@ -1872,6 +1914,7 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .staff-filter-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .staff-filter-form .form-control { width: auto; flex: 1 1 150px; min-width: 0; }
 .roster-join-actions { padding: 12px 16px; border-top: 1px solid var(--line); }
+.roster-join-actions .form-help { margin: 6px 0 0; }
 .staff-table label { cursor: pointer; font-weight: inherit; }
 
 .staff-table td { vertical-align: middle; }
@@ -2552,3 +2595,6 @@ input[type="radio"]:focus-visible,
   .table-stack-compact td.cell-actions:has(.roster-remove[open]) { flex: 1 1 100%; order: 3; }
   .roster-remove[open] .roster-remove-panel { max-width: none; }
 }
+
+/* 時間割を作るボタンの上の「人数が足りません」 */
+.shortage-note { margin: 0 0 12px; font-size: 13px; }
