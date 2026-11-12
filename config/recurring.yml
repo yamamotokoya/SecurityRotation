@@ -18,3 +18,8 @@ production:
     class: RecordSchedulesJob
     queue: default
     schedule: every 15 minutes
+  # スタッフからの報告の送り元(IP アドレスのハッシュ)を、30日たったら消す
+  forget_staff_report_ips:
+    class: ForgetStaffReportIpsJob
+    queue: default
+    schedule: every day at 4am

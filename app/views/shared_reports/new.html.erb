@@ -1,0 +1,60 @@
+<% content_for :title, "責任者への報告" %>
+<% content_for :referrer_policy, "same-origin" %>
+
+<div class="shared-page report-page">
+  <%= link_to shared_schedule_path(params[:token]), class: "back-link" do %><%= icon(:arrow_left, small: true) %>時間割へ<% end %>
+  <h1 class="page-title report-page-title">責任者への報告</h1>
+
+  <% if @sent_message %>
+    <%# 送ったあと。続けて送りたい人のために、もう1件書く道を残す %>
+    <div class="report-sent" role="status">
+      <p class="report-sent-message"><%= icon(:check) %><span><%= @sent_message %></span></p>
+      <p class="report-sent-sub"><%= @site.name %>の責任者に届きました。</p>
+      <div class="report-sent-actions">
+        <%= link_to "時間割に戻る", shared_schedule_path(params[:token]), class: "btn btn-outline" %>
+        <%= link_to "もう1件書く", shared_report_path(params[:token]), class: "btn btn-secondary" %>
+      </div>
+    </div>
+  <% else %>
+    <div class="report-guide">
+      <p>ヒヤリとしたこと、気になったこと、トラブルになりそうなこと。どんな小さなことでも書いてください。</p>
+      <p>名前は書かなくても送れます。</p>
+    </div>
+
+    <% if alert %>
+      <div class="flash flash-alert" role="alert"><%= icon(:alert) %><span><%= alert %></span></div>
+    <% end %>
+
+    <%= form_with model: @report, url: shared_report_path(params[:token]), method: :post, class: "report-form" do |f| %>
+      <% if @report.errors.any? %>
+        <div class="alert alert-danger" role="alert">
+          <ul>
+            <% @report.errors.full_messages.each do |message| %>
+              <li><%= message %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <div class="form-group">
+        <%= f.label :body, "報告", class: "form-label" %>
+        <%= f.textarea :body, class: "form-control report-textarea", rows: 8, maxlength: StaffReport::BODY_MAX, required: true,
+              placeholder: "例: 14時ごろ、東口の手すりがぐらついていた" %>
+        <p class="form-help report-count"><%= StaffReport::BODY_MAX %>字まで</p>
+      </div>
+
+      <div class="form-group">
+        <%= f.label :reporter_name, class: "form-label" do %>名前<span class="report-optional">（書かなくてもよい）</span><% end %>
+        <%= f.text_field :reporter_name, class: "form-control", maxlength: StaffReport::NAME_MAX, autocomplete: "name" %>
+        <p class="form-help">書かなければ「匿名」として届き、責任者・管理者に名前は伝わりません。</p>
+      </div>
+
+      <%= f.submit "送る", class: "btn btn-primary btn-large report-submit" %>
+    <% end %>
+
+    <ul class="report-notes">
+      <li>見るのは、<%= @site.name %>の責任者と管理者だけです。ほかのスタッフには見えません。</li>
+      <li>けが人や急ぎのことは、これを使わず、無線や電話ですぐに知らせてください。</li>
+    </ul>
+  <% end %>
+</div>

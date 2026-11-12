@@ -44,6 +44,14 @@ Rails.application.routes.draw do
   # ★ 追加: 隊員向けの閲覧専用リンク。管理者が発行し、隊員はログイン不要で見られる
   resource :share_link, only: :create
   get "s/:token", to: "shared_schedules#show", as: :shared_schedule
+  # スタッフからの報告(匿名可)。スタッフは共有リンクの画面から送り、責任者・管理者が一覧で見る
+  get "s/:token/report", to: "shared_reports#new", as: :shared_report
+  post "s/:token/report", to: "shared_reports#create"
+  resources :staff_reports, only: %i[index update destroy] do
+    collection do
+      patch :acceptance # 今の現場で報告を受け付けるか(オン・オフ)
+    end
+  end
   # 現場のルール(今の現場)。責任者・管理者が書き、スタッフは共有リンクの画面で読む
   resource :site_rule, only: %i[edit update]
   resources :posts do

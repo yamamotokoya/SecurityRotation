@@ -19,6 +19,9 @@
 # - rules_updated_at: 文章を変えた日時。「最終更新：11月12日」としてスタッフにも見せ、
 #   いつ変わったかで揉めないようにする(現場名などを変えても動かない)
 # - rules_previous_text: 1つ前の文章。間違えて消したり書き換えたりしても、編集画面から戻せる
+#
+# ■ スタッフからの報告の受け付け(staff_reports_enabled。初めはオフ)
+# オンのときだけ、スタッフが共有リンクの画面から責任者に報告を送れる。くわしくは StaffReport の先頭。
 class Site < ApplicationRecord
   belongs_to :organization
   has_many :site_memberships, dependent: :destroy
@@ -42,6 +45,7 @@ class Site < ApplicationRecord
     has_many :schedule_record_days
     has_many :schedule_change_logs
     has_many :day_notes
+    has_many :staff_reports
   end
 
   validates :name, presence: true

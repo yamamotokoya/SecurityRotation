@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_12_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_12_110000) do
   create_table "corporate_applications", force: :cascade do |t|
     t.string "billing_cycle", null: false
     t.string "company_name", null: false
@@ -299,6 +299,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_100000) do
     t.text "rules_text"
     t.datetime "rules_updated_at"
     t.boolean "shared_relief", default: false, null: false
+    t.boolean "staff_reports_enabled", default: false, null: false
     t.string "staff_sort", default: "name", null: false
     t.datetime "updated_at", null: false
     t.index ["organization_id"], name: "index_sites_on_organization_id"
@@ -312,6 +313,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_100000) do
     t.index ["qualification_id"], name: "index_staff_qualifications_on_qualification_id"
     t.index ["staff_id", "qualification_id"], name: "index_staff_qualifications_on_staff_id_and_qualification_id", unique: true
     t.index ["staff_id"], name: "index_staff_qualifications_on_staff_id"
+  end
+
+  create_table "staff_reports", force: :cascade do |t|
+    t.text "body", null: false
+    t.datetime "checked_at"
+    t.string "checked_by_email"
+    t.datetime "created_at", null: false
+    t.string "ip_digest"
+    t.string "reporter_name"
+    t.integer "site_id", null: false
+    t.datetime "updated_at", null: false
+    t.date "work_date"
+    t.index ["site_id", "created_at"], name: "index_staff_reports_on_site_id_and_created_at"
+    t.index ["site_id", "ip_digest", "created_at"], name: "index_staff_reports_on_site_id_and_ip_digest_and_created_at"
   end
 
   create_table "staffs", force: :cascade do |t|
@@ -410,6 +425,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_100000) do
   add_foreign_key "sites", "organizations"
   add_foreign_key "staff_qualifications", "qualifications"
   add_foreign_key "staff_qualifications", "staffs"
+  add_foreign_key "staff_reports", "sites"
   add_foreign_key "staffs", "organizations"
   add_foreign_key "users", "organizations"
   add_foreign_key "work_days", "sites"

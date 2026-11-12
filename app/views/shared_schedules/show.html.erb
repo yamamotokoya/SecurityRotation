@@ -3,7 +3,13 @@
 <div class="shared-page">
   <div class="shared-header">
     <h1 class="page-title"><%= japanese_date_label(@work_day.date) %>の時間割</h1>
-    <button type="button" class="btn btn-outline btn-sm no-print" onclick="window.print()"><%= icon(:print, small: true) %>印刷</button>
+    <div class="shared-header-actions no-print">
+      <%# スタッフからの報告(StaffReport)。現場で受け付けているときだけ出す %>
+      <% if @work_day.site.staff_reports_enabled? %>
+        <%= link_to shared_report_path(params[:token]), class: "btn btn-outline btn-sm" do %><%= icon(:message, small: true) %>報告する<% end %>
+      <% end %>
+      <button type="button" class="btn btn-outline btn-sm" onclick="window.print()"><%= icon(:print, small: true) %>印刷</button>
+    </div>
   </div>
 
   <%# 現場のルール(Site#rules_text)。時間割の邪魔にならないよう閉じておき、押すと開く。
@@ -79,6 +85,17 @@
         </section>
       <% end %>
     <% end %>
+  <% end %>
+
+  <%# スタッフからの報告の入口(時間割を見終えたあとの、画面の下)。上の「報告する」と同じ画面へ %>
+  <% if @work_day.site.staff_reports_enabled? %>
+    <div class="report-entry no-print">
+      <div class="report-entry-text">
+        <strong><%= icon(:message, small: true) %>責任者への報告</strong>
+        <span>気になったことは、どんな小さなことでも。名前は書かなくても送れます。</span>
+      </div>
+      <%= link_to "報告する", shared_report_path(params[:token]), class: "btn btn-outline btn-sm" %>
+    </div>
   <% end %>
 
   <%# 時間割を受け取ったスタッフから、ほかの現場の責任者へ広がるきっかけ。会社向けプランでは消せる %>

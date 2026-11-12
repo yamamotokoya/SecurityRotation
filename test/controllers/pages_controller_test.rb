@@ -28,4 +28,10 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     get "/privacy"
     assert_includes response.body, "名簿から「退職」として削除したスタッフの出勤の記録（氏名・社員番号・区分・所属先・退職日）は、出勤簿のために残ります"
   end
+
+  test "プライバシーポリシーに、スタッフからの報告で取得する情報と、見られる人を書いている" do
+    get "/privacy"
+    assert_includes response.body, "スタッフが共有リンクの画面から送る報告の本文、任意で書いた名前、どの日の共有リンクから送られたか（日付）、送信元の IP アドレス（いたずらを防ぐためだけに使います。報告の記録には IP アドレスを変換した値で保存し、30日で消します。サーバーの通信記録とバックアップには、一定の期間、IP アドレスが残ります）"
+    assert_includes response.body, "届いた報告（本文と任意の名前）を見られるのは、その現場の責任者と会社の管理者だけで、ほかのスタッフには見えません。運営者は、本サービスの保守や障害への対応に必要な範囲で見ることがあります。"
+  end
 end

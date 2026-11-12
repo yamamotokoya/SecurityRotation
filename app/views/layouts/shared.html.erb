@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <%# ★ 共有リンクは検索エンジンに載せない %>
     <meta name="robots" content="noindex, nofollow">
-    <meta name="referrer" content="no-referrer">
+    <%# 共有リンクのトークンをほかのサイトへ渡さない。報告を送る画面だけは same-origin にする
+        (no-referrer だと送信の Origin が null になり、Rails の送信元の確かめで止まるため) %>
+    <meta name="referrer" content="<%= content_for(:referrer_policy).presence || "no-referrer" %>">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
     <link rel="icon" href="/icon.png" type="image/png">

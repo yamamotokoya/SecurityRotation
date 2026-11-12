@@ -1,0 +1,89 @@
+<% content_for :title, "スタッフからの報告" %>
+
+<div class="page-container staff-reports-page">
+  <%= link_to board_rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>時間割へ<% end %>
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">スタッフからの報告</h1>
+      <p class="page-subtitle"><%= @site.name %>のスタッフが、共有リンクの画面から送った報告です。見られるのは管理者と現場の責任者だけです。</p>
+    </div>
+  </div>
+
+  <%# 受け付けのオン・オフ(Site#staff_reports_enabled。初めはオフ) %>
+  <div class="report-acceptance <%= @site.staff_reports_enabled? ? "is-on" : "is-off" %>">
+    <div class="report-acceptance-text">
+      <% if @site.staff_reports_enabled? %>
+        <strong><span class="report-acceptance-dot"></span>受け付けています</strong>
+        <span>共有リンクの画面に「報告する」が出ています。報告が多すぎるときは止められます。止めても、届いた報告は残ります。</span>
+      <% else %>
+        <strong><span class="report-acceptance-dot"></span>受け付けていません</strong>
+        <span>受け付けると、共有リンクの画面に「報告する」が出て、スタッフが送れるようになります（名前は書かなくても送れます）。</span>
+      <% end %>
+    </div>
+    <% if @site.staff_reports_enabled? %>
+      <%= button_to "受け付けを止める", acceptance_staff_reports_path, method: :patch, params: { enabled: 0 },
+            class: "btn btn-secondary btn-sm", form_class: "inline-form" %>
+    <% else %>
+      <%= button_to "受け付けを始める", acceptance_staff_reports_path, method: :patch, params: { enabled: 1 },
+            class: "btn btn-primary btn-sm", form_class: "inline-form" %>
+    <% end %>
+  </div>
+
+  <% if @total_count.zero? %>
+    <div class="empty-state">
+      <h3>まだ報告は届いていません</h3>
+      <p><%= @site.staff_reports_enabled? ? "スタッフが送ると、ここに新しい順に並びます。" : "受け付けを始めると、スタッフが送った報告がここに並びます。" %></p>
+    </div>
+  <% else %>
+    <nav class="report-tabs" aria-label="報告の絞り込み">
+      <%= link_to staff_reports_path, class: [ "staff-sort-tab", ("is-current" if @filter == "all") ], aria: { current: (@filter == "all" ? "page" : nil) } do %>すべて <%= @total_count %>件<% end %>
+      <%= link_to staff_reports_path(filter: "unchecked"), class: [ "staff-sort-tab", ("is-current" if @filter == "unchecked") ], aria: { current: (@filter == "unchecked" ? "page" : nil) } do %>未確認 <%= @unchecked_count %>件<% end %>
+    </nav>
+
+    <% if @reports.empty? %>
+      <div class="empty-state">
+        <h3><%= @filter == "unchecked" ? "未確認の報告はありません" : "この先の報告はありません" %></h3>
+      </div>
+    <% else %>
+      <ol class="report-list">
+        <% @reports.each do |report| %>
+          <li class="report-item <%= report.checked? ? "is-checked" : "is-unchecked" %>" id="report-<%= report.id %>">
+            <div class="report-item-head">
+              <span class="report-item-time"><%= japanese_date_label(report.created_at.to_date) %> <%= report.created_at.strftime("%H:%M") %></span>
+              <span class="report-item-name <%= "is-anonymous" unless report.reporter_name %>"><%= report.display_name %></span>
+              <% unless report.checked? %><span class="report-new-badge">未確認</span><% end %>
+            </div>
+            <div class="rules-text report-item-body"><%= simple_format(h(report.body)) %></div>
+            <div class="report-item-foot">
+              <% if report.checked? %>
+                <span class="report-checked-by"><%= icon(:check, small: true) %>確認済み（<%= report.checked_at.strftime("%-m月%-d日 %H:%M") %><%= "・#{report.checked_by_email}" if report.checked_by_email %>）</span>
+                <%= button_to "確認したの印を外す", staff_report_path(report), method: :patch,
+                      params: { checked: 0, filter: params[:filter], page: params[:page] }.compact,
+                      class: "btn-link-plain", form_class: "inline-form" %>
+              <% else %>
+                <%= button_to staff_report_path(report), method: :patch,
+                      params: { checked: 1, filter: params[:filter], page: params[:page] }.compact,
+                      class: "btn btn-outline btn-sm", form_class: "inline-form" do %><%= icon(:check, small: true) %>確認した<% end %>
+              <% end %>
+              <%= button_to "削除", staff_report_path(report), method: :delete,
+                    params: { filter: params[:filter], page: params[:page] }.compact,
+                    class: "link-danger report-delete", form_class: "inline-form",
+                    form: { data: { turbo_confirm: "この報告を削除します。削除すると元に戻せません。よろしいですか？" } } %>
+            </div>
+          </li>
+        <% end %>
+      </ol>
+    <% end %>
+
+    <% if @page > 1 || @next_page %>
+      <div class="report-pager">
+        <% if @page > 1 %>
+          <%= link_to "新しい報告へ", staff_reports_path(filter: params[:filter].presence, page: (@page - 1 if @page > 2)) %>
+        <% end %>
+        <% if @next_page %>
+          <%= link_to "前の報告を見る", staff_reports_path(filter: params[:filter].presence, page: @page + 1) %>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

@@ -43,6 +43,16 @@
         <%= link_to "ルールを書く", edit_site_rule_path %>
       <% end %>
     </div>
+    <%# スタッフからの報告(StaffReport)の一覧と受け付けのオン・オフへの入口。未確認の数を出す %>
+    <% unchecked_reports = StaffReport.unchecked.count %>
+    <div class="share-box-rules share-box-reports">
+      <span>
+        <%= icon(:message, small: true) %>スタッフからの報告（匿名可）:
+        <%= Current.site.staff_reports_enabled? ? "受け付けています" : "受け付けていません" %>
+        <% if unchecked_reports.positive? %><strong class="report-unchecked-count">未確認 <%= unchecked_reports %>件</strong><% end %>
+      </span>
+      <%= link_to (Current.site.staff_reports_enabled? || unchecked_reports.positive? ? "報告を見る" : "受け付けの設定"), staff_reports_path %>
+    </div>
   </div>
 
   <details class="hint-banner no-print">

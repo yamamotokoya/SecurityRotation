@@ -16,6 +16,12 @@ class WorkDay < ApplicationRecord
     update!(share_token: SecureRandom.base58(24))
   end
 
+  # 共有リンクのトークンから、その日を探す(どの現場のリンクでも開けるので、全現場から探す)。
+  # 作り直した古いトークンや空のトークンでは見つからない
+  def self.find_shared(token)
+    unscoped.find_by(share_token: token.to_s) if token.present?
+  end
+
   # 消した配置場所・スタッフを、割り当て・配置理由・待機メンバーから取り除く
   def remove_ids!(post_ids: [], staff_ids: [])
     post_keys = post_ids.map(&:to_s)

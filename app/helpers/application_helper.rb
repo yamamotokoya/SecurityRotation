@@ -43,7 +43,8 @@ module ApplicationHelper
     grip: "M9 6.5v.1 M9 12v.1 M9 17.5v.1 M15 6.5v.1 M15 12v.1 M15 17.5v.1",
     plus: "M12 5v14 M5 12h14",
     menu: "M4 7h16 M4 12h16 M4 17h16",
-    clipboard: "M9 4h6v3H9z M9 5.5H6.5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1H15 M9 11.5h6 M9 15.5h4"
+    clipboard: "M9 4h6v3H9z M9 5.5H6.5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1H15 M9 11.5h6 M9 15.5h4",
+    message: "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7.5L7 19.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M8 9.5h8 M8 12.5h5"
   }.freeze
 
   def icon(name, small: false)
@@ -59,6 +60,7 @@ module ApplicationHelper
     case controller_name
     when "rotations", "ng_pairs" then :rotation
     when "site_rules" then :board # 現場のルールは時間割の画面(共有リンクのカード)からたどる
+    when "staff_reports" then :board # スタッフからの報告も、時間割の画面(共有リンクのカード)からたどる
     when "rotation_groups" then %w[board show].include?(action_name) ? :board : :groups
     when "staffs" then :staffs
     when "posts", "day_templates", "qualifications" then :posts

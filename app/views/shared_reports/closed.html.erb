@@ -1,0 +1,10 @@
+<% content_for :title, "責任者への報告" %>
+<% content_for :referrer_policy, "same-origin" %>
+
+<div class="shared-page report-page">
+  <%= link_to shared_schedule_path(params[:token]), class: "back-link" do %><%= icon(:arrow_left, small: true) %>時間割へ<% end %>
+  <div class="empty-state">
+    <h3>今は報告を受け付けていません</h3>
+    <p>責任者に直接伝えてください。</p>
+  </div>
+</div>

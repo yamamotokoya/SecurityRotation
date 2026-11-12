@@ -15,6 +15,7 @@ ja:
       schedule_slot: 時間割の枠
       site: 現場
       staff: スタッフ
+      staff_report: スタッフからの報告
       user: ユーザー
     attributes:
       day_note:
@@ -77,6 +78,9 @@ ja:
         grade_a_days: 「A」になる出勤日数
         grade_drop_gap_days: 1段下げる、あいた日数
         rules_text: 現場のルール
+      staff_report:
+        body: 報告
+        reporter_name: 名前
       staff:
         name: 氏名
         name_kana: ふりがな

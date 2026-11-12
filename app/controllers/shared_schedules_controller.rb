@@ -8,7 +8,7 @@ class SharedSchedulesController < ApplicationController
 
   def show
     # リンクはどの現場のものでも開けるので、まず全現場から探し、その現場に切り替えてから表示する
-    @work_day = WorkDay.unscoped.find_by(share_token: params[:token].to_s) if params[:token].present?
+    @work_day = WorkDay.find_shared(params[:token])
     unless @work_day
       render file: Rails.public_path.join("404.html"), status: :not_found, layout: false
       return
