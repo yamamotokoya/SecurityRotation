@@ -6,6 +6,20 @@
     <button type="button" class="btn btn-outline btn-sm no-print" onclick="window.print()"><%= icon(:print, small: true) %>印刷</button>
   </div>
 
+  <%# 現場のルール(Site#rules_text)。時間割の邪魔にならないよう閉じておき、押すと開く。
+      JavaScript を使わず details/summary だけで開け閉めする。空なら出さない %>
+  <% site = @work_day.site %>
+  <% if site.rules_text.present? %>
+    <details class="site-rules no-print">
+      <summary class="site-rules-summary">
+        <span class="site-rules-title"><%= icon(:clipboard, small: true) %>現場のルール</span>
+        <span class="site-rules-updated">最終更新：<%= rules_updated_label(site) %></span>
+        <span class="post-guide-mark"><%= icon(:chevron_right, small: true) %></span>
+      </summary>
+      <div class="rules-text site-rules-body"><%= simple_format(h(site.rules_text)) %></div>
+    </details>
+  <% end %>
+
   <% if @groups.empty? %>
     <div class="empty-state">
       <h3>この日の時間割はまだ作成されていません</h3>

@@ -76,6 +76,7 @@ ja:
         grade_b_days: 「B」になる出勤日数
         grade_a_days: 「A」になる出勤日数
         grade_drop_gap_days: 1段下げる、あいた日数
+        rules_text: 現場のルール
       staff:
         name: 氏名
         name_kana: ふりがな

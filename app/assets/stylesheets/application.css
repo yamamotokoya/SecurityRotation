@@ -2214,6 +2214,76 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 }
 .guide-caution .icon { flex: none; margin-top: 2px; }
 
+/* 現場のルール(Site#rules_text)。共有ページでは時間割の上に閉じて置き、押すと開く(JS なし)。
+   掲示板に貼った紙のように、左に紺の線を引いて「全員の決まり」と分かるようにする */
+.site-rules {
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--navy);
+  border-radius: var(--radius-lg);
+}
+.site-rules-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  min-height: 48px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.site-rules-summary::-webkit-details-marker { display: none; }
+.site-rules-summary::marker { content: ""; }
+.site-rules-summary:focus-visible { outline: 2px solid var(--navy-2); outline-offset: 2px; border-radius: var(--radius-lg); }
+.site-rules-title { display: inline-flex; align-items: center; gap: 6px; color: var(--navy); font-size: 16px; font-weight: 700; }
+.site-rules-updated { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.site-rules-summary .post-guide-mark { margin-left: auto; }
+.site-rules[open] .post-guide-mark { transform: rotate(90deg); }
+.site-rules-body { padding: 12px 16px 14px; border-top: 1px solid var(--line); font-size: 15px; }
+/* ルールの文章(共有ページ・編集画面の1つ前の文章)。改行はそのまま、長い英数字も折り返す */
+.rules-text { line-height: 1.8; overflow-wrap: anywhere; }
+.rules-text p { margin: 0 0 8px; }
+.rules-text p:last-child { margin-bottom: 0; }
+
+/* 時間割の画面の共有リンクのカードの中の、現場のルールへの入口 */
+.share-box-rules {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.share-box-rules .icon { color: var(--navy-2); vertical-align: -3px; margin-right: 4px; }
+.share-box-rules a { display: inline-flex; align-items: center; min-height: 32px; font-weight: 700; }
+
+/* 現場のルールの編集画面 */
+.rules-edit-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 4px; }
+.rules-edit-head h3 { margin: 0; }
+.rules-updated { color: var(--muted); font-size: 13px; }
+.rules-textarea { min-height: 18em; line-height: 1.8; font-size: 16px; }
+.rules-textarea + .form-help { margin-top: 6px; }
+.rules-previous {
+  margin-top: 24px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.rules-previous summary { cursor: pointer; color: var(--navy-2); font-weight: 700; min-height: 32px; display: list-item; }
+.rules-previous-body {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  color: var(--text);
+}
+
 /* 共有ページの一番下の紹介(小さく目立たせない) */
 .shared-footer { margin: 32px 0 16px; font-size: 12px; color: var(--muted); text-align: center; }
 .shared-footer a { color: inherit; text-decoration: underline; }

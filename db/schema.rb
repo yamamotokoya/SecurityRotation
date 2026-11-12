@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_12_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_12_100000) do
   create_table "corporate_applications", force: :cascade do |t|
     t.string "billing_cycle", null: false
     t.string "company_name", null: false
@@ -295,6 +295,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_090000) do
     t.integer "grade_drop_gap_days", default: 90, null: false
     t.string "name", null: false
     t.integer "organization_id", null: false
+    t.text "rules_previous_text"
+    t.text "rules_text"
+    t.datetime "rules_updated_at"
     t.boolean "shared_relief", default: false, null: false
     t.string "staff_sort", default: "name", null: false
     t.datetime "updated_at", null: false

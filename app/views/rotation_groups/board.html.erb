@@ -33,6 +33,16 @@
     <% else %>
       <%= button_to "共有リンクを作る", share_link_path, class: "btn btn-primary btn-sm", form_class: "inline-form" %>
     <% end %>
+    <%# 共有リンクの画面の上に出る「現場のルール」(Site#rules_text)の書き場所 %>
+    <div class="share-box-rules">
+      <% if Current.site.rules_text.present? %>
+        <span><%= icon(:clipboard, small: true) %>現場のルールも、共有リンクの画面で読めます（最終更新：<%= rules_updated_label(Current.site) %>）</span>
+        <%= link_to "ルールを直す", edit_site_rule_path %>
+      <% else %>
+        <span><%= icon(:clipboard, small: true) %>現場のルールを書くと、共有リンクの画面でスタッフが読めます</span>
+        <%= link_to "ルールを書く", edit_site_rule_path %>
+      <% end %>
+    </div>
   </div>
 
   <details class="hint-banner no-print">

@@ -7,6 +7,18 @@
 # - grade_drop_gap_days(既定 90日): 前の出勤からこの日数以上あいたら、自動の評価を1段下げる。
 #   手で付けた人も含め、この日数以上あいて出勤した人には「久しぶり」の札を出す
 # 現場の広さや覚えることの多さで変わるので、現場ごとに決められるようにしている。
+#
+# ■ 現場のルール(rules_text。空でよい・3000字まで)
+# 休憩の取り方・無線の使い方・交代の声かけなど、この現場で全員が守る決まりを文章で書く。
+# 「聞いていない」「前はこうだった」でスタッフ同士が揉めないよう、共有リンクの画面の上のほうで
+# 誰でも読めるようにする(空なら共有リンクには出さない)。
+# - 書く・直すのは、この現場を使えるログインした人(管理者と現場の責任者)。スタッフは読むだけ
+# - 改行はそのまま出す。行頭の「・」「-」もそのまま見せるだけで、書式の変換はしない
+# - 3000字まで: 箇条書きで30〜40項目ほど書ける長さ。これより長いと、朝の忙しいときに
+#   スマホで読み切れず、ルールとして伝わらないので区切る
+# - rules_updated_at: 文章を変えた日時。「最終更新：11月12日」としてスタッフにも見せ、
+#   いつ変わったかで揉めないようにする(現場名などを変えても動かない)
+# - rules_previous_text: 1つ前の文章。間違えて消したり書き換えたりしても、編集画面から戻せる
 class Site < ApplicationRecord
   belongs_to :organization
   has_many :site_memberships, dependent: :destroy
@@ -33,6 +45,15 @@ class Site < ApplicationRecord
   end
 
   validates :name, presence: true
+
+  RULES_MAX = 3000
+  normalizes :rules_text, with: ->(text) { text.gsub("\r\n", "\n").strip.presence }
+  validates :rules_text, length: { maximum: RULES_MAX, message: "は%{count}字までにしてください" }
+  # 文章が変わったときだけ、最終更新の日時と1つ前の文章を残す
+  before_save if: :will_save_change_to_rules_text? do
+    self.rules_previous_text = rules_text_in_database
+    self.rules_updated_at = Time.current
+  end
   # スタッフ一覧の既定の並び順
   validates :staff_sort, inclusion: { in: StaffListOrder::KEYS.keys }
   validates :grade_b_days, :grade_a_days,

@@ -44,6 +44,8 @@ Rails.application.routes.draw do
   # ★ 追加: 隊員向けの閲覧専用リンク。管理者が発行し、隊員はログイン不要で見られる
   resource :share_link, only: :create
   get "s/:token", to: "shared_schedules#show", as: :shared_schedule
+  # 現場のルール(今の現場)。責任者・管理者が書き、スタッフは共有リンクの画面で読む
+  resource :site_rule, only: %i[edit update]
   resources :posts do
     member do
       post :toggle_activation # ★ 追加：個別の本日の必要/不要切り替え

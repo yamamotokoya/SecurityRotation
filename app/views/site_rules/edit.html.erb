@@ -1,0 +1,60 @@
+<% content_for :title, "現場のルール" %>
+
+<div class="page-container">
+  <%= link_to board_rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>時間割へ<% end %>
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">現場のルール</h1>
+      <p class="page-subtitle"><%= @site.name %>で全員が守る決まりです。スタッフは共有リンクの画面の上で読めます。</p>
+    </div>
+  </div>
+
+  <%= form_with model: @site, url: site_rule_path, method: :patch, local: true do |f| %>
+    <% if @site.errors.any? %>
+      <div class="alert alert-danger">
+        <h4>保存できませんでした。</h4>
+        <ul>
+          <% @site.errors.full_messages.each do |message| %>
+            <li><%= message %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <div class="form-card">
+      <div class="rules-edit-head">
+        <h3><%= f.label :rules_text, "ルールの文章" %></h3>
+        <span class="rules-updated">
+          <% if (updated = rules_updated_label(@site)) && @site.rules_text_in_database.present? %>
+            最終更新：<%= updated %>
+          <% else %>
+            まだ書かれていません
+          <% end %>
+        </span>
+      </div>
+      <p class="form-help">休憩の取り方、無線の使い方、交代のときの声かけなど。1行に1つずつ書くと読みやすくなります。</p>
+      <div class="form-group">
+        <%= f.textarea :rules_text, class: "form-control rules-textarea", rows: 14, maxlength: Site::RULES_MAX,
+              placeholder: "例:\n・休憩に入るとき・戻ったときは、無線で班長に伝える\n・持ち場は、交代の人が来てから離れる\n・私物のスマホは休憩所でだけ使う" %>
+        <p class="form-help"><%= Site::RULES_MAX %>字まで。改行はそのまま出ます。空にすると共有リンクの画面には出ません。</p>
+        <p class="guide-caution"><%= icon(:alert, small: true) %><span>共有リンクを知っている人なら誰でも読めます。社外秘のことは書かないでください。</span></p>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <%= f.submit "保存する", class: "btn btn-primary btn-large" %>
+      <%= link_to "キャンセル", board_rotation_groups_path, class: "btn btn-secondary" %>
+    </div>
+  <% end %>
+
+  <%# 間違えて消したり書き換えたりしたときの戻し先(Site#rules_previous_text) %>
+  <% if @site.rules_previous_text.present? %>
+    <details class="rules-previous">
+      <summary>1つ前の文章を見る</summary>
+      <div class="rules-text rules-previous-body"><%= simple_format(h(@site.rules_previous_text)) %></div>
+      <%= button_to "1つ前の文章に戻す", site_rule_path, method: :patch, params: { restore: 1 },
+            class: "btn btn-secondary btn-sm", form_class: "inline-form",
+            form: { data: { turbo_confirm: "今の文章を、1つ前の文章に戻します。よろしいですか？" } } %>
+    </details>
+  <% end %>
+</div>
