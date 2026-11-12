@@ -106,7 +106,7 @@ class ScheduleChangeLogsTest < ActionDispatch::IntegrationTest
 
   test "スタッフを会社の名簿から消して時間割が変わったら、変更の記録に残す" do
     record_slot(@group, @suzuki, "10:00", "11:00", date: Date.current, post: @gate)
-    delete organization_staff_path(@suzuki)
+    delete organization_staff_path(@suzuki, reason: "retired")
     log = ScheduleChangeLog.sole
     assert_equal "スタッフを会社の名簿から削除", log.summary
     assert_includes log.details, "10:00〜11:00 正面ゲート: 鈴木 が外れる"

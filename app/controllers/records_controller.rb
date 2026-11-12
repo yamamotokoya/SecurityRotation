@@ -11,6 +11,9 @@ class RecordsController < ApplicationController
     @date = @today if @date > @today
     @viewable_since = @organization.record_viewable_since(@today)
     @viewable = @organization.record_viewable?(@date, @today)
+    # CSV の書き出しの期間(既定は今月の1日〜今日。エラーで戻ったときは入れた期間のまま)
+    @export_from = parse_date(params[:export_from]) || @today.beginning_of_month
+    @export_to = parse_date(params[:export_to]) || @today
     return unless @viewable
 
     @record_day = ScheduleRecordDay.find_by(work_date: @date)
@@ -35,7 +38,7 @@ class RecordsController < ApplicationController
 
   def parse_date(value)
     Date.iso8601(value.to_s) if value.present?
-  rescue Date::Error
+  rescue ArgumentError # Date::Error も、長すぎる文字列の ArgumentError もまとめて受ける
     nil
   end
 end

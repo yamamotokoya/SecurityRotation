@@ -256,6 +256,19 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select ".lp-switch"
   end
 
+  test "法人プランのカードとよくある質問に、CSV の書き出しを、給与計算・勤怠管理の代わりと言わずに出す" do
+    get root_url
+    assert_select ".lp-plan-corp li", text: "時間割の記録と出勤の一覧を、CSV（Excel で開ける形）で書き出せる"
+    # 個人・無料のカードには出さない
+    assert_select ".lp-plan:not(.lp-plan-corp) li", text: /CSV/, count: 0
+    assert_select ".lp-faq dt", text: "出勤の記録を、日報や給与の計算に使えますか？"
+    assert_select ".lp-faq dd", text: /\A法人プランでは、期間を選んで、時間割の記録（日付・時間・配置場所・担当者）と出勤の一覧/
+    assert_select ".lp-faq dd", text: /勤怠管理や給与計算そのものの機能はありません。個人プランでは書き出せません。/
+    %w[連携 自動で給与].each do |word|
+      assert_not_includes response.body, word
+    end
+  end
+
   test "最後の呼びかけで、もう一度お試しに誘う" do
     get root_url
     assert_select ".lp-final h2", text: "毎朝の配置決めに、悩む時間を減らしませんか？"

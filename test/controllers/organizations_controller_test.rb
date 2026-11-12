@@ -70,18 +70,81 @@ class OrganizationsControllerTest < ActionDispatch::IntegrationTest
     assert User.exists?(users(:one).id)
   end
 
-  test "会社の名簿から消すと、全現場の出勤・時間割からも消える" do
-    sign_in_as users(:one)
+  def staff_in_two_sites
     staff = staffs(:one)
     Current.set(site: sites(:two)) do
       staff.join_current_site!
       staff.work_histories.create!(work_date: Date.current)
     end
+    staff
+  end
 
-    delete organization_staff_url(staff)
+  test "退職したとして名簿から消すと、全現場の出勤・時間割から外れ、出勤の記録は退職として残る" do
+    sign_in_as users(:one)
+    staff = staff_in_two_sites
+
+    delete organization_staff_url(staff, reason: "retired")
     assert_redirected_to organization_url
+    assert_equal "「#{staff.name}」さんを退職として会社の名簿から削除しました。出勤の記録は残ります。", flash[:notice]
     assert_not Staff.unscoped.exists?(staff.id)
     assert_not WorkHistory.unscoped.exists?(staff_id: staff.id)
     assert_not ScheduleSlot.unscoped.exists?(staff_id: staff.id)
+    kept = WorkHistory.unscoped.retired.find_by!(site: sites(:two), work_date: Date.current)
+    assert_equal [ staff.employee_number, staff.name, Date.current ], [ kept.employee_number, kept.staff_name, kept.retired_on ]
+  end
+
+  test "間違えて登録したとして名簿から消すと、出勤の記録も消える" do
+    sign_in_as users(:one)
+    staff = staff_in_two_sites
+
+    delete organization_staff_url(staff, reason: "mistake")
+    assert_redirected_to organization_url
+    assert_equal "「#{staff.name}」さんを会社の名簿から削除しました。出勤の記録も消しました。", flash[:notice]
+    assert_not Staff.unscoped.exists?(staff.id)
+    assert_not WorkHistory.unscoped.exists?(staff_id: staff.id)
+    assert_empty WorkHistory.unscoped.retired
+  end
+
+  test "理由を選ばない・分からない理由では、名簿から消さない" do
+    sign_in_as users(:one)
+    staff = staff_in_two_sites
+    [ {}, { reason: "" }, { reason: "destroy" }, { reason: [ "retired" ] } ].each do |params|
+      delete organization_staff_url(staff), params: params
+      assert_redirected_to organization_url
+      assert_equal "削除する理由（退職した／間違えて登録した）を選んでください。", flash[:alert]
+    end
+    assert Staff.unscoped.exists?(staff.id)
+    assert_equal 2, WorkHistory.unscoped.where(staff_id: staff.id).count
+  end
+
+  test "名簿から削除は、理由のボタンが2つあり、確認の文が理由に合っている" do
+    sign_in_as users(:one)
+    get organization_url
+    staff = staffs(:one)
+    path = organization_staff_path(staff)
+    assert_select "details.roster-remove summary", text: "名簿から削除"
+    assert_select "form[action='#{path}'] input[name=reason][value=retired]", 1
+    assert_select "form[action='#{path}'] input[name=reason][value=mistake]", 1
+    assert_select "form[action='#{path}']", 2
+    assert_select "form[action='#{path}'][data-turbo-confirm*='退職として会社の名簿から削除します'][data-turbo-confirm*='出勤の記録は残り、CSV の出勤の一覧に退職として出ます']" do
+      assert_select "button", text: "退職した"
+    end
+    assert_select "form[action='#{path}'][data-turbo-confirm*='これまでの出勤の記録も消えます']" do
+      assert_select "button", text: "間違えて登録した"
+    end
+  end
+
+  test "名簿から消した人がいても、出勤の切り替えとスタッフ一覧は動く" do
+    sign_in_as users(:one)
+    staffs(:one).work_histories.create!(work_date: Date.current)
+    delete organization_staff_url(staffs(:one), reason: "retired")
+
+    get staffs_url
+    assert_response :success
+    post toggle_attendance_staff_url(staffs(:two))
+    assert_equal [ staffs(:two).id ], Staff.attending_on(Date.current).ids
+    post toggle_attendance_staff_url(staffs(:two))
+    assert_empty Staff.attending_on(Date.current)
+    assert_equal 1, WorkHistory.retired.where(work_date: Date.current).count
   end
 end

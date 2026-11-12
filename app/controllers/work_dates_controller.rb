@@ -10,7 +10,7 @@ class WorkDatesController < ApplicationController
     else
       begin
         Date.iso8601(params[:date].to_s)
-      rescue Date::Error
+      rescue ArgumentError # Date::Error も、長すぎる文字列の ArgumentError もまとめて受ける
         nil
       end
     end

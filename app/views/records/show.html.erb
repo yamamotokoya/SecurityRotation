@@ -174,4 +174,37 @@
 
     <%= render "day_notes/notes", notes: @notes, date: @date, return_to: request.fullpath %>
   <% end %>
+
+  <section class="card record-export no-print" id="csv-export">
+    <h2 class="card-title">CSV で書き出す</h2>
+    <% if @organization.csv_export? %>
+      <p class="form-help record-export-lead">期間を選んで、今の現場（<%= Current.site.name %>）の分を Excel で開ける形で書き出します。期間は1年まで選べます。</p>
+      <%= form_with url: record_export_path, method: :get, data: { turbo: false }, class: "record-export-form" do |f| %>
+        <div class="record-export-period">
+          <div class="form-group">
+            <%= f.label :from, "開始日", class: "form-label" %>
+            <%= f.date_field :from, value: @export_from, max: @today, required: true, class: "form-control" %>
+          </div>
+          <span class="record-export-tilde" aria-hidden="true">〜</span>
+          <div class="form-group">
+            <%= f.label :to, "終了日", class: "form-label" %>
+            <%= f.date_field :to, value: @export_to, max: @today, required: true, class: "form-control" %>
+          </div>
+        </div>
+        <ul class="record-export-kinds">
+          <li>
+            <%= f.button "時間割の記録", name: "kind", value: "schedule", class: "btn btn-outline" %>
+            <span class="text-muted">1行に1コマ。日付・時間・配置場所の順で、休憩・待機も入ります（日報用）。</span>
+          </li>
+          <li>
+            <%= f.button "出勤の一覧", name: "kind", value: "attendance", class: "btn btn-outline" %>
+            <span class="text-muted">1行に1人。出勤日数と、出勤した日に「○」が付きます（出勤簿用）。名簿から退職として削除した人は「退職」として出ます（同じ日に削除して登録し直した人は、その日が在籍と退職の2行に出ます）。</span>
+          </li>
+        </ul>
+        <p class="form-help">まだ記録になっていない日（今日など）は、今の時間割の内容で書き出します。</p>
+      <% end %>
+    <% else %>
+      <p class="record-export-locked text-muted">CSV の書き出し（日報用の時間割・出勤の一覧）は法人プランで使えます。<%= link_to "法人プランについて", apply_path %></p>
+    <% end %>
+  </section>
 </div>

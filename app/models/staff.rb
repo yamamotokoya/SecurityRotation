@@ -24,8 +24,9 @@ require "csv"
 # site_staffs.score_adjustment は引き継ぎのために残しているだけで、使わない。
 class Staff < ApplicationRecord
   include OrganizationScoped
-  # 勤務履歴とのリレーション（スタッフが削除されたら勤務履歴も消える設定）
-  # 出勤は現場ごと。評価もその現場での出勤だけで決める
+  # 勤務履歴とのリレーション。出勤は現場ごと。評価もその現場での出勤だけで決める。
+  # 画面から名簿を消すときは destroy_from_roster! を使う(退職なら出勤の記録を控えつきで残す)。
+  # dependent: :destroy で消えるのは、サンプルのスタッフを消すときなど destroy を直接呼んだときだけ
   has_many :work_histories, dependent: :destroy
   # このスタッフが働く現場と、その現場での備考・評価の手入力
   has_many :site_staffs, dependent: :destroy
@@ -108,14 +109,31 @@ class Staff < ApplicationRecord
   # 要注意人物(D)か。D は手で付けたときだけなので、出勤日数を数えなくても分かる
   def caution? = grade_override == "D"
 
+  # 会社の名簿から消すときの理由。消す人(会社の管理者)が画面で必ずどちらかを選ぶ
+  # - retired(退職した): 出勤の記録は控えを書いて残す(WorkHistory の先頭)。
+  #   今日より後の日付の出勤は、実際には来ないので消す
+  # - mistake(間違えて登録した): 出勤の記録もすべて消す(出勤の一覧 CSV にも出ない)
+  ROSTER_REMOVAL_REASONS = %w[retired mistake].freeze
+
   # 会社の名簿から消す。コマ・出勤などは現場ごとに絞られているので、
-  # 全現場の分を絞り込みなしで消してから消す
-  def destroy_from_roster!
+  # 全現場の分を絞り込みなしで消してから消す。出勤の記録の扱いは理由(reason)で変わる
+  def destroy_from_roster!(reason:, retired_on: Date.current)
+    reason = reason.to_s
+    raise ArgumentError, "名簿から消す理由が分かりません: #{reason}" unless ROSTER_REMOVAL_REASONS.include?(reason)
+
     transaction do
       # まだ記録になっていない日のコマを、消す前に記録へ先に残す(ScheduleRecordDay の先頭)
       ScheduleRecorder.preserve!(ScheduleSlot.unscoped.where(staff_id: id))
-      [ ScheduleSlot, ScheduleOverride, RotationGroupStaff, WorkHistory, SiteStaff ].each do |model|
+      [ ScheduleSlot, ScheduleOverride, RotationGroupStaff, SiteStaff ].each do |model|
         model.unscoped.where(staff_id: id).delete_all
+      end
+      histories = WorkHistory.unscoped.where(staff_id: id)
+      if reason == "retired"
+        histories.where("work_date > ?", retired_on).delete_all
+        histories.update_all(staff_id: nil, staff_name: name, employee_number:, staff_type:, branch_name:,
+                             retired_on:, updated_at: Time.current)
+      else
+        histories.delete_all
       end
       NgPair.unscoped.where(staff_id: id).or(NgPair.unscoped.where(ng_staff_id: id)).delete_all
       WorkDay.unscoped.find_each { |work_day| work_day.remove_ids!(staff_ids: [ id ]) }

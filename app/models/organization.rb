@@ -31,6 +31,13 @@
 # - 法人・complimentary: 期間の制限なし
 # 記録そのものは消さない。期間の外は見せないだけなので、支払えばまた見られる。
 # 書き写す時刻などの決まりは ScheduleRecordDay の先頭に書いている
+#
+# CSV の書き出し(「記録」の画面。会社への日報・給与担当への出勤の一覧に使う):
+# - 法人・complimentary だけ(csv_export?)。個人プランはお試し中・支払い中・無料のどれでも書き出せない
+#   (画面にはボタンの代わりに案内を出し、URL を直接開いてもサーバー側で止める)
+# - 書き出すのは今の現場の分だけ。1回に選べる期間は最長 CSV_EXPORT_MAX_DAYS 日(今日まで)。
+#   中身の決まりは RecordCsv の先頭に書いている。名簿から消したスタッフ(退職)の出勤も
+#   出勤の一覧に出る(WorkHistory の先頭)
 class Organization < ApplicationRecord
   TRIAL_DAYS = 30
   FREE_ATTENDANCE_LIMIT = 10
@@ -43,6 +50,7 @@ class Organization < ApplicationRecord
   CORPORATE_SWITCH_DISCOUNT_YEN = 9800
   RECORD_VIEW_DAYS_FREE = 7
   RECORD_VIEW_DAYS_PERSONAL = 365
+  CSV_EXPORT_MAX_DAYS = 366
   # 支払いが済んでいるとみなす Stripe の状態(past_due は支払いの再試行中の猶予)
   PAID_STATUSES = %w[active trialing past_due].freeze
 
@@ -102,6 +110,9 @@ class Organization < ApplicationRecord
     since = record_viewable_since(today)
     since.nil? || date >= since
   end
+
+  # 時間割の記録・出勤の一覧を CSV で書き出せるか(法人・complimentary だけ)
+  def csv_export? = unlimited?
 
   def trial_days_left
     return 0 unless in_trial?

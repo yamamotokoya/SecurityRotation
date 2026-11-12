@@ -20,7 +20,7 @@ class ApplicationController < ActionController::Base
   # 反映する。未選択・不正な値なら今日。
   def set_work_date
     Current.work_date = Date.iso8601(session[:work_date].to_s)
-  rescue Date::Error
+  rescue ArgumentError # Date::Error も、長すぎる文字列の ArgumentError もまとめて受ける
     session.delete(:work_date)
     Current.work_date = Date.current
   end

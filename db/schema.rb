@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_11_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_12_090000) do
   create_table "corporate_applications", force: :cascade do |t|
     t.string "billing_cycle", null: false
     t.string "company_name", null: false
@@ -356,9 +356,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_11_090000) do
   end
 
   create_table "work_histories", force: :cascade do |t|
+    t.string "branch_name"
     t.datetime "created_at", null: false
+    t.string "employee_number"
+    t.date "retired_on"
     t.integer "site_id", null: false
-    t.integer "staff_id", null: false
+    t.integer "staff_id"
+    t.string "staff_name"
+    t.string "staff_type"
     t.datetime "updated_at", null: false
     t.date "work_date"
     t.index ["site_id", "staff_id", "work_date"], name: "index_work_histories_on_site_id_and_staff_id_and_work_date"

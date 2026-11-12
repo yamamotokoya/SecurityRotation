@@ -42,7 +42,7 @@ class ScheduleRecorderTest < ActiveSupport::TestCase
 
   test "元のスタッフや配置場所を消しても、記録は残る" do
     @recorder.record_due!(now: after_work)
-    @suzuki.destroy_from_roster!
+    @suzuki.destroy_from_roster!(reason: "retired")
     @gate.destroy!
 
     duty = ScheduleRecord.find_by!(work_date: @date, slot_type: "duty")
@@ -172,7 +172,7 @@ class ScheduleRecorderTest < ActiveSupport::TestCase
 
   test "スタッフを名簿から消しても、まだ記録になっていない今日の分はその日の記録に残る" do
     today_gate_slot!
-    @suzuki.destroy_from_roster!
+    @suzuki.destroy_from_roster!(reason: "retired")
 
     record_today!
     assert_equal [ "正面ゲート" ], ScheduleRecord.where(work_date: Date.current, staff_name: "鈴木").pluck(:post_name)

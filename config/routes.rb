@@ -117,6 +117,8 @@ Rails.application.routes.draw do
 
   # 時間割の記録(その日その時間その場所に誰がいたか)と、その日のメモ
   get "records", to: "records#show", as: :records
+  # 時間割の記録・出勤の一覧の CSV 書き出し(法人・complimentary だけ)
+  get "records/export", to: "record_exports#show", as: :record_export
   resources :day_notes, only: :create
 
   resources :schedule_slots, only: [:update] do

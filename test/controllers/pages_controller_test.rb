@@ -23,4 +23,9 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
       assert_not_includes response.body, "下書き", path
     end
   end
+
+  test "プライバシーポリシーに、退職として削除したスタッフの出勤の記録が残ることを書いている" do
+    get "/privacy"
+    assert_includes response.body, "名簿から「退職」として削除したスタッフの出勤の記録（氏名・社員番号・区分・所属先・退職日）は、出勤簿のために残ります"
+  end
 end

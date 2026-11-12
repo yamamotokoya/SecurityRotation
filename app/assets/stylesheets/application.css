@@ -2235,6 +2235,20 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .record-change-head { margin: 0 0 4px; font-size: 14px; }
 .record-change-details { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.7; }
 .record-change-none { margin: 0; font-size: 13px; }
+.record-export-lead { margin: 0 0 12px; }
+.record-export-period { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.record-export-period .form-group { margin-bottom: 0; flex: 1 1 140px; min-width: 0; max-width: 220px; }
+.record-export-period .form-control { width: 100%; }
+.record-export-tilde { padding-bottom: 10px; color: var(--muted); }
+.record-export-kinds { list-style: none; margin: 0 0 8px; padding: 0; }
+.record-export-kinds li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.record-export-kinds .btn { flex: 0 0 auto; min-width: 140px; justify-content: center; }
+.record-export-kinds .text-muted { font-size: 13px; line-height: 1.6; }
+.record-export-form .form-help { margin: 0; }
+.record-export-locked { margin: 0; font-size: 14px; line-height: 1.7; }
+@media (max-width: 480px) {
+  .record-export-kinds li { flex-direction: column; align-items: stretch; gap: 6px; }
+}
 .day-note-list { list-style: none; margin: 0 0 12px; padding: 0; }
 .day-note { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .day-note-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -2511,4 +2525,30 @@ input[type="radio"]:focus-visible,
 @media (max-width: 640px) {
   :root { --fs-title: 22px; --fs-section: 18px; }
   .matrix-board .header-card { align-items: stretch; }
+}
+
+/* 会社の名簿の「名簿から削除」: 押すと理由(退職した／間違えて登録した)のボタンが開く */
+.roster-remove > summary { list-style: none; display: inline-flex; align-items: center; }
+.roster-remove > summary::-webkit-details-marker { display: none; }
+.roster-remove-panel {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  white-space: normal;
+  text-align: left;
+  max-width: 20em;
+}
+.roster-remove-lead { margin: 0 0 4px; font-size: 13px; font-weight: 700; }
+.roster-remove-option { margin: 0; }
+.roster-remove-option .btn { width: 100%; }
+.roster-remove-note { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+.roster-remove-note:last-child { margin-bottom: 0; }
+@media (max-width: 640px) {
+  /* 開いたら、理由のボタンを名前の下に横幅いっぱいで出す */
+  .table-stack-compact td.cell-actions:has(.roster-remove[open]) { flex: 1 1 100%; order: 3; }
+  .roster-remove[open] .roster-remove-panel { max-width: none; }
 }

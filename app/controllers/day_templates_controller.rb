@@ -59,7 +59,7 @@ class DayTemplatesController < ApplicationController
     PostActivation.replace_on!(Current.work_date, entries)
     redirect_back fallback_location: posts_path,
       notice: "#{helpers.japanese_date_label(source)}と同じ配置場所（#{entries.size}カ所）を、#{helpers.work_day_word}必要にしました。自動配置をやり直してください。"
-  rescue Date::Error
+  rescue ArgumentError # Date::Error も、長すぎる文字列の ArgumentError もまとめて受ける
     redirect_back fallback_location: posts_path, alert: "コピー元の日付を選んでください。"
   end
 end

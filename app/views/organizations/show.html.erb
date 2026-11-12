@@ -123,7 +123,7 @@
   </div>
 
   <h3 class="section-heading">会社の名簿（<%= @roster.size %>名）</h3>
-  <p class="form-help">スタッフは会社で1つの名簿です。各現場のスタッフ一覧で「会社の名簿から追加」すると、ほかの現場でも使えます。ここで削除すると、全部の現場の出勤・時間割からも消えます。</p>
+  <p class="form-help">スタッフは会社で1つの名簿です。各現場のスタッフ一覧で「会社の名簿から追加」すると、ほかの現場でも使えます。ここで削除すると、全部の現場の出勤・時間割から外れます。削除するときは理由を選びます。「退職した」は出勤の記録が残り、CSV の出勤の一覧に「退職」として出ます。「間違えて登録した」は出勤の記録も消えます。</p>
   <div class="table-card">
     <div class="table-wrapper">
       <table class="data-table table-stack table-stack-compact">
@@ -135,8 +135,20 @@
               <td class="cell-main"><%= staff.name %></td>
               <td data-label="働いている現場"><%= staff.sites.map(&:name).join("、").presence || "なし" %></td>
               <td class="cell-actions">
-                <%= button_to "名簿から削除", organization_staff_path(staff), method: :delete, class: "link-danger",
-                      form: { class: "inline-form", data: { turbo_confirm: "「#{staff.name}」さんを会社の名簿から削除します。全部の現場の出勤・時間割・備考からも消え、元に戻せません。よろしいですか？" } } %>
+                <details class="roster-remove">
+                  <summary class="link-danger">名簿から削除</summary>
+                  <div class="roster-remove-panel">
+                    <p class="roster-remove-lead">削除する理由を選んでください。</p>
+                    <%= button_to "退職した", organization_staff_path(staff), method: :delete, params: { reason: "retired" },
+                          class: "btn btn-danger btn-sm",
+                          form: { class: "roster-remove-option", data: { turbo_confirm: "「#{staff.name}」さんを退職として会社の名簿から削除します。全部の現場の出勤・時間割・備考から外れ、元に戻せません。これまでの出勤の記録は残り、CSV の出勤の一覧に退職として出ます。よろしいですか？" } } %>
+                    <p class="roster-remove-note">これまでの出勤の記録は残ります</p>
+                    <%= button_to "間違えて登録した", organization_staff_path(staff), method: :delete, params: { reason: "mistake" },
+                          class: "btn btn-danger btn-sm",
+                          form: { class: "roster-remove-option", data: { turbo_confirm: "「#{staff.name}」さんを会社の名簿から削除します。全部の現場の出勤・時間割・備考から外れ、これまでの出勤の記録も消えます。元に戻せません。よろしいですか？" } } %>
+                    <p class="roster-remove-note">出勤の記録も消えます</p>
+                  </div>
+                </details>
               </td>
             </tr>
           <% end %>
