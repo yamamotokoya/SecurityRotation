@@ -1,0 +1,83 @@
+<% content_for :title, "トラブル報告を書く" %>
+
+<div class="page-container trouble-page trouble-form-page">
+  <%= link_to trouble_reports_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>トラブル報告の一覧へ<% end %>
+  <h1 class="page-title trouble-form-title">トラブル報告を書く</h1>
+  <p class="trouble-form-site">現場: <strong><%= @site.name %></strong><span class="text-muted">（ほかの現場の分は、上の「現場」で切り替えてから）</span></p>
+
+  <% if @report.staff_report %>
+    <div class="report-guide">
+      <p>スタッフからの報告の文章を入れています。スタッフの名前は入っていません。</p>
+    </div>
+  <% end %>
+
+  <%= form_with model: @report, url: trouble_reports_path, method: :post, class: "report-form trouble-form",
+        data: { controller: "photo-pick" } do |f| %>
+    <% if @report.errors.any? %>
+      <div class="alert alert-danger" role="alert">
+        <ul>
+          <% @report.errors.full_messages.each do |message| %>
+            <li><%= message %></li>
+          <% end %>
+        </ul>
+        <p class="trouble-form-reselect">写真を付けていた場合は、もう一度選んでください。</p>
+      </div>
+    <% end %>
+    <%# 書く現場は、この画面を開いたときの現場(別のタブで現場を切り替えても、取り違えない) %>
+    <%= hidden_field_tag "trouble_report[site_id]", @site.id, id: nil %>
+    <%= f.hidden_field :staff_report_id if @report.staff_report %>
+
+    <fieldset class="form-group">
+      <legend class="form-label">区分</legend>
+      <div class="trouble-category-choices">
+        <% TroubleReport::CATEGORIES.each do |key, label| %>
+          <label class="trouble-category-choice">
+            <%= f.radio_button :category, key, required: true %>
+            <span class="trouble-tag trouble-tag-<%= key %>"><%= label %></span>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+
+    <div class="form-group">
+      <%= f.label :occurred_at, "起きた日時", class: "form-label" %>
+      <%= f.datetime_field :occurred_at, value: @report.occurred_at&.strftime("%Y-%m-%dT%H:%M"),
+            max: (Time.current + TroubleReport::FUTURE_GRACE).strftime("%Y-%m-%dT%H:%M"),
+            class: "form-control trouble-datetime", required: true %>
+    </div>
+
+    <fieldset class="form-group">
+      <legend class="form-label">場所<span class="report-optional">（書かなくてもよい）</span></legend>
+      <div class="trouble-place-fields">
+        <%= label_tag "trouble_report_post_id", "配置場所から選ぶ", class: "sr-only" %>
+        <%= select_tag "trouble_report[post_id]", options_from_collection_for_select(@posts, :id, :name, @post_id),
+              include_blank: "配置場所から選ぶ", id: "trouble_report_post_id", class: "form-control" %>
+        <%= label_tag "trouble_report_location_text", "場所を書く", class: "sr-only" %>
+        <%= text_field_tag "trouble_report[location_text]", @report.location_text, id: "trouble_report_location_text",
+              maxlength: TroubleReport::LOCATION_TEXT_MAX, placeholder: "場所を書く（例: 券売機の前）", class: "form-control" %>
+      </div>
+    </fieldset>
+
+    <div class="form-group">
+      <%= f.label :body, "中身", class: "form-label" %>
+      <%= f.textarea :body, class: "form-control report-textarea", rows: 8, maxlength: TroubleReport::BODY_MAX, required: true,
+            placeholder: "例: 14時ごろ、東門で来場者が転倒。ひざをすりむき、救護室で手当て。保護者に引き渡し済み" %>
+      <p class="form-help report-count"><%= TroubleReport::BODY_MAX %>字まで</p>
+    </div>
+
+    <div class="form-group">
+      <%= f.label :photos, class: "form-label" do %>写真<span class="report-optional">（<%= TroubleReport::PHOTO_MAX %>枚まで・付けなくてもよい）</span><% end %>
+      <%= f.file_field :photos, multiple: true, accept: "image/*", class: "trouble-photo-input",
+            data: { photo_pick_target: "input", action: "change->photo-pick#check",
+                    max_count: TroubleReport::PHOTO_MAX, max_bytes: TroublePhoto::MAX_BYTES } %>
+      <p class="form-help" data-photo-pick-target="status">1枚10MBまで。撮った場所の位置情報は消し、縮めてから保存します。</p>
+    </div>
+
+    <%= f.submit "送る", class: "btn btn-primary btn-large report-submit", data: { photo_pick_target: "submit", turbo_submits_with: "送っています…" } %>
+  <% end %>
+
+  <ul class="report-notes">
+    <li>見られるのは、会社の管理者と、この現場の責任者です。スタッフには見えません。</li>
+    <li>けが人や急ぎのことは、これを待たずに、無線や電話ですぐに知らせてください。</li>
+  </ul>
+</div>

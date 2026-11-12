@@ -1,0 +1,33 @@
+<% content_for :title, "トラブル報告" %>
+
+<%# 個人プランの人が上の帯の「トラブル報告」を押したとき。法人プランの案内だけを控えめに出す %>
+<div class="page-container trouble-page">
+  <div class="page-header">
+    <h1 class="page-title">トラブル報告</h1>
+  </div>
+  <div class="trouble-plan-guide">
+    <p class="trouble-plan-guide-lead">トラブル報告は法人プランで使えます。</p>
+    <p>現場で起きたことを、会社の管理者と現場の責任者が同じページで見て共有できます。</p>
+    <%= link_to "法人プランの申し込み", apply_path, class: "btn btn-outline btn-sm" %>
+  </div>
+
+  <%# 法人プランのときに書いた報告(会社の管理者だけ)。見ることはできないが、消すことはできる %>
+  <% if @leftover_reports.present? %>
+    <section class="trouble-leftover" aria-labelledby="leftover-heading">
+      <h2 class="section-heading" id="leftover-heading">法人プランのときのトラブル報告 <%= @leftover_reports.size %>件</h2>
+      <p class="text-muted trouble-leftover-note">法人プランに戻すと、また見られます。残しておきたくないものは削除できます（削除すると写真・コメントも消え、戻せません）。</p>
+      <ul class="trouble-leftover-list">
+        <% @leftover_reports.each do |report| %>
+          <li>
+            <%= trouble_category_tag(report) %>
+            <span class="trouble-leftover-when"><%= trouble_time_label(report.occurred_at) %></span>
+            <span class="trouble-leftover-site"><%= report.site.name %></span>
+            <%= button_to "削除", trouble_report_path(report), method: :delete,
+                  class: "link-danger", form_class: "inline-form",
+                  form: { data: { turbo_confirm: "このトラブル報告を、写真・コメントごと削除します。削除すると元に戻せません。よろしいですか？" } } %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+</div>

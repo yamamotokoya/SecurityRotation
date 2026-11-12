@@ -1,0 +1,10 @@
+<% content_for :title, "トラブル報告" %>
+
+<%# 開いていたトラブル報告が削除されたとき(または、見る権限が無いとき)。どちらかは言い分けない %>
+<div class="page-container trouble-page">
+  <div class="trouble-plan-guide trouble-gone" role="status">
+    <p class="trouble-plan-guide-lead">このトラブル報告は削除されました。</p>
+    <p>削除されたか、見ることができないトラブル報告です。</p>
+    <%= link_to "トラブル報告の一覧へ", trouble_reports_path, class: "btn btn-outline btn-sm" %>
+  </div>
+</div>

@@ -2420,6 +2420,166 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .report-unchecked-count { margin-left: 6px; color: var(--navy); }
 .share-box-reports { margin-top: 0; border-top: 0; padding-top: 0; }
 
+/* スタッフからの報告を、トラブル報告に上げたあとのつなぎ */
+.report-raised { display: inline-flex; align-items: center; min-height: 36px; color: var(--navy-2); font-weight: 700; }
+
+/* トラブル報告(TroubleReport) ------------------------------------------------------ */
+/* 区分の札。色だけに頼らず、いつも文字を入れる。枠の線で形も見えるようにする */
+.trouble-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.trouble-tag-trouble { background: var(--group-bg); color: var(--group-text); }
+.trouble-tag-accident { background: var(--danger-bg); color: var(--danger-text); }
+.trouble-tag-injury { background: var(--warn-bg); color: var(--warn-text); }
+.trouble-tag-lost_person { background: #E1F0F3; color: #1D5866; }
+.trouble-tag-other { background: var(--solo-bg); color: var(--solo-text); }
+
+.trouble-checked { display: inline-flex; align-items: center; gap: 4px; color: var(--ok-text); font-weight: 700; overflow-wrap: anywhere; }
+
+/* 個人プランの人への案内(控えめに) */
+.trouble-plan-guide {
+  max-width: 560px;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.trouble-plan-guide p { margin: 0 0 10px; }
+.trouble-plan-guide-lead { color: var(--navy); font-size: 16px; font-weight: 700; }
+.trouble-gone { margin-top: 28px; }
+/* 個人プランに戻った会社の管理者だけ: 法人のときの報告を消す一覧(中身は出さない) */
+.trouble-leftover { max-width: 560px; }
+.trouble-leftover-note { margin: 0 0 10px; font-size: 13px; line-height: 1.7; }
+.trouble-leftover-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.trouble-leftover-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 14px; font-size: 14px; }
+.trouble-leftover-list li + li { border-top: 1px solid var(--line); }
+.trouble-leftover-when { font-variant-numeric: tabular-nums; }
+.trouble-leftover-site { color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.trouble-leftover-list form { margin-left: auto; }
+
+/* 一覧: 業務日誌のように、左に起きた時刻、右に中身を並べる */
+.trouble-filters { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; margin-bottom: 4px; }
+.trouble-filters .report-tabs { margin-bottom: 8px; }
+.trouble-site-filter { display: flex; gap: 6px; min-width: 0; max-width: 100%; }
+.trouble-site-filter .form-control { width: auto; max-width: 100%; min-width: 0; }
+.trouble-list { list-style: none; margin: 0; padding: 0; }
+.trouble-list > li + li { margin-top: 10px; }
+.trouble-entry {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  text-decoration: none;
+}
+.trouble-entry:hover { border-color: var(--line-strong); }
+.trouble-entry:focus-visible { outline: 3px solid rgba(45, 74, 128, 0.35); outline-offset: 2px; }
+.trouble-entry.is-unchecked { border-left: 4px solid var(--navy); padding-left: 13px; }
+.trouble-entry-when { display: flex; flex-direction: column; gap: 2px; padding-right: 12px; border-right: 1px solid var(--line); }
+.trouble-entry-date { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.trouble-entry-time { color: var(--navy); font-size: 22px; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.trouble-entry-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.trouble-entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; }
+.trouble-entry-site { color: var(--navy); font-weight: 700; }
+.trouble-entry-place { color: var(--muted); overflow-wrap: anywhere; }
+.trouble-entry-body { font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.trouble-entry.is-checked .trouble-entry-body { color: var(--muted); }
+.trouble-entry-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--muted); font-size: 12px; }
+.trouble-entry-meta > span { display: inline-flex; align-items: center; gap: 3px; }
+.trouble-entry-author { overflow-wrap: anywhere; min-width: 0; }
+
+/* 書く画面 */
+.trouble-form-page { max-width: 680px; }
+.trouble-form-title { font-size: 22px; margin: 4px 0 6px; }
+.trouble-form-site { margin: 0 0 14px; font-size: 14px; }
+.trouble-form-site .text-muted { font-size: 12px; margin-left: 4px; }
+.trouble-form-reselect { margin: 8px 0 0; font-size: 13px; }
+.trouble-category-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.trouble-category-choice { position: relative; display: inline-flex; cursor: pointer; }
+.trouble-category-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.trouble-category-choice .trouble-tag { min-height: var(--tap); padding: 0 14px; font-size: 15px; border-color: var(--line-strong); }
+.trouble-category-choice input:checked + .trouble-tag { border-color: currentColor; box-shadow: inset 0 0 0 1.5px currentColor; }
+.trouble-category-choice input:checked + .trouble-tag::before { content: ""; width: 8px; height: 13px; margin-right: 8px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: translateY(-2px) rotate(45deg); }
+.trouble-category-choice input:focus-visible + .trouble-tag { outline: 3px solid rgba(45, 74, 128, 0.35); outline-offset: 2px; }
+.trouble-datetime { max-width: 260px; font-size: 16px; }
+.trouble-place-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+.trouble-form .form-control { font-size: 16px; } /* iPhone で欄を押したときに拡大されないよう16px */
+.trouble-photo-input { display: block; max-width: 100%; font-size: 14px; }
+
+/* 1件の画面 */
+.trouble-show-page { max-width: 760px; }
+.trouble-sheet {
+  margin-top: 4px;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.trouble-sheet.is-unchecked { border-top: 4px solid var(--navy); }
+.trouble-sheet-head { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.trouble-sheet-title { margin: 8px 0 10px; color: var(--navy); font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.trouble-sheet-facts { display: grid; gap: 4px; margin: 0; font-size: 14px; }
+.trouble-sheet-facts > div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; }
+.trouble-sheet-facts dt { color: var(--muted); }
+.trouble-sheet-facts dd { margin: 0; overflow-wrap: anywhere; }
+.trouble-sheet-body { font-size: 16px; }
+.trouble-photos { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 16px 0 0; padding: 0; }
+.trouble-photos a { display: block; border-radius: var(--radius-md); overflow: hidden; background: var(--bg); border: 1px solid var(--line); }
+.trouble-photos img { display: block; width: 100%; height: 220px; object-fit: cover; }
+.trouble-source { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+.trouble-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.trouble-comments .section-heading { margin-top: 28px; }
+.trouble-comment-list { list-style: none; margin: 0 0 14px; padding: 0; border-left: 2px solid var(--line-strong); }
+.trouble-comment { padding: 4px 0 12px 14px; }
+.trouble-comment + .trouble-comment { padding-top: 12px; border-top: 1px dashed var(--line); }
+.trouble-comment-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-bottom: 4px; font-size: 13px; }
+.trouble-comment-who { color: var(--navy); font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.trouble-comment-role { padding: 0 8px; border-radius: var(--radius-full); background: var(--solo-bg); color: var(--solo-text); font-size: 12px; }
+.trouble-comment-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.trouble-comment-head form { margin-left: auto; }
+.trouble-comment-delete { font-size: 13px; font-weight: 400; }
+.trouble-comment-empty { margin: 0 0 14px; font-size: 14px; }
+.trouble-comment-form { padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.trouble-comment-textarea { font-size: 16px; line-height: 1.7; }
+.trouble-comment-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.trouble-danger-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 32px; font-size: 13px; }
+
+@media (max-width: 640px) {
+  .trouble-entry { grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 12px; }
+  .trouble-entry.is-unchecked { padding-left: 9px; }
+  .trouble-entry-when { padding-right: 8px; }
+  .trouble-entry-date { font-size: 11px; white-space: normal; }
+  .trouble-entry-time { font-size: 19px; }
+  .trouble-place-fields { grid-template-columns: minmax(0, 1fr); }
+  .trouble-sheet { padding: 14px; }
+  .trouble-sheet-title { font-size: 20px; }
+  .trouble-photos img { height: 150px; }
+  .trouble-filters { flex-direction: column; align-items: stretch; }
+}
+
 /* 共有ページの一番下の紹介(小さく目立たせない) */
 .shared-footer { margin: 32px 0 16px; font-size: 12px; color: var(--muted); text-align: center; }
 .shared-footer a { color: inherit; text-decoration: underline; }

@@ -22,6 +22,9 @@
 #
 # ■ スタッフからの報告の受け付け(staff_reports_enabled。初めはオフ)
 # オンのときだけ、スタッフが共有リンクの画面から責任者に報告を送れる。くわしくは StaffReport の先頭。
+#
+# ■ トラブル報告(法人プランだけ。くわしくは TroubleReport の先頭)
+# 現場を消すと、その現場のトラブル報告・コメント・写真(ファイルも)が一緒に消える。
 class Site < ApplicationRecord
   belongs_to :organization
   has_many :site_memberships, dependent: :destroy
@@ -37,6 +40,8 @@ class Site < ApplicationRecord
     has_many :day_templates
     has_many :work_days
     has_many :work_histories
+    # 写真のファイルも消すので、1件ずつ destroy する(コメントは報告と一緒に消える)
+    has_many :trouble_reports
   end
   # 時間割の記録(ScheduleRecordDay)・変更の記録・その日のメモ。書き換えない記録なので、
   # 現場を消すときだけ、まとめて消す(記録が先、書き写しの印があと)

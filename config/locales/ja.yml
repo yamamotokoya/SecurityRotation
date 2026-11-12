@@ -16,6 +16,8 @@ ja:
       site: 現場
       staff: スタッフ
       staff_report: スタッフからの報告
+      trouble_report: トラブル報告
+      trouble_report_comment: コメント
       user: ユーザー
     attributes:
       day_note:
@@ -81,6 +83,16 @@ ja:
       staff_report:
         body: 報告
         reporter_name: 名前
+      trouble_report:
+        category: 区分
+        occurred_at: 起きた日時
+        location: 場所
+        location_text: 場所（自由に書く欄）
+        body: 中身
+        photos: 写真
+        staff_report: 元のスタッフからの報告
+      trouble_report_comment:
+        body: コメント
       staff:
         name: 氏名
         name_kana: ふりがな

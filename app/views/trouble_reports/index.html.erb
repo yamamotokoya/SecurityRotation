@@ -1,0 +1,92 @@
+<% content_for :title, "トラブル報告" %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<%= trouble_report_streams %>
+
+<div class="page-container trouble-page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">トラブル報告</h1>
+      <p class="page-subtitle">
+        <% if Current.user.admin? %>
+          会社の全部の現場の分です。現場の責任者は、自分の現場の分を見ています。
+        <% else %>
+          会社の管理者と同じページを見ています。書くと、会社の画面にもすぐ出ます。
+        <% end %>
+      </p>
+    </div>
+    <%= link_to new_trouble_report_path, class: "btn btn-primary" do %><%= icon(:plus, small: true) %>書く<% end %>
+  </div>
+
+  <div class="trouble-filters">
+    <nav class="report-tabs" aria-label="トラブル報告の絞り込み">
+      <% base = { site_id: @site_filter&.id } %>
+      <%= link_to trouble_reports_path(base.compact), class: [ "staff-sort-tab", ("is-current" if @filter == "all") ], aria: { current: (@filter == "all" ? "page" : nil) } do %>すべて <%= @total_count %>件<% end %>
+      <%= link_to trouble_reports_path(base.merge(filter: "unchecked").compact), class: [ "staff-sort-tab", ("is-current" if @filter == "unchecked") ], aria: { current: (@filter == "unchecked" ? "page" : nil) } do %>未確認 <%= @unchecked_count %>件<% end %>
+    </nav>
+    <% if @sites.size > 1 %>
+      <%= form_with url: trouble_reports_path, method: :get, class: "trouble-site-filter" do |f| %>
+        <%= f.hidden_field :filter, value: "unchecked", id: nil if @filter == "unchecked" %>
+        <%= f.label :site_id, "現場", class: "sr-only" %>
+        <%= f.select :site_id, [ [ "すべての現場", "" ] ] + @sites.map { |site| [ site.name, site.id ] },
+              { selected: @site_filter&.id }, class: "form-control", onchange: "this.form.requestSubmit()" %>
+        <noscript><%= f.submit "絞り込む", class: "btn btn-secondary btn-sm" %></noscript>
+      <% end %>
+    <% end %>
+  </div>
+
+  <% if @reports.empty? %>
+    <div class="empty-state">
+      <% if @filter == "unchecked" %>
+        <h3>未確認のトラブル報告はありません</h3>
+      <% elsif @page > 1 %>
+        <h3>この先のトラブル報告はありません</h3>
+      <% else %>
+        <h3>まだトラブル報告はありません</h3>
+        <p>現場で何か起きたら「書く」から。写真も4枚まで付けられます。</p>
+      <% end %>
+    </div>
+  <% else %>
+    <ol class="trouble-list">
+      <% @reports.each do |report| %>
+        <li id="trouble-report-<%= report.id %>">
+          <%= link_to trouble_report_path(report), class: [ "trouble-entry", (report.checked? ? "is-checked" : "is-unchecked") ] do %>
+            <span class="trouble-entry-when">
+              <span class="trouble-entry-date"><%= japanese_date_label(report.occurred_at.to_date) %></span>
+              <span class="trouble-entry-time"><%= report.occurred_at.strftime("%H:%M") %></span>
+            </span>
+            <span class="trouble-entry-main">
+              <span class="trouble-entry-head">
+                <%= trouble_category_tag(report) %>
+                <% if @sites.size > 1 %><span class="trouble-entry-site"><%= report.site.name %></span><% end %>
+                <% if report.location %><span class="trouble-entry-place"><%= report.location %></span><% end %>
+              </span>
+              <span class="trouble-entry-body"><%= truncate(report.body.squish, length: 120) %></span>
+              <span class="trouble-entry-meta">
+                <% if report.checked? %>
+                  <span class="trouble-checked"><%= icon(:check, small: true) %>確認済み</span>
+                <% else %>
+                  <span class="report-new-badge">未確認</span>
+                <% end %>
+                <% if report.photos_attachments.any? %><span><%= icon(:camera, small: true) %>写真<%= report.photos_attachments.size %>枚</span><% end %>
+                <% if report.comments_count.to_i.positive? %><span><%= icon(:message, small: true) %>コメント<%= report.comments_count %>件</span><% end %>
+                <span class="trouble-entry-author"><%= report.author_role_label %>・<%= report.author_email %></span>
+              </span>
+            </span>
+          <% end %>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+
+  <% if @page > 1 || @next_page %>
+    <% list = { site_id: @site_filter&.id, filter: (@filter if @filter == "unchecked") }.compact %>
+    <div class="report-pager">
+      <% if @page > 1 %>
+        <%= link_to "新しいトラブル報告へ", trouble_reports_path(list.merge(page: (@page - 1 if @page > 2)).compact) %>
+      <% end %>
+      <% if @next_page %>
+        <%= link_to "前のトラブル報告を見る", trouble_reports_path(list.merge(page: @page + 1)) %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

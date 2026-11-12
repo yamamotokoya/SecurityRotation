@@ -10,7 +10,35 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_12_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_12_120100) do
+  create_table "active_storage_attachments", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.bigint "record_id", null: false
+    t.string "record_type", null: false
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
+  end
+
+  create_table "active_storage_blobs", force: :cascade do |t|
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.string "content_type"
+    t.datetime "created_at", null: false
+    t.string "filename", null: false
+    t.string "key", null: false
+    t.text "metadata"
+    t.string "service_name", null: false
+    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "active_storage_variant_records", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.string "variation_digest", null: false
+    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
   create_table "corporate_applications", force: :cascade do |t|
     t.string "billing_cycle", null: false
     t.string "company_name", null: false
@@ -343,6 +371,37 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_110000) do
     t.index ["organization_id"], name: "index_staffs_on_organization_id"
   end
 
+  create_table "trouble_report_comments", force: :cascade do |t|
+    t.string "author_email", null: false
+    t.string "author_role", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.integer "trouble_report_id", null: false
+    t.datetime "updated_at", null: false
+    t.integer "user_id"
+    t.index ["trouble_report_id"], name: "index_trouble_report_comments_on_trouble_report_id"
+    t.index ["user_id"], name: "index_trouble_report_comments_on_user_id"
+  end
+
+  create_table "trouble_reports", force: :cascade do |t|
+    t.string "author_email", null: false
+    t.string "author_role", null: false
+    t.text "body", null: false
+    t.string "category", null: false
+    t.datetime "checked_at"
+    t.string "checked_by_email"
+    t.datetime "created_at", null: false
+    t.string "location"
+    t.datetime "occurred_at", null: false
+    t.integer "site_id", null: false
+    t.integer "staff_report_id"
+    t.datetime "updated_at", null: false
+    t.integer "user_id"
+    t.index ["site_id", "created_at"], name: "index_trouble_reports_on_site_id_and_created_at"
+    t.index ["staff_report_id"], name: "index_trouble_reports_on_staff_report_id"
+    t.index ["user_id"], name: "index_trouble_reports_on_user_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "email_address", null: false
@@ -389,6 +448,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_110000) do
     t.index ["staff_id"], name: "index_work_histories_on_staff_id"
   end
 
+  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "day_notes", "sites"
   add_foreign_key "day_template_posts", "day_templates"
   add_foreign_key "day_template_posts", "posts"
@@ -427,6 +488,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_12_110000) do
   add_foreign_key "staff_qualifications", "staffs"
   add_foreign_key "staff_reports", "sites"
   add_foreign_key "staffs", "organizations"
+  add_foreign_key "trouble_report_comments", "trouble_reports", on_delete: :cascade
+  add_foreign_key "trouble_report_comments", "users", on_delete: :nullify
+  add_foreign_key "trouble_reports", "sites"
+  add_foreign_key "trouble_reports", "staff_reports", on_delete: :nullify
+  add_foreign_key "trouble_reports", "users", on_delete: :nullify
   add_foreign_key "users", "organizations"
   add_foreign_key "work_days", "sites"
   add_foreign_key "work_histories", "sites"

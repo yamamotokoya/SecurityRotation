@@ -34,4 +34,12 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "スタッフが共有リンクの画面から送る報告の本文、任意で書いた名前、どの日の共有リンクから送られたか（日付）、送信元の IP アドレス（いたずらを防ぐためだけに使います。報告の記録には IP アドレスを変換した値で保存し、30日で消します。サーバーの通信記録とバックアップには、一定の期間、IP アドレスが残ります）"
     assert_includes response.body, "届いた報告（本文と任意の名前）を見られるのは、その現場の責任者と会社の管理者だけで、ほかのスタッフには見えません。運営者は、本サービスの保守や障害への対応に必要な範囲で見ることがあります。"
   end
+
+  test "プライバシーポリシーに、トラブル報告で取得する情報・見る人・写真の位置情報の扱いを書いている" do
+    get "/privacy"
+    assert_includes response.body, "現場の責任者・会社の管理者が書くトラブル報告の区分・起きた日時・場所・中身・写真と、それに書き足すコメント"
+    assert_includes response.body, "撮った場所の位置情報（GPS）など写真に付いている情報は消します。元の写真は保存しません"
+    assert_includes response.body, "トラブル報告（写真・コメントを含む）を見られるのは、同じ会社の管理者と、その現場の責任者だけで、スタッフやほかの会社の人には見えません。"
+    assert_includes response.body, "削除したトラブル報告（写真・コメントを含む）も、サーバーのバックアップには、一定の期間残ります。"
+  end
 end

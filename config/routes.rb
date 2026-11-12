@@ -52,6 +52,12 @@ Rails.application.routes.draw do
       patch :acceptance # 今の現場で報告を受け付けるか(オン・オフ)
     end
   end
+  # トラブル報告(法人プランだけ)。会社の管理者と現場の責任者が、現場で起きたことを同じページで見る。
+  # 写真は、ログインと見る権限を確かめてから返す(Active Storage の署名つき URL は使わない)
+  resources :trouble_reports, only: %i[index new create show update destroy] do
+    resources :comments, only: %i[create destroy], controller: "trouble_report_comments"
+    resources :photos, only: :show, controller: "trouble_report_photos"
+  end
   # 現場のルール(今の現場)。責任者・管理者が書き、スタッフは共有リンクの画面で読む
   resource :site_rule, only: %i[edit update]
   resources :posts do

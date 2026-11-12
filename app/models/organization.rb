@@ -38,6 +38,11 @@
 # - 書き出すのは今の現場の分だけ。1回に選べる期間は最長 CSV_EXPORT_MAX_DAYS 日(今日まで)。
 #   中身の決まりは RecordCsv の先頭に書いている。名簿から消したスタッフ(退職)の出勤も
 #   出勤の一覧に出る(WorkHistory の先頭)
+#
+# トラブル報告(現場で起きたことを、会社と現場が同じページで共有する。上の帯の「トラブル報告」):
+# - 法人・complimentary だけ(trouble_reports?)。個人プランはお試し中・支払い中・無料のどれでも使えない
+#   (帯の項目を押すと、法人プランの案内だけを出す。URL を直接開いても、サーバー側で止める)
+# - くわしい決まりは TroubleReport の先頭に書いている
 class Organization < ApplicationRecord
   TRIAL_DAYS = 30
   FREE_ATTENDANCE_LIMIT = 10
@@ -113,6 +118,9 @@ class Organization < ApplicationRecord
 
   # 時間割の記録・出勤の一覧を CSV で書き出せるか(法人・complimentary だけ)
   def csv_export? = unlimited?
+
+  # トラブル報告を使えるか(法人・complimentary だけ)
+  def trouble_reports? = unlimited?
 
   def trial_days_left
     return 0 unless in_trial?

@@ -12,7 +12,7 @@ class StaffReportsController < ApplicationController
     @total_count = StaffReport.count
     @page = [ params[:page].to_i, 1 ].max
     scope = @filter == "unchecked" ? StaffReport.unchecked : StaffReport.all
-    @reports = scope.newest_first.offset((@page - 1) * PER_PAGE).limit(PER_PAGE + 1).to_a
+    @reports = scope.newest_first.includes(:trouble_reports).offset((@page - 1) * PER_PAGE).limit(PER_PAGE + 1).to_a
     @next_page = @reports.size > PER_PAGE
     @reports = @reports.first(PER_PAGE)
   end

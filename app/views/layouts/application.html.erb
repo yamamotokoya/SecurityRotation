@@ -42,6 +42,8 @@
           <%= nav_link "配置場所", posts_path, :posts %>
           <%= nav_link "班", rotation_groups_path, :groups %>
           <%= nav_link "記録", records_path, :records %>
+          <%# 法人プランだけ。個人プランの人が押すと、法人プランの案内だけが出る(TroubleReport の先頭) %>
+          <%= nav_link "トラブル報告", trouble_reports_path, :trouble_reports %>
           <span class="nav-spacer" aria-hidden="true"></span>
           <div class="nav-account" id="nav-account">
           <% if Current.user&.admin? %>

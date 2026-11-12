@@ -65,6 +65,14 @@
                       params: { checked: 1, filter: params[:filter], page: params[:page] }.compact,
                       class: "btn btn-outline btn-sm", form_class: "inline-form" do %><%= icon(:check, small: true) %>確認した<% end %>
               <% end %>
+              <%# 法人プランだけ: 会社と共有したいものは、トラブル報告に上げる(名前は入れない) %>
+              <% if Current.organization.trouble_reports? %>
+                <% if (raised = report.trouble_reports.max_by(&:id)) %>
+                  <%= link_to "トラブル報告に上げました", trouble_report_path(raised), class: "report-raised" %>
+                <% else %>
+                  <%= link_to "トラブル報告に上げる", new_trouble_report_path(staff_report_id: report.id), class: "btn btn-secondary btn-sm" %>
+                <% end %>
+              <% end %>
               <%= button_to "削除", staff_report_path(report), method: :delete,
                     params: { filter: params[:filter], page: params[:page] }.compact,
                     class: "link-danger report-delete", form_class: "inline-form",

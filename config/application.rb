@@ -32,6 +32,10 @@ module SecurityRotation
     # お客さん向けに出す問い合わせ先(LP・特商法の表記・プライバシーポリシーなど)。
     # rotepon.com に届いたメールは転送サービスで運営者の受信箱へ送る
     config.x.support_email = "support@rotepon.com"
+    # Active Storage の既定の URL(/rails/active_storage/...)を作らない。署名つきの URL は、漏れると
+    # ログインしていない人でも開けてしまうので、トラブル報告の写真はログインと権限を確かめる
+    # TroubleReportPhotosController からだけ返す
+    config.active_storage.draw_routes = false
     # config.eager_load_paths << Rails.root.join("extras")
   end
 end

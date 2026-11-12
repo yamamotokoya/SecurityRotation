@@ -1,0 +1,113 @@
+<% content_for :title, "トラブル報告" %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<%= trouble_report_streams(report: @report) %>
+
+<div class="page-container trouble-page trouble-show-page">
+  <%= link_to trouble_reports_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>トラブル報告の一覧へ<% end %>
+
+  <article class="trouble-sheet <%= @report.checked? ? "is-checked" : "is-unchecked" %>">
+    <header class="trouble-sheet-head">
+      <%= trouble_category_tag(@report) %>
+      <h1 class="trouble-sheet-title"><%= trouble_time_label(@report.occurred_at) %></h1>
+      <dl class="trouble-sheet-facts">
+        <div><dt>現場</dt><dd><%= @report.site.name %></dd></div>
+        <div><dt>場所</dt><dd><%= @report.location || "書いていません" %></dd></div>
+        <div><dt>書いた人</dt><dd><%= @report.author_email %>（<%= @report.author_role_label %>）・<%= trouble_time_label(@report.created_at) %></dd></div>
+      </dl>
+    </header>
+
+    <div class="rules-text trouble-sheet-body"><%= simple_format(h(@report.body)) %></div>
+
+    <% if @report.photos.attached? %>
+      <ul class="trouble-photos" aria-label="写真">
+        <% @report.photos_attachments.each_with_index do |photo, index| %>
+          <li>
+            <%= link_to trouble_report_photo_path(@report, photo), target: "_blank", rel: "noopener", data: { turbo: false } do %>
+              <%= image_tag trouble_report_photo_path(@report, photo), alt: "写真#{index + 1}", loading: "lazy" %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <% if @report.staff_report_id %>
+      <p class="trouble-source">
+        スタッフからの報告から上げました。
+        <% if @report.site_id == Current.site&.id %>
+          <%= link_to "元の報告を見る", staff_reports_path(anchor: "report-#{@report.staff_report_id}") %>
+        <% end %>
+      </p>
+    <% end %>
+
+    <%# 確認の印。押せるのは会社の管理者だけ。誰がいつ確認したかは、現場の責任者にも見せる %>
+    <div class="trouble-confirm">
+      <% if @report.checked? %>
+        <span class="trouble-checked"><%= icon(:check, small: true) %>確認済み（<%= trouble_time_label(@report.checked_at) %><%= "・#{@report.checked_by_email}" if @report.checked_by_email %>）</span>
+        <% if Current.user.admin? %>
+          <%= button_to "確認しましたの印を外す", trouble_report_path(@report), method: :patch, params: { checked: 0 },
+                class: "btn-link-plain", form_class: "inline-form" %>
+        <% end %>
+      <% elsif Current.user.admin? %>
+        <span class="text-muted">まだ会社の確認がありません。</span>
+        <%= button_to trouble_report_path(@report), method: :patch, params: { checked: 1 },
+              class: "btn btn-outline btn-sm", form_class: "inline-form" do %><%= icon(:check, small: true) %>確認しました<% end %>
+      <% else %>
+        <span class="text-muted">会社の管理者が読むと「確認済み」と出ます。</span>
+      <% end %>
+    </div>
+  </article>
+
+  <section class="trouble-comments" id="comments" aria-labelledby="comments-heading">
+    <h2 class="section-heading" id="comments-heading">コメント<% if @report.comments.any? %> <%= @report.comments.size %>件<% end %></h2>
+    <% if @report.comments.any? %>
+      <ol class="trouble-comment-list">
+        <% @report.comments.each do |comment| %>
+          <li class="trouble-comment" id="comment-<%= comment.id %>">
+            <div class="trouble-comment-head">
+              <span class="trouble-comment-who"><%= comment.author_email %></span>
+              <span class="trouble-comment-role"><%= comment.author_role_label %></span>
+              <span class="trouble-comment-time"><%= trouble_time_label(comment.created_at) %></span>
+              <% if comment.written_by?(Current.user) %>
+                <%= button_to "消す", trouble_report_comment_path(@report, comment), method: :delete,
+                      class: "link-danger trouble-comment-delete", form_class: "inline-form",
+                      form: { data: { turbo_confirm: "このコメントを消します。消すと元に戻せません。よろしいですか？" } } %>
+              <% end %>
+            </div>
+            <div class="rules-text"><%= simple_format(h(comment.body)) %></div>
+          </li>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="text-muted trouble-comment-empty">まだコメントはありません。その後のことや、取引先に伝えたことなどを書き足せます。</p>
+    <% end %>
+
+    <%# 書きかけが消えないよう、ほかの人の書き込みで画面が新しくなっても欄だけはそのまま残す(data-turbo-permanent)。
+        エラーの文はその外に置くので、戻されたときはエラーが出て、書きかけも残る %>
+    <%= form_with model: @comment, url: trouble_report_comments_path(@report), method: :post,
+          id: "trouble-comment-form", class: "trouble-comment-form",
+          data: { controller: "form-reset", action: "turbo:submit-end->form-reset#reset" } do |f| %>
+      <% if @comment.errors.any? %>
+        <div class="alert alert-danger" role="alert">
+          <ul><% @comment.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+        </div>
+      <% end %>
+      <%= f.label :body, "コメントを書き足す", class: "form-label" %>
+      <div id="trouble-comment-body-field" data-turbo-permanent>
+        <%= f.textarea :body, class: "form-control trouble-comment-textarea", rows: 3, maxlength: TroubleReportComment::BODY_MAX, required: true %>
+      </div>
+      <div class="trouble-comment-actions">
+        <span class="form-help"><%= TroubleReportComment::BODY_MAX %>字まで</span>
+        <%= f.submit "書き足す", class: "btn btn-outline" %>
+      </div>
+    <% end %>
+  </section>
+
+  <% if Current.user.admin? %>
+    <div class="trouble-danger-zone">
+      <%= button_to "このトラブル報告を削除", trouble_report_path(@report), method: :delete,
+            class: "link-danger", form_class: "inline-form",
+            form: { data: { turbo_confirm: "このトラブル報告を、写真・コメントごと削除します。削除すると元に戻せません。よろしいですか？" } } %>
+      <span class="text-muted">間違えて書いたとき・写真を取り違えたとき用です（会社の管理者だけ）。</span>
+    </div>
+  <% end %>
+</div>
