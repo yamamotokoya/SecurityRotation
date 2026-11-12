@@ -18,7 +18,8 @@ class RestForecast
     def no_relief? = !fixed && rate.zero?
   end
 
-  Suggestion = Struct.new(:staff, :from_label, :to_label, :before, :after, keyword_init: true)
+  # drop_to: 名札を落とす欄の data-drag-id(standby:班のID / unassigned)。drop_label: その欄の言い方
+  Suggestion = Struct.new(:staff, :from_label, :to_label, :drop_to, :drop_label, :before, :after, keyword_init: true)
 
   # 待機の人が、時間割を作るときにどこへ回るか
   #   kind: :fill(席が足りない班を埋める) / :rest(その班の休憩要員) / :shared(班をまたぐ休憩回し)
@@ -26,8 +27,11 @@ class RestForecast
   Destination = Struct.new(:label, :kind, :stay, keyword_init: true)
 
   # standby: 待機の人を手で班に決めた分({ cluster_id => [スタッフID, ...] })
-  def initialize(posts, staffs, assignments, standby: {}, date: Current.work_date)
+  # unassigned: 画面の待機の一覧に出ている人(WorkDay#unassigned_staff_ids)。ドラッグのときに今の班へ固定するのは
+  #   この人たちだけなので、提案を試す計算もそれに合わせる(nil なら待機の人全員)
+  def initialize(posts, staffs, assignments, standby: {}, date: Current.work_date, unassigned: nil)
     @posts = posts.to_a
+    @unassigned = unassigned&.map(&:to_i)
     @staffs = staffs.to_a
     @assignments = (assignments || {}).transform_keys(&:to_s).transform_values { |ids| Array(ids).map(&:to_i) }
     @date = date
@@ -38,6 +42,55 @@ class RestForecast
     @standby = (standby || {}).reject { |cluster, _| shared_ids.include?(cluster) }.transform_values { |ids| Array(ids).map(&:to_i) }
     @destinations = {}
     @units = units_for(@assignments, @standby, track: true)
+  end
+
+  # 自動配置の直後に、提案が出なくなるまで提案の移し方(待機の欄へ入れる)を当てはめる。
+  # ドラッグで移したときと同じ形で当てはめるので、当てはめたあとの画面には提案が出ない。
+  # 差が実際に縮んだときだけ続け、多くても出勤の人数ぶんで止める。
+  # 戻り値: [割り当て, 待機の一覧, 待機の班, 当てはめた提案の一覧, 待機から配置場所へ入れた人 [[配置場所ID, スタッフID], ...]]
+  def self.balance(posts, staffs, assignments, unassigned:, standby: {}, date: Current.work_date)
+    applied = []
+    filled = []
+    staffs.to_a.size.times do
+      forecast = new(posts, staffs, assignments, standby:, date:, unassigned:)
+      suggestion = forecast.suggestion
+      break unless suggestion && suggestion.after.reduce(:-) < suggestion.before.reduce(:-)
+
+      assignments, unassigned, standby, moved_in = forecast.apply(suggestion, unassigned, standby)
+      applied << suggestion
+      filled.concat(moved_in)
+    end
+    [ assignments, unassigned, standby, applied, filled ]
+  end
+
+  # 提案のとおりに名札を待機の欄へ落とした形(RotationsController#update と同じ)。
+  # ほかの待機の人を今の班に固定してから、その人を配置場所・待機の班から外して、落とした欄へ入れる
+  def apply(suggestion, unassigned, standby)
+    staff_id = suggestion.staff.id
+    unassigned = unassigned.map(&:to_i)
+    standby = (standby || {}).transform_values { |ids| Array(ids).map(&:to_i) }
+    standby_cluster_ids.each do |id, cluster|
+      next unless unassigned.include?(id)
+      next if standby.values.flatten.include?(id)
+
+      (standby[cluster] ||= []) << id
+    end
+    standby.each_value { |ids| ids.delete(staff_id) }
+    from_post_id, = @assignments.find { |_, ids| ids.include?(staff_id) }
+    assignments = @assignments.transform_values { |ids| ids - [ staff_id ] }
+    unassigned << staff_id unless unassigned.include?(staff_id)
+    # 配置場所から外して足りなくなったら、同じ班の待機の人をその配置場所に入れる(人数は同じ。カードを空けない)
+    moved_in = []
+    if from_post_id && (post = @posts.find { |p| p.id.to_s == from_post_id })
+      fillers_for(post).first([ post.required_count.to_i - assignments[from_post_id].size, 0 ].max).each do |filler|
+        standby.each_value { |ids| ids.delete(filler.id) }
+        unassigned.delete(filler.id)
+        assignments[from_post_id] << filler.id
+        moved_in << [ from_post_id, filler.id ]
+      end
+    end
+    (standby[suggestion.drop_to.delete_prefix("standby:")] ||= []) << staff_id if suggestion.drop_to.start_with?("standby:")
+    [ assignments, unassigned, standby.reject { |_, ids| ids.empty? }, moved_in ]
   end
 
   # 待機の人が今入る班の cluster_id({ スタッフID => cluster_id })。班をまたぐ休憩回しの人は含めない
@@ -101,14 +154,27 @@ class RestForecast
 
   # track: true のときは、待機の人の行き先も覚える(提案のために何度も試す計算では覚えない)
   def units_for(assignments, standby, track: false)
+    cluster_data, surplus_ids, relievers, stay_relievers = cluster_state(assignments, standby)
+    if track
+      track_destinations(cluster_data, surplus_ids, relievers, assignments, stay_relievers)
+      @coverage = coverage(cluster_data, relievers, stay_relievers)
+    end
+    build_units(cluster_data, relievers, stay_relievers)
+  end
+
+  # 時間割を作るときと同じ振り分けで、各班の人と、班をまたぐ休憩回し・「配置場所は固定」の休憩回しの人を出す
+  def cluster_state(assignments, standby)
     cluster_data, surplus = RotationScheduleGenerator.build_cluster_data(@posts, @staffs, assignments, score_book: @score_book,
                                                                          date: @date, hold_surplus: true, standby:)
     surplus_ids = surplus.map(&:id)
     stay_bundles = @stay_bundles.map { |keys| keys & cluster_data.keys }
     relievers, stay_relievers = RotationScheduleGenerator.distribute_relievers!(cluster_data, surplus, shared_keys: @shared_keys & cluster_data.keys,
                                                                                 stay_bundles:)
-    track_destinations(cluster_data, surplus_ids, relievers, assignments, stay_relievers) if track
+    [ cluster_data, surplus_ids, relievers, stay_relievers ]
+  end
 
+  def build_units(cluster_data, relievers, stay_relievers)
+    stay_bundles = @stay_bundles.map { |keys| keys & cluster_data.keys }
     units = cluster_data.each_with_object({}) do |(key, data), result|
       next if @shared_keys.include?(key) || stay_unit_key(key)
 
@@ -128,6 +194,17 @@ class RestForecast
                                      seats: bundle_data.sum { |d| d[:required_count] }, fixed: false, shared: keys.size >= 2, stay: true)
     end
     units
+  end
+
+  # 振り分けたあと、その人がどの見込み(@units のキー)に入るか。どこにも入らなければ nil
+  def landed_unit(staff_id, cluster_data, relievers, stay_relievers)
+    return :shared if relievers.any? { |staff| staff.id == staff_id }
+
+    i = stay_relievers.index { |list| list.any? { |staff| staff.id == staff_id } }
+    return [ :stay, i ] if i
+
+    key = cluster_data.find { |_, data| data[:staffs].any? { |staff| staff.id == staff_id } }&.first
+    key && unit_key(key)
   end
 
   # 「配置場所は固定」のまとまりの見込みのキー(そのまとまりに入っていなければ nil)
@@ -195,51 +272,150 @@ class RestForecast
 
   def short_of_seats?(units) = units.values.any? { |unit| unit.people < unit.seats }
 
-  # 1人を別の班の配置場所へ移す・待機の人を入れる、のうち差がいちばん縮まる1手
+  # 1人を別の班へ移す・待機の人を入れる、のうち差がいちばん縮まる1手。
+  # 提案は、名札のドラッグでそのとおりにできる移し方だけにする。配置場所のカードは、人がいると
+  # 落とした名札と入れ替わる(人数が変わらない)ので、移す先は「待機の欄」にする:
+  #   - 班の中で休憩を回す班・単独の配置場所 … その班(配置場所)のカードの待機の欄(standby:班のID)
+  #   - 班をまたぐ休憩回し・「配置場所は固定」のまとまり … 「待機（休憩を回す人）」の欄(unassigned)。
+  #     そこへ入れた人がどこへ回るかは時間割を作るときの振り分けで決まるので、試した結果、
+  #     そのまとまりへ回るときだけ提案する
+  # 試す計算は RotationsController#update と同じ形にする(ほかの待機の人は今の班に固定してから動かす)。
+  # なので、提案に従って移すと、見込みは提案の数字(after)になる
   def best_move
     current = spread(@units)
     return nil if current < MIN_IMPROVEMENT
 
-    first_post_by_key = @posts.group_by { |post| @key_by_post[post.id] }.transform_values(&:first)
-    targets = first_post_by_key.reject { |_, post| post.rotation_type_on(@date) == "fixed" }
     assigned_ids = @assignments.values.flatten
     moves = @assignments.flat_map do |post_id, ids|
       from_key = @key_by_post[post_id.to_i]
-      ids.map { |staff_id| [ staff_id, post_id, from_key ] }
+      ids.map { |staff_id| [ staff_id, post_id, from_key && unit_key(from_key) ] }
     end
-    # 待機の人は、今入っている班の待機メンバーから、別の班の待機メンバーへ移す
-    moves += (@staffs.map(&:id) - assigned_ids).map { |staff_id| [ staff_id, nil, @destination_keys[staff_id] ] }
+    # 待機の人は、今入っている班の待機の欄(または「待機（休憩を回す人）」の欄)から移す
+    moves += (@staffs.map(&:id) - assigned_ids).map { |staff_id| [ staff_id, nil, standby_unit(staff_id) ] }
 
     best = nil
-    moves.each do |staff_id, from_post_id, from_key|
+    moves.each do |staff_id, from_post_id, from_unit|
       staff = @staffs.find { |s| s.id == staff_id }
-      next if staff.nil? || breaks_a_count?(staff, from_post_id)
+      next if staff.nil? || breaks_a_count?(staff, from_post_id) || leaves_post_short?(from_post_id)
 
-      targets.each do |to_key, to_post|
-        next if to_key == from_key || (@shared_keys.include?(to_key) && @shared_keys.include?(from_key))
-        next if stay_unit_key(to_key) && stay_unit_key(to_key) == unit_key(from_key)
+      drop_targets.each do |drop_to, to_unit|
+        # 今いる欄・今いる班へ移しても何も変わらない
+        next if from_post_id.nil? && drop_to == standby_drop_id(staff_id)
+        next if to_unit && to_unit == from_unit
+
+        trial, trial_standby = trial_move(staff_id, from_post_id, drop_to)
+        cluster_data, _, relievers, stay_relievers = cluster_state(trial, trial_standby)
+        landed = landed_unit(staff_id, cluster_data, relievers, stay_relievers)
+        # 「待機（休憩を回す人）」の欄へ入れた人は、まとまりの休憩回しになるときだけ提案する
+        next if landed.nil? || landed == from_unit || (to_unit && landed != to_unit) || (to_unit.nil? && !pool_unit?(landed))
         # D(要注意人物)の人を、重要な配置場所のある班(共有するまとまり)へは移さない
-        next if @score_book.caution?(staff) && important_key?(to_key)
+        next if @score_book.caution?(staff) && important_unit?(landed)
+        # 班の中で回す班へは、NGペアの相手がいる班へ入れない(「配置場所は固定」・班をまたぐ休憩回しは、
+        # 時間割を作るときに相手のいる持ち場へ入れないので、ここでは止めない)
+        next if !pool_unit?(landed) && ng_with?(staff_id, cluster_data[landed][:staffs])
+        # 資格者が足りなくなる移し方はしない(資格の要る席の人・休憩回しに残した資格者を動かさない)
+        next if coverage_drops?(coverage(cluster_data, relievers, stay_relievers))
 
-        trial, trial_standby = trial_move(staff_id, from_post_id, to_key, to_post)
-        units = units_for(trial, trial_standby)
+        units = build_units(cluster_data, relievers, stay_relievers)
         next if short_of_seats?(units) && !short_of_seats?(@units)
 
         value = spread(units)
-        best = { staff_id:, from_key:, to_key:, units:, value: } if best.nil? || value < best[:value]
+        best = { staff_id:, from_unit:, landed:, drop_to:, units:, value: } if best.nil? || value < best[:value]
       end
     end
     return nil unless best && current - best[:value] >= MIN_IMPROVEMENT
 
+    to_label = best[:units][best[:landed]]&.label
     Suggestion.new(staff: @staffs.find { |staff| staff.id == best[:staff_id] },
-                   from_label: best[:from_key] ? unit_label(best[:from_key]) : "待機",
-                   to_label: unit_label(best[:to_key]), before: extremes(@units), after: extremes(best[:units]))
+                   from_label: best[:from_unit] ? @units[best[:from_unit]]&.label : "待機",
+                   to_label:, drop_to: best[:drop_to],
+                   drop_label: best[:drop_to] == "unassigned" ? "「待機（休憩を回す人）」の欄" : "「#{to_label}」の待機の欄",
+                   before: extremes(@units), after: extremes(best[:units]))
   end
 
-  # その班(休憩回しを共有する班は、共有するまとまり全体)に重要な配置場所があるか
-  def important_key?(key)
-    keys = @shared_keys.include?(key) ? @shared_keys : (@stay_bundles.find { |bundle| bundle.include?(key) } || [ key ])
+  # 名札を落とせる待機の欄と、そこへ入れた人が入る見込みのキー([data-drag-id, Unit のキー])。
+  # 「待機（休憩を回す人）」の欄は、どのまとまりへ回るかは振り分けで決まるので nil
+  def drop_targets
+    @drop_targets ||= begin
+      keys = @key_by_post.values.uniq.reject { |key| @shared_keys.include?(key) || stay_unit_key(key) || fixed_key?(key) }
+      lists = keys.map { |key| [ "standby:#{RotationScheduleGenerator.cluster_id(key)}", key ] }
+      lists << [ "unassigned", nil ] if shared? || stay?
+      lists
+    end
+  end
+
+  # 固定配置(交代なし)には休憩要員を入れないので、待機の欄も無い
+  def fixed_key?(key) = @posts.find { |post| @key_by_post[post.id] == key }&.rotation_type_on(@date) == "fixed"
+
+  # 班をまたぐ休憩回し・「配置場所は固定」のまとまり(「待機（休憩を回す人）」の欄から回る先)か
+  def pool_unit?(unit) = unit == :shared || (unit.is_a?(Array) && unit.first == :stay)
+
+  # 待機の人が今入っている見込みのキー(どこにも入らなければ nil)
+  def standby_unit(staff_id)
+    key = @destination_keys[staff_id]
+    return nil if key.nil?
+    return key if pool_unit?(key)
+
+    unit_key(key)
+  end
+
+  # 待機の人の名札が今出ている欄(班のカードの待機の欄か、「待機（休憩を回す人）」の欄)
+  def standby_drop_id(staff_id)
+    cluster = standby_cluster_ids[staff_id]
+    cluster ? "standby:#{cluster}" : "unassigned"
+  end
+
+  # その見込み(共有するまとまり全体)に重要な配置場所があるか
+  def important_unit?(unit)
+    keys = if unit == :shared then @shared_keys
+    elsif pool_unit?(unit) then @stay_bundles[unit.last]
+    else [ unit ]
+    end
     @posts.any? { |post| keys.include?(@key_by_post[post.id]) && post.important? }
+  end
+
+  def ng_pairs = (@ng_pairs ||= NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set)
+
+  def ng_with?(staff_id, others) = others.any? { |other| ng_pairs.include?([ staff_id, other.id ]) }
+
+  # 見込みごと・資格ごとに、資格者が何人いるか({ [Unit のキー, 資格ID] => 人数 })。
+  # 要る人数(資格の要る席の数。「配置場所は固定」のまとまりは休憩回しの資格者1人を足す)で頭打ちにする
+  def coverage(cluster_data, relievers, stay_relievers)
+    @requirements ||= QualificationBook.requirements_by_post(@posts.map(&:id))
+    @qualification_book ||= QualificationBook.new(@staffs)
+    people = Hash.new { |h, k| h[k] = [] }
+    cluster_data.each { |key, data| people[unit_key(key)].concat(data[:staffs]) }
+    people[:shared].concat(relievers)
+    stay_relievers.each_with_index { |list, i| people[[ :stay, i ]].concat(list) }
+    needed = Hash.new(0)
+    @posts.each do |post|
+      @requirements.fetch(post.id, []).each { |req| needed[[ unit_key(@key_by_post[post.id]), req.qualification_id ]] += req.required_count }
+    end
+    needed.to_h do |(unit, qid), count|
+      count += 1 if pool_unit?(unit) && unit != :shared
+      [ [ unit, qid ], [ people[unit].count { |staff| @qualification_book.qualified?(staff, qid) }, count ].min ]
+    end
+  end
+
+  def coverage_drops?(trial) = @coverage.any? { |key, count| trial.fetch(key, 0) < count }
+
+  # 配置場所の人を移すと、その配置場所の人数が必要人数より少なくなり、同じ班の待機の人でも埋まらないか
+  # (埋まるときは、その待機の人が「席が足りないので持ち場に入ります」になる。自動配置では apply でその人を配置場所に入れる)
+  def leaves_post_short?(from_post_id)
+    return false unless from_post_id
+
+    post = @posts.find { |p| p.id.to_s == from_post_id.to_s }
+    return false if post.nil?
+
+    short = post.required_count.to_i - (@assignments[from_post_id].size - 1)
+    short.positive? && fillers_for(post).size < short
+  end
+
+  # その配置場所の班の待機の人(席を埋めるのに使える人。D の人は後ろ)
+  def fillers_for(post)
+    key = @key_by_post[post.id]
+    @destination_keys.select { |_, k| k == key }.keys.filter_map { |id| @staffs.find { |s| s.id == id } }
+      .sort_by { |staff| @score_book.caution?(staff) ? 1 : 0 }
   end
 
   # A以上の人を移すと、元の配置場所の「A以上◯人」が足りなくなるか
@@ -251,18 +427,22 @@ class RestForecast
     need.positive? && @assignments[from_post_id].count { |id| (s = @staffs.find { |x| x.id == id }) && @score_book.a_or_above?(s) } - 1 < need
   end
 
-  # 割り当て済みの人は移す先の配置場所へ、待機の人は移す先の班の待機メンバーへ移した形
-  def trial_move(staff_id, from_post_id, to_key, to_post)
+  # 名札を drop_to の欄(待機の欄)へ落とした形。RotationsController#update と同じく、ほかの待機の人は
+  # 今の班に固定してから(pin_current_standby!)、その人を配置場所・待機の欄から外して、落とした欄へ入れる
+  def trial_move(staff_id, from_post_id, drop_to)
     trial = @assignments.transform_values(&:dup)
-    trial_standby = @standby.transform_values { |ids| ids - [ staff_id ] }
-    if from_post_id
-      trial[from_post_id].delete(staff_id)
-      (trial[to_post.id.to_s] ||= []) << staff_id
-    else
-      (trial_standby[RotationScheduleGenerator.cluster_id(to_key)] ||= []) << staff_id
+    trial_standby = @standby.transform_values(&:dup)
+    pinned = trial_standby.values.flatten
+    standby_cluster_ids.each do |id, cluster|
+      next if @unassigned && !@unassigned.include?(id)
+
+      (trial_standby[cluster] ||= []) << id unless pinned.include?(id)
+    end
+    trial_standby.each_value { |ids| ids.delete(staff_id) }
+    trial[from_post_id].delete(staff_id) if from_post_id
+    if drop_to.start_with?("standby:")
+      (trial_standby[drop_to.delete_prefix("standby:")] ||= []) << staff_id
     end
     [ trial, trial_standby ]
   end
-
-  def unit_label(key) = @units[unit_key(key)]&.label
 end

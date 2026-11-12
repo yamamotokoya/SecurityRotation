@@ -105,4 +105,120 @@ class RestForecastTest < ActiveSupport::TestCase
     assert suggestion
     assert_equal @staffs[2], suggestion.staff, "単独Bのただ1人の A(見込み2さん)は動かさない"
   end
+
+  # 提案どおりに名札を drop_to の欄へ落とした形(RotationsController#update と同じく、ほかの待機の人を
+  # 今の班に固定してから動かす)。[割り当て, 待機の班] を返す
+  def follow(result, assignments, standby, suggestion)
+    staff_id = suggestion.staff.id
+    standby = standby.transform_values(&:dup)
+    result.standby_cluster_ids.each { |id, cluster| (standby[cluster] ||= []) << id unless standby.values.flatten.include?(id) }
+    standby.each_value { |ids| ids.delete(staff_id) }
+    assignments = assignments.transform_values { |ids| ids - [ staff_id ] }
+    (standby[suggestion.drop_to.delete_prefix("standby:")] ||= []) << staff_id if suggestion.drop_to.start_with?("standby:")
+    [ assignments, standby ]
+  end
+
+  def rates_of(result, posts) = posts.map { |post| result.for_post(post) }.reject(&:fixed).map(&:rate)
+
+  test "提案は、移す先の班(単独)の待機の欄へ落とすように出し、従うと見込みは提案の数字になる" do
+    s = @staffs.map(&:id)
+    assignments = { @a.id.to_s => [ s[0] ], @b.id.to_s => s[1..3], @cycle[0].id.to_s => s[4..5], @cycle[1].id.to_s => [ s[6] ], @cycle[2].id.to_s => [ s[7] ] }
+    suggestion = forecast(assignments).suggestion
+
+    assert_equal "standby:#{RotationScheduleGenerator.cluster_id([ "single_post", "SINGLE_POST_#{@a.id}" ])}", suggestion.drop_to
+    assert_equal "「単独A」の待機の欄", suggestion.drop_label
+    moved, standby = follow(forecast(assignments), assignments, {}, suggestion)
+    after = RestForecast.new(posts, @staffs, moved, standby:, date: @date)
+    assert_equal suggestion.after, [ rates_of(after, posts).max, rates_of(after, posts).min ]
+  end
+
+  test "本番の形: ②の班2つ(4席・7人で43%)と67%の配置場所。②へは「待機（休憩を回す人）」の欄へ入れる提案で、従うと50%↔50%になり、同じ提案は出ない" do
+    stay_posts = { "正面" => %w[正面玄関 受付], "東棟" => %w[東棟正面ゲート 東棟受付] }.flat_map do |code, names|
+      RotationGroup.create!(name: code, rotation_type: "multi_post", rotation_style: :stay, start_time: Time.zone.parse("08:00"),
+                            end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
+      names.map { |name| make_post(name, "multi_post", code:) }
+    end
+    stay_posts.drop(1).each { |post| post.update!(important: true) }
+    patrol = make_post("東棟館内巡回", "single_post")
+    all_posts = Post.where(id: [ *stay_posts, patrol ].map(&:id)).includes(:post_activations).to_a
+    people = 10.times.map { |i| Staff.create!(name: "本番#{i + 1}") }
+    # 持ち場4人・休憩回し3人(待機)・東棟館内巡回に3人
+    assignments = stay_posts.each_with_index.to_h { |post, i| [ post.id.to_s, [ people[i].id ] ] }.merge(patrol.id.to_s => people[7..9].map(&:id))
+    result = RestForecast.new(all_posts, people, assignments, date: @date)
+
+    unit = result.for_post(stay_posts.first)
+    assert_equal [ 7, 4, 43 ], [ unit.people, unit.seats, unit.rate ], "7人で4席なら休憩回し3人、3÷7≒43%"
+    assert_equal 67, result.for_post(patrol).rate
+    suggestion = result.suggestion
+    assert_equal [ "東棟館内巡回", "正面・東棟" ], [ suggestion.from_label, suggestion.to_label ]
+    assert_equal "unassigned", suggestion.drop_to
+    assert_equal [ [ 67, 43 ], [ 50, 50 ] ], [ suggestion.before, suggestion.after ]
+
+    moved, standby = follow(result, assignments, {}, suggestion)
+    after = RestForecast.new(all_posts, people, moved, standby:, date: @date)
+    assert_equal [ 8, 4, 50 ], [ after.for_post(stay_posts.first).people, 4, after.for_post(stay_posts.first).rate ]
+    assert_equal 50, after.for_post(patrol).rate
+    assert_nil after.suggestion, "差は縮んだので、もう提案は出ない"
+  end
+
+  test "班をまたぐ休憩回し(①の共有)がある日も、共有するまとまりへは「待機（休憩を回す人）」の欄へ入れる提案で、従うとその数字になる" do
+    Current.site.update!(shared_relief: true)
+    monitor = make_post("監視", "multi_post", code: "監視班")
+    RotationGroup.create!(name: "監視班", rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
+                          end_time: Time.zone.parse("17:00"), slot_duration_minutes: 60)
+    all_posts = Post.where(id: [ @a, @b, *@cycle, monitor ].map(&:id)).includes(:post_activations).to_a
+    people = @staffs + 2.times.map { |i| Staff.create!(name: "監視#{i + 1}") }
+    s = people.map(&:id)
+    # 30分刻みの単独A・単独B・循環(5席)が共有、1時間刻みの「監視班」(1席)は別。監視班に4人(75%)
+    assignments = { @a.id.to_s => [ s[0] ], @b.id.to_s => [ s[1] ], @cycle[0].id.to_s => [ s[2] ], @cycle[1].id.to_s => [ s[3] ],
+                    @cycle[2].id.to_s => [ s[4] ], monitor.id.to_s => s[5..8] }
+    result = RestForecast.new(all_posts, people, assignments, date: @date)
+    skip "この現場では班をまたぐ共有にならない" unless result.shared?
+
+    suggestion = result.suggestion
+    assert suggestion
+    assert_equal "unassigned", suggestion.drop_to
+    moved, standby = follow(result, assignments, {}, suggestion)
+    after = RestForecast.new(all_posts, people, moved, standby:, date: @date)
+    assert_equal suggestion.after, [ rates_of(after, all_posts).max, rates_of(after, all_posts).min ]
+  end
+
+  test "②のまとまりに残した資格者の休憩回しは、ほかへ移す提案をしない(資格の要る席の休憩に入れる人がいなくなる)" do
+    RotationGroup.create!(name: "固定", rotation_type: "multi_post", rotation_style: :stay, start_time: Time.zone.parse("08:00"),
+                          end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
+    gate, lot = %w[門 駐車場].map { |name| make_post(name, "multi_post", code: "固定") }
+    license = Qualification.create!(name: "門の資格")
+    gate.post_qualification_requirements.create!(qualification: license, required_count: 1)
+    @a.update!(important: true)
+    all_posts = Post.where(id: [ gate, lot, @a ].map(&:id)).includes(:post_activations).to_a
+    keeper, other, solo = 3.times.map { |i| Staff.create!(name: "持ち場#{i + 1}") }
+    holder = Staff.create!(name: "資格の休憩回し")
+    [ keeper, holder ].each { |s| s.staff_qualifications.create!(qualification: license) }
+    careful = 2.times.map { |i| Staff.create!(name: "要注意#{i + 1}", grade_override: "D") }
+    # ②: 2席に5人(60%)・単独A(重要): 1人(交代なし)。D の人は単独Aへ移せず、資格者を移すと門の休憩に入れる人がいなくなる
+    result = RestForecast.new(all_posts, [ keeper, other, solo, holder, *careful ],
+                              { gate.id.to_s => [ keeper.id ], lot.id.to_s => [ other.id ], @a.id.to_s => [ solo.id ] }, date: @date)
+
+    assert_equal 60, result.for_post(gate).rate
+    assert_nil result.suggestion
+  end
+
+  test "NGペアの相手がいる班の待機へは移す提案をしない" do
+    s = @staffs.map(&:id)
+    @staffs[1..3].each { |other| NgPair.create!(staff: @staffs[0], ng_staff: other, reason: "検証") }
+    assignments = { @a.id.to_s => [ s[0] ], @b.id.to_s => s[1..3], @cycle[0].id.to_s => s[4..5], @cycle[1].id.to_s => [ s[6] ], @cycle[2].id.to_s => [ s[7] ] }
+
+    suggestion = forecast(assignments).suggestion
+    assert_not(suggestion && suggestion.to_label == "単独A" && @staffs[1..3].include?(suggestion.staff))
+  end
+
+  test "自動配置の当てはめ(balance)は、提案が出なくなるまで移し、当てはめたあとの見込みには提案が出ない" do
+    s = @staffs.map(&:id)
+    assignments = { @a.id.to_s => [ s[0] ], @b.id.to_s => s[1..3], @cycle[0].id.to_s => s[4..5], @cycle[1].id.to_s => [ s[6] ], @cycle[2].id.to_s => [ s[7] ] }
+    moved, unassigned, standby, applied, = RestForecast.balance(posts, @staffs, assignments, unassigned: [], date: @date)
+
+    assert applied.any?
+    assert_nil RestForecast.new(posts, @staffs, moved, standby:, date: @date, unassigned:).suggestion
+    assert_equal @staffs.size, moved.values.flatten.size + unassigned.size, "人は増えも減りもしない"
+  end
 end

@@ -1263,7 +1263,8 @@ textarea.form-control { min-height: 0; }
 .standby-pool h3 { margin: 0; font-size: 15px; color: var(--navy); }
 .standby-pool-count { font-size: 13px; color: var(--muted); margin: 4px 0; }
 .standby-pool-help { margin: 4px 0 10px; }
-.standby-pool-list { margin: 10px 0 0; padding: 0; list-style: none; min-height: 60px; }
+/* 名札に重ねると入れ替え、下の空いたところに落とすと待機に加わる(班の待機の欄と同じ) */
+.standby-pool-list { position: relative; margin: 10px 0 0; padding: 0 0 34px; list-style: none; min-height: 60px; }
 
 /* 待機(休憩を回す人)の点線の枠 */
 .standby-group {
@@ -1277,7 +1278,8 @@ textarea.form-control { min-height: 0; }
 .standby-group-label strong { color: var(--text); }
 /* 名札に重ねると入れ替え、下の空いたところに落とすとこの班に加わる */
 .standby-group-list { position: relative; min-height: 36px; margin-top: 6px; padding-bottom: 34px; }
-.standby-group-list::after {
+.standby-group-list::after,
+.standby-pool-list::after {
   content: "ここに落とすと待機に加わります";
   position: absolute;
   left: 0;

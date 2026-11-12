@@ -33,7 +33,8 @@ class RotationsController < ApplicationController
     @requirements_by_post = QualificationBook.requirements_by_post(@posts.map(&:id))
     # 時間割を作る前に、班ごとの休憩の見込みと、偏りを縮める提案を出す
     if @assignments.present?
-      @rest_forecast = RestForecast.new(@posts, @today_staffs, @assignments, standby: @work_day.standby_groups, date: Current.work_date)
+      @rest_forecast = RestForecast.new(@posts, @today_staffs, @assignments, standby: @work_day.standby_groups, date: Current.work_date,
+                                                                             unassigned: @work_day.unassigned_staff_ids)
     end
 
     # ★ 追加: 自動割り当て実行後に、配置場所一覧・スタッフ一覧で本日の
@@ -81,13 +82,26 @@ class RotationsController < ApplicationController
     # ★ 修正: 割り当て処理は StaffAllocator に移し、選んだ理由も記録する
     result = StaffAllocator.new(posts:, staffs:, policy:, date: Current.work_date).call
 
-    # ★ 修正: 割り当て結果はセッションではなく、編集中の日付の WorkDay に保存する
+    # 休憩の偏りを縮める提案(RestForecast#suggestion)が出なくなるまで、その移し方を当てはめておく
+    # (自動配置の直後には提案が出ない。手動で動かして偏ったときだけ提案が出る)
     # 自動配置をやり直したら、待機の人を手で班に決めた分も白紙に戻す
-    Current.work_day.update!(assignments: result.assignments, unassigned_staff_ids: result.unassigned.map(&:id),
-                             policy: policy, assignment_notes: result.notes, standby_groups: {})
+    assignments, unassigned_ids, standby, balanced, filled = RestForecast.balance(posts, staffs, result.assignments,
+                                                                                  unassigned: result.unassigned.map(&:id), date: Current.work_date)
+    notes = result.notes.deep_dup
+    balanced.each { |suggestion| notes.each_value { |n| n["reasons"]&.delete(suggestion.staff.id.to_s) } }
+    # 待機へ回した人の代わりに、同じ班の待機から配置場所へ入れた人
+    filled.each do |post_id, staff_id|
+      (notes[post_id] ||= { "reasons" => {}, "warnings" => [] })["reasons"] ||= {}
+      notes[post_id]["reasons"][staff_id.to_s] = [ "休憩の偏りを縮めるため、待機から入れました" ]
+    end
+
+    # ★ 修正: 割り当て結果はセッションではなく、編集中の日付の WorkDay に保存する
+    Current.work_day.update!(assignments:, unassigned_staff_ids: unassigned_ids,
+                             policy: policy, assignment_notes: notes, standby_groups: standby)
 
     session.delete(:allocation_missing)
     notice = "「#{StaffAllocator::POLICIES[policy]}」の方針で自動配置しました。"
+    notice += balanced_message(balanced) if balanced.any?
     # 自動配置はするが、必要人数の合計に出勤者が足りないときは警告も出す
     if (shortage = staff_shortage(posts, staffs.size))
       redirect_to rotation_path, notice: notice, alert: shortage_message(shortage)
@@ -204,6 +218,14 @@ class RotationsController < ApplicationController
     return nil if posts.empty? || attending.zero? || attending >= required
 
     { required:, attending:, short: required - attending }
+  end
+
+  # 自動配置で、休憩の偏りを縮めるために待機へ回した人の知らせ(1行)
+  def balanced_message(balanced)
+    moves = balanced.map do |suggestion|
+      "#{suggestion.staff.name}さんを「#{suggestion.to_label}」の#{suggestion.drop_to == "unassigned" ? "休憩回し" : "待機"}へ"
+    end
+    "休憩の偏りを縮めるため、#{moves.join('、')}回しました。"
   end
 
   def shortage_message(shortage)
