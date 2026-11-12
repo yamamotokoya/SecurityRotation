@@ -221,4 +221,46 @@ class RestForecastTest < ActiveSupport::TestCase
     assert_nil RestForecast.new(posts, @staffs, moved, standby:, date: @date, unassigned:).suggestion
     assert_equal @staffs.size, moved.values.flatten.size + unassigned.size, "人は増えも減りもしない"
   end
+
+  test "縮み方が同じなら、配置場所にいる人より待機の人を移す提案にする" do
+    s = @staffs.map(&:id)
+    b_id = RotationScheduleGenerator.cluster_id([ "single_post", "SINGLE_POST_#{@b.id}" ])
+    # 単独A 1人(交代なし)・単独B 配置2人＋待機1人(67%)・循環 3人
+    assignments = { @a.id.to_s => [ s[0] ], @b.id.to_s => s[1..2], @cycle[0].id.to_s => [ s[3] ], @cycle[1].id.to_s => [ s[4] ], @cycle[2].id.to_s => [ s[5] ] }
+    result = RestForecast.new(posts, @staffs.first(7), assignments, standby: { b_id => [ s[6] ] }, date: @date, unassigned: [ s[6] ])
+
+    assert_equal @staffs[6], result.suggestion.staff, "単独Bの配置場所の人ではなく、待機の人"
+  end
+
+  test "手動の提案では、配置場所の人を動かすと配置場所が空く移し方は出さない。自動配置の当てはめでは、同じ班の待機の人で埋めて移す" do
+    stay_posts = { "正面" => %w[正面玄関 受付], "東棟" => %w[東棟正面ゲート 東棟受付] }.flat_map do |code, names|
+      RotationGroup.create!(name: code, rotation_type: "multi_post", rotation_style: :stay, start_time: Time.zone.parse("08:00"),
+                            end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
+      names.map { |name| make_post(name, "multi_post", code:) }
+    end
+    stay_posts.drop(1).each { |post| post.update!(important: true) }
+    patrol = make_post("東棟館内巡回", "single_post")
+    all_posts = Post.where(id: [ *stay_posts, patrol ].map(&:id)).includes(:post_activations).to_a
+    people = 8.times.map { |i| Staff.create!(name: "本番#{i + 1}") }
+    careful = [ Staff.create!(name: "門脇", grade_override: "D"), Staff.create!(name: "浅野", grade_override: "D") ]
+    oshiro = people[4]
+    patrol_id = RotationScheduleGenerator.cluster_id([ "single_post", "SINGLE_POST_#{patrol.id}" ])
+    # 持ち場4人・休憩回し3人(43%)、東棟館内巡回に大城さん＋待機の D 2人(67%)
+    assignments = stay_posts.each_with_index.to_h { |post, i| [ post.id.to_s, [ people[i].id ] ] }.merge(patrol.id.to_s => [ oshiro.id ])
+    unassigned = (people[5..7] + careful).map(&:id)
+    standby = { patrol_id => careful.map(&:id) }
+    staffs = people.first(8) + careful
+    result = RestForecast.new(all_posts, staffs, assignments, standby:, date: @date, unassigned:)
+
+    assert_equal [ 43, 67 ], [ result.for_post(stay_posts.first).rate, result.for_post(patrol).rate ]
+    assert_nil result.suggestion, "D の人は②へ移せず、大城さんを動かすと東棟館内巡回が空くので、手動の提案は出さない"
+
+    moved, after_unassigned, after_standby, applied, filled = RestForecast.balance(all_posts, staffs, assignments, unassigned:, standby:, date: @date)
+    assert_equal [ oshiro ], applied.map(&:staff)
+    assert_equal 1, moved[patrol.id.to_s].size, "空いた東棟館内巡回には同じ班の待機の人が入る"
+    assert_includes careful.map(&:id), filled.first.last
+    after = RestForecast.new(all_posts, staffs, moved, standby: after_standby, date: @date, unassigned: after_unassigned)
+    assert_equal [ 50, 50 ], [ after.for_post(stay_posts.first).rate, after.for_post(patrol).rate ]
+    assert_nil after.suggestion
+  end
 end

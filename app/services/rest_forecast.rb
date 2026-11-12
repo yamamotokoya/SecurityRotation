@@ -29,9 +29,12 @@ class RestForecast
   # standby: 待機の人を手で班に決めた分({ cluster_id => [スタッフID, ...] })
   # unassigned: 画面の待機の一覧に出ている人(WorkDay#unassigned_staff_ids)。ドラッグのときに今の班へ固定するのは
   #   この人たちだけなので、提案を試す計算もそれに合わせる(nil なら待機の人全員)
-  def initialize(posts, staffs, assignments, standby: {}, date: Current.work_date, unassigned: nil)
+  # refill: true なら、配置場所の人を待機へ回して席が空く移し方も選ぶ(空いた席には apply で同じ班の待機の人を入れる)。
+  #   自動配置の当てはめ(balance)だけで使う。手動の提案では、従ったあとに配置場所が空のまま残るので選ばない
+  def initialize(posts, staffs, assignments, standby: {}, date: Current.work_date, unassigned: nil, refill: false)
     @posts = posts.to_a
     @unassigned = unassigned&.map(&:to_i)
+    @refill = refill
     @staffs = staffs.to_a
     @assignments = (assignments || {}).transform_keys(&:to_s).transform_values { |ids| Array(ids).map(&:to_i) }
     @date = date
@@ -52,7 +55,7 @@ class RestForecast
     applied = []
     filled = []
     staffs.to_a.size.times do
-      forecast = new(posts, staffs, assignments, standby:, date:, unassigned:)
+      forecast = new(posts, staffs, assignments, standby:, date:, unassigned:, refill: true)
       suggestion = forecast.suggestion
       break unless suggestion && suggestion.after.reduce(:-) < suggestion.before.reduce(:-)
 
@@ -320,7 +323,9 @@ class RestForecast
         next if short_of_seats?(units) && !short_of_seats?(@units)
 
         value = spread(units)
-        best = { staff_id:, from_unit:, landed:, drop_to:, units:, value: } if best.nil? || value < best[:value]
+        # 縮み方が同じなら、配置場所にいる人より待機の人を選ぶ(配置場所の顔ぶれを変えずに済む)
+        rank = [ value, from_post_id ? 1 : 0 ]
+        best = { staff_id:, from_unit:, landed:, drop_to:, units:, value:, rank: } if best.nil? || (rank <=> best[:rank]).negative?
       end
     end
     return nil unless best && current - best[:value] >= MIN_IMPROVEMENT
@@ -399,8 +404,8 @@ class RestForecast
 
   def coverage_drops?(trial) = @coverage.any? { |key, count| trial.fetch(key, 0) < count }
 
-  # 配置場所の人を移すと、その配置場所の人数が必要人数より少なくなり、同じ班の待機の人でも埋まらないか
-  # (埋まるときは、その待機の人が「席が足りないので持ち場に入ります」になる。自動配置では apply でその人を配置場所に入れる)
+  # 配置場所の人を移すと、その配置場所の人数が必要人数より少なくなるか。
+  # 自動配置の当てはめ(refill)では、同じ班の待機の人で埋まれば移してよい(apply でその人を配置場所に入れる)
   def leaves_post_short?(from_post_id)
     return false unless from_post_id
 
@@ -408,7 +413,7 @@ class RestForecast
     return false if post.nil?
 
     short = post.required_count.to_i - (@assignments[from_post_id].size - 1)
-    short.positive? && fillers_for(post).size < short
+    short.positive? && (!@refill || fillers_for(post).size < short)
   end
 
   # その配置場所の班の待機の人(席を埋めるのに使える人。D の人は後ろ)

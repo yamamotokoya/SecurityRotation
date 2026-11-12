@@ -132,7 +132,7 @@
           <p class="rest-suggestion" data-staff-id="<%= suggestion.staff.id %>" data-drop-to="<%= suggestion.drop_to %>">
             「<%= suggestion.staff.name %>」さんを「<%= suggestion.from_label %>」から「<%= suggestion.to_label %>」へ移すと、
             休憩の差が <%= suggestion.before.join("%↔") %>% から <%= suggestion.after.join("%↔") %>% に縮まります
-            （名札を<%= suggestion.drop_label %>の空いたところへドラッグします）。
+            （名札を<%= suggestion.drop_label %>の上の「ここに落とすと待機に加わります」へドラッグします）。
           </p>
         <% end %>
 
@@ -211,7 +211,7 @@
                 ほかの班へ入れたいときは、名札をその班の待機の欄へドラッグしてください（配置場所の名札に重ねると入れ替わります）。
               </p>
 
-              <%# 空いたところへ落とせば人数が増え、名札に重ねたときだけ入れ替わる(班の待機の欄と同じ) %>
+              <%# 上の帯(名札の外)で離せば人数が増え、名札の真ん中に重ねて離したときだけ入れ替わる(班の待機の欄と同じ) %>
               <ul data-controller="drag" data-drag-id="unassigned" data-drag-swap="hover" class="slot-list-container standby-pool-list">
                 <% unassigned_staffs.each do |staff| %>
                   <% destination = destinations[staff] %>

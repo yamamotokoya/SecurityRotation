@@ -1276,27 +1276,60 @@ textarea.form-control { min-height: 0; }
 }
 .standby-group-label { font-size: 13px; color: var(--muted); }
 .standby-group-label strong { color: var(--text); }
-/* 名札に重ねると入れ替え、下の空いたところに落とすとこの班に加わる */
-.standby-group-list { position: relative; min-height: 36px; margin-top: 6px; padding-bottom: 34px; }
-.standby-group-list::after,
-.standby-pool-list::after {
+/* 名札の真ん中に重ねて離すと入れ替え、それ以外(とくに上の「ここに落とすと…」の帯)で離すと待機に加わる。
+   帯は名札の並びの上に置く: 待機の欄は配置場所より下にあり、スマホでは上から下へドラッグするので、
+   名札の上を通る前に帯へ届く。待機の人が何人いても欄の入り口に見える。指で狙いやすい高さ(56px) */
+.standby-group-list { position: relative; min-height: 64px; margin-top: 6px; padding-top: 64px; padding-bottom: 8px; }
+.standby-pool-list { padding: 64px 0 8px; min-height: 64px; }
+.standby-group-list::before,
+.standby-pool-list::before {
   content: "ここに落とすと待機に加わります";
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  height: 28px;
-  line-height: 28px;
+  top: 0;
+  height: 56px;
+  line-height: 54px;
   display: block;
+  box-sizing: border-box;
   text-align: center;
   padding: 0 8px;
+  border: 1px dashed var(--line-strong);
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   background: var(--bg);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  pointer-events: none;
+}
+/* 待機の欄では、動かしている名札を欄の中に出さない(大きな名札が入ると、ほかの名札が
+   指の下へずれて、空いたところで離しても入れ替えになってしまうため) */
+ul[data-drag-swap="hover"] > .sortable-ghost { display: none; }
+/* 加わる位置にいる間は帯を、入れ替えになる名札の上にいる間はその名札を強調する */
+.standby-group-list.is-drop-add::before,
+.standby-pool-list.is-drop-add::before {
+  content: "ここで離すと待機に加わります";
+  color: var(--navy);
+  font-weight: 700;
+  background: var(--group-bg);
+  border: 2px solid var(--navy);
+  line-height: 52px;
+}
+ul[data-drag-swap="hover"] > li.drop-target-highlight { position: relative; }
+ul[data-drag-swap="hover"] > li.drop-target-highlight::after {
+  content: "ここで離すと入れ替え";
+  position: absolute;
+  top: -10px;
+  right: 6px;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--navy);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
   pointer-events: none;
 }
 .standby-group-empty { margin: 4px 0 0; font-size: 12px; color: var(--muted); }

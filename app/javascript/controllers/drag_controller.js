@@ -35,17 +35,18 @@ export default class extends Controller {
       ghostClass: "sortable-ghost",
       chosenClass: "sortable-chosen",
 
-      onMove: (evt, originalEvent) => {
+      onStart: (evt) => {
+        this.startPointerTracking(evt.item)
+      },
+
+      onMove: (evt) => {
         const related = evt.related
         const itemSelector = this.modeValue === "swap_staff" ? "th[data-staff-id]" : "li[data-slot-id]"
-        // 班の待機メンバーの欄では、ポインターが名札の上にあるときだけ入れ替える
-        // (名札の下の空いたところでも、最後の名札が related になるため)
-        let onItem = true
-        if (evt.to?.dataset.dragSwap === "hover" && originalEvent && related) {
-          const rect = related.getBoundingClientRect()
-          onItem = originalEvent.clientY >= rect.top && originalEvent.clientY <= rect.bottom
-        }
-        if (related && onItem && related.matches(itemSelector) && related !== evt.dragged) {
+        // 待機の欄(data-drag-swap="hover")では、入れ替え先は指(マウス)の位置だけで決める
+        // (trackPointer)。ここで決めると、空いたところへ移ったときに onMove が呼ばれず、
+        // 前に重ねた名札が残ってしまう
+        if (this.isHoverList(evt.to)) return true
+        if (related && related.matches(itemSelector) && related !== evt.dragged) {
           if (this.lastHighlighted && this.lastHighlighted !== related) {
             this.lastHighlighted.classList.remove("drop-target-highlight")
           }
@@ -63,6 +64,11 @@ export default class extends Controller {
       },
 
       onEnd: async (evt) => {
+        // 待機の欄へ落としたときは、離した場所に名札があるかどうかで入れ替え/加わるを決める
+        const hoverDrop = this.isHoverList(evt.to)
+        const hoverTarget = hoverDrop ? this.itemAtDropPoint(evt) : null
+        this.stopPointerTracking()
+
         document.querySelectorAll(".drop-target-highlight").forEach(el => {
           el.classList.remove("drop-target-highlight")
         })
@@ -146,7 +152,7 @@ export default class extends Controller {
         const fromId  = evt.from.dataset.dragId
         const toId    = evt.to.dataset.dragId
 
-        let swappedItem = this.targetSlotItem
+        let swappedItem = hoverDrop ? hoverTarget : this.targetSlotItem
         this.targetSlotItem = null
         this.lastHighlighted = null
 
@@ -241,9 +247,106 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.stopPointerTracking()
     if (this.sortable) {
       this.sortable.destroy()
     }
+  }
+
+  isHoverList(list) {
+    return list?.dataset?.dragSwap === "hover"
+  }
+
+  // ドラッグ中の指(マウス)の位置を覚えておき、待機の欄では名札の上にいるときだけ強調する。
+  // 待機の欄の中では動かしている名札を隠しておく(CSS)ので、ほかの名札の並びはずれない
+  startPointerTracking(item) {
+    this.stopPointerTracking()
+    this.draggedItem = item
+    this.lastPoint = null
+    this.pointerHandler = (e) => {
+      const p = e.touches?.[0] || e.changedTouches?.[0] || e
+      if (typeof p.clientX !== "number" || (p.clientX === 0 && p.clientY === 0)) return
+      this.lastPoint = { x: p.clientX, y: p.clientY }
+      // Sortable が名札を欄へ移したあとで確かめる(Sortable は dragover の伝わりを止めるので、
+      // 受け取りは capture で行い、確かめるのは少し後にする)
+      if (this.pointerTimer) return
+      this.pointerTimer = setTimeout(() => {
+        this.pointerTimer = null
+        this.refreshHoverHighlight()
+      }, 0)
+    }
+    for (const type of ["dragover", "mousemove", "pointermove", "touchmove"]) {
+      window.addEventListener(type, this.pointerHandler, { passive: true, capture: true })
+    }
+  }
+
+  stopPointerTracking() {
+    if (this.pointerHandler) {
+      for (const type of ["dragover", "mousemove", "pointermove", "touchmove"]) {
+        window.removeEventListener(type, this.pointerHandler, { capture: true })
+      }
+    }
+    if (this.pointerTimer) clearTimeout(this.pointerTimer)
+    this.pointerTimer = null
+    document.querySelectorAll(".is-drop-add").forEach(el => el.classList.remove("is-drop-add"))
+    this.pointerHandler = null
+    this.draggedItem = null
+  }
+
+  refreshHoverHighlight() {
+    const list = this.draggedItem?.parentNode
+    document.querySelectorAll(".is-drop-add").forEach(el => {
+      if (el !== list) el.classList.remove("is-drop-add")
+    })
+    if (!this.isHoverList(list)) {
+      // 待機の欄から出たら、そこで付けた強調を消す(配置場所の欄の強調は onMove に任せる)
+      if (this.lastHighlighted && this.isHoverList(this.lastHighlighted.parentNode)) {
+        this.lastHighlighted.classList.remove("drop-target-highlight")
+        this.lastHighlighted = null
+      }
+      return
+    }
+    const target = this.lastPoint ? this.itemAt(list, this.lastPoint) : null
+    if (this.lastHighlighted && this.lastHighlighted !== target) {
+      this.lastHighlighted.classList.remove("drop-target-highlight")
+    }
+    if (target) target.classList.add("drop-target-highlight")
+    this.lastHighlighted = target
+    this.targetSlotItem = null
+    list.classList.toggle("is-drop-add", !target)
+  }
+
+  // 欄の中で、点が真ん中あたりにはっきり乗っている名札(動かしている名札は除く)。
+  // 名札の端に少しかかった程度では入れ替えにしない(上下は高さの4分の1ずつ、左右は12pxずつ内側)
+  itemAt(list, point) {
+    return Array.from(list.querySelectorAll("li[data-slot-id]")).find(el => {
+      // 指で動かすとき、指の下についてくる写しも同じ欄に入っているので除く
+      if (el === this.draggedItem || el.classList.contains("sortable-fallback")) return false
+      const r = el.getBoundingClientRect()
+      if (r.width === 0 || r.height === 0) return false
+      const insetY = r.height / 4
+      const insetX = Math.min(12, r.width / 4)
+      return point.x >= r.left + insetX && point.x <= r.right - insetX &&
+             point.y >= r.top + insetY && point.y <= r.bottom - insetY
+    }) || null
+  }
+
+  // 離した場所の名札。onEnd の時点では動かした名札が欄に戻って並びがずれるので、
+  // いったん隠して、ドラッグ中と同じ並びで確かめる
+  itemAtDropPoint(evt) {
+    const oe = evt.originalEvent
+    const p = oe?.changedTouches?.[0] || oe
+    let point = this.lastPoint
+    if (p && typeof p.clientX === "number" && !(p.clientX === 0 && p.clientY === 0)) {
+      point = { x: p.clientX, y: p.clientY }
+    }
+    if (!point) return null
+    const item = evt.item
+    const display = item.style.display
+    item.style.display = "none"
+    const target = this.itemAt(evt.to, point)
+    item.style.display = display
+    return target
   }
 
   // 動かした名札の見た目を、落とした先に合わせる(待機は点線の名札)。色は CSS 側で決める
