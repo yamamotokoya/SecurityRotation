@@ -256,6 +256,11 @@ class RecordsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as users(:two)
     get records_path
     assert_select ".navbar a.nav-link-active", text: "記録"
+    # 上の帯は「自動配置」(配置場所と紛らわしくない名前)。スマホでも「その他」で畳まず、横にスクロールする
+    assert_select ".navbar a.nav-link", text: "自動配置"
+    assert_select ".navbar a.nav-link", text: "配置", count: 0
+    assert_select ".nav-more-toggle", count: 0
+    assert_select ".navbar-links[data-controller=?]", "nav-scroll"
   end
 
   test "まだ記録になっていない今日の分は、消した配置場所にいた人も参考に出す" do

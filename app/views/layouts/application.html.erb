@@ -33,14 +33,10 @@
           <span>ローテポン</span>
         <% end %>
         <% if authenticated? %>
-        <%# スマホでは、朝よく使う画面(配置〜記録)だけを並べ、会社の設定・使い方・ログアウトは
-            「その他」を押すと開く(JavaScript が動かないときは全部そのまま出る) %>
-        <button type="button" class="nav-more-toggle" data-controller="nav-menu" data-action="nav-menu#toggle"
-                aria-expanded="false" aria-controls="nav-account" hidden>
-          <%= icon(:menu, small: true) %>その他
-        </button>
-        <div class="navbar-links">
-          <%= nav_link "配置", rotation_path, :rotation %>
+        <%# スマホでは1列に並べて横にスクロールする。開いている画面の名前は見える位置まで送る(nav-scroll) %>
+        <div class="navbar-links" data-controller="nav-scroll">
+          <%# 「配置場所」と紛らわしくないよう、配置を決める画面は「自動配置」と呼ぶ %>
+          <%= nav_link "自動配置", rotation_path, :rotation %>
           <%= nav_link "時間割", board_rotation_groups_path, :board %>
           <%= nav_link "スタッフ", staffs_path, :staffs %>
           <%= nav_link "配置場所", posts_path, :posts %>

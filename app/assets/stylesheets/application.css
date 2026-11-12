@@ -2414,36 +2414,22 @@ input[type="radio"]:focus-visible,
 
 /* ---- 上の帯 ---- */
 .nav-account { display: flex; align-items: center; gap: 4px; }
-.nav-more-toggle { display: none; }
 
 @media (max-width: 960px) {
-  .navbar-inner { padding: 4px 12px 6px; column-gap: 8px; }
-  .navbar-links { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .navbar-links::-webkit-scrollbar { display: none; }
-  .nav-account { flex-wrap: wrap; gap: 2px; }
-  /* JavaScript が動いたら: 1段目 = ロゴと「その他」、2段目 = よく使う画面 */
-  .nav-collapsible .navbar-links { flex-wrap: wrap; }
-  .nav-collapsible .nav-more-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: auto;
-    min-height: 40px;
-    padding: 0 12px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: var(--radius-sm);
-    background: none;
-    color: var(--on-navy);
-    font: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
+  .navbar-inner { padding: 4px 0 6px 12px; column-gap: 8px; }
+  /* 1列のまま横にスクロール。右端を薄くして、続きがあることを見せる */
+  .navbar-links {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-right: 12px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
-  .nav-collapsible.nav-account-open .nav-more-toggle { color: #FFFFFF; background: rgba(255, 255, 255, 0.12); }
-  .nav-collapsible .nav-spacer,
-  .nav-collapsible .nav-account { display: none; }
-  .nav-collapsible.nav-account-open .nav-spacer { display: block; }
-  .nav-collapsible.nav-account-open .nav-account { display: flex; flex-basis: 100%; }
+  .navbar-links::-webkit-scrollbar { display: none; }
+  .navbar-links .nav-link, .navbar-links .nav-logout-form { flex-shrink: 0; white-space: nowrap; }
+  .nav-spacer { flex: 0 0 8px; }
+  .nav-account { flex-wrap: nowrap; gap: 2px; flex-shrink: 0; }
 }
 @media (max-width: 400px) {
   .nav-link { padding: 0 8px; }
