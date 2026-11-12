@@ -17,6 +17,8 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "create runs auto assignment and redirects back to the rotation screen" do
+    Post.create!(name: "正門", required_count: 1, rotation_type: "single_post").post_activations.create!(active_date: Date.current)
+    Staff.create!(name: "出勤太郎").work_histories.create!(work_date: Date.current)
     post rotation_url, params: { policy: "standard" }
     assert_redirected_to rotation_path
     assert_match(/標準（条件を守る）/, flash[:notice])
@@ -146,6 +148,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     gate.post_activations.create!(active_date: Date.current)
     plain = Post.create!(name: "裏門", required_count: 1, rotation_type: "single_post")
     plain.post_activations.create!(active_date: Date.current)
+    Staff.create!(name: "出勤一郎").work_histories.create!(work_date: Date.current)
 
     post rotation_path, params: { policy: "standard" }
     get rotation_path
@@ -153,5 +156,47 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-post-card='#{gate.id}'] .post-guide-body", text: "入館証を確認"
     assert_select "[data-post-card='#{plain.id}'] h3", text: "裏門"
     assert_select "[data-post-card='#{plain.id}'] details.post-guide", false
+  end
+
+  # 配置場所か出勤の人(または両方)が無いまま自動配置を押したら、配置せずに足りないものを知らせる
+  test "配置場所も出勤も無いときは、両方足りないと知らせて配置しない" do
+    Post.create!(name: "正門", required_count: 1, rotation_type: "single_post")
+    Staff.create!(name: "登録だけ")
+    post rotation_url, params: { policy: "standard" }
+    assert_redirected_to rotation_path
+    assert_match "配置場所と出勤者の両方が足りません", flash[:alert]
+    assert_match "の配置場所が選ばれていません", flash[:alert]
+    assert_match "の出勤者が選ばれていません", flash[:alert]
+    assert_empty WorkDay.find_by(date: Date.current)&.assignments.to_h
+
+    # 戻った画面では、足りない2つの手順のカードが赤く光る
+    follow_redirect!
+    assert_select ".step.is-missing", count: 2
+    assert_select ".step.is-missing .step-title", text: "配置場所を選ぶ"
+    assert_select ".step.is-missing .step-title", text: "出勤者を選ぶ"
+  end
+
+  test "配置場所だけ足りないときは、配置場所のことだけ知らせる" do
+    Post.create!(name: "正門", required_count: 1, rotation_type: "single_post")
+    Staff.create!(name: "出勤太郎").work_histories.create!(work_date: Date.current)
+    post rotation_url, params: { policy: "standard" }
+    assert_match "の配置場所が選ばれていません", flash[:alert]
+    assert_no_match "出勤者", flash[:alert]
+  end
+
+  test "出勤だけ足りないときは、出勤のことだけ知らせる" do
+    Post.create!(name: "正門", required_count: 1, rotation_type: "single_post").post_activations.create!(active_date: Date.current)
+    Staff.create!(name: "登録だけ")
+    post rotation_url, params: { policy: "standard" }
+    assert_match "の出勤者が選ばれていません", flash[:alert]
+    assert_no_match "配置場所", flash[:alert]
+
+    follow_redirect!
+    assert_select ".step.is-missing .step-title", text: "出勤者を選ぶ"
+    assert_select ".step.is-missing", count: 1
+
+    # もう一度開き直したら、光らせるのはやめる
+    get rotation_path
+    assert_select ".step.is-missing", count: 0
   end
 end

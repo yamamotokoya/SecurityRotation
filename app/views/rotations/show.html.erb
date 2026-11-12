@@ -16,8 +16,8 @@
     step3_done = @assignments.present? && !@assignments_stale
     step4_done = step3_done && onboarding_checklist.items.find { |item| item.key == :schedule }&.done?
     steps = [
-      { title: "配置場所を選ぶ", count: "必要 #{@posts.count} ／ 登録 #{@total_posts_for_rotation}カ所", href: posts_path, done: step1_done },
-      { title: "出勤を選ぶ", count: "出勤 #{@today_staffs.count} ／ 登録 #{@total_staffs}名", href: staffs_path, done: step2_done },
+      { title: "配置場所を選ぶ", count: "必要 #{@posts.count} ／ 登録 #{@total_posts_for_rotation}カ所", href: posts_path, done: step1_done, key: "posts" },
+      { title: "出勤者を選ぶ", count: "出勤 #{@today_staffs.count} ／ 登録 #{@total_staffs}名", href: staffs_path, done: step2_done, key: "staffs" },
       { title: "自動で配置する", count: @assignments.present? ? (@assignments_stale ? "やり直しが必要" : "配置済み") : "まだ", href: "#step3", done: step3_done },
       { title: "時間割を作る", count: step4_done ? "作成済み" : "まだ", href: @assignments.present? ? "#step4" : "#step3", done: step4_done }
     ]
@@ -26,6 +26,8 @@
   <ol class="steps" aria-label="手順">
     <% steps.each_with_index do |step, i| %>
       <% state = step[:done] ? "is-done" : (i == current_index ? "is-current" : "is-todo") %>
+      <%# 自動配置を押したのに足りなかった手順は、赤く光らせて「ここが足りない」と示す %>
+      <% state += " is-missing" if Array(flash[:missing_steps]).include?(step[:key]) %>
       <li>
         <a href="<%= step[:href] %>" class="step <%= state %>"<%= ' aria-current="step"'.html_safe if i == current_index %>>
           <span class="step-num" aria-hidden="true"><%= step[:done] ? icon(:check, small: true) : i + 1 %></span>

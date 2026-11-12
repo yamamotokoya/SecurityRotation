@@ -64,6 +64,13 @@ class RotationsController < ApplicationController
     staffs = Staff.attending_on(Current.work_date).to_a
     posts = Post.for_rotation.active_on(Current.work_date).to_a
 
+    # 配置場所か出勤の人(または両方)が無いまま押されたら、配置せずに何が足りないかを知らせる
+    if (missing = missing_for_allocation(posts, staffs))
+      # 足りない手順(配置場所を選ぶ・出勤者を選ぶ)のカードを赤く光らせるために、どれが足りないかも渡す
+      flash[:missing_steps] = [ ("posts" if posts.empty?), ("staffs" if staffs.empty?) ].compact
+      return redirect_to rotation_path, alert: missing
+    end
+
     policy = StaffAllocator.normalize_policy(params[:policy])
 
     # ★ 修正: 割り当て処理は StaffAllocator に移し、選んだ理由も記録する
@@ -177,6 +184,30 @@ class RotationsController < ApplicationController
 
       (standby[cluster] ||= []) << staff_id
     end
+  end
+
+  # 自動配置に足りないものの知らせ(足りていれば nil)。
+  # 1つも登録が無いのか、登録はあるがその日の分が選ばれていないのかで、やることが違うので言い分ける
+  def missing_for_allocation(posts, staffs)
+    return nil if posts.any? && staffs.any?
+
+    day = "#{helpers.work_day_word}の"
+    post_text =
+      if Post.for_rotation.none?
+        "配置場所がまだ1つも登録されていません。「配置場所」の画面で登録してください。"
+      else
+        "#{day}配置場所が選ばれていません。「配置場所」の画面で、使う場所を「必要」にしてください。"
+      end
+    staff_text =
+      if Staff.in_current_site.none?
+        "スタッフがまだ1人も登録されていません。「スタッフ」の画面で登録してください。"
+      else
+        "#{day}出勤者が選ばれていません。「スタッフ」の画面で、出勤する人を「出勤」にしてください。"
+      end
+
+    texts = [ (post_text if posts.empty?), (staff_text if staffs.empty?) ].compact
+    lead = texts.size == 2 ? "自動配置できません。配置場所と出勤者の両方が足りません（赤い手順）。" : "自動配置できません。"
+    lead + texts.join
   end
 
   def format_time(time_obj)

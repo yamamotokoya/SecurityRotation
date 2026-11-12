@@ -1013,6 +1013,20 @@ textarea.form-control { min-height: 0; }
 .step.is-current .step-num { background: var(--navy); color: #FFFFFF; }
 .step.is-todo { color: var(--muted); }
 .step.is-todo .step-title { font-weight: 500; }
+/* 自動配置を押したのに足りなかった手順: 赤く縁取り、何回か光らせる */
+.step.is-missing {
+  border: 2px solid var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  animation: step-missing-pulse 1.2s ease-in-out 3;
+}
+.step.is-missing .step-num { background: var(--danger); color: #FFFFFF; }
+.step.is-missing .step-title { font-weight: 700; }
+.step.is-missing .step-count { color: var(--danger-text); }
+@keyframes step-missing-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(180, 35, 24, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(180, 35, 24, 0.28); }
+}
 
 @media (max-width: 760px) {
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
