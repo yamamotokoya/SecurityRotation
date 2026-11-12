@@ -27,6 +27,11 @@ export default class extends Controller {
     const sortableOptions = {
       group: groupConfig,
       animation: 150,
+      // スマホでは、触れてすぐドラッグにすると縦・横のスクロールができなくなる。
+      // 指では少し長押ししたときだけドラッグにし、さっと動かしたときはスクロールにする(マウスは今までどおり)
+      delay: 300,
+      delayOnTouchOnly: true,
+      touchStartThreshold: 6,
       ghostClass: "sortable-ghost",
       chosenClass: "sortable-chosen",
 
