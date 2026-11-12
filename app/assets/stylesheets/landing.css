@@ -443,6 +443,104 @@
 }
 
 
+/* 現場の情報をつなぐ(会社・責任者・スタッフの3段と、そのあいだの矢印)。
+   段は横長の帯、あいだの欄は左の縦線(レール)の矢じりで、どちら向きに伝わるかを示す */
+.lp .lp-relay-section { border-top: 1px solid var(--lp-line); }
+/* 見出しは句の途中で折り返さない */
+.lp .lp-relay-title span { display: inline-block; }
+.lp .lp-relay { display: grid; gap: 0; }
+.lp .lp-relay-tier {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px;
+  padding: 14px 20px; border: 1.5px solid var(--lp-navy); border-radius: 12px;
+  background: #FFFFFF; line-height: 1.5;
+}
+.lp .lp-relay-tier.is-company { background: var(--lp-navy); color: #FFFFFF; }
+.lp .lp-relay-icon {
+  width: 28px; height: 28px; flex-shrink: 0;
+  fill: none; stroke: var(--lp-navy); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.lp .lp-relay-tier.is-company .lp-relay-icon { stroke: #FFFFFF; }
+.lp .lp-relay-tier-name { font-size: 18px; font-weight: 800; color: var(--lp-navy); }
+.lp .lp-relay-tier-sub { font-size: 14px; color: var(--lp-muted); }
+.lp .lp-relay-tier.is-company .lp-relay-tier-name { color: #FFFFFF; }
+.lp .lp-relay-tier.is-company .lp-relay-tier-sub { color: var(--lp-on-navy-muted); }
+
+/* 段と段のあいだ。左の縦線は、上下の帯のアイコンの真下にそろえる */
+.lp .lp-relay-gap { padding: 0 0 0 20px; }
+.lp .lp-relay-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 40px; }
+.lp .lp-relay-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 20px; min-width: 0; }
+.lp .lp-relay-rail { position: relative; display: block; min-height: 100%; }
+.lp .lp-relay-rail::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 13px;
+  border-left: 2px solid var(--lp-navy-soft);
+}
+.lp .lp-relay-head {
+  position: absolute; left: 6px; width: 16px; height: 10px;
+  fill: none; stroke: var(--lp-navy-soft); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  background: var(--lp-bg);
+}
+.lp .lp-relay-head.is-top { top: 4px; }
+.lp .lp-relay-head.is-bottom { bottom: 4px; }
+.lp .lp-relay-body { padding: 36px 0; min-width: 0; }
+.lp .lp-relay-step-wide .lp-relay-body {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 40px; align-items: start;
+}
+.lp .lp-relay-text h3 { margin-top: 10px; font-size: 22px; font-weight: 800; line-height: 1.45; color: var(--lp-navy); }
+.lp .lp-relay-text p { margin-top: 12px; font-size: 15px; max-width: 36em; }
+.lp .lp-relay-text .lp-relay-tags { margin-top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.lp .lp-relay-text .lp-relay-sub { margin-top: 10px; font-size: 14px; color: var(--lp-muted); }
+.lp .lp-relay-tag {
+  padding: 1px 10px; border-radius: 999px; border: 1px solid var(--lp-navy-soft);
+  font-size: 12px; font-weight: 700; line-height: 1.7; color: var(--lp-navy-soft); white-space: nowrap;
+}
+.lp .lp-relay-tag.is-corp { background: var(--lp-navy); border-color: var(--lp-navy); color: #FFFFFF; }
+.lp .lp-relay-dir { font-size: 13px; font-weight: 700; color: var(--lp-muted); }
+.lp .lp-relay-pair .lp-relay-mock { margin-top: 20px; }
+.lp .lp-relay-mock { padding: 18px 20px; font-size: 14px; }
+
+/* 見本: 現場のルール */
+.lp .lp-rule-head {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px;
+  padding-bottom: 10px; border-bottom: 1px solid var(--lp-line);
+  font-size: 15px; font-weight: 700; color: var(--lp-navy);
+}
+.lp .lp-rule-date { font-size: 12px; font-weight: 500; color: var(--lp-muted); }
+.lp .lp-rule-list { margin-top: 10px; display: grid; gap: 6px; }
+.lp .lp-rule-list li { padding-left: 14px; position: relative; line-height: 1.6; }
+.lp .lp-rule-list li::before {
+  content: ""; position: absolute; left: 2px; top: 0.7em; width: 5px; height: 5px; border-radius: 50%; background: var(--lp-navy-soft);
+}
+
+/* 見本: スタッフが送る報告(ボタンは見本なので紺。オレンジは申し込みのボタンだけ) */
+.lp .lp-relay-mock .lp-mock-title { margin-bottom: 10px; }
+.lp .lp-report-box {
+  min-height: 64px; padding: 10px 12px; border: 1px solid #C9D3E6; border-radius: 8px; line-height: 1.6;
+}
+.lp .lp-report-label { margin-top: 10px; font-size: 12px; font-weight: 700; color: var(--lp-muted); }
+.lp .lp-report-input { margin-top: 4px; height: 34px; border: 1px solid #C9D3E6; border-radius: 8px; }
+.lp .lp-report-send {
+  margin-top: 12px; padding: 8px 0; border-radius: 8px; text-align: center;
+  background: var(--lp-navy); color: #FFFFFF; font-weight: 700;
+}
+
+/* 見本: トラブル報告 */
+.lp .lp-trouble-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; color: var(--lp-muted); }
+.lp .lp-trouble-kind {
+  padding: 1px 10px; border-radius: 6px; border: 1px solid #B4530B;
+  font-weight: 700; color: #8F420A; background: #FFFFFF;
+}
+.lp .lp-trouble-body { margin-top: 10px; line-height: 1.7; }
+.lp .lp-trouble-photos { margin-top: 10px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--lp-muted); }
+.lp .lp-trouble-photos svg {
+  width: 30px; height: 30px; padding: 3px; border: 1px solid var(--lp-line); border-radius: 6px; background: var(--lp-bg-alt);
+  fill: none; stroke: var(--lp-navy-soft); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.lp .lp-trouble-comment {
+  margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--lp-bg-alt); line-height: 1.6;
+}
+.lp .lp-trouble-comment b { display: block; font-size: 12px; color: var(--lp-navy); }
+.lp .lp-trouble-check { margin-top: 10px; text-align: right; }
+
 /* 作った人 */
 .lp .lp-maker-section { padding: 120px 0; }
 .lp .lp-maker {
@@ -510,6 +608,8 @@
   text-align: center; font-size: 14px; color: var(--lp-muted);
 }
 .lp .lp-plans + .lp-note { margin-top: 16px; }
+/* 「（匿名可）」のような短い添え書きを、途中で折り返さない */
+.lp .lp-nowrap { white-space: nowrap; }
 /* お試しの約束(表の下) */
 .lp .lp-trial-box {
   margin-top: 32px; padding: 24px 28px; text-align: center;
@@ -594,6 +694,10 @@
   .lp .lp-hero-visual { padding: 24px 0 0 24px; }
   .lp .lp-hero-visual::before { right: -24px; }
   .lp .lp-corp-list { grid-template-columns: minmax(0, 1fr); }
+  .lp .lp-relay-pair { grid-template-columns: minmax(0, 1fr); }
+  /* 縦に並ぶときは、ルール(下へ)と報告(上へ)のあいだに区切りの線を引く */
+  .lp .lp-relay-pair .lp-relay-step + .lp-relay-step .lp-relay-body { border-top: 1px dashed #C9D3E6; }
+  .lp .lp-relay-step-wide .lp-relay-body { grid-template-columns: minmax(0, 1fr); gap: 20px; }
 }
 
 /* ---------- スマホ幅: 重ねをやめて縦に積む ---------- */
@@ -684,6 +788,14 @@
   .lp .lp-corp { padding: 24px 18px; }
   .lp .lp-corp h3 { font-size: 19px; }
   .lp .lp-corp .lp-btn { display: flex; width: 100%; }
+  .lp .lp-relay-tier { padding: 12px 14px; gap: 2px 10px; }
+  .lp .lp-relay-tier-name { font-size: 16px; }
+  .lp .lp-relay-tier-sub { font-size: 13px; flex-basis: 100%; padding-left: 38px; }
+  .lp .lp-relay-gap { padding-left: 14px; }
+  .lp .lp-relay-step { gap: 0 12px; }
+  .lp .lp-relay-body { padding: 28px 0; }
+  .lp .lp-relay-text h3 { font-size: 19px; }
+  .lp .lp-relay-mock { padding: 14px 14px; }
 }
 
 @media (max-width: 360px) {

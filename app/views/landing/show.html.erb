@@ -321,7 +321,114 @@
         <li>前日のうちに、翌日の出勤と配置を準備できます</li>
         <li>よく使う配置場所の組み合わせを、ひな形として保存できます</li>
         <li>配置場所・班・ローテーション順は、自分の現場に合わせて名前を付けて登録します</li>
+        <li>「配置場所は固定」の班も作れます。持ち場の人は動かず、休憩回しの人が順に入って休憩を回します</li>
+        <li>自動配置では、班ごとの休憩の偏りが小さくなるように組みます</li>
+        <li>自動配置で人数などが足りないときは、どこが足りないかを画面で知らせます</li>
       </ul>
+    </div>
+  </section>
+
+  <%# 3-2. 現場の情報をつなぐ。会社・現場の責任者・スタッフの3つの段を上から並べ、
+      そのあいだを「ルールは下へ」「報告は上へ」の矢印でつなぐ(どちらの向きに伝わるかが、この節の中身)。
+      書くのは実装どおりのことだけ: トラブル報告は法人プランだけ・メールでのお知らせはない・急ぎは無線や電話で %>
+  <section class="lp-section lp-relay-section" id="relay">
+    <div class="lp-wrap">
+      <h2 class="lp-h2 lp-relay-title"><span>決まりごとは下へ。</span><br class="lp-br"><span>気づいたことは上へ。</span></h2>
+      <p class="lp-lead">時間割のリンクに、現場のルールと、責任者への報告の入口があります。スタッフ・現場の責任者・会社のあいだで、伝えたいことが行き来します。</p>
+
+      <div class="lp-relay">
+        <div class="lp-relay-tier is-company">
+          <svg class="lp-relay-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 21V5l8-3v19"></path><path d="M12 9h8v12"></path><path d="M2 21h20"></path><path d="M7 8h2"></path><path d="M7 12h2"></path><path d="M7 16h2"></path><path d="M15 13h2"></path><path d="M15 17h2"></path></svg>
+          <p class="lp-relay-tier-name">会社の管理者</p>
+          <p class="lp-relay-tier-sub">営業・本社など</p>
+        </div>
+
+        <%# 現場 ⇄ 会社: トラブル報告(法人プランだけ) %>
+        <div class="lp-relay-gap">
+          <div class="lp-relay-step is-both lp-relay-step-wide">
+            <span class="lp-relay-rail" aria-hidden="true">
+              <svg class="lp-relay-head is-top" viewBox="0 0 16 10" focusable="false"><path d="M1 9l7-7 7 7"></path></svg>
+              <svg class="lp-relay-head is-bottom" viewBox="0 0 16 10" focusable="false"><path d="M1 1l7 7 7-7"></path></svg>
+            </span>
+            <div class="lp-relay-body">
+              <div class="lp-relay-text">
+                <p class="lp-relay-tags"><span class="lp-relay-tag is-corp">法人プランだけ</span><span class="lp-relay-dir">現場の責任者と会社で、同じページを見る</span></p>
+                <h3>現場で起きたことを、会社と同じページで。</h3>
+                <p>トラブル報告は、法人プランだけの機能です。現場の責任者が、区分（トラブル・事故・傷病者・迷子捜索・その他）・起きた日時・場所・中身・写真（4枚まで）を書くと、会社の管理者と同じページで共有されます。開いたままのページには、新しい報告やコメント、「確認しました」が、読み込み直さなくても出てきます。</p>
+                <p class="lp-relay-sub">会社の管理者は、全部の現場の分を1つのページで見て、短いコメントで返せます。会社の側も早く知れるので、営業が取引先へのフォローに動きやすくなります。写真は、撮った場所の位置情報を消して保存します。メールでのお知らせはありません。</p>
+              </div>
+              <div class="lp-mock lp-relay-mock" aria-label="トラブル報告の見本(架空のデータ)" role="img">
+                <p class="lp-trouble-head"><span class="lp-trouble-kind">傷病者</span><span>11月12日 13:40</span><span>東門 券売機の前</span></p>
+                <p class="lp-trouble-body">来場者の方が階段で転倒。ひざをすりむき、救護室で手当て。ご家族に引き渡し済み。</p>
+                <p class="lp-trouble-photos">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 16l-5-5-8 8"></path></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 16l-5-5-8 8"></path></svg>
+                  <span>写真 2枚</span>
+                </p>
+                <p class="lp-trouble-comment"><b>会社の管理者</b>取引先の担当の方へ、こちらからも連絡します。</p>
+                <p class="lp-trouble-check"><span class="lp-badge-ok">確認しました</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lp-relay-tier">
+          <svg class="lp-relay-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="7" r="4"></circle><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"></path><path d="M10 15l2 3 2-3"></path></svg>
+          <p class="lp-relay-tier-name">現場の責任者</p>
+          <p class="lp-relay-tier-sub">ルールを書き、報告を受け取る</p>
+        </div>
+
+        <%# 責任者 → スタッフ(ルール)と、スタッフ → 責任者(報告)を左右に並べる %>
+        <div class="lp-relay-gap lp-relay-pair">
+          <div class="lp-relay-step is-down">
+            <span class="lp-relay-rail" aria-hidden="true">
+              <svg class="lp-relay-head is-bottom" viewBox="0 0 16 10" focusable="false"><path d="M1 1l7 7 7-7"></path></svg>
+            </span>
+            <div class="lp-relay-body">
+              <div class="lp-relay-text">
+                <p class="lp-relay-tags"><span class="lp-relay-tag">個人・法人どちらも</span><span class="lp-relay-dir">責任者からスタッフへ</span></p>
+                <h3>現場のルールを、いつでも読める場所に。</h3>
+                <p>休憩の取り方、無線の使い方、交代の声かけ。現場ごとのルール（3000字まで）を書いておくと、スタッフは時間割のリンクの上で、ログインなしでいつでも読めます。最終更新日も出るので、「聞いていない」「言った・言わない」を減らせます。</p>
+              </div>
+              <div class="lp-mock lp-relay-mock" aria-label="スタッフが見る現場のルールの見本(架空のデータ)" role="img">
+                <p class="lp-rule-head"><span>現場のルール</span><span class="lp-rule-date">最終更新：11月12日</span></p>
+                <ul class="lp-rule-list">
+                  <li>休憩は、交代の人が来て声をかけ合ってから入る</li>
+                  <li>無線で呼ばれたら、名前と配置場所を言って返す</li>
+                  <li>持ち場を離れるときは、となりの人にひと声かける</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="lp-relay-step is-up">
+            <span class="lp-relay-rail" aria-hidden="true">
+              <svg class="lp-relay-head is-top" viewBox="0 0 16 10" focusable="false"><path d="M1 9l7-7 7 7"></path></svg>
+            </span>
+            <div class="lp-relay-body">
+              <div class="lp-relay-text">
+                <p class="lp-relay-tags"><span class="lp-relay-tag">個人・法人どちらも</span><span class="lp-relay-dir">スタッフから責任者へ</span></p>
+                <h3>面と向かって言いにくいことも、リンクから。</h3>
+                <p>言われなかった小さなことが、あとで大きなことにつながる。現場に長くいて、そう感じてきました。スタッフは時間割のリンクから、ログインなしで、ヒヤリとしたことや気になったことを送れます。名前は書かなくても送れ、そのときは責任者・管理者にも名前は伝わりません。届くのは、責任者と管理者だけです。</p>
+                <p class="lp-relay-sub">受け付けは現場ごとにオン・オフでき、初めはオフです。法人プランなら、届いた報告をそのままトラブル報告に上げられます。けが人や急ぎのことは、これまでどおり無線や電話で。</p>
+              </div>
+              <div class="lp-mock lp-relay-mock" aria-label="スタッフが送る報告の画面の見本(架空のデータ)" role="img">
+                <p class="lp-mock-title">責任者への報告</p>
+                <p class="lp-report-box">14時ごろ、東口の手すりがぐらついていた</p>
+                <p class="lp-report-label">名前（書かなくてもよい）</p>
+                <p class="lp-report-input"></p>
+                <p class="lp-report-send">送る</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lp-relay-tier">
+          <svg class="lp-relay-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.5"></circle><path d="M2 20c0-3.3 2.7-6 6-6s6 2.7 6 6"></path><path d="M14.5 14.5c.8-.3 1.6-.5 2.5-.5 2.8 0 5 2.2 5 5"></path></svg>
+          <p class="lp-relay-tier-name">スタッフ</p>
+          <p class="lp-relay-tier-sub">時間割のリンクを開くだけ・ログインなし</p>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -363,6 +470,7 @@
             <li>1日の出勤 <strong><%= free_limit %>人</strong>まで</li>
             <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ・ログインは<%= Organization::PERSONAL_USER_LIMIT %>人</li>
             <li>お試しが終わって、お支払いの登録がなければこのプランになります</li>
+            <li>現場のルールと、スタッフからの報告<span class="lp-nowrap">（匿名可）</span></li>
           </ul>
         </div>
         <div class="lp-plan lp-plan-main">
@@ -374,6 +482,7 @@
             <li>1日の出勤 <strong><%= personal_limit %>人</strong>まで</li>
             <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ・ログインは<%= Organization::PERSONAL_USER_LIMIT %>人</li>
             <li>クレジットカード払い・いつでも解約できます</li>
+            <li>現場のルールと、スタッフからの報告<span class="lp-nowrap">（匿名可）</span></li>
           </ul>
           <% if signup_enabled? %>
             <%= link_to "#{trial_days}日間無料で試す", signup_path, class: "lp-btn lp-btn-primary lp-btn-block" %>
@@ -390,6 +499,7 @@
             <li>1事業所（支社・営業所）ごとの契約</li>
             <li>現場・出勤の人数・ログインできる人の<strong>上限なし</strong></li>
             <li>時間割の記録と出勤の一覧を、CSV（Excel で開ける形）で書き出せる</li>
+            <li>トラブル報告を、会社と現場の同じページで共有できる</li>
             <li>クレジットカードか請求書で払えます</li>
           </ul>
           <a href="#corporate" class="lp-plan-more">導入するときのことを読む</a>
@@ -496,6 +606,14 @@
         <div class="lp-faq-item">
           <dt>出勤の記録を、日報や給与の計算に使えますか？</dt>
           <dd>法人プランでは、期間を選んで、時間割の記録（日付・時間・配置場所・担当者）と出勤の一覧（スタッフごとの出勤日数と出勤した日）を CSV（Excel で開ける形）で書き出せます。会社に出す日報や出勤簿、給与担当に渡す材料として使えます。勤怠管理や給与計算そのものの機能はありません。個人プランでは書き出せません。</dd>
+        </div>
+        <div class="lp-faq-item">
+          <dt>スタッフからの報告は、誰が送ったか分かりますか？</dt>
+          <dd>名前は書かなくても送れます。書かなければ「匿名」として届き、責任者・管理者にも名前は伝わりません。報告を見るのは、その現場の責任者と管理者だけで、ほかのスタッフには見えません。受け付けは現場ごとにオン・オフでき、初めはオフです。</dd>
+        </div>
+        <div class="lp-faq-item">
+          <dt>トラブル報告は、個人プランでも使えますか？</dt>
+          <dd>トラブル報告は、法人プランだけの機能です。個人プラン（お試し中を含む）と無料プランでは使えません。現場のルールとスタッフからの報告は、どのプランでも使えます。新しいトラブル報告はメールではお知らせしません。会社と現場で同じページを開いておくと、読み込み直さなくても新しい報告やコメントが出てきます。</dd>
         </div>
         <div class="lp-faq-item">
           <dt>データはどこに保存されますか？</dt>

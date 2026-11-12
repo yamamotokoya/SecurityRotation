@@ -269,6 +269,69 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "できることの後に、ルールは下へ・報告は上へ、の3段の流れで現場の情報をつなぐ機能を出す" do
+    get root_url
+    assert_select "section#relay h2", text: "決まりごとは下へ。気づいたことは上へ。"
+    # 上から 会社の管理者 → 現場の責任者 → スタッフ の3段
+    assert_select "#relay .lp-relay-tier-name", count: 3
+    %w[会社の管理者 現場の責任者 スタッフ].each_with_index do |name, i|
+      assert_equal name, css_select("#relay .lp-relay-tier-name")[i].text
+    end
+    # 向きは矢印の色や形だけに頼らず、文字でも書く
+    assert_select "#relay .lp-relay-step.is-down .lp-relay-dir", text: "責任者からスタッフへ"
+    assert_select "#relay .lp-relay-step.is-up .lp-relay-dir", text: "スタッフから責任者へ"
+    assert_select "#relay .lp-relay-step h3", text: "現場のルールを、いつでも読める場所に。"
+    assert_select "#relay .lp-relay-step h3", text: "面と向かって言いにくいことも、リンクから。"
+    assert_select "#relay .lp-relay-step h3", text: "現場で起きたことを、会社と同じページで。"
+    relay = css_select("#relay").text
+    assert_includes relay, "現場ごとのルール（3000字まで）"
+    assert_includes relay, "最終更新日も出る"
+    assert_includes relay, "名前は書かなくても送れ、そのときは責任者・管理者にも名前は伝わりません。"
+    assert_includes relay, "受け付けは現場ごとにオン・オフでき、初めはオフです。"
+    assert_includes relay, "けが人や急ぎのことは、これまでどおり無線や電話で。"
+    assert_includes relay, "区分（トラブル・事故・傷病者・迷子捜索・その他）"
+    assert_includes relay, "写真（4枚まで）"
+    assert_includes relay, "撮った場所の位置情報を消して保存します。"
+    assert_includes relay, "メールでのお知らせはありません。"
+    # 置き場所: できることの後、作った人の前
+    body = response.body
+    assert body.index('id="features"') < body.index('id="relay"')
+    assert body.index('id="relay"') < body.index("lp-maker-section")
+    # 主ボタン(オレンジ)は使わない
+    assert_select "#relay .lp-btn-primary", count: 0
+  end
+
+  test "トラブル報告は法人プランだけと明記し、ルールとスタッフの報告はどのプランでも使えると書く" do
+    get root_url
+    # トラブル報告の欄の札と本文
+    assert_select "#relay .lp-relay-step-wide .lp-relay-tag.is-corp", text: "法人プランだけ"
+    assert_select "#relay .lp-relay-step-wide p", text: /\Aトラブル報告は、法人プランだけの機能です。/
+    assert_select "#relay .lp-relay-pair .lp-relay-tag", text: "個人・法人どちらも", count: 2
+    # 料金: トラブル報告は法人のカードだけ。ルールと報告は無料・個人のカードにも
+    assert_select ".lp-plan-corp li", text: "トラブル報告を、会社と現場の同じページで共有できる"
+    assert_select ".lp-plan:not(.lp-plan-corp) li", text: /トラブル報告/, count: 0
+    assert_select ".lp-plan:not(.lp-plan-corp):not(.lp-plan-main) li", text: "現場のルールと、スタッフからの報告（匿名可）"
+    assert_select ".lp-plan-main li", text: "現場のルールと、スタッフからの報告（匿名可）"
+    # よくある質問
+    assert_select ".lp-faq dt", text: "スタッフからの報告は、誰が送ったか分かりますか？"
+    assert_select ".lp-faq dt", text: "トラブル報告は、個人プランでも使えますか？"
+    assert_select ".lp-faq dd", text: /\Aトラブル報告は、法人プランだけの機能です。個人プラン（お試し中を含む）と無料プランでは使えません。/
+    assert_select ".lp-faq dd", text: /新しいトラブル報告はメールではお知らせしません。/
+  end
+
+  test "新しく足した機能の説明では、言い切りや、ない機能の言葉を使わない" do
+    get root_url
+    added = [ css_select("#relay").text, css_select(".lp-more").text, css_select(".lp-plans").text,
+              css_select(".lp-faq-item").select { |item| item.text.include?("報告") }.map(&:text).join ].join
+    %w[最適 必ず 公平 連携 チャット 勤怠管理 リアルタイム 自動で届 すぐに届 通知されます].each do |word|
+      assert_not_includes added, word
+    end
+    # できることの「ほかにも」に足した3つは、言い切らない言い方
+    assert_select ".lp-more li", text: "「配置場所は固定」の班も作れます。持ち場の人は動かず、休憩回しの人が順に入って休憩を回します"
+    assert_select ".lp-more li", text: "自動配置では、班ごとの休憩の偏りが小さくなるように組みます"
+    assert_select ".lp-more li", text: "自動配置で人数などが足りないときは、どこが足りないかを画面で知らせます"
+  end
+
   test "最後の呼びかけで、もう一度お試しに誘う" do
     get root_url
     assert_select ".lp-final h2", text: "毎朝の配置決めに、悩む時間を減らしませんか？"
