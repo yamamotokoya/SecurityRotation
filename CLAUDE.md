@@ -11,7 +11,7 @@
 - 自動配置画面での待機メンバー表示・班ごとの休憩見込み・偏りの提案
 - 名簿写真のAI読み取り（スタッフ台帳への反映）
 - 隊員向けのログイン不要の閲覧専用共有リンク（share_link）
-- Stripeによる月額課金（個人プランは試用30日→無料は1日10人まで、支払うと無制限）
+- Stripeによる月額課金（個人プランは試用30日→無料は1日10人まで、支払うと1日20人まで。法人プランは上限なし）
 
 技術スタック: Rails 8.1 / SQLite / Solid Queue・Cache・Cable / Turbo・Stimulus /
 Propshaft / Kamal + Dockerでデプロイ / Stripe / Anthropic API（AI読み取り機能）。
