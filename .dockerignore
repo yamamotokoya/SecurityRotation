@@ -55,3 +55,4 @@
 # Claude への申し送り（アプリの動きには関係ない）
 /CLAUDE.md
 /.claude
+/.playwright-mcp

@@ -14,11 +14,16 @@ class User < ApplicationRecord
     email_address
   end
 
+  # 試用中の案内メールを止めるリンク(TrialMailDelivery の先頭)。ログインせずに開くので署名つき。
+  # 期限は付けない(古い案内メールからでも止められるように)
+  generates_token_for :trial_mail_stop
+
   normalizes :email_address, with: ->(e) { e.strip.downcase }
   validates :email_address, presence: true, uniqueness: true
 
   def role_text = admin? ? "管理者" : "現場の責任者"
   def email_verified? = email_verified_at.present?
+  def trial_mails_stopped? = trial_mails_stopped_at.present?
 
   # このユーザーが見て触れる現場
   def accessible_sites

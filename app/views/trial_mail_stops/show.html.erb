@@ -1,0 +1,26 @@
+<% content_for :title, "案内メールを止める" %>
+<% content_for :head do %><meta name="referrer" content="no-referrer"><% end %>
+
+<div class="page-container auth-page">
+  <div class="page-header">
+    <h1 class="page-title">案内メールを止める</h1>
+  </div>
+
+  <div class="form-card">
+    <% if @user.trial_mails_stopped? %>
+      <p><strong>試用の案内メールは止めています</strong>（<%= @user.trial_mails_stopped_at.strftime("%Y年%-m月%-d日") %>から）。</p>
+      <p class="form-help">このアドレス（<%= @user.email_address %>）には、試用の案内メールはもう届きません。パスワードの再設定やお支払いのお知らせは、これまでどおり届きます。</p>
+      <p class="form-help">案内をまた受け取りたいときは、<%= mail_to Rails.application.config.x.support_email %> までご連絡ください。</p>
+    <% else %>
+      <p>試用中にお送りしている使い方・試用の終わりの案内メールを、<strong><%= @user.email_address %></strong> に送らないようにします。</p>
+      <p class="form-help">パスワードの再設定やお支払いのお知らせは、止めても届きます。</p>
+    <% end %>
+  </div>
+
+  <div class="form-actions">
+    <% unless @user.trial_mails_stopped? %>
+      <%= button_to "案内メールを止める", trial_mail_stop_path(params[:token]), class: "btn btn-primary btn-large", form_class: "inline-form" %>
+    <% end %>
+    <%= link_to(authenticated? ? "ローテポンに戻る" : "ログインの画面へ", authenticated? ? root_path : new_session_path, class: "btn btn-secondary") %>
+  </div>
+</div>

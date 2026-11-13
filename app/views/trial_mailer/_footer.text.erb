@@ -1,0 +1,11 @@
+
+――――――――――
+このメールは、ローテポンの試用を申し込んだ方へお送りしている案内です（試用中と試用の直後に4通まで）。
+案内が要らない場合は、下のリンクから止められます。止めても、パスワードやお支払いのお知らせは届きます。
+<%= @stop_url %>
+
+ご不明な点は <%= Rails.application.config.x.support_email %> までお気軽にどうぞ（このメールへの返信でも届きます）。
+
+ローテポン 運営者 山本紘也（RotePon）
+<% if TrialMailer.sender_address %><%= TrialMailer.sender_address %>
+<% end %>

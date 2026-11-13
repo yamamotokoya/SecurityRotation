@@ -32,6 +32,9 @@ module SecurityRotation
     # お客さん向けに出す問い合わせ先(LP・特商法の表記・プライバシーポリシーなど)。
     # rotepon.com に届いたメールは転送サービスで運営者の受信箱へ送る
     config.x.support_email = "support@rotepon.com"
+    # 送信者の住所(特定電子メール法。試用の案内メールの結びに出す)。バーチャルオフィスを借りたら入れる。
+    # 空のあいだは住所を出さず、個人プランの案内を含むメール(25日目・31日目)は送らない
+    config.x.sender_address = nil
     # Active Storage の既定の URL(/rails/active_storage/...)を作らない。署名つきの URL は、漏れると
     # ログインしていない人でも開けてしまうので、トラブル報告の写真はログインと権限を確かめる
     # TroubleReportPhotosController からだけ返す

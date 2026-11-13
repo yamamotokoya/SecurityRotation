@@ -1,0 +1,9 @@
+<% content_for :title, "案内メールを止める" %>
+<% content_for :head do %><meta name="referrer" content="no-referrer"><% end %>
+
+<div class="page-container auth-page">
+  <div class="empty-state">
+    <h3>リンクが正しくありません</h3>
+    <p>メールのリンクが途中で切れていないか確かめてください。止められないときは、<%= mail_to Rails.application.config.x.support_email %> までご連絡ください。</p>
+  </div>
+</div>

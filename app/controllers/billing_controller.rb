@@ -42,8 +42,8 @@ class BillingController < ApplicationController
 
   def checkout_params
     subscription_data = { metadata: { organization_id: @organization.id } }
-    # Stripe は無料期間の終わりを48時間以上先にしか指定できない
-    if @organization.in_trial? && @organization.trial_ends_at > 49.hours.from_now
+    # Stripe は無料期間の終わりを48時間以上先にしか指定できない(Organization::TRIAL_CHARGE_DEFER_MIN)
+    if @organization.defers_first_charge?
       subscription_data[:trial_end] = @organization.trial_ends_at.to_i
     end
 

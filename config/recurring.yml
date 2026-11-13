@@ -23,3 +23,10 @@ production:
     class: ForgetStaffReportIpsJob
     queue: default
     schedule: every day at 4am
+  # 個人プランの試用中の案内メール(TrialMailDelivery の先頭)。毎朝9時(日本時間)。
+  # サーバー(コンテナ)の時計は UTC なので、時間帯を Asia/Tokyo と書いておく(書かないと UTC の9時=日本の18時になる)。
+  # 同じ案内は1つの会社に1回だけなので、何度動いても二重には送らない
+  send_trial_mails:
+    class: SendTrialMailsJob
+    queue: default
+    schedule: every day at 9am Asia/Tokyo

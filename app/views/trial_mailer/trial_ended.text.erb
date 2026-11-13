@@ -1,0 +1,11 @@
+ローテポンの試用は<%= @trial_end_text %>で終わり、無料プランになりました。
+
+・登録した現場・名簿・時間割は、そのまま残っています。
+・1日に出勤にできるのは<%= Organization::FREE_ATTENDANCE_LIMIT %>人までです。試用中に<%= Organization::FREE_ATTENDANCE_LIMIT %>人を超えて出勤にしていた日は、自動配置と、時間割を新しく作ることができません。出勤を<%= Organization::FREE_ATTENDANCE_LIMIT %>人までにすると作れます（すでに作ってある時間割は、そのまま見たり直したりできます）。
+・時間割の記録は、直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日分を見られます（それより前の記録も消えてはいません）。
+
+月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円の個人プランを登録すると、すぐに1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで使えるようになり、記録も直近<%= Organization::RECORD_VIEW_DAYS_PERSONAL %>日分を見られます。
+<%= billing_url %>
+
+<%= Organization::FREE_ATTENDANCE_LIMIT %>人以下の現場なら、このまま無料で使い続けられます。
+<%= render "footer" %>

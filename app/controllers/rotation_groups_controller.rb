@@ -142,7 +142,15 @@ class RotationGroupsController < ApplicationController
     redirect_to rotation_groups_url, notice: "班を削除しました。担当していた配置場所は単独交代に戻しました。"
   end
 
+  # 班ごとの時間割の作成。出勤が上限を超えた日(無料プランで、お試し中に上限を超えて出勤にしていた日など)は、
+  # 一括生成(generate_by_code)・自動配置と同じ知らせで止める。
+  # 設定の変更・例外配置のあとの作り直し(regenerate_schedule)は、すでにある時間割の見直しなので止めない
   def generate_schedule
+    limit = AttendanceLimit.new
+    if limit.exceeded?
+      return redirect_to rotation_path, alert: limit.exceeded_message("作成")
+    end
+
     if params[:rotation_type].present?
       @rotation_group.update!(rotation_type: params[:rotation_type])
     end
@@ -478,6 +486,7 @@ class RotationGroupsController < ApplicationController
 
   # 時間割にすでにコマが作成済みの場合のみ、現在の基本設定・例外ルールで作り直す。
   # 戻り値: 再作成した場合は成功可否(true/false)、そもそも未作成の場合は nil
+  # 出勤の上限(AttendanceLimit)では止めない: 新しく作るのではなく、すでにある時間割の見直しなので(generate_schedule の先頭)
   def regenerate_schedule
     return nil unless @rotation_group.slots_on(Current.work_date).exists?
 

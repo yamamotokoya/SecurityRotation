@@ -58,6 +58,23 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     assert_match "1日10人まで", flash[:alert]
   end
 
+  test "11人以上出勤している日は、班ごとの時間割の作成も止まり、時間割は作られない" do
+    attend!(11)
+    group = rotation_groups(:one)
+    group.slots_on(Date.current).delete_all
+    post generate_schedule_rotation_group_url(group)
+    assert_redirected_to rotation_path
+    assert_match "出勤を10人までにしてから作成してください", flash[:alert]
+    assert_not group.slots_on(Date.current).exists?
+  end
+
+  test "10人までなら、班ごとの時間割の作成は止まらない" do
+    attend!(10)
+    post generate_schedule_rotation_group_url(rotation_groups(:one))
+    assert_redirected_to rotation_group_path(rotation_groups(:one))
+    assert_no_match(/人までにしてから/, flash[:alert].to_s)
+  end
+
   test "お試し中・法人・上限なしの会社は21人以上を出勤にできる" do
     attend!(20)
     [ { trial_ends_at: 3.days.from_now }, { trial_ends_at: 3.days.from_now, subscription_status: "trialing" },

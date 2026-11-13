@@ -43,6 +43,18 @@
 # - 法人・complimentary だけ(trouble_reports?)。個人プランはお試し中・支払い中・無料のどれでも使えない
 #   (帯の項目を押すと、法人プランの案内だけを出す。URL を直接開いても、サーバー側で止める)
 # - くわしい決まりは TroubleReport の先頭に書いている
+#
+# 試用中の案内メール(個人プランだけ。TrialMailer・SendTrialMailsJob):
+# - 申し込んだまま使わずに終わる人を減らし、試用のあとに支払う人を増やすため、試用中と試用の直後に
+#   4通まで送る。2日目(まだ時間割を作っていない会社に、最初の3手順)・7日目(便利な使い方を3つ)・
+#   25日目(試用の残り5日と、試用のあとの扱い)・31日目(無料プランになったお知らせ)
+# - 送るのは個人プランで、試用の終わる日(trial_ends_at)があり、支払いを登録していない会社
+#   (billing_registered? が false)の、メールアドレスの確認が済んだ管理者。法人・complimentary・
+#   支払いを登録した会社・rake で作った会社(trial_ends_at が無い)には送らない
+# - 毎朝9時(日本時間)に送る。同じ案内は1つの会社に1回だけ(送った記録は trial_mail_deliveries)
+# - どのメールからも、ログインせずに案内を止められる(User#trial_mails_stopped_at)。
+#   止めても、パスワード・お支払いのメールは届く
+# - 金額・人数はこのクラスの定数から出す(文面に直書きしない)。日付の決まりは TrialMailDelivery の先頭
 class Organization < ApplicationRecord
   TRIAL_DAYS = 30
   FREE_ATTENDANCE_LIMIT = 10
@@ -56,6 +68,10 @@ class Organization < ApplicationRecord
   RECORD_VIEW_DAYS_FREE = 7
   RECORD_VIEW_DAYS_PERSONAL = 365
   CSV_EXPORT_MAX_DAYS = 366
+  # お試し中に支払いを登録したとき、お試しの終わりまで請求を遅らせられるのは、終わりまでこれより長く
+  # 残っているときだけ(Stripe は無料期間の終わりを48時間以上先にしか指定できないので、1時間の余裕を足す)。
+  # 支払いの画面(BillingController#checkout_params)と、25日目の案内メールの期日で同じ値を使う
+  TRIAL_CHARGE_DEFER_MIN = 49.hours
   # 支払いが済んでいるとみなす Stripe の状態(past_due は支払いの再試行中の猶予)
   PAID_STATUSES = %w[active trialing past_due].freeze
 
@@ -63,6 +79,7 @@ class Organization < ApplicationRecord
   has_many :users, dependent: :destroy
   has_many :staffs, -> { unscope(where: :organization_id) }, dependent: :destroy
   has_many :qualifications, -> { unscope(where: :organization_id) }, dependent: :destroy
+  has_many :trial_mail_deliveries, dependent: :delete_all
 
   enum :plan, { personal: "personal", corporate: "corporate", complimentary: "complimentary" }, validate: true
 
@@ -80,6 +97,18 @@ class Organization < ApplicationRecord
 
   # 個人プランで月額を払っている(お試しが終わる前に登録した人も含む)
   def personal_paid? = personal? && paid?
+
+  # 支払いを登録した(Stripe の申し込みがある・支払い中)。試用中の案内メールを送らない目印。
+  # 登録したあとに解約した会社にも「支払いの登録を」の案内は送らない
+  def billing_registered? = paid? || stripe_subscription_id.present?
+
+  # どれかの現場で、時間割を1回でも作ったか(時間割のコマか、記録が残っている)。
+  # ジョブ(現場が決まっていない)からも呼ぶので、現場の絞り込みを外して会社の現場で数える
+  def schedule_made?
+    site_ids = Site.unscoped.where(organization_id: id).select(:id)
+    ScheduleSlot.unscoped.where(rotation_group_id: RotationGroup.unscoped.where(site_id: site_ids).select(:id)).exists? ||
+      ScheduleRecord.unscoped.where(site_id: site_ids).exists?
+  end
 
   # 期間の終わりに解約する手続きが済んでいて、まだ終わる日が来ていない
   def cancel_scheduled? = cancel_at_period_end? && paid?
@@ -121,6 +150,19 @@ class Organization < ApplicationRecord
 
   # トラブル報告を使えるか(法人・complimentary だけ)
   def trouble_reports? = unlimited?
+
+  # 今(at)支払いを登録すると、最初の請求をお試しの終わりまで遅らせられるか
+  def defers_first_charge?(at = Time.current)
+    in_trial? && trial_ends_at > at + TRIAL_CHARGE_DEFER_MIN
+  end
+
+  # その日のうちならいつ登録しても、最初の請求がお試しの終わりまで遅れる最後の日(日本時間の日付)。
+  # 境目(trial_ends_at - TRIAL_CHARGE_DEFER_MIN)の日は、時刻によって遅れないので含めない
+  def charge_deferred_signup_last_date
+    return unless personal? && trial_ends_at.present?
+
+    (trial_ends_at - TRIAL_CHARGE_DEFER_MIN).to_date - 1
+  end
 
   def trial_days_left
     return 0 unless in_trial?

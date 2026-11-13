@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_13_130100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_13_140100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -383,6 +383,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_13_130100) do
     t.index ["organization_id"], name: "index_staffs_on_organization_id"
   end
 
+  create_table "trial_mail_deliveries", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "kind", null: false
+    t.integer "organization_id", null: false
+    t.datetime "sent_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organization_id", "kind"], name: "index_trial_mail_deliveries_on_organization_id_and_kind", unique: true
+  end
+
   create_table "trouble_report_comments", force: :cascade do |t|
     t.string "author_email", null: false
     t.string "author_role", null: false
@@ -423,6 +432,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_13_130100) do
     t.integer "organization_id", null: false
     t.string "password_digest", null: false
     t.string "role", default: "manager", null: false
+    t.datetime "trial_mails_stopped_at"
     t.datetime "updated_at", null: false
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
     t.index ["organization_id"], name: "index_users_on_organization_id"
@@ -501,6 +511,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_13_130100) do
   add_foreign_key "staff_qualifications", "staffs"
   add_foreign_key "staff_reports", "sites"
   add_foreign_key "staffs", "organizations"
+  add_foreign_key "trial_mail_deliveries", "organizations"
   add_foreign_key "trouble_report_comments", "trouble_reports", on_delete: :cascade
   add_foreign_key "trouble_report_comments", "users", on_delete: :nullify
   add_foreign_key "trouble_reports", "sites"

@@ -36,3 +36,6 @@
 
 # 削除予定のファイルを一時的に置くフォルダ
 /_削除予定/
+
+# Playwright MCP の写真・メモ（Claude の画面確認用）
+/.playwright-mcp

@@ -15,6 +15,9 @@ Rails.application.routes.draw do
   resource :email_verification, only: :create
   get "email_verification/:token", to: "email_verifications#show", as: :verify_email
   resources :passwords, param: :token, only: %i[new create edit update]
+  # 試用中の案内メールを止める(ログイン不要。メールのリンクの署名つきトークンで本人を確かめる)
+  get "trial_mails/stop/:token", to: "trial_mail_stops#show", as: :trial_mail_stop
+  post "trial_mails/stop/:token", to: "trial_mail_stops#create"
   # 月額の支払い(Stripe)
   resource :billing, only: :show, controller: "billing" do
     post :checkout
