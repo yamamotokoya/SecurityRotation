@@ -1,0 +1,172 @@
+require "test_helper"
+
+# 時間割の画面の見せ方。
+# - 全部の班の時間割は「人ごと」(初め)と「場所ごと」を切り替えられ、選んだ方を覚える
+# - 人ごとの表: 縦 = 全部の班のコマの境目をまとめた時刻、横 = スタッフ全員。続く同じコマは1つにまとめる
+# - 場所ごと・班ごとの表: 直す道具は edit-only(［直す］を押したときだけ出す。schedule_edit_controller.js)
+# - 今の時刻の線は、今日(と夜勤が続く前の日)の表にだけ付ける
+# - 共有リンクのカードの一言は、作る前と後で変わる
+class ScheduleViewsTest < ActionDispatch::IntegrationTest
+  setup do
+    @date = Date.current
+    ScheduleSlot.delete_all # fixture のコマは除いて見る
+    @day = group("昼の門", "08:00", "10:00", 30, %w[昼一 昼二])
+    @gate = group("荷物検査", "08:00", "10:00", 45, %w[検査一 検査二])
+    @night = group("夜勤口", "22:00", "02:00", 60, %w[夜一 夜二])
+    sign_in_as users(:one)
+  end
+
+  def group(name, from, to, minutes, staff_names)
+    post = Post.create!(name: "#{name}の場所", rotation_type: "single_post", required_count: 1)
+    post.post_activations.create!(active_date: @date)
+    group = RotationGroup.create!(name:, rotation_type: "single_post", start_time: Time.zone.parse(from),
+                                  end_time: Time.zone.parse(to), slot_duration_minutes: minutes)
+    group.posts << post
+    staffs = staff_names.map { |n| Staff.create!(name: n) }
+    group.set_staffs_on!(@date, staffs.map(&:id))
+    RotationScheduleGenerator.new(group, date: @date).call
+    group
+  end
+
+  test "初めは「人ごと」。［場所ごと］を選ぶと場所ごとの表になり、次に開いても場所ごとのまま" do
+    get board_rotation_groups_url
+    assert_response :success
+    assert_select ".view-switch a[aria-current=page]", text: "人ごと"
+    assert_select ".person-table"
+    assert_select ".matrix-board", count: 0
+    # 人ごとの表では入れ替えない。どこで直すかを一言添える
+    assert_select ".board-toolbar-note", text: /入れ替えは［場所ごと］の表で［直す］を押して行います/
+    assert_select ".schedule-edit-toggle", count: 0
+    assert_select ".person-table [data-controller~=drag], .person-table [data-action*=tap-swap]", count: 0
+
+    get board_rotation_groups_url(view: "place")
+    assert_select ".view-switch a[aria-current=page]", text: "場所ごと"
+    assert_select ".matrix-board", count: 3
+
+    get board_rotation_groups_url
+    assert_select ".view-switch a[aria-current=page]", text: "場所ごと"
+    assert_select ".person-table", count: 0
+  end
+
+  test "人ごと: 交代の間隔が違う班と夜勤が混ざっても、時刻の行は全部の班の境目をまとめて順に並ぶ" do
+    get board_rotation_groups_url(view: "person")
+    times = css_select(".person-time-start").map { |e| e.text.strip }
+    assert_equal %w[08:00 08:30 08:45 09:00 09:30 10:00 22:00 23:00 翌00:00 翌01:00], times
+    assert_select ".person-time-end", text: "〜翌02:00"
+  end
+
+  test "人ごと: 列は場所ごとの表と同じ班の並び → 班の中の並び。見出しに班の名前、勤務の無い時間は1つの空きにまとまる" do
+    get board_rotation_groups_url(view: "place")
+    place_groups = css_select(".matrix-board .header-main h2").map { |e| e.text.strip }
+
+    get board_rotation_groups_url(view: "person")
+    assert_equal place_groups, css_select(".person-group").map { |e| e.text.strip }
+    assert_select ".person-group[colspan='2']", count: 3
+    names = css_select(".person-staff-name").map { |e| e.text.strip }
+    expected = place_groups.flat_map { |name| RotationGroup.find_by!(name:).staffs_on(@date).map(&:name).sort }
+    assert_equal expected, names
+
+    # 昼の門の人は 10:00〜22:00 の行に勤務が無く、夜勤の終わりまで1つの空きのセルにまとまる(10:00〜翌02:00 の5行)
+    row = css_select(".person-table tbody tr")[5]
+    assert_equal "10:00", row.at_css(".person-time-start").text.strip
+    assert_select row, "td.person-cell-none[rowspan='5']", minimum: 2
+  end
+
+  test "人ごと: 続けて同じ休憩は「休憩 60分」のように1つにまとまる" do
+    staff = @day.staffs_on(@date).first
+    slots = @day.slots_on(@date).where(staff:).order(:start_time).to_a
+    slots.first(2).each { |slot| slot.update!(slot_type: :rest, post: nil) }
+
+    get board_rotation_groups_url(view: "person")
+    assert_select "td.person-cell-off.cell-rest[rowspan='3']", count: 1 do # 08:00・08:30・08:45 の3行(荷物検査の45分の境目が間に入る)
+      assert_select ".person-cell-label", text: "休憩"
+      assert_select ".person-cell-minutes", text: "60分"
+    end
+  end
+
+  test "場所ごと・班ごと: 交代時間の入力・✎・設定のボタンは「直す」ときだけ出す印(edit-only)が付き、［直す］は1つ" do
+    get board_rotation_groups_url(view: "place")
+    assert_select ".schedule-page[data-controller='schedule-edit']"
+    assert_select "button.schedule-edit-toggle[hidden][aria-pressed=false]", count: 1, text: "直す"
+    assert_select ".time-slot-edit-form:not(.edit-only)", count: 0
+    assert_select ".override-editor:not(.edit-only)", count: 0
+    assert_select ".matrix-board .header-actions:not(.edit-only)", count: 0
+    assert_select ".hint-banner.edit-only"
+
+    get rotation_group_url(@day)
+    assert_select ".schedule-page[data-controller='schedule-edit']"
+    assert_select "button.schedule-edit-toggle", count: 1
+    assert_select ".time-slot-edit-form.edit-only", minimum: 1
+    assert_select ".override-editor.edit-only", minimum: 1
+  end
+
+  test "今の時刻の線: 今日の表にだけ付き、行には勤務日の0時からの分(夜勤は翌日の分)が入る" do
+    get board_rotation_groups_url(view: "person")
+    assert_select ".now-layer[data-controller=now-line][data-now-line-day-start-value='#{ShiftClock.at(@date, 0).to_i * 1000}']"
+    assert_select "tr[data-now-row][data-now-from='#{25 * 60}'][data-now-to='#{26 * 60}']"
+
+    get rotation_group_url(@night)
+    assert_select ".now-layer[data-controller=now-line]"
+    assert_select "tr[data-now-row][data-now-from='#{24 * 60}'][data-now-until='#{25 * 60}']"
+
+    patch work_date_path, params: { date: (@date - 3).iso8601 }
+    get board_rotation_groups_url(view: "person")
+    assert_select "[data-controller=now-line]", count: 0
+  end
+
+  test "共有リンクのカード: 作る前は「作り、送りましょう」、作ったあとは「送ってください」と使える間の注意" do
+    WorkDay.find_by(date: @date)&.update!(share_token: nil)
+    get board_rotation_groups_url
+    assert_select ".share-box-lead", text: "リンクを作り、LINEなどでスタッフに送りましょう。"
+    assert_select ".share-box-note", count: 0
+
+    post share_link_path
+    get board_rotation_groups_url
+    assert_select ".share-box-lead", text: "このリンクをLINEなどでスタッフに送ってください。"
+    assert_select ".share-box-note", text: "このリンクは、作り直すまで使えます。作り直すと前のリンクは開けなくなります。"
+    assert_no_match "送りましょう", css_select(".share-box").text
+  end
+
+  test "人ごと: 同じ人が同じ時間に2つの班に入っていると、黙って1つにせず「重なり」と両方の持ち場を出し、知らせにも出す" do
+    staff = @day.staffs_on(@date).first
+    other_post = @gate.posts.first
+    ScheduleSlot.create!(rotation_group: @gate, staff:, post: other_post, slot_type: :duty, work_date: @date,
+                         start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("08:30"))
+
+    get board_rotation_groups_url(view: "person")
+    assert_select "td.person-cell-overlap", count: 1 do
+      assert_select ".person-overlap-mark", text: "重なり"
+      assert_select ".person-overlap-place", text: other_post.name
+    end
+    assert_select "#caution-overlaps .person-overlap-warning",
+                  text: /#{staff.name}さんは、08:00〜08:30に.*（荷物検査）.*2つに入っています/
+  end
+
+  test "人ごと: 前の日の夜勤の続き(その日の表に無いコマ)は、空きにせず「前の日」と添えて薄く出す" do
+    staff = @day.staffs_on(@date).first
+    night_post = @night.posts.first
+    # 前の日に始まった勤務が、この日の 10:00〜11:00 まで続く(昼の門の人は 10:00 から勤務が無い)
+    ScheduleSlot.create!(rotation_group: @night, staff:, post: night_post, slot_type: :duty, work_date: @date - 1,
+                         start_time: Time.zone.parse("10:00"), end_time: Time.zone.parse("11:00"), next_day: true)
+
+    get board_rotation_groups_url(view: "person")
+    assert_select "td.person-cell-elsewhere", count: 1 do
+      assert_select ".person-cell-label", text: night_post.name
+      assert_select ".person-cell-group", text: "前の日"
+    end
+  end
+
+  test "人ごとの表の下の「どの班にも入っていない出勤の人」は、ドラッグできないので取っ手を出さない" do
+    loose = Staff.create!(name: "未配属さん")
+    loose.work_histories.create!(work_date: @date)
+
+    get board_rotation_groups_url(view: "person")
+    assert_select ".unassigned-pool-list li", text: /未配属さん/ do
+      assert_select ".grip", count: 0
+    end
+    assert_select ".unassigned-pool-list[data-controller]", count: 0
+
+    get board_rotation_groups_url(view: "place")
+    assert_select ".unassigned-pool-list[data-controller=drag] li .grip"
+  end
+end

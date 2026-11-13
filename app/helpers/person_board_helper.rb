@@ -1,0 +1,135 @@
+# 時間割の画面(全部の班)の「人ごと」の表。縦 = 時刻、横 = その日のスタッフ全員。
+#
+# ■ 時刻の行
+# その日の全部の班のコマの境目(始まり・終わり)を集めて並べ、隣り合う境目の間を1行にする。
+# 時刻は勤務日の0時からの分(夜勤の翌02:00 は 26 * 60。決まりは ShiftClock の先頭)で比べるので、
+# 夜勤の班や交代の間隔が違う班が混ざっても行がずれない。
+#
+# ■ 列の並び
+# 班の並び(自動配置の画面と同じ。RotationDisplayOrder)→ 班の中は場所ごとの表と同じ並び
+# (名前順。「配置場所は固定」の班は持ち場の人 → 休憩回しの人)。
+# ほかの班へ休憩回しで入る人は、最初に出てくる班の列に1回だけ出す。
+#
+# ■ セル
+# 続けて同じ配置場所・同じ休憩・同じ待機のコマは、縦に1つにまとめる(rowspan)。
+# - 同じ人が同じ時間に2つの班に入っている(手動の入れ替えなどで重なった)ときは、黙って1つだけ出さず、
+#   「重なり」として両方の持ち場を出し、表の上の知らせにも出す(overlaps)
+# - その日の表に無いコマ(前の日の夜勤の続き・次の日の早い時間)は、場所ごとの表と同じく
+#   空きに見えないよう「前の日」「次の日」を添えて薄く出す(:elsewhere)
+module PersonBoardHelper
+  Column = Struct.new(:staff, :group, :reliever, keyword_init: true)
+  Cell = Struct.new(:kind, :row, :rowspan, :start_minute, :end_minute, :slot, :label, :slots, keyword_init: true) do
+    def minutes = end_minute - start_minute
+    def empty? = kind == :none
+  end
+  # 重なり: 誰が・いつ(勤務日の0時からの分)・どのコマ
+  Overlap = Struct.new(:staff, :start_minute, :end_minute, :slots, keyword_init: true)
+  Board = Struct.new(:rows, :columns, :cells, :group_spans, :overlaps, keyword_init: true) do
+    # その行から始まるセル(上の行から続くセルの行では nil)
+    def cell_at(staff_id, row) = (@starts ||= cells.to_h { |id, list| [ id, list.index_by(&:row) ] }).dig(staff_id, row)
+  end
+
+  def person_board(boards, date)
+    slots = boards.flat_map { |board| board[:schedule_slots] }
+    return nil if slots.empty?
+
+    bounds = slots.flat_map { |slot| [ slot.start_minute, slot.end_minute ] }.uniq.sort
+    rows = bounds.each_cons(2).to_a
+    columns = person_board_columns(boards, date)
+    slots_by_staff = slots.group_by(&:staff_id)
+    # 前の日・次の日のコマ(夜勤は翌朝まで続く)。この日の表の時間と重なる分だけ、空いたセルに薄く出す
+    other_day_slots = ScheduleSlot.where(work_date: (date - 1)..(date + 1), staff_id: columns.map { |c| c.staff.id })
+                                  .where.not(work_date: date).includes(:post, :rotation_group).group_by(&:staff_id)
+    cells = columns.to_h do |column|
+      [ column.staff.id, person_board_cells(rows, date, slots_by_staff.fetch(column.staff.id, []), other_day_slots.fetch(column.staff.id, [])) ]
+    end
+    group_spans = columns.chunk_while { |a, b| a.group == b.group }.map { |chunk| [ chunk.first.group, chunk.size ] }
+    overlaps = columns.flat_map do |column|
+      cells[column.staff.id].select { |cell| cell.kind == :overlap }
+                            .map { |cell| Overlap.new(staff: column.staff, start_minute: cell.start_minute, end_minute: cell.end_minute, slots: cell.slots) }
+    end
+
+    Board.new(rows:, columns:, cells:, group_spans:, overlaps:)
+  end
+
+  # 重なりのセル・知らせに出す持ち場(「正面ゲート（東園）」)
+  def person_board_place(slot) = "#{slot.display_name.presence || "（名前なし）"}（#{slot.rotation_group.name}）"
+
+  # 前の日・次の日のコマに添える言葉
+  def person_board_other_day(slot, date) = { -1 => "前の日", 1 => "次の日" }[(slot.work_date - date).to_i]
+
+  # 行の時刻の札(「08:00」「翌02:00」)
+  def person_board_time(minute) = ShiftClock.label(minute)
+
+  # 今の時刻の線(now_line_controller.js)に渡す、勤務日の0時の時刻(ミリ秒)。
+  # 今日の時間割と、夜勤が今も続いているかもしれない前の日の時間割のときだけ返す(ほかの日は線を出さない)
+  def now_line_day_start(date)
+    return nil unless date.between?(Date.current - 1, Date.current)
+
+    ShiftClock.at(date, 0).to_i * 1000
+  end
+
+  private
+
+  def person_board_columns(boards, date)
+    seen = Set.new
+    boards.flat_map do |board|
+      group = board[:rotation_group]
+      staffs = board[:schedule_slots].map(&:staff).compact.uniq.sort_by { |staff| staff.name.to_s }
+      reliever_ids = group.stays_put? ? stay_reliever_ids_for(group, date) : Set.new
+      staffs = staffs.sort_by.with_index { |staff, i| [ reliever_ids.include?(staff.id) ? 1 : 0, i ] }
+      staffs.filter_map do |staff|
+        next unless seen.add?(staff.id)
+
+        Column.new(staff:, group:, reliever: reliever_ids.include?(staff.id))
+      end
+    end
+  end
+
+  def person_board_cells(rows, date, staff_slots, other_day_slots)
+    cells = []
+    rows.each_with_index do |(from, to), row|
+      covering = staff_slots.select { |s| s.start_minute <= from && s.end_minute >= to }
+      slot = covering.first
+      kind = covering.size > 1 ? :overlap : person_board_kind(slot)
+      if kind == :none
+        row_range = ShiftClock.at(date, from)...ShiftClock.at(date, to)
+        slot = other_day_slots.find { |s| ScheduleSlot.ranges_overlap?(s.real_range, row_range) }
+        kind = :elsewhere if slot
+      end
+      last = cells.last
+      if last && person_board_same?(last, kind, slot, covering)
+        last.rowspan += 1
+        last.end_minute = to
+      else
+        cells << Cell.new(kind:, row:, rowspan: 1, start_minute: from, end_minute: to, slot:, slots: covering,
+                          label: slot&.display_name.presence)
+      end
+    end
+    cells
+  end
+
+  def person_board_kind(slot)
+    return :none unless slot
+    return :rest if slot.rest?
+    return :standby if slot.standby?
+
+    :duty
+  end
+
+  def person_board_same?(cell, kind, slot, covering)
+    return false unless cell.kind == kind
+
+    case kind
+    when :duty
+      cell.slot.post_id == slot.post_id && cell.label == slot.display_name.presence &&
+        cell.slot.rotation_group_id == slot.rotation_group_id
+    when :overlap
+      cell.slots.map { |s| [ s.rotation_group_id, s.post_id, s.slot_type ] }.sort == covering.map { |s| [ s.rotation_group_id, s.post_id, s.slot_type ] }.sort
+    when :elsewhere
+      cell.slot.id == slot.id
+    else
+      true
+    end
+  end
+end

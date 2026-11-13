@@ -1,0 +1,120 @@
+<%#
+  「人ごと」の時間割。縦 = 時刻(全部の班のコマの境目をまとめた行)、横 = その日のスタッフ全員。
+  作り方は PersonBoardHelper の先頭。見るための表なので、入れ替え(ドラッグ・名札を押す)はしない
+%>
+<% board = person_board(boards, Current.work_date) %>
+<% cautions = boards.filter_map { |b| messages = group_caution_messages(b, @rest_summary); [ b[:rotation_group], messages ] if messages.any? } %>
+
+<section class="person-board" aria-label="人ごとの時間割">
+  <% if cautions.any? || board&.overlaps.present? %>
+    <div class="group-cautions">
+      <h2 class="group-cautions-title">班ごとの知らせ</h2>
+      <% cautions.each do |group, messages| %>
+        <div class="group-caution" id="caution-<%= group.id %>">
+          <strong class="group-caution-name"><%= group.name %></strong>
+          <% messages.each do |message, css| %>
+            <p class="<%= css %>"><%= message %></p>
+          <% end %>
+        </div>
+      <% end %>
+      <% if board&.overlaps.present? %>
+        <div class="group-caution" id="caution-overlaps">
+          <strong class="group-caution-name">時間の重なり</strong>
+          <% board.overlaps.each do |overlap| %>
+            <p class="rest-warning person-overlap-warning">
+              <%= overlap.staff.name %>さんは、<%= person_board_time(overlap.start_minute) %>〜<%= person_board_time(overlap.end_minute) %>に
+              <%= overlap.slots.map { |s| person_board_place(s) }.join("と") %>の<%= overlap.slots.size %>つに入っています。［場所ごと］の表で［直す］を押し、どちらかを入れ替えてください。
+            </p>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if board %>
+    <% now_day_start = now_line_day_start(Current.work_date) %>
+    <div class="person-card">
+      <div class="person-scroll" tabindex="0" role="region" aria-label="人ごとの時間割（表の中を横にスクロールできます）">
+        <div class="now-layer"<% if now_day_start %> data-controller="now-line" data-now-line-day-start-value="<%= now_day_start %>"<% end %>>
+          <table class="person-table">
+            <thead>
+              <tr class="person-group-row">
+                <th class="person-corner" rowspan="2" scope="col">時刻</th>
+                <% board.group_spans.each do |group, span| %>
+                  <th class="person-group group-start" colspan="<%= span %>" scope="colgroup"><span><%= group.name %></span></th>
+                <% end %>
+              </tr>
+              <tr class="person-staff-row">
+                <% board.columns.each_with_index do |column, i| %>
+                  <% group_start = i.zero? || board.columns[i - 1].group != column.group %>
+                  <th class="person-staff<%= ' group-start' if group_start %>" scope="col" data-staff-id="<%= column.staff.id %>">
+                    <span class="person-staff-name"><%= column.staff.name %></span>
+                    <% if column.reliever %>
+                      <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
+                    <% end %>
+                    <% if @rest_summary %>
+                      <small class="person-staff-rest" title="この日の休憩と待機の合計">休憩 <%= @rest_summary.minutes_for(column.staff) %>分</small>
+                    <% end %>
+                  </th>
+                <% end %>
+              </tr>
+            </thead>
+            <tbody>
+              <% board.rows.each_with_index do |(from, to), row| %>
+                <tr data-now-row data-now-from="<%= from %>" data-now-to="<%= to %>" style="height: <%= (to - from).clamp(36, 84) %>px">
+                  <th class="person-time" scope="row" data-now-until="<%= to %>">
+                    <span class="person-time-start"><%= person_board_time(from) %></span>
+                    <% if row == board.rows.size - 1 %><small class="person-time-end">〜<%= person_board_time(to) %></small><% end %>
+                  </th>
+                  <% board.columns.each_with_index do |column, i| %>
+                    <% cell = board.cell_at(column.staff.id, row) %>
+                    <% next unless cell %>
+                    <% group_start = i.zero? || board.columns[i - 1].group != column.group %>
+                    <% time_range = "#{person_board_time(cell.start_minute)}〜#{person_board_time(cell.end_minute)}" %>
+                    <% klass = [ "person-cell", ("group-start" if group_start) ] %>
+                    <% case cell.kind %>
+                    <% when :none %>
+                      <td class="<%= (klass << 'person-cell-none').compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-until="<%= cell.end_minute %>"></td>
+                    <% when :overlap %>
+                      <%# 同じ時間に2つの班に入っている。黙って1つにせず、両方を出す %>
+                      <td class="<%= (klass << 'person-cell-overlap').compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-until="<%= cell.end_minute %>"
+                          title="<%= column.staff.name %>さん <%= time_range %> 重なり: <%= cell.slots.map { |s| person_board_place(s) }.join('・') %>">
+                        <span class="person-overlap-mark">重なり</span>
+                        <% cell.slots.each do |s| %>
+                          <small class="person-overlap-place"><%= s.display_name.presence || "（名前なし）" %></small>
+                        <% end %>
+                      </td>
+                    <% when :elsewhere %>
+                      <%# その日の表に無いコマ(前の日の夜勤の続きなど)。空きに見えないよう薄く出す %>
+                      <% other_day = person_board_other_day(cell.slot, Current.work_date) %>
+                      <td class="<%= (klass << 'person-cell-elsewhere').compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-until="<%= cell.end_minute %>"
+                          title="<%= column.staff.name %>さん <%= other_day %>の時間割: <%= person_board_place(cell.slot) %>">
+                        <span class="person-cell-label"><%= cell.label || "（名前なし）" %></span>
+                        <small class="person-cell-group"><%= other_day %></small>
+                      </td>
+                    <% when :rest, :standby %>
+                      <td class="<%= (klass << "person-cell-off" << cell.slot.color_class).compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-until="<%= cell.end_minute %>"
+                          title="<%= column.staff.name %>さん <%= time_range %> <%= cell.label %>">
+                        <span class="person-cell-label"><%= cell.label %></span>
+                        <small class="person-cell-minutes"><%= cell.minutes %>分</small>
+                      </td>
+                    <% else %>
+                      <% other_group = cell.slot.rotation_group_id != column.group.id %>
+                      <td class="<%= (klass << cell.slot.color_class).compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-until="<%= cell.end_minute %>"
+                          title="<%= column.staff.name %>さん <%= time_range %> <%= cell.label %>">
+                        <span class="person-cell-label"><%= cell.label || "（名前なし）" %></span>
+                        <% if other_group %>
+                          <small class="person-cell-group"><%= cell.slot.rotation_group.name %>へ</small>
+                        <% end %>
+                      </td>
+                    <% end %>
+                  <% end %>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  <% end %>
+</section>

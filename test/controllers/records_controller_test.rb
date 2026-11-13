@@ -76,7 +76,7 @@ class RecordsControllerTest < ActionDispatch::IntegrationTest
     travel_to(at_time(Date.current, "12:00")) { get records_path(date: Date.current) }
     assert_match "まだ記録になっていません", response.body
     # 記録の班(17:00)とフィクスチャの班(日付をまたぐ)のうち、一番遅い終わりを出す
-    assert_match(/この日の勤務が終わったあと（(翌日 )?\d{1,2}:\d{2}ごろ）に記録になります/, response.body)
+    assert_match(/今日の分は、勤務が終わってから記録になります（(翌日 )?\d{1,2}:\d{2}ごろ）。それまでは今の時間割を出しています/, response.body)
     assert_match "田中（R002）", response.body
   end
 
@@ -88,7 +88,7 @@ class RecordsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as users(:one), site: sites(:two)
 
     travel_to(at_time(Date.current, "12:00")) { get records_path(date: Date.current) }
-    assert_match "この日の勤務が終わったあと（18:30ごろ）に記録になります", response.body
+    assert_match "今日の分は、勤務が終わってから記録になります（18:30ごろ）", response.body
   end
 
   test "メモは記録の画面から書き足せ、書いた人のメールアドレスが残る(書き写しのあとでも)" do
@@ -295,5 +295,46 @@ class RecordsControllerTest < ActionDispatch::IntegrationTest
     get records_path(date: @date)
     assert_includes response.body, "&lt;script&gt;alert(1)&lt;/script&gt;"
     assert_not_includes response.body, "<script>alert(1)</script>"
+  end
+
+  test "最初に開くと、上の帯と同じ今日を出し、まだ記録になっていないことを1行で知らせる" do
+    record_slot(@group, @tanaka, "13:00", "14:00", date: Date.current, post: @gate)
+    sign_in_as users(:one)
+
+    travel_to(at_time(Date.current, "12:00")) { get records_path }
+    assert_response :success
+    assert_select "input#date[value=?]", Date.current.iso8601
+    assert_select ".work-date-current", text: /#{Date.current.month}月#{Date.current.day}日/
+    assert_match(/今日の分は、勤務が終わってから記録になります（(翌日 )?\d{1,2}:\d{2}ごろ）。それまでは今の時間割を出しています/, response.body)
+    assert_match "田中（R002）", response.body
+  end
+
+  test "日付を選んだら、その日を出す(上の帯が今日でも)" do
+    sign_in_as users(:one)
+    get records_path(date: @date)
+    assert_select "input#date[value=?]", @date.iso8601
+    assert_match "記録済み", response.body
+    assert_no_match "今日の分は", response.body
+  end
+
+  test "上の帯で次の日を選んでいても、記録は今日までなので今日を出す" do
+    sign_in_as users(:one)
+    patch work_date_path, params: { shift: "next" }
+    get records_path
+    assert_select "input#date[value=?]", Date.current.iso8601
+  end
+
+  test "夜勤の最中に開くと、上の帯と同じ「いま動いている夜勤」の日(前の日)を出す" do
+    night = record_group("記録の夜勤", start_at: "22:00", end_at: "06:00")
+    night_date = Date.new(2026, 11, 13)
+    record_slot(night, @tanaka, "22:00", "23:00", date: night_date, post: @gate)
+    record_slot(night, @tanaka, "02:00", "03:00", date: night_date, post: @gate, next_day: true)
+    travel_to Time.zone.local(2026, 11, 14, 2, 30)
+    sign_in_as users(:one)
+
+    get records_path
+    assert_select ".work-date-current", text: /11月13日/
+    assert_select "input#date[value=?]", "2026-11-13"
+    assert_match(/いま動いている夜勤の分は、勤務が終わってから記録になります（翌日 \d{1,2}:\d{2}ごろ）/, response.body)
   end
 end

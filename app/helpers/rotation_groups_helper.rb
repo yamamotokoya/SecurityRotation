@@ -88,6 +88,45 @@ module RotationGroupsHelper
     STAFF_COLUMN_COLORS[index % STAFF_COLUMN_COLORS.size]
   end
 
+  # 班ごとの知らせ(休憩の無い人・夜勤明けの重なり・資格者の不足)。場所ごとの表の班の見出しと、
+  # 人ごとの表の上の「班ごとの知らせ」の両方に出す。[文, CSS のクラス] の並び
+  def group_caution_messages(board, rest_summary)
+    group = board[:rotation_group]
+    schedule_slots = board[:schedule_slots]
+    messages = []
+
+    # 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手動で入れてもらう
+    no_rest = schedule_slots.any? && rest_summary ? rest_summary.resting_none_in(group) : []
+    if no_rest.any? && group.fixed?
+      messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。［直す］を押し、各自の欄の「✎」から「休憩にする」を選んで休憩を入れてください。", "rest-warning" ]
+    elsif no_rest.any?
+      messages << [ "この班は交代がありません。休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。", "rest-warning" ]
+    end
+
+    # 前の日・次の日の時間割と同じ人の時間が重なる(夜勤明けなど)。作るのは止めずに知らせる(CrossDayOverlap)
+    messages.concat(Array(board[:cross_day_warnings]).map { |message| [ message, "rest-warning" ] })
+
+    shortages = qualification_shortages_for(schedule_slots)
+    messages << [ "資格者が足りません: #{shortages.join("、")}", "qual-status qual-status-short" ] if shortages.any?
+    messages
+  end
+
+  # 担当の配置場所に必要な資格を資格ごとに合計し、この時間割のメンバー全体で有資格者が足りているかを見る
+  # (班では時間ごとの厳密な保証まではしないため、メンバー全体の人数で判定する)
+  def qualification_shortages_for(schedule_slots)
+    return [] if schedule_slots.empty?
+
+    staffs = schedule_slots.map(&:staff).compact.uniq
+    book = QualificationBook.new(staffs)
+    QualificationBook.requirements_by_post(schedule_slots.filter_map(&:post_id).uniq).values.flatten
+      .group_by(&:qualification)
+      .filter_map do |qualification, reqs|
+        needed = reqs.sum(&:required_count)
+        have = staffs.count { |s| book.qualified?(s, qualification.id) }
+        "#{qualification.name} #{have}/#{needed}名" if have < needed
+      end
+  end
+
   # 班の回り方の札。「配置場所は固定」の班だけに出す(班の一覧・時間割・自動配置の見出し)
   def rotation_style_pill(group)
     return unless group&.multi_post? && group.stay?

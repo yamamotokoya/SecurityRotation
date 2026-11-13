@@ -70,7 +70,15 @@
         <span class="text-muted">この日の時間割はありません。</span>
       <% elsif @recordable_at > Time.current %>
         <span class="pill pill-warn">まだ記録になっていません</span>
-        <span class="text-muted">この日の勤務が終わったあと（<%= recordable_time_label(@recordable_at, @date) %>ごろ）に記録になります。下は今の時間割を参考に出しています（まだ変わることがあります）。</span>
+        <% recordable_label = recordable_time_label(@recordable_at, @date) %>
+        <%# まだ書き写していない日は、今の時間割(と、消す前に先に残した分)を出している(RecordsController#show) %>
+        <% if @date == @today %>
+          <span class="text-muted">今日の分は、勤務が終わってから記録になります（<%= recordable_label %>ごろ）。それまでは今の時間割を出しています（まだ変わることがあります）。</span>
+        <% elsif Current.running_night_shift && @date == Current.work_date %>
+          <span class="text-muted">いま動いている夜勤の分は、勤務が終わってから記録になります（<%= recordable_label %>ごろ）。それまでは今の時間割を出しています（まだ変わることがあります）。</span>
+        <% else %>
+          <span class="text-muted">この日の勤務が終わったあと（<%= recordable_label %>ごろ）に記録になります。下は今の時間割を参考に出しています（まだ変わることがあります）。</span>
+        <% end %>
       <% else %>
         <span class="pill pill-warn">まもなく記録になります</span>
         <span class="text-muted">勤務が終わった日は15分ごとに記録に書き写しています。下は今の時間割を参考に出しています。</span>

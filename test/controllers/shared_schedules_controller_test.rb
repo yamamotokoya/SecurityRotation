@@ -212,4 +212,104 @@ class SharedSchedulesControllerTest < ActionDispatch::IntegrationTest
     main_table = css_select(".shared-group").find { |section| section.at_css("h2").text == "共有検証グループ" }
     assert_match(/夜間巡回\s*前の日のほかの持ち場/, main_table.at_css(".shared-elsewhere-cell").text)
   end
+
+  # 別の現場(同じ会社の sites(:two) / ほかの会社の sites(:other))の時間割に、共有太郎の 08:30〜09:00 を入れる
+  def put_staff_on_site(site, group_name:, post_name:, staff: @staff, work_date: Date.current, start: "08:30", finish: "09:00", next_day: false)
+    Current.set(site: site) do
+      group = RotationGroup.create!(name: group_name, rotation_type: "single_post",
+        start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("09:00"), slot_duration_minutes: 30)
+      post = Post.create!(name: post_name, required_count: 1, rotation_type: "single_post")
+      group.posts << post
+      ScheduleSlot.create!(rotation_group: group, staff: staff, post: post, slot_type: :duty, work_date: work_date,
+        start_time: Time.zone.parse(start), end_time: Time.zone.parse(finish), next_day: next_day)
+    end
+  end
+
+  def free_staff_at_0830
+    @group.slots_on(Date.current).find_by!(staff: @staff, start_time: Time.zone.parse("08:30")).destroy!
+  end
+
+  def main_table
+    css_select(".shared-group").find { |section| section.at_css("h2").text == "共有検証グループ" }
+  end
+
+  test "同じ会社の別の現場に入っている時間は「別の現場」とだけ出し、現場名・配置場所名・班名は出さない" do
+    free_staff_at_0830
+    put_staff_on_site(sites(:two), group_name: "応援先の班", post_name: "応援先の東口")
+    token = issue_link
+
+    get shared_schedule_path(token)
+    assert_response :success
+    assert_equal [ "別の現場" ], main_table.css(".shared-other-site").map { |cell| cell.text.strip }
+    assert_select ".shared-legend li", text: /別の現場/
+    assert_no_match(/応援先の班|応援先の東口|#{sites(:two).name}/, response.body)
+
+    # 名前を選んだ1日の流れにも、その時間を「別の現場」と出す
+    get shared_schedule_path(token, staff_id: @staff.id)
+    assert_select ".shared-timeline-item", count: 2
+    assert_select ".shared-timeline-other-site .shared-timeline-time", text: "08:30〜09:00"
+    assert_select ".shared-timeline-other-site .shared-timeline-place", text: "別の現場"
+    assert_no_match(/応援先の班|応援先の東口|#{sites(:two).name}/, response.body)
+  end
+
+  test "夜勤で前の日の別の現場(翌朝のコマ)に入っている時間も「別の現場」と出す" do
+    free_staff_at_0830
+    put_staff_on_site(sites(:two), group_name: "応援先の夜勤", post_name: "応援先の巡回", work_date: Date.current - 1, next_day: true)
+
+    get shared_schedule_path(issue_link)
+    assert_equal [ "別の現場" ], main_table.css(".shared-other-site").map { |cell| cell.text.strip }
+  end
+
+  test "ほかの会社の現場のコマは混ぜない(空きのまま)" do
+    free_staff_at_0830
+    # 本来は起きないが、ほかの会社の現場に同じスタッフの id のコマがあっても出さない
+    put_staff_on_site(sites(:other), group_name: "よその会社の班", post_name: "よその会社の門")
+
+    get shared_schedule_path(issue_link)
+    assert_response :success
+    assert_select ".shared-other-site", false
+    assert_select ".shared-elsewhere-cell", false
+    assert_no_match(/よその会社の班|よその会社の門|#{sites(:other).name}/, response.body)
+
+    get shared_schedule_path(issue_link, staff_id: @staff.id)
+    assert_select ".shared-timeline-other-site", false
+  end
+
+  test "同じ現場のほかの持ち場は今どおり「ほかの持ち場」と出し、別の現場とは書かない" do
+    other_group = RotationGroup.create!(name: "池之端門", rotation_type: "single_post",
+      start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("09:00"), slot_duration_minutes: 30)
+    other_post = Post.create!(name: "池之端門", required_count: 1, rotation_type: "single_post")
+    other_group.posts << other_post
+    @group.slots_on(Date.current).find_by!(staff: @staff, start_time: Time.zone.parse("08:30"))
+          .update!(rotation_group: other_group, post: other_post)
+    # 同じ時間に別の現場のコマがあっても(二重)、同じ現場の持ち場を先に出す
+    put_staff_on_site(sites(:two), group_name: "応援先の班", post_name: "応援先の東口")
+
+    get shared_schedule_path(issue_link)
+    assert_match(/池之端門\s*ほかの持ち場/, main_table.at_css(".shared-elsewhere-cell").text)
+    assert_select ".shared-group .shared-other-site", false
+  end
+
+  test "「別の現場」の見本は、表に実際に「別の現場」が出るときだけ出す(次の日の重ならないコマだけなら出さない)" do
+    free_staff_at_0830
+    put_staff_on_site(sites(:two), group_name: "応援先の班", post_name: "応援先の東口", work_date: Date.current + 1)
+
+    get shared_schedule_path(issue_link)
+    assert_response :success
+    assert_select ".shared-other-site", false
+    assert_select ".shared-legend li", text: /別の現場/, count: 0
+    assert_select ".shared-legend li", text: /ほかの持ち場/
+  end
+
+  test "時刻の書き方: 前の日は「前日」、次の日は「翌」、その次の日は「翌々」(1日ずれない)" do
+    controller = SharedSchedulesController.new
+    date = Date.new(2026, 11, 13)
+    controller.instance_variable_set(:@work_day, WorkDay.new(date:))
+    label = ->(day, hh, mm) { controller.send(:day_time_label, ShiftClock.at(date + day, hh * 60 + mm)) }
+
+    assert_equal "前日22:00", label.(-1, 22, 0)
+    assert_equal "08:30", label.(0, 8, 30)
+    assert_equal "翌06:00", label.(1, 6, 0)
+    assert_equal "翌々06:00", label.(2, 6, 0)
+  end
 end

@@ -22,7 +22,7 @@ class RestSummaryDisplayTest < ActionDispatch::IntegrationTest
     alone = group_with("一人班", "single_post", 1)
     pair = group_with("二人班", "single_post", 2)
 
-    get board_rotation_groups_url
+    get board_rotation_groups_url(view: "place")
     assert_response :success
 
     assert_select "#rotation-board-#{alone.id} .rest-warning", text: /交代がありません.*一人班1/

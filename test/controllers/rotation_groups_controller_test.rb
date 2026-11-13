@@ -93,7 +93,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     other_group.staff_ids = [ @staff1.id ]
     RotationScheduleGenerator.new(other_group).call
 
-    get board_rotation_groups_url
+    get board_rotation_groups_url(view: "place")
     assert_response :success
 
     assert_select "##{dom_id_for_board(@group)}"
@@ -544,7 +544,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "時間割の画面で、班の配置場所のスタッフ向けの説明を開ける" do
-    get board_rotation_groups_url
+    get board_rotation_groups_url(view: "place")
     assert_select ".post-guide-list", false
 
     @post.update!(staff_guide: "入館証を確認")

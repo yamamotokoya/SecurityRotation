@@ -1,0 +1,8 @@
+<%# 時間割の「見る」「直す」の切り替え(1画面に1つ)。JS が動くときだけ出す(動かないときは、直す道具が初めから全部出ている) %>
+<button type="button" class="btn btn-outline btn-sm schedule-edit-toggle" hidden
+        aria-pressed="false"
+        data-schedule-edit-target="toggle"
+        data-action="schedule-edit#toggle">
+  <%= icon(:pencil, small: true) %><span data-schedule-edit-target="label">直す</span>
+</button>
+<p class="schedule-edit-status" data-schedule-edit-target="status" role="status" hidden></p>

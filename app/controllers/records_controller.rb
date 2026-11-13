@@ -8,7 +8,10 @@ class RecordsController < ApplicationController
   def show
     @organization = Current.user.organization
     @today = Date.current
-    @date = parse_date(params[:date]) || @today - 1
+    # 最初に開いたときは、上の帯の日付(ふだんは今日。夜勤の最中は、いま動いている夜勤の日=前の日。
+    # ApplicationController#follow_running_night_shift)を出す。帯で先の日を選んでいても、記録は今日まで。
+    # 日付を選んだら、そちらを使う
+    @date = parse_date(params[:date]) || [ Current.work_date, @today ].min
     @date = @today if @date > @today
     @viewable_since = @organization.record_viewable_since(@today)
     @viewable = @organization.record_viewable?(@date, @today)

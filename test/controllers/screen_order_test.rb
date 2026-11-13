@@ -28,7 +28,7 @@ class ScreenOrderTest < ActionDispatch::IntegrationTest
   end
 
   test "時間割の画面の表は、自動配置の画面と同じ順に並ぶ" do
-    get board_rotation_groups_path
+    get board_rotation_groups_path(view: "place")
     assert_response :success
     assert_equal EXPECTED, css_select(".matrix-board .header-main h2").map { |el| el.text.strip }.first(3)
   end

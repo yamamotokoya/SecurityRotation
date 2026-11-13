@@ -17,6 +17,10 @@ export default class extends Controller {
   }
 
   pick(kind, element) {
+    // 時間割の「見る」状態(schedule_edit_controller.js)では選ばない。読んでいるときに触れても入れ替わらない
+    if (element.closest(".is-viewing")) return
+    // 「見る」に戻したときに選びかけが外れていたら、選んでいないことにする
+    if (selected && !selected.element.classList.contains("tap-swap-selected")) selected = null
     if (selected?.element === element) {
       this.clear()
       return

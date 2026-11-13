@@ -1,10 +1,20 @@
 <% content_for :title, "#{japanese_date_label(Current.work_date)}の時間割" %>
 
+<% person_view = @view == "person" %>
+<%# 場所ごとの表は、ふだんは「見る」状態。［直す］を押したときだけ入れ替え・時間の変更の道具を出す
+    (schedule_edit_controller.js。JS が動かないときは全部出る) %>
+<div class="schedule-page"<% unless person_view %> data-controller="schedule-edit"<% end %>>
 <div class="board-page">
   <div class="page-header">
     <div>
       <h1 class="page-title"><%= japanese_date_label(Current.work_date) %>の時間割</h1>
-      <p class="page-subtitle">名札を押すかドラッグして、担当を入れ替えられます。</p>
+      <p class="page-subtitle">
+        <% if person_view %>
+          スタッフ1人ずつの1日の流れです。
+        <% else %>
+          配置場所（班）ごとの表です。入れ替えや時間の変更は［直す］を押してから行います。
+        <% end %>
+      </p>
     </div>
     <div class="header-actions">
       <%= link_to "配置に戻る", rotation_path, class: "btn btn-outline btn-sm" %>
@@ -13,7 +23,7 @@
     </div>
   </div>
 
-  <%= onboarding_hint(:board) %>
+  <%= onboarding_hint(Current.work_day.share_token ? :board_shared : :board) %>
 
   <%# ★ 追加: スタッフ向けの閲覧専用リンク(ログイン不要)。LINEなどで送れるよう、
       URLをそのままコピーできるようにする %>
@@ -24,13 +34,16 @@
       <span class="text-muted">ログインなしで<%= work_day_word %>の時間割を見られます（名前と持ち場だけ出ます）</span>
     </div>
     <% if share_token %>
+      <p class="share-box-lead">このリンクをLINEなどでスタッフに送ってください。</p>
       <div class="share-box-row" data-controller="copy">
         <input type="text" readonly class="form-control share-url" id="share-url" value="<%= shared_schedule_url(share_token) %>" onclick="this.select()" aria-label="共有リンク" data-copy-target="source">
         <button type="button" class="btn btn-primary btn-sm" data-copy-target="button" data-action="copy#copy" aria-live="polite">コピー</button>
         <%= button_to "作り直す", share_link_path, class: "btn btn-secondary btn-sm",
               form: { class: "inline-form", data: { turbo_confirm: "リンクを作り直します。前に送ったリンクは見られなくなります。よろしいですか？" } } %>
       </div>
+      <p class="share-box-note">このリンクは、作り直すまで使えます。作り直すと前のリンクは開けなくなります。</p>
     <% else %>
+      <p class="share-box-lead">リンクを作り、LINEなどでスタッフに送りましょう。</p>
       <%= button_to "共有リンクを作る", share_link_path, class: "btn btn-primary btn-sm", form_class: "inline-form" %>
     <% end %>
     <%# 共有リンクの画面の上に出る「現場のルール」(Site#rules_text)の書き場所 %>
@@ -55,7 +68,8 @@
     </div>
   </div>
 
-  <details class="hint-banner no-print">
+  <% unless person_view %>
+  <details class="hint-banner no-print edit-only">
     <summary><strong>入れ替えのしかた</strong></summary>
     <ul>
       <li>名札を1回押して選び、入れ替えたい相手の名札を押すと、その時間の担当が入れ替わります（名札を相手に重ねるドラッグでもできます。スマホでは、少し長押ししてから動かします）。待機の人とも入れ替えられます。</li>
@@ -63,6 +77,7 @@
       <li>時間の下の分数を変えると、そのコマだけ交代の間隔を変えられます（例: 12:00 のコマだけ60分交代に）。あとのコマの時間は自動でずれます。</li>
     </ul>
   </details>
+  <% end %>
 
   <% if (extremes = @rest_summary&.extremes) %>
     <p class="rest-overview">
@@ -87,6 +102,20 @@
   <% end %>
 
   <%= render "stay_warnings", warnings: @stay_warnings %>
+
+  <% if @boards.any? %>
+    <div class="board-toolbar no-print">
+      <nav class="view-switch" aria-label="表の見せ方">
+        <%= link_to "人ごと", board_rotation_groups_path(view: "person"), class: "view-switch-item", aria: { current: (person_view ? "page" : nil) } %>
+        <%= link_to "場所ごと", board_rotation_groups_path(view: "place"), class: "view-switch-item", aria: { current: (person_view ? nil : "page") } %>
+      </nav>
+      <% if person_view %>
+        <p class="board-toolbar-note">入れ替えは<%= link_to "［場所ごと］の表", board_rotation_groups_path(view: "place") %>で［直す］を押して行います。</p>
+      <% else %>
+        <%= render "edit_toggle" %>
+      <% end %>
+    </div>
+  <% end %>
 </div>
 
 <% if @boards.empty? %>
@@ -96,6 +125,8 @@
       <p><%= link_to "配置の画面", rotation_path %>で配置を決めて「この配置で時間割を作る」を押すと、ここに出ます。</p>
     </div>
   </div>
+<% elsif person_view %>
+  <%= render "person_board", boards: @boards %>
 <% else %>
   <% @boards.each_with_index do |board, i| %>
     <%= render "matrix", **board, return_to: board_rotation_groups_path %>
@@ -111,4 +142,5 @@
   <p class="text-muted board-notes-link">書いたメモと手動の変更は、<%= link_to "記録", records_path(date: Current.work_date) %>の画面でも見られます。</p>
 </div>
 
-<%= render "unassigned_staff_pool", unassigned_staffs: @unassigned_staffs %>
+<%= render "unassigned_staff_pool", unassigned_staffs: @unassigned_staffs, person_view: person_view %>
+</div>

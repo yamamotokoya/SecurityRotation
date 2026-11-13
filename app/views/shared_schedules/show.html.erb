@@ -46,24 +46,27 @@
       <div class="shared-personal">
         <h2><%= @selected_staff.name %> さんの1日</h2>
         <ol class="shared-timeline">
-          <% @selected_slots.each do |slot| %>
-            <li class="shared-timeline-item <%= slot.color_class %>">
-              <span class="shared-timeline-time"><%= slot.time_range_label %></span>
-              <span class="shared-timeline-place"><%= render "posts/staff_guide", post: (slot.post if slot.duty?), label: slot.display_name.presence || "—" %></span>
-            </li>
+          <% @selected_timeline.each do |item| %>
+            <% if item.is_a?(ScheduleSlot) %>
+              <li class="shared-timeline-item <%= item.color_class %>">
+                <span class="shared-timeline-time"><%= item.time_range_label %></span>
+                <span class="shared-timeline-place"><%= render "posts/staff_guide", post: (item.post if item.duty?), label: item.display_name.presence || "—" %></span>
+              </li>
+            <% else %>
+              <%# 同じ会社の別の現場(応援)に入っている時間。ログインなしの画面なので行き先は出さない %>
+              <li class="shared-timeline-item shared-timeline-other-site">
+                <span class="shared-timeline-time"><%= day_time_label(item.begin) %>〜<%= day_time_label(item.end) %></span>
+                <span class="shared-timeline-place">別の現場</span>
+              </li>
+            <% end %>
           <% end %>
         </ol>
         <p class="no-print"><%= link_to "全員の時間割を見る", shared_schedule_path(params[:token]) %></p>
       </div>
     <% else %>
-      <%# 色の見本。色が分からなくても文字で分かるよう、表のコマと同じ書き方で並べる %>
-      <ul class="shared-legend" aria-label="表の見かた">
-        <li><span class="shared-legend-swatch cell-palette-0">持ち場</span>色は配置場所ごと</li>
-        <li><span class="shared-legend-swatch cell-rest">休憩</span></li>
-        <li><span class="shared-legend-swatch cell-standby">待機</span></li>
-        <li><span class="shared-legend-swatch shared-elsewhere">ほかの持ち場</span>別の班・配置場所にいる時間</li>
-      </ul>
-
+      <%# 表を先に組み立て、「別の現場」が実際に出たかを見てから色の見本を出す %>
+      <% other_site_shown = false %>
+      <% tables = capture do %>
       <% @groups.each do |group, group_slots| %>
         <%
           staff_columns = group_slots.map(&:staff).uniq.sort_by { |s| s.name.to_s }
@@ -103,6 +106,10 @@
                         <% elsif other %>
                           <% other_day = { -1 => "前の日の", 1 => "次の日の" }[(other.work_date - @work_day.date).to_i] %>
                           <td class="shared-elsewhere-cell"><span class="shared-elsewhere" title="「<%= other.rotation_group.name %>」の表に入っています"><%= other.display_name.presence || other.rotation_group.name %><small><%= other_day %>ほかの持ち場</small></span></td>
+                        <% elsif row_range && @other_site_ranges_by_staff[staff.id]&.any? { |range| ScheduleSlot.ranges_overlap?(range, row_range) } %>
+                          <%# 同じ会社の別の現場(応援)に入っている時間。ログインなしの画面なので、現場名・配置場所名・班名は出さない %>
+                          <% other_site_shown = true %>
+                          <td class="shared-elsewhere-cell"><span class="shared-elsewhere shared-other-site">別の現場</span></td>
                         <% else %>
                           <td></td>
                         <% end %>
@@ -115,6 +122,20 @@
           </div>
         </section>
       <% end %>
+      <% end %>
+      <%# 色の見本。色が分からなくても文字で分かるよう、表のコマと同じ書き方で並べる %>
+      <ul class="shared-legend" aria-label="表の見かた">
+        <li><span class="shared-legend-swatch cell-palette-0">持ち場</span>色は配置場所ごと</li>
+        <li><span class="shared-legend-swatch cell-rest">休憩</span></li>
+        <li><span class="shared-legend-swatch cell-standby">待機</span></li>
+        <li><span class="shared-legend-swatch shared-elsewhere">ほかの持ち場</span>別の班・配置場所にいる時間</li>
+        <%# 「別の現場」の見本は、表に実際に「別の現場」が出るときだけ(前後の日の重ならないコマだけなら出さない) %>
+        <% if other_site_shown %>
+          <li><span class="shared-legend-swatch shared-elsewhere shared-other-site">別の現場</span>応援でほかの現場に入っている時間</li>
+        <% end %>
+      </ul>
+
+      <%= tables %>
     <% end %>
   <% end %>
 

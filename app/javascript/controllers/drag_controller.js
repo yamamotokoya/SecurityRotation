@@ -8,6 +8,10 @@ export default class extends Controller {
   //       "swap_staff"（時間割マトリクスの列見出し：2人のその日のローテを丸ごと入れ替え）
   static values = { mode: { type: String, default: "rotation" } }
 
+  isViewing() {
+    return Boolean(this.element.closest(".is-viewing"))
+  }
+
   connect() {
     const groupName = this.element.dataset.dragGroup || "shared"
 
@@ -34,6 +38,10 @@ export default class extends Controller {
       touchStartThreshold: 6,
       ghostClass: "sortable-ghost",
       chosenClass: "sortable-chosen",
+      // 時間割の「見る」状態(schedule_edit_controller.js)では動かさない。読んでいるときの長押しで
+      // 入れ替わらないようにする。指のスクロールは止めない(preventOnFilter: false)
+      filter: () => this.isViewing(),
+      preventOnFilter: false,
 
       onStart: (evt) => {
         this.startPointerTracking(evt.item)

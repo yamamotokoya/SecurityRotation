@@ -35,17 +35,8 @@
   elsewhere_slots = ScheduleSlot.where(work_date: (board_date - 1)..(board_date + 1), staff_id: staff_columns.map(&:id))
     .where.not(rotation_group_id: rotation_group.id, work_date: board_date).includes(:post, :rotation_group).group_by(&:staff_id)
 
-  # ★ 追加: 担当の配置場所に必要な資格を資格ごとに合計し、この時間割のメンバー
-  # 全体で有資格者が足りているかを見る(班では時間ごとの厳密な
-  # 保証まではしないため、メンバー全体の人数で判定する)
-  qualification_book = QualificationBook.new(staff_columns)
-  qualification_shortages = QualificationBook.requirements_by_post(schedule_slots.filter_map(&:post_id).uniq).values.flatten
-    .group_by(&:qualification)
-    .filter_map do |qualification, reqs|
-      needed = reqs.sum(&:required_count)
-      have = staff_columns.count { |s| qualification_book.qualified?(s, qualification.id) }
-      "#{qualification.name} #{have}/#{needed}名" if have < needed
-    end
+  # 今の時刻の線(今日・夜勤が続く前の日だけ。now_line_controller.js)
+  now_day_start = now_line_day_start(board_date)
 %>
 
 <div class="rotation-show-container matrix-board" id="rotation-board-<%= rotation_group.id %>" data-ng-pairs="<%= @ng_pairs_json %>"
@@ -63,21 +54,9 @@
       </div>
     </div>
 
-    <%# 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手で入れてもらう %>
-    <% no_rest = schedule_slots.any? && @rest_summary ? @rest_summary.resting_none_in(rotation_group) : [] %>
-    <% if no_rest.any? && rotation_group.fixed? %>
-      <p class="rest-warning">交代なしの配置のため休憩が入っていません（<%= no_rest.map(&:name).join("、") %>）。各自の欄の「✎」から「休憩にする」を選んで休憩を入れてください。</p>
-    <% elsif no_rest.any? %>
-      <p class="rest-warning">この班は交代がありません。休憩0分の人がいます（<%= no_rest.map(&:name).join("、") %>）。</p>
-    <% end %>
-
-    <%# 前の日・次の日の時間割と同じ人の時間が重なる(夜勤明けなど)。作るのは止めずに知らせる(CrossDayOverlap) %>
-    <% Array(local_assigns[:cross_day_warnings]).each do |message| %>
-      <p class="rest-warning"><%= message %></p>
-    <% end %>
-
-    <% if schedule_slots.any? && qualification_shortages.any? %>
-      <p class="qual-status qual-status-short">資格者が足りません: <%= qualification_shortages.join("、") %></p>
+    <%# 休憩の無い人・夜勤明けの重なり・資格者の不足(人ごとの表の上にも同じものを出す) %>
+    <% group_caution_messages(local_assigns, @rest_summary).each do |message, css| %>
+      <p class="<%= css %>"><%= message %></p>
     <% end %>
 
     <%# 配置場所の名前を押すとスタッフ向けの説明が開く。表のコマはドラッグと押して入れ替えに使うので、ここに並べる %>
@@ -91,7 +70,7 @@
       </div>
     <% end %>
 
-    <div class="header-actions">
+    <div class="header-actions edit-only">
       <% if posts.size > 1 && show_sequence_button?(rotation_group) %>
         <%= link_to "ローテーション順", edit_sequence_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline btn-sm" %>
       <% end %>
@@ -108,6 +87,7 @@
   <% else %>
     <div class="matrix-card">
       <div class="matrix-scroll-wrapper">
+        <div class="now-layer"<% if now_day_start %> data-controller="now-line" data-now-line-day-start-value="<%= now_day_start %>"<% end %>>
         <table class="matrix-table staff-matrix-table">
           <thead>
             <tr data-controller="drag"
@@ -138,13 +118,14 @@
               <% duration_min = slot_length_minutes(start_time, end_time) %>
               <% is_custom = custom_starts.include?(start_time) %>
 
-              <tr>
+              <% row_from = ShiftClock.minutes(start_time) %>
+              <tr data-now-row data-now-from="<%= row_from %>" data-now-to="<%= row_from + duration_min %>" data-now-until="<%= row_from + duration_min %>">
                 <td class="sticky-col time-row-label<%= ' time-header-custom' if is_custom %>">
                   <div class="time-start"><%= start_time %></div>
                   <div class="time-sep">〜</div>
                   <div class="time-end"><%= end_time %></div>
 
-                  <%= form_with url: update_time_slot_rotation_group_path(rotation_group), method: :patch, local: true, class: "time-slot-edit-form" do %>
+                  <%= form_with url: update_time_slot_rotation_group_path(rotation_group), method: :patch, local: true, class: "time-slot-edit-form edit-only" do %>
                     <%= hidden_field_tag :start_time, start_time %>
                     <% if local_assigns[:return_to] %>
                       <%= hidden_field_tag :return_to, return_to %>
@@ -207,7 +188,7 @@
                       <% end %>
                     <% end %>
 
-                    <details class="override-editor<%= ' override-active' if override %>">
+                    <details class="override-editor edit-only<%= ' override-active' if override %>">
                       <summary title="この時間だけ例外の配置場所に変更" aria-label="<%= staff.name %>さんの<%= start_time %>の配置を変える"><%= override ? "例外" : "✎" %></summary>
                       <%= form_with url: set_staff_override_rotation_group_path(rotation_group), method: :patch, local: true, class: "override-form" do %>
                         <%= hidden_field_tag :staff_id, staff.id %>
@@ -236,6 +217,7 @@
             <% end %>
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   <% end %>

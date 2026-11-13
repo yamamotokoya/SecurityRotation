@@ -3180,3 +3180,232 @@ input[type="radio"]:focus-visible,
 
 .help-mail { margin: 4px 0 0; font-size: 16px; font-weight: 700; }
 .help-restart .inline-form { margin-top: 4px; }
+
+/* 共有画面: 同じ会社の別の現場(応援)に入っている時間。「ほかの持ち場」と同じ点線の枠で、地を薄い灰色にして見分ける。
+   行き先は出さず「別の現場」とだけ書く */
+.shared-elsewhere.shared-other-site { background: var(--bg); }
+.shared-timeline-item.shared-timeline-other-site { border-style: dashed; border-color: var(--line-strong); background: var(--bg); color: var(--muted); }
+
+/* ==================================================================
+   時間割: 表の見せ方(人ごと・場所ごと)、見る・直す、今の時刻の線
+================================================================== */
+.board-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 4px 0 16px;
+}
+.board-toolbar-top { margin: 0 0 12px; }
+.board-toolbar-top .back-link { margin: 0; }
+.board-toolbar-note { margin: 0; font-size: var(--fs-small); color: var(--muted); flex: 1 1 16em; text-align: right; }
+
+/* 人ごと・場所ごとの切り替え。押せる幅を広く取り、選んでいる方を紺で塗る */
+.view-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.view-switch-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.5em;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 6px;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.view-switch-item:hover { background: var(--group-bg); text-decoration: none; }
+.view-switch-item[aria-current="page"] { background: var(--navy); color: #FFFFFF; }
+
+/* ［直す］。押している間は紺で塗り、表の枠も紺にして「直している」ことが分かるように */
+.schedule-edit-toggle { gap: 6px; }
+/* JS が動かないときは出さない(.btn の display より強く) */
+.schedule-edit-toggle[hidden], .schedule-edit-status[hidden] { display: none; }
+.schedule-edit-toggle[aria-pressed="true"] { background: var(--navy); color: #FFFFFF; border-color: var(--navy); }
+.schedule-edit-status {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--navy-2);
+  background: var(--group-bg);
+  color: var(--group-text);
+  font-size: var(--fs-small);
+}
+.is-editing .matrix-card { box-shadow: 0 0 0 2px var(--navy-2); }
+
+/* 「見る」状態では、直すための道具を出さない。名札をつかむ形のカーソルもやめる */
+.is-viewing .edit-only { display: none !important; }
+.is-viewing .staff-matrix-table thead th.staff-header,
+.is-viewing .unassigned-pool-list li,
+.unassigned-pool-list-static li { cursor: default; }
+
+/* ---- 今の時刻の線(now_line_controller.js) ---- */
+.now-layer { position: relative; width: max-content; }
+.now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2px solid var(--navy-2);
+  z-index: 4;
+  pointer-events: none;
+}
+.now-line[hidden] { display: none; }
+.now-line-label {
+  position: sticky;
+  left: 4px;
+  display: inline-block;
+  transform: translateY(-50%);
+  margin-top: -1px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--navy-2);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+/* 終わったコマは薄く(色は残して、何をしたかは読める) */
+tr.is-past > td, tr.is-past > th, td.is-past, th.is-past { opacity: 0.42; }
+/* 左に固定した時刻の列は、透かすと下を流れる表が透けて見えるので、文字の色だけ薄くする */
+tr.is-past > .sticky-col, th.person-time.is-past { opacity: 1; color: var(--gray-400); }
+tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color: var(--gray-400); }
+tr.is-now > .time-row-label, tr.is-now > .person-time { box-shadow: inset 3px 0 0 var(--navy-2); color: var(--navy); }
+
+/* ---- 人ごとの表 ---- */
+.person-board { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+
+.group-cautions { margin: 0 0 16px; }
+.group-cautions-title { margin: 0 0 6px; font-size: var(--fs-card); color: var(--navy); }
+.group-caution { margin: 0 0 8px; }
+.group-caution-name { display: block; font-size: var(--fs-small); color: var(--navy); }
+.group-caution .rest-warning, .group-caution .qual-status { margin-top: 4px; }
+
+.person-card {
+  max-width: 100%;
+  width: fit-content;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+/* 表の中だけ縦・横にスクロール。見出しと時刻の列は動かさない */
+.person-scroll { overflow: auto; max-width: 100%; max-height: 78vh; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.person-scroll:focus-visible { outline: 3px solid rgba(45, 74, 128, 0.45); outline-offset: -3px; }
+
+.person-table { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: max-content; font-size: 12.5px; }
+.person-table th, .person-table td {
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 4px 6px;
+  text-align: center;
+  vertical-align: middle;
+}
+.person-table .group-start { border-left: 2px solid var(--line-strong); }
+
+.person-table thead th { position: sticky; background: var(--bg); z-index: 3; }
+.person-group-row th { top: 0; height: 28px; }
+.person-staff-row th { top: 28px; }
+.person-corner {
+  left: 0;
+  top: 0;
+  z-index: 5 !important;
+  width: 64px;
+  min-width: 64px;
+  font-size: var(--fs-caption);
+  color: var(--muted);
+  font-weight: 500;
+}
+.person-group {
+  padding: 0 6px !important;
+  text-align: left !important;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+/* 班の名前は、横に送っても見えている間は左に寄せて残す */
+.person-group span { position: sticky; left: 72px; }
+.person-staff {
+  width: 88px;
+  min-width: 88px;
+  max-width: 88px;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.person-staff-name { display: block; }
+.person-staff-rest { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.person-staff .staff-relief-tag { margin-top: 3px; }
+
+.person-time {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 64px;
+  min-width: 64px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  vertical-align: top !important;
+  white-space: nowrap;
+}
+.person-time-start { display: block; font-size: 12.5px; }
+.person-time-end { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+
+.person-cell { line-height: 1.3; }
+.person-cell-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  line-break: strict; /* 「ー」を行の頭に送らない(受付カウンタ／ー にしない) */
+}
+.person-cell-minutes, .person-cell-group { display: block; font-size: 10.5px; font-weight: 500; opacity: 0.85; }
+.person-cell-off { font-weight: 500; }
+.person-cell-off .person-cell-label { font-weight: 500; }
+/* 同じ時間に2つの班に入っている(重なり)。直すべきことなので注意の色で */
+.person-cell-overlap { background: var(--warn-bg); color: var(--warn-text); box-shadow: inset 0 0 0 2px var(--warn); }
+.person-overlap-mark { display: block; font-weight: 700; }
+.person-overlap-place { display: block; font-size: 10.5px; line-height: 1.3; overflow-wrap: anywhere; }
+/* その日の表に無いコマ(前の日の夜勤の続きなど)。場所ごとの表の「ほかの班」と同じく点線で薄く */
+.person-cell-elsewhere { background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.person-cell-elsewhere .person-cell-label { font-weight: 500; }
+/* 勤務の無い時間。空いているだけと分かるよう、斜めの細い線で */
+.person-cell-none { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--line) 6px 7px); }
+
+@media (max-width: 640px) {
+  .person-board { padding-left: 16px; padding-right: 16px; }
+  .board-toolbar-note { text-align: left; }
+  .person-staff { width: 80px; min-width: 80px; max-width: 80px; font-size: 12.5px; }
+  .person-corner, .person-time { width: 58px; min-width: 58px; }
+  .person-group span { left: 66px; }
+  .person-scroll { max-height: 72vh; }
+}
+
+@media print {
+  .now-line, .board-toolbar, .schedule-edit-status { display: none !important; }
+  .person-scroll { overflow: visible !important; max-height: none; }
+  .person-table thead th, .person-time { position: static; }
+  .person-cell, .person-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  tr.is-past > td, tr.is-past > th, td.is-past, th.is-past { opacity: 1; }
+  .edit-only { display: none !important; }
+}
+
+/* 共有リンクのカード: 作る前・作ったあとの一言と、作り直しの注意 */
+.share-box-lead { margin: 0 0 10px; font-size: var(--fs-body); color: var(--text); }
+.share-box-note { margin: 8px 0 0; font-size: var(--fs-small); color: var(--muted); }

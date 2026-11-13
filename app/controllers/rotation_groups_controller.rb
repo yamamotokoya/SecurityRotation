@@ -62,7 +62,13 @@ class RotationGroupsController < ApplicationController
   # ありません」という空のカードが並んでしまう。本日必要なポストを
   # 1つも含まないグループはこの画面には出さない
   # (rotation_groups#index の方はグループ管理用なので引き続き全件出す)。
+  # 表の見せ方は「人ごと」(1人の1日を縦に読む。初めはこちら)と「場所ごと」(班ごとの表。入れ替えはこちら)。
+  # 選んだ方をログイン中は覚えておく(?view= で切り替え)
+  BOARD_VIEWS = %w[person place].freeze
+
   def board
+    @view = BOARD_VIEWS.include?(params[:view]) ? params[:view] : (session[:board_view].presence_in(BOARD_VIEWS) || "person")
+    session[:board_view] = @view
     active_post_ids = Post.active_on(Current.work_date).ids
     active_group_ids = RotationGroupPost.where(post_id: active_post_ids).distinct.pluck(:rotation_group_id)
     # ★ 追加: 過去の日付では「必要」設定が変わっていても、その日に実際に
