@@ -47,7 +47,8 @@ class StayQualifiedRelieverTest < ActiveSupport::TestCase
     assert qualified?(result.unassigned.first), "待機に資格者が残る"
     assert result.assignments[posts.first.id.to_s].any? { |id| [ q1.id, q2.id ].include?(id) }, "D には資格者が入る(持ち場が先)"
     reasons = result.notes.values.flat_map { |n| n["reasons"].values.flatten }
-    assert_includes reasons, "休憩回しに資格者（検証の資格）を残すため"
+    # 理由には、待機に残した資格者の名前と、代わりに入れた人を書く
+    assert(reasons.any? { |r| r.match?(/\A資格（検証の資格）のある資格[12]さんを休憩回しに残し、代わりに B の一般[12]さんを選択\z/) }, reasons.inspect)
   end
 
   test "資格者が1人しかいなければ持ち場を優先し、時間割では知らせが出る" do
@@ -133,7 +134,7 @@ class StayQualifiedRelieverTest < ActiveSupport::TestCase
     result = allocate(posts)
 
     reasons = result.notes.values.flat_map { |n| n["reasons"].values.flatten }
-    assert_not_includes reasons, "休憩回しに資格者（検証の資格）を残すため"
+    assert(reasons.none? { |r| r.include?("休憩回しに残し") }, reasons.inspect)
   end
 
   test "入れ替えると2人の配置場所が C・D だけの組になるときは入れ替えない" do

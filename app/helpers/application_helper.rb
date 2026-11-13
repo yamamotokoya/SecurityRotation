@@ -70,6 +70,7 @@ module ApplicationHelper
     when "funnels" then :funnel
     when "records", "day_notes" then :records
     when "trouble_reports", "trouble_report_comments" then :trouble_reports
+    when "help" then :help
     end
   end
 

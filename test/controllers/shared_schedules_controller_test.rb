@@ -155,4 +155,61 @@ class SharedSchedulesControllerTest < ActionDispatch::IntegrationTest
     print_block = css[/@media print \{.*?\n\}/m]
     assert_match ".post-guide-body", print_block
   end
+
+  test "ほかの表(別の配置場所)に入っている時間は、空白にせず薄く持ち場名を出す" do
+    other_group = RotationGroup.create!(name: "池之端門", rotation_type: "single_post",
+      start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("09:00"), slot_duration_minutes: 30)
+    other_post = Post.create!(name: "池之端門", required_count: 1, rotation_type: "single_post")
+    other_group.posts << other_post
+    # 共有太郎の 08:30 は、正門の表ではなく池之端門の表に入っている
+    moved = @group.slots_on(Date.current).find_by!(staff: @staff, start_time: Time.zone.parse("08:30"))
+    moved.update!(rotation_group: other_group, post: other_post, slot_type: :duty)
+
+    get shared_schedule_path(issue_link)
+    assert_response :success
+    main_table = css_select(".shared-group").find { |section| section.at_css("h2").text == "共有検証グループ" }
+    assert_match(/池之端門\s*ほかの持ち場/, main_table.at_css(".shared-elsewhere-cell").text)
+    # 管理者向けの情報(評価・NG)は出さない
+    assert_no_match(/要注意|NG/, main_table.text)
+  end
+
+  test "表の上に、色の意味の見本を文字つきで出す" do
+    get shared_schedule_path(issue_link)
+    assert_select ".shared-legend li", text: /持ち場/
+    assert_select ".shared-legend li", text: /休憩/
+    assert_select ".shared-legend li", text: /待機/
+    assert_select ".shared-legend li", text: /ほかの持ち場/
+  end
+
+  test "名前を選ぶ欄は、古いスマホでも動く submit で切り替え、押して切り替える「表示する」ボタンも出す" do
+    get shared_schedule_path(issue_link)
+    assert_select "form.shared-staff-picker[method=get]" do
+      assert_select "select#staff_id[name=staff_id][onchange=?]", "this.form.submit()"
+      assert_select "input[type=submit][value=?]", "表示する"
+      # ボタンの名前を送らない(URL が ?staff_id= だけになるように)
+      assert_select "input[type=submit][name]", count: 0
+    end
+    assert_no_match "requestSubmit", response.body
+  end
+
+  test "「表示する」で送った形(?staff_id=)で開くと、その人の1日だけになる" do
+    token = issue_link
+    get shared_schedule_path(token, staff_id: @other.id)
+    assert_select "h2", text: "共有花子 さんの1日"
+    assert_select "select#staff_id option[selected][value=?]", @other.id.to_s
+  end
+
+  test "夜勤で前の日の表(翌朝のコマ)に入っている時間も、ほかの持ち場として出す" do
+    night_group = RotationGroup.create!(name: "夜間巡回", rotation_type: "single_post",
+      start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("09:00"), slot_duration_minutes: 30)
+    night_post = Post.create!(name: "夜間巡回", required_count: 1, rotation_type: "single_post")
+    night_group.posts << night_post
+    # 前の日の夜勤の「翌08:30〜翌09:00」は、今日の 08:30〜09:00 と同じ時間
+    moved = @group.slots_on(Date.current).find_by!(staff: @staff, start_time: Time.zone.parse("08:30"))
+    moved.update!(rotation_group: night_group, post: night_post, work_date: Date.current - 1, next_day: true)
+
+    get shared_schedule_path(issue_link)
+    main_table = css_select(".shared-group").find { |section| section.at_css("h2").text == "共有検証グループ" }
+    assert_match(/夜間巡回\s*前の日のほかの持ち場/, main_table.at_css(".shared-elsewhere-cell").text)
+  end
 end

@@ -1087,6 +1087,16 @@ textarea.form-control { min-height: 0; }
 .caution-list li { display: flex; gap: 8px; font-size: 13px; line-height: 1.7; color: var(--warn-text); }
 .caution-list li .icon { margin-top: 3px; }
 .caution-list .caution-ok { color: var(--ok-text); }
+.caution-count { margin-left: 8px; font-size: 12px; font-weight: 700; color: var(--warn-text); }
+.caution-body { display: flex; flex-direction: column; min-width: 0; }
+/* どの配置場所の話か。押すとそのカードへ飛ぶ */
+.caution-places { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.caution-place { font-weight: 700; color: var(--navy-2); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.caution-text { overflow-wrap: anywhere; }
+/* 「気をつけること」から飛んできた配置場所のカード。上の帯に隠れないよう少し下げて止め、枠で示す */
+.post-card { scroll-margin-top: 88px; }
+.post-card:target { outline: 2px solid var(--warn); outline-offset: 2px; }
+@media (max-width: 1023px) { .post-card { scroll-margin-top: 12px; } }
 
 /* 自動で配置する(方針を選んで実行) */
 .policy-card {
@@ -2137,6 +2147,10 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
 }
+/* 名前を選ぶ欄と「表示する」ボタン(選んでも切り替わらない端末向け)を横に並べる */
+.shared-staff-picker-row { display: flex; gap: 8px; align-items: stretch; }
+.shared-staff-picker-row .form-control { flex: 1 1 auto; min-width: 0; }
+.shared-staff-picker-row .btn { flex: none; min-height: var(--tap); }
 
 .shared-group { margin-bottom: 24px; }
 .shared-group h2,
@@ -2146,6 +2160,16 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .shared-matrix-table th { white-space: nowrap; font-size: 13px; padding: 6px 8px; }
 
 .shared-time { font-variant-numeric: tabular-nums; }
+
+/* 表の見かた(色の見本)。表のコマと同じ色・同じ書き方 */
+.shared-legend { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.shared-legend li { display: flex; align-items: center; gap: 6px; }
+.shared-legend-swatch { display: inline-block; padding: 2px 8px; border-width: 1px; border-style: solid; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+/* ほかの表(別の班・別の配置場所)に入っている時間。空きと見分けられるよう、点線の枠と薄い文字 */
+.shared-elsewhere { color: var(--muted); border: 1px dashed var(--line-strong); border-radius: 4px; background: var(--surface); }
+.shared-matrix-table td.shared-elsewhere-cell { padding: 3px 4px; }
+.shared-elsewhere-cell .shared-elsewhere { display: block; padding: 2px 6px; font-size: 12px; text-align: center; }
+.shared-elsewhere-cell .shared-elsewhere small { display: block; font-size: 10px; }
 
 .shared-timeline { list-style: none; padding: 0; margin: 0 0 16px; }
 .shared-timeline-item {
@@ -3078,3 +3102,81 @@ input[type="radio"]:focus-visible,
   .funnel-custom .form-group { max-width: none; }
   .funnel-chart-bars { height: 110px; gap: 1px; }
 }
+
+/* ==================================================================
+   使い方(HelpController)
+   1列の読みもの。毎日の流れだけは時間割の縦の列のように番号を線でつなぎ、ほかは白いカードに静かに並べる
+================================================================== */
+.help-page { max-width: 760px; }
+.help-section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  margin-bottom: 16px;
+}
+.help-heading { margin: 0 0 14px; font-size: 17px; color: var(--navy); }
+.help-text { margin: 0 0 10px; font-size: 14px; line-height: 1.85; color: var(--text); }
+.help-text:last-child { margin-bottom: 0; }
+.help-note { margin: 12px 0 0; font-size: 13px; line-height: 1.8; color: var(--muted); }
+
+/* 毎日の流れ: 番号の丸を縦の線でつなぐ */
+.help-flow { list-style: none; margin: 0; padding: 0; }
+.help-flow-step { position: relative; display: flex; gap: 14px; padding-bottom: 18px; }
+.help-flow-step:last-child { padding-bottom: 0; }
+.help-flow-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  top: 32px;
+  bottom: 0;
+  width: 2px;
+  background: var(--line-strong);
+}
+.help-flow-num {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.help-flow-body { min-width: 0; padding-top: 4px; }
+.help-flow-body strong { display: block; font-size: 15px; color: var(--navy); }
+.help-flow-body p { margin: 4px 0 4px; font-size: 14px; line-height: 1.8; color: var(--text); }
+.help-flow-body a { font-size: 14px; font-weight: 700; }
+
+/* 名前と説明の2列(狭い画面では縦に) */
+.help-list { margin: 0; }
+.help-list-row {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.help-list-row:first-child { border-top: 0; padding-top: 0; }
+.help-list dt { font-weight: 700; color: var(--navy); font-size: 14px; }
+.help-list dd { margin: 0; font-size: 14px; line-height: 1.8; color: var(--text); overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .help-list-row { grid-template-columns: minmax(0, 1fr); }
+  .help-section { padding: 16px; }
+}
+
+/* 評価の表 */
+.help-grade-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 14px; }
+.help-grade-table th,
+.help-grade-table td { padding: 7px 8px; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.help-grade-table tr:first-child th,
+.help-grade-table tr:first-child td { border-top: 0; }
+.help-grade-table th { width: 2.5em; }
+.help-grade-how { color: var(--muted); font-size: 13px; text-align: right; white-space: nowrap; }
+
+.help-mail { margin: 4px 0 0; font-size: 16px; font-weight: 700; }
+.help-restart .inline-form { margin-top: 4px; }

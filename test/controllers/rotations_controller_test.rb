@@ -85,7 +85,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#{card} .post-card-members .grade-badge-c", 1
     assert_select "#{card} .post-card-members .grade-badge[title*='A 一人前']", 1
     assert_select "#{card} .post-card-meta", text: "必要 2人（今 2人）・A以上 1人（今 1人）"
-    assert_select "#{card} .assign-reason", text: /A以上が1人必要なため、A の鈴木さんを選択/
+    assert_select "#{card} .assign-reason", text: /A以上が1人要る配置場所なので、A の鈴木さんを選択/
     assert_select ".slot-item .grade-badge-d", 1
     assert_select ".grade-legend", 1
     assert_no_match(/\d+点/, css_select(".rotation-main").text)

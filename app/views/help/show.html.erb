@@ -1,0 +1,152 @@
+<% content_for :title, "使い方" %>
+<% site = Current.site %>
+
+<div class="page-container help-page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">使い方</h1>
+      <p class="page-subtitle">毎朝の段取りと、各画面でできること。分からないときは、いちばん下の連絡先へ。</p>
+    </div>
+  </div>
+
+  <section class="help-section" aria-labelledby="help-daily">
+    <h2 id="help-daily" class="help-heading">毎日の流れ</h2>
+    <%# 本当に順番にやる手順なので、番号を付けて縦に並べる %>
+    <ol class="help-flow">
+      <li class="help-flow-step">
+        <span class="help-flow-num" aria-hidden="true">1</span>
+        <div class="help-flow-body">
+          <strong>配置場所を選ぶ</strong>
+          <p>その日に人を置く配置場所を「必要」にします。よく使う組み合わせは、ひな形にして呼び出せます。</p>
+          <%= link_to "配置場所の画面へ", posts_path %>
+        </div>
+      </li>
+      <li class="help-flow-step">
+        <span class="help-flow-num" aria-hidden="true">2</span>
+        <div class="help-flow-body">
+          <strong>出勤者を選ぶ</strong>
+          <p>来た人を「出勤」にします。チェックを付けて、まとめて出勤にもできます。</p>
+          <%= link_to "スタッフの画面へ", staffs_path %>
+        </div>
+      </li>
+      <li class="help-flow-step">
+        <span class="help-flow-num" aria-hidden="true">3</span>
+        <div class="help-flow-body">
+          <strong>自動で配置する</strong>
+          <p>評価・資格・一緒にできない組み合わせを見て割り振ります。名札をドラッグして手動で直せます。右（スマホでは下）の「気をつけること」も確かめてください。</p>
+          <%= link_to "自動配置の画面へ", rotation_path %>
+        </div>
+      </li>
+      <li class="help-flow-step">
+        <span class="help-flow-num" aria-hidden="true">4</span>
+        <div class="help-flow-body">
+          <strong>時間割を作る</strong>
+          <p>自動配置の画面の「この配置で時間割を作る」を押すと、班ごとに交代と休憩の時間割ができます。</p>
+          <%= link_to "時間割の画面へ", board_rotation_groups_path %>
+        </div>
+      </li>
+      <li class="help-flow-step">
+        <span class="help-flow-num" aria-hidden="true">5</span>
+        <div class="help-flow-body">
+          <strong>共有リンクを送る</strong>
+          <p>時間割の画面の「スタッフへの共有リンク」をコピーして、LINE などで送ります。スタッフはログインなしで見られます（名前と持ち場だけ出ます）。</p>
+        </div>
+      </li>
+    </ol>
+    <p class="help-note">次の日の分は、上の帯の「次の日」で日付を切り替えて、同じ流れで用意します。</p>
+  </section>
+
+  <section class="help-section" aria-labelledby="help-screens">
+    <h2 id="help-screens" class="help-heading">各画面の役割</h2>
+    <dl class="help-list">
+      <div class="help-list-row">
+        <dt><%= link_to "自動配置", rotation_path %></dt>
+        <dd>その日の出勤者を配置場所に割り振る。待機の人・休憩の見込み・気をつけることもここに出ます。</dd>
+      </div>
+      <div class="help-list-row">
+        <dt><%= link_to "時間割", board_rotation_groups_path %></dt>
+        <dd>班ごとの交代と休憩の表。担当の入れ替え・印刷・共有リンク・その日のメモ。</dd>
+      </div>
+      <div class="help-list-row">
+        <dt><%= link_to "スタッフ", staffs_path %></dt>
+        <dd>出勤・休みの切り替え、評価・資格・一緒にできない組み合わせの登録。名簿の写真を読み取って登録することもできます。</dd>
+      </div>
+      <div class="help-list-row">
+        <dt><%= link_to "配置場所", posts_path %></dt>
+        <dd>持ち場の登録と、その日に必要かどうか。必要な人数・重要・A以上の人数・資格の条件。</dd>
+      </div>
+      <div class="help-list-row">
+        <dt><%= link_to "班", rotation_groups_path %></dt>
+        <dd>いくつかの配置場所を同じ人たちで交代して回るまとまり。ローテーション順・交代の間隔・休憩回しの決め方。</dd>
+      </div>
+      <div class="help-list-row">
+        <dt><%= link_to "記録", records_path %></dt>
+        <dd>その日・その時間・その場所に誰がいたか。手動で変えた分とメモも残ります。</dd>
+      </div>
+      <div class="help-list-row">
+        <dt><%= link_to "トラブル報告", trouble_reports_path %></dt>
+        <dd>現場で起きたことを、会社の管理者と現場の責任者が同じページで見る（法人プランで使えます）。</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="help-section" aria-labelledby="help-grades">
+    <h2 id="help-grades" class="help-heading">評価 S〜D の決まり</h2>
+    <table class="help-grade-table">
+      <tbody>
+        <% grade_how = { "S" => "責任者が付ける", "A" => "出勤#{site&.grade_a_days}日で自動", "B" => "出勤#{site&.grade_b_days}日で自動",
+                         "C" => "初めは全員", "D" => "責任者が付ける" } %>
+        <% Staff::GRADES.each do |letter, meaning| %>
+          <tr>
+            <th scope="row"><span class="grade-badge grade-badge-<%= letter.downcase %>"><%= letter %></span></th>
+            <td><%= meaning %></td>
+            <td class="help-grade-how"><%= grade_how[letter] %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <p class="help-text">
+      A・B・C は、この現場での出勤日数で自動で決まります。上の日数は今の現場の設定で、例です。日数は現場ごとに、<%= link_to "スタッフの画面の「評価の目安」", staffs_path(anchor: "grade-settings") %>で自由に決められます。
+      どの評価も、スタッフの編集で手動で固定できます。自動の人は、前の出勤から長くあいたら1段下げます。
+    </p>
+    <p class="help-text">自動配置では、重要な配置場所（それを含む班も）に S → A → B → C の順に入れ、D の人は入れません。評価は責任者だけが見られます（共有リンクには出ません）。</p>
+  </section>
+
+  <section class="help-section" aria-labelledby="help-howto">
+    <h2 id="help-howto" class="help-heading">よくある操作</h2>
+    <dl class="help-list">
+      <div class="help-list-row">
+        <dt>名札の入れ替え</dt>
+        <dd>時間割の画面で、名札を1回押して選び、相手の名札を押すと、その時間の担当が入れ替わります。名札を相手に重ねるドラッグでもできます。表の上の名前どうしなら、2人の1日を丸ごと入れ替えます。</dd>
+      </div>
+      <div class="help-list-row">
+        <dt>スマホでのドラッグ</dt>
+        <dd>名札を少し長押ししてから動かします。さっと指を動かすと、画面が動きます。</dd>
+      </div>
+      <div class="help-list-row">
+        <dt>夜勤</dt>
+        <dd>班の「時間割の設定」で、終わりの時刻を始まりより前にします（例: 22:00〜6:00）。時間割は始まった日に入り、翌朝のコマは「翌02:00」のように出ます。</dd>
+      </div>
+      <div class="help-list-row">
+        <dt>現場のルール</dt>
+        <dd>時間割の画面の「ルールを書く」から。休憩の取り方・無線の使い方など、スタッフが共有リンクの画面で読めます。</dd>
+      </div>
+      <div class="help-list-row">
+        <dt>スタッフからの報告</dt>
+        <dd>時間割の画面の共有リンクの欄から、報告の受け付けを入れると、スタッフが共有リンクの画面から送れます（名前なしでも送れます）。届いた報告も同じ欄から見ます。</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="help-section help-contact" aria-labelledby="help-contact">
+    <h2 id="help-contact" class="help-heading">困ったとき</h2>
+    <p class="help-text">動きがおかしい・使い方が分からないときは、メールでご連絡ください。どの画面で、何をしたときかを書いていただくと早く調べられます。</p>
+    <p class="help-mail"><%= mail_to support_email %></p>
+  </section>
+
+  <section class="help-section help-restart" aria-labelledby="help-restart">
+    <h2 id="help-restart" class="help-heading">はじめにやること</h2>
+    <p class="help-text">登録から最初の時間割までの手順の一覧を、自動配置の画面の上にもう一度出します。まだ何も登録していない現場なら、サンプルのデータを入れて試せます。</p>
+    <%= button_to "はじめにやることを、もう一度出す", reopen_onboarding_path, class: "btn btn-outline", form_class: "inline-form" %>
+  </section>
+</div>

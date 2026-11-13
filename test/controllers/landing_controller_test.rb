@@ -101,8 +101,8 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select ".lp-feature-main .lp-assign .lp-level", text: "D", count: 0
     assert_select ".lp-feature-main .lp-level-legend dd", text: "要注意（責任者が付ける）"
     assert_select ".lp-feature-main .lp-level-legend dd", text: "班のリーダーを任せられる"
-    assert_select ".lp-feature-main .lp-reason", text: "A以上が1人必要なため、A の鈴木さんを選択"
-    assert_select ".lp-feature-main .lp-reason", text: "重要な配置場所のため、S の山本さんを選択"
+    assert_select ".lp-feature-main .lp-reason", text: "A以上が1人要る配置場所なので、A の鈴木さんを選択"
+    assert_select ".lp-feature-main .lp-reason", text: "重要な配置場所なので、評価の高い順に S の山本さんを選択"
     # 見本の組み合わせは標準の方針で配置した結果と同じ(正面入口=S+B、搬入口=A+C)
     assert_select ".lp-feature-main .lp-assign li:nth-child(1) .lp-level", text: /\A[SB]\z/, count: 2
     assert_select ".lp-feature-main .lp-assign li:nth-child(2) .lp-level", text: /\A[AC]\z/, count: 2

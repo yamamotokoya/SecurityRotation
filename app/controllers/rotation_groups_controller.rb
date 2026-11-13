@@ -3,6 +3,8 @@ class RotationGroupsController < ApplicationController
 
   # 時間割のコマを変える操作は、変更の記録に残す(ScheduleChangeRecording)
   include ScheduleChangeRecording
+  # 時間割の表を、自動配置の画面と同じ順に並べる
+  include RotationDisplayOrder
   record_schedule_changes(only: :generate_schedule, always: true) { "班「#{@rotation_group.name}」の時間割の作成" }
   record_schedule_changes(only: :generate_by_code, always: true) { "時間割の一括作成" }
   record_schedule_changes(only: :update_settings) { "班「#{@rotation_group.name}」の交代時間・始業・終業の変更" }
@@ -66,7 +68,8 @@ class RotationGroupsController < ApplicationController
     # ★ 追加: 過去の日付では「必要」設定が変わっていても、その日に実際に
     # 作成済みの時間割があるグループは表示する
     active_group_ids |= ScheduleSlot.where(work_date: Current.work_date).distinct.pluck(:rotation_group_id)
-    @boards = RotationGroup.where(id: active_group_ids).order(:name).map { |group| build_board(group) }
+    groups = sort_groups_like_rotation(RotationGroup.where(id: active_group_ids).order(:name).to_a, Current.work_date)
+    @boards = groups.map { |group| build_board(group) }
     @rest_summary = RestSummary.new(Current.work_date)
     @unshared_groups = SharedReliefScheduler.unshared_groups(@boards.map { |board| board[:rotation_group] }, Current.work_date)
     # 「配置場所は固定」の班の知らせ(休憩回しがいない・資格者がいない・刻みがそろわない。SharedReliefScheduler.stay_warnings)

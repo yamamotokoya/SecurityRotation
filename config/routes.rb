@@ -94,6 +94,8 @@ Rails.application.routes.draw do
 
   resource :rotation, only: [:show, :create, :update]
   resources :qualifications, only: %i[index create update destroy] # ★ 追加: 資格
+  # 「使い方」のページ(ログインした人向け。上の帯の「使い方」から開く)
+  get "help", to: "help#show", as: :help
   # ★ 追加: はじめにやることのチェックリストと、サンプルデータ
   resource :onboarding, only: [], controller: "onboarding" do
     post :dismiss

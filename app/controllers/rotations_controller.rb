@@ -9,7 +9,8 @@ class RotationsController < ApplicationController
       slot_duration_minutes: 30
     )
 
-    @posts = Post.for_rotation.active_on(Current.work_date).includes(:post_activations)
+    # 登録した順(時間割の画面・共有画面の表もこの順にそろえる。RotationDisplayOrder)
+    @posts = Post.for_rotation.active_on(Current.work_date).includes(:post_activations).order(:id)
 
     # 本日「出勤」登録されているスタッフのみを対象にする（未登録なら対象0人）
     @today_staffs = Staff.attending_on(Current.work_date)
@@ -66,8 +67,9 @@ class RotationsController < ApplicationController
       return redirect_to rotation_path, alert: limit.exceeded_message("実行")
     end
 
-    staffs = Staff.attending_on(Current.work_date).to_a
-    posts = Post.for_rotation.active_on(Current.work_date).to_a
+    # 何度押しても同じ結果になるよう、登録の順(ID)で渡す(StaffAllocator・RestForecast.balance とも)
+    staffs = Staff.attending_on(Current.work_date).order(:id).to_a
+    posts = Post.for_rotation.active_on(Current.work_date).order(:id).to_a
 
     # 配置場所か出勤の人(または両方)が無いまま押されたら、配置せずに何が足りないかを知らせる
     if (missing = missing_for_allocation(posts, staffs))

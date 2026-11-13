@@ -3,7 +3,7 @@ class OnboardingController < ApplicationController
   def dismiss
     Current.user.update!(onboarding_dismissed_at: Time.current)
     redirect_back fallback_location: rotation_path,
-      notice: "「はじめにやること」を非表示にしました。上部の「使い方」からいつでも表示できます。"
+      notice: "「はじめにやること」を非表示にしました。上の「使い方」のページから、いつでもまた出せます。"
   end
 
   def reopen

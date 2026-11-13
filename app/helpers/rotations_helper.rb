@@ -41,11 +41,76 @@ module RotationsHelper
     "任せ方を確かめる"
   end
 
-  # 「気をつけること」に出す文(なければ空)
+  # 「気をつけること」の1行。places はその話の配置場所(押すとそのカードへ飛ぶ)。班全体の話は places が空
+  CautionItem = Struct.new(:places, :text)
+
+  # 「気をつけること」に出すものを全部集める。配置場所のカードに出ている知らせ(人数・資格・A以上・
+  # 自動配置の知らせ・一緒にできない組み合わせ)と、班ごとの知らせ(重要な配置場所の D・休憩の見込み)。
+  # 同じ文は1行にまとめ、どの配置場所の話かを並べる。posts は画面に並んでいる順
+  def rotation_caution_items(posts, forecast)
+    items = {}
+    add = lambda do |text, post = nil|
+      text = "#{text.to_s.strip.delete_suffix('。')}。"
+      item = (items[text] ||= CautionItem.new([], text))
+      item.places << post if post && !item.places.include?(post)
+    end
+
+    posts.each do |post|
+      post_caution_texts(post, post_assignment_check(post)).each { |text| add.call(text, post) }
+    end
+    important_caution_texts(posts, forecast).each { |text| add.call(text) }
+    rest_unit_caution_texts(posts, forecast).each { |text| add.call(text) }
+    items.values
+  end
+
+  # 配置場所のカードに出ている知らせを、カードと同じ中身で(配置場所の名前は付けない)
   def post_caution_texts(post, check)
     texts = []
-    texts << "「#{post.name}」は#{post_status_label(post, check)}。" unless check.count_ok && check.qualification_ok && check.a_ok
+    texts << "#{post.required_count.to_i - check.staffs.size}人足りません" unless check.count_ok
+    check.qualification_coverage.each do |req, count|
+      texts << "#{req.qualification.name}の資格者が足りません（必要 #{req.required_count}名・今 #{count}名）" if count < req.required_count
+    end
+    # 自動配置の知らせと同じ書き方にして、同じ中身を重ねない
+    texts << "A以上が足りません（必要 #{post.min_a_count}人・今 #{check.a_count}人）" unless check.a_ok
+    texts.concat(saved_assignment_warnings(post))
+    texts.concat(ng_pair_caution_texts(check.staffs))
     texts
+  end
+
+  # 自動配置のときの知らせのうち、今の顔ぶれで数え直せる種類(A以上の不足)は、自動配置のあとに
+  # 手動で動かすと数が古くなる。それは出さず、今の数で数えた知らせ(post_caution_texts)だけを出す
+  RECOUNTED_WARNING_PREFIXES = [ "A以上が足りません" ].freeze
+
+  # 自動配置のときに残した知らせ(数え直せる種類を除く)。配置のカードと「気をつけること」の両方で使う
+  def saved_assignment_warnings(post)
+    Array(@assignment_notes&.dig(post.id.to_s, "warnings")).reject do |warning|
+      RECOUNTED_WARNING_PREFIXES.any? { |prefix| warning.start_with?(prefix) }
+    end
+  end
+
+  # 同じ配置場所に、一緒にできない組み合わせ(NGペア)の2人がいるとき。カードの赤い帯と同じ中身
+  def ng_pair_caution_texts(staffs)
+    @ng_pair_reasons ||= NgPair.all.to_h { |pair| [ [ pair.staff_id, pair.ng_staff_id ].sort, pair.reason ] }
+    staffs.combination(2).filter_map do |a, b|
+      key = [ a.id, b.id ].sort
+      next unless @ng_pair_reasons.key?(key)
+
+      reason = @ng_pair_reasons[key].presence
+      "一緒にできない組み合わせ（#{a.name}さんと#{b.name}さん#{"・#{reason}" if reason}）が入っています"
+    end
+  end
+
+  # 班ごとの休憩の見込みで、休憩が入らないもの
+  def rest_unit_caution_texts(posts, forecast)
+    return [] unless forecast
+
+    posts.filter_map { |post| forecast.for_post(post) }.uniq(&:object_id).filter_map do |unit|
+      if unit.fixed
+        "「#{unit.label}」は交代なしの配置なので、休憩は時間割の画面で入れてください"
+      elsif unit.no_relief?
+        "「#{unit.label}」は交代がなく、休憩が0になります"
+      end
+    end
   end
 
   # 配置場所の条件と、今の顔ぶれでの数(配置のカードの下の行)

@@ -49,7 +49,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
 
     assert_equal [ rookie.id ], result.assignments[important.id.to_s]
     assert_equal [ careful.id ], result.unassigned.map(&:id)
-    assert_equal [ "ほかに入れる人がいないため、C の佐藤さんを選択", "D の人は外して選択" ], reasons(result, important, rookie)
+    assert_equal [ "重要な配置場所に D の人は入れないため、C の佐藤さんを選択" ], reasons(result, important, rookie)
   end
 
   test "重要な配置場所に入れられる人が D の人しかいなければ、空けて警告を残す" do
@@ -79,7 +79,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
     assigned = result.assignments[@post.id.to_s]
     assert_equal suzuki.id, assigned.first, "A を先に入れる"
     assert_equal 2, assigned.size
-    assert_equal "A以上が1人必要なため、A の鈴木さんを選択", reasons(result, @post, suzuki).first
+    assert_equal "A以上が1人要る配置場所なので、A の鈴木さんを選択", reasons(result, @post, suzuki).first
   end
 
   test "A以上が足りなければ、入れられる人で埋めて警告を残す" do
@@ -111,7 +111,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
     result = allocate([ plain ], [ skilled, familiar ])
 
     assert_equal [ familiar.id ], result.assignments[plain.id.to_s]
-    assert_equal "S・A を温存するため、B の田中さんを選択", reasons(result, plain, familiar).first
+    assert_equal "重要でない配置場所なので、評価の低い順に B の田中さんを選択（A以上はほかに残す）", reasons(result, plain, familiar).first
   end
 
   test "2人の配置場所を C(新人)だけで組ませない" do
@@ -123,7 +123,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
 
     assigned = result.assignments[@post.id.to_s]
     assert_includes assigned, familiar.id
-    assert_equal "C・D だけにならないよう、B の田中さんを選択", reasons(result, @post, familiar).first
+    assert_equal "2人の配置場所が C・D だけにならないよう、B の田中さんを選択", reasons(result, @post, familiar).first
   end
 
   test "C しか残っていなければ、C だけで組んで警告を残す" do
@@ -146,7 +146,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
     assigned = result.assignments[@post.id.to_s]
     assert_includes assigned, veteran.id
     assert_equal 2, assigned.size
-    assert_equal "この配置場所が初めての人だけにならないよう、B の山本さんを選択", reasons(result, @post, veteran).first
+    assert_equal "初めての人だけにならないよう、ここを1日経験した B の山本さんを選択", reasons(result, @post, veteran).first
   end
 
   test "経験者がいなければ、初めての人だけで組んで警告を残す" do
@@ -175,9 +175,9 @@ class StaffAllocatorTest < ActiveSupport::TestCase
 
     assert_equal [ a.id, c.id ], result.assignments[@post.id.to_s]
     assert_equal [ b.id ], result.unassigned.map(&:id)
-    assert_equal "組の軸として、A のエーさんを選択", reasons(result, @post, a).first
-    assert_equal "A以上と組ませるため、C のシーさんを選択", reasons(result, @post, c).first
-    assert_includes reasons(result, @post, c), "NGペアを避けて選択"
+    assert_equal "C と組む軸として、評価の高い順に A のエーさんを選択", reasons(result, @post, a).first
+    # NGペアで外したビーさんが、外さなければ入っていた(同じ C で登録が先)ので、それを決め手として書く
+    assert_equal [ "エーさんと NGペアのビーさんを避け、C のシーさんを選択" ], reasons(result, @post, c)
   end
 
   test "必要な人数ぶんの有資格者を入れ、資格が必要な配置場所を先に埋める" do
@@ -210,7 +210,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
 
     assigned = result.assignments[@post.id.to_s]
     assert_includes assigned, low.id
-    assert_equal "資格者（交通誘導2級）が必要なため、C の佐藤さんを選択", reasons(result, @post, low).first
+    assert_equal "この配置場所に必要な資格（交通誘導2級）を持つ C の佐藤さんを選択", reasons(result, @post, low).first
   end
 
   test "以前の方針の名前は、新しい方針に読み替える" do
@@ -258,9 +258,9 @@ class StaffAllocatorTest < ActiveSupport::TestCase
     result = allocate([ plain, important ], [ skilled, leader, rookie ])
 
     assert_equal [ leader.id ], result.assignments[important.id.to_s]
-    assert_equal "重要な配置場所のため、S の高橋さんを選択", reasons(result, important, leader).first
+    assert_equal "重要な配置場所なので、評価の高い順に S の高橋さんを選択", reasons(result, important, leader).first
     assert_equal [ rookie.id ], result.assignments[plain.id.to_s]
-    assert_equal "S・A を温存するため、C の佐藤さんを選択", reasons(result, plain, rookie).first
+    assert_equal "重要でない配置場所なので、経験を積めるよう C の佐藤さんを選択（A以上はほかに残す）", reasons(result, plain, rookie).first
   end
 
   test "重要な配置場所に C の人を入れるときは、重要を理由にせず、実際の理由を書く" do
@@ -271,7 +271,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
 
     result = allocate([ important ], [ suzuki, *rookies, careful ])
 
-    assert_equal "重要な配置場所のため、A の鈴木さんを選択", reasons(result, important, suzuki).first
+    assert_equal "重要な配置場所なので、評価の高い順に A の鈴木さんを選択", reasons(result, important, suzuki).first
     second = rookies.find { |s| result.assignments[important.id.to_s].include?(s.id) }
     assert_equal "B以上の人が残っていないため、C の#{second.name}さんを選択", reasons(result, important, second).first
     result.notes.dig(important.id.to_s, "reasons").each_value do |texts|
@@ -287,7 +287,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
     result = allocate([ important ], [ a, leader ])
 
     assert_equal [ leader.id ], result.assignments[important.id.to_s]
-    assert_equal "重要な配置場所のため、S の山本さんを選択", reasons(result, important, leader).first
+    assert_equal "重要な配置場所なので、評価の高い順に S の山本さんを選択", reasons(result, important, leader).first
   end
 
   test "A以上と C を組ませる方針は、2人目に C の人を選ぶ" do
@@ -311,7 +311,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
 
     assert_equal [ a1.id, b.id ], result.assignments[hq.id.to_s]
     assert_equal [ a2.id ], result.assignments[gate.id.to_s]
-    assert_equal "A以上をほかの配置場所に残すため、B の鈴木さんを選択", reasons(result, hq, b).first
+    assert_equal "A以上を「正門」に残すため、B の鈴木さんを選択", reasons(result, hq, b).first
     assert_empty warnings(result, gate)
   end
 
@@ -324,7 +324,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
 
     assert_equal [ rookie.id, b.id ], result.assignments[@post.id.to_s]
     assert_equal [ careful ], result.unassigned
-    assert_equal "C・D だけにならないよう、B の鈴木さんを選択", reasons(result, @post, b).first
+    assert_equal "2人の配置場所が C・D だけにならないよう、B の鈴木さんを選択", reasons(result, @post, b).first
   end
 
   test "出勤が D の人だけの日は、重要でない配置場所に D どうしで入れて警告を残す" do
@@ -344,5 +344,176 @@ class StaffAllocatorTest < ActiveSupport::TestCase
 
     assert_equal [ a.id, b.id ], result.assignments[@post.id.to_s]
     assert_equal [ c ], result.unassigned
+  end
+
+  # ---- 理由の文: その人に決まった本当の決め手を書く ----
+
+  test "重要でない配置場所に C の人を入れるときは、経験を積めるようにと書き、「条件を満たしているため」とは書かない" do
+    plain = Post.create!(name: "駐車場", required_count: 1, rotation_type: "single_post")
+    rookies = [ staff("佐藤"), staff("田中") ]
+
+    result = allocate([ plain ], rookies)
+
+    assert_equal [ "重要でない配置場所なので、経験を積めるよう C の佐藤さんを選択" ], reasons(result, plain, rookies.first)
+  end
+
+  test "重要でない配置場所に D の人を入れるときは、B以上をほかに残すと書く" do
+    plain = Post.create!(name: "駐車場", required_count: 1, rotation_type: "single_post")
+    careful = staff("大川", "D")
+    b = staff("鈴木", "B")
+
+    result = allocate([ plain ], [ careful, b ])
+
+    assert_equal [ "重要でない配置場所なので、D の大川さんを選択（B以上はほかに残す）" ], reasons(result, plain, careful)
+  end
+
+  test "重要な配置場所を含む班の、重要でない持ち場には、班で回る重要な配置場所の名前を書く" do
+    gate = Post.create!(name: "正面ゲート", required_count: 1, rotation_type: "multi_post", rotation_group_code: "西園", important: true)
+    lot = Post.create!(name: "駐車場", required_count: 1, rotation_type: "multi_post", rotation_group_code: "西園")
+    a1 = staff("山田", "A")
+    a2 = staff("松田", "A")
+
+    result = allocate([ gate, lot ], [ a1, a2, staff("佐藤") ])
+
+    assert_equal "重要な配置場所なので、評価の高い順に A の山田さんを選択", reasons(result, gate, a1).first
+    assert_equal "班で重要な「正面ゲート」も回るので、評価の高い順に A の松田さんを選択", reasons(result, lot, a2).first
+  end
+
+  test "同じ評価の人の中で、その配置場所の経験の多さで決めたときは、経験日数を書き添える" do
+    plain = Post.create!(name: "駐車場", required_count: 1, rotation_type: "single_post")
+    newcomer = staff("ここは初めて", "B")
+    regular = staff("ここの常連", "B")
+    2.times { |n| worked_at!(regular, plain, @date - 1 - n) }
+
+    result = allocate([ plain ], [ newcomer, regular ])
+
+    assert_equal [ "重要でない配置場所なので、評価の低い順に B のここの常連さんを選択", "同じ B の中で、ここの経験が多い（2日）" ],
+                 reasons(result, plain, regular)
+  end
+
+  test "A以上と C を組ませる方針では、組む相手の名前を書く" do
+    a = staff("エー", "A")
+    b = staff("ビー", "B")
+    c = staff("シー")
+
+    result = allocate([ @post ], [ a, b, c ], policy: "balanced_pair")
+
+    assert_equal "C と組む軸として、評価の高い順に A のエーさんを選択", reasons(result, @post, a).first
+    assert_equal "A のエーさんと組ませるため、C のシーさんを選択", reasons(result, @post, c).first
+  end
+
+  test "組ませる方針で C の人が残っていなければ、そう書く" do
+    a = staff("エー", "A")
+    b = staff("ビー", "B")
+
+    result = allocate([ @post ], [ a, b ], policy: "balanced_pair")
+
+    assert_equal "ほかに入れる人がいないため、B のビーさんを選択", reasons(result, @post, b).first
+    result = allocate([ @post ], [ a, b, staff("ビー2", "B") ], policy: "balanced_pair")
+    assert_equal "C の人が残っていないため、組の相手に B のビーさんを選択", reasons(result, @post, b).first
+  end
+
+  test "NGペアがあっても選ぶ人が変わらなければ、NGペアのことは書かない" do
+    a = staff("エー", "A")
+    c1 = staff("シー1")
+    c2 = staff("シー2")
+    c3 = staff("シー3")
+    NgPair.create!(staff: a, ng_staff: c2)
+
+    result = allocate([ @post ], [ a, c1, c2, c3 ], policy: "balanced_pair")
+
+    assert_equal [ "A のエーさんと組ませるため、C のシー1さんを選択" ], reasons(result, @post, c1)
+  end
+
+  test "理由の1行目は、どの場面でも「〜を選択」で終わる短い文で、言い切りの言葉を使わない" do
+    license = Qualification.create!(name: "普通救命講習")
+    gate = Post.create!(name: "正面ゲート", required_count: 2, rotation_type: "single_post", important: true, min_a_count: 1)
+    aid = Post.create!(name: "救護所", required_count: 1, rotation_type: "single_post")
+    aid.post_qualification_requirements.create!(qualification: license, required_count: 1)
+    lot = Post.create!(name: "駐車場", required_count: 2, rotation_type: "single_post")
+    people = [ staff("山本", "S"), staff("鈴木", "A"), staff("田中", "B"), staff("佐藤"), staff("高橋"), staff("大川", "D"), staff("小川", "B") ]
+    people[3].qualifications << license
+    NgPair.create!(staff: people[3], ng_staff: people[4])
+
+    %w[standard balanced_pair].each do |policy|
+      result = allocate([ gate, aid, lot ], people, policy:)
+      firsts = result.notes.values.flat_map { |n| n["reasons"].values.map(&:first) }
+      assert_equal result.assignments.values.flatten.size, firsts.size
+      firsts.each do |text|
+        assert_match(/を選択（[^）]+）\z|を選択\z/, text)
+        assert_operator text.size, :<=, 50, text
+        assert_no_match(/条件を満たしているため|最適|必ず|公平/, text)
+      end
+    end
+  end
+
+  # ---- 同じ入力なら、同じ人が同じ所に入り、同じ理由になる ----
+
+  test "同じ配置場所・同じ出勤・同じ方針なら、渡す順が変わっても同じ割り当て・同じ理由になる" do
+    license = Qualification.create!(name: "普通救命講習")
+    gate = Post.create!(name: "正面ゲート", required_count: 2, rotation_type: "multi_post", rotation_group_code: "西園", important: true)
+    lot = Post.create!(name: "駐車場", required_count: 1, rotation_type: "multi_post", rotation_group_code: "西園")
+    aid = Post.create!(name: "救護所", required_count: 1, rotation_type: "single_post")
+    aid.post_qualification_requirements.create!(qualification: license, required_count: 1)
+    hall = Post.create!(name: "ホール", required_count: 2, rotation_type: "single_post", min_a_count: 1)
+    plain = Post.create!(name: "通用口", required_count: 1, rotation_type: "single_post")
+    posts = [ gate, lot, aid, hall, plain ]
+    people = [ staff("山本", "S"), staff("鈴木", "A"), staff("松田", "A"), staff("田中", "B"), staff("小川", "B"),
+               staff("佐藤"), staff("高橋"), staff("中村"), staff("大川", "D") ]
+    [ people[5], people[7] ].each { |s| s.qualifications << license }
+    NgPair.create!(staff: people[1], ng_staff: people[3])
+    worked_at!(people[6], plain, @date - 2)
+
+    %w[standard balanced_pair].each do |policy|
+      first = allocate(posts, people, policy:)
+      5.times do |n|
+        again = allocate(posts.shuffle(random: Random.new(n)), people.shuffle(random: Random.new(n + 10)), policy:)
+        assert_equal first.assignments, again.assignments, "#{policy}: 割り当てが同じ"
+        assert_equal first.notes, again.notes, "#{policy}: 理由・警告が同じ"
+        assert_equal first.unassigned.map(&:id), again.unassigned.map(&:id), "#{policy}: 待機の人と並びが同じ"
+      end
+    end
+  end
+
+  test "NGペアが決め手のときも、2行目以降(同じ評価の中での経験日数など)は消さない" do
+    a = staff("エー", "A")
+    b = staff("ビー")
+    c2 = staff("シー2")
+    c3 = staff("シー3")
+    3.times { |n| worked_at!(b, @post, @date - 1 - n) }
+    2.times { |n| worked_at!(c2, @post, @date - 1 - n) }
+    worked_at!(a, @post, @date - 1) # 「初めての人だけにしない」で絞られないように
+    NgPair.create!(staff: a, ng_staff: b)
+
+    result = allocate([ @post ], [ a, b, c2, c3 ], policy: "balanced_pair")
+
+    assert_equal [ "エーさんと NGペアのビーさんを避け、C のシー2さんを選択", "同じ C の中で、ここの経験が多い（2日）" ],
+                 reasons(result, @post, c2)
+  end
+
+  test "組ませる方針で1人目が A以上でなくても、A以上がまだ残っていれば「A以上が残っていない」とは書かない" do
+    four = Post.create!(name: "四人ポスト", required_count: 4, rotation_type: "single_post")
+    a1 = staff("エー1", "A")
+    a2 = staff("エー2", "A")
+    b = staff("ビー", "B")
+    c1 = staff("シー1")
+    c2 = staff("シー2")
+    c3 = staff("シー3")
+    NgPair.create!(staff: a1, ng_staff: a2)
+
+    result = allocate([ four ], [ a1, a2, b, c1, c2, c3 ], policy: "balanced_pair")
+
+    assert_equal [ a1.id, c1.id, b.id, c2.id ], result.assignments[four.id.to_s]
+    assert_equal "エー1さんと NGペアのエー2さんを避け、B のビーさんを選択", reasons(result, four, b).first
+    assert_equal "組ませる方針なので、B のビーさんの相手に C のシー2さんを選択", reasons(result, four, c2).first
+  end
+
+  test "組ませる方針で A以上が本当に残っていなければ、そう書く" do
+    b = staff("ビー", "B")
+    c = staff("シー")
+
+    result = allocate([ @post ], [ b, c, staff("シー2") ], policy: "balanced_pair")
+
+    assert_equal "A以上が残っていないため、B のビーさんと組む C のシーさんを選択", reasons(result, @post, c).first
   end
 end

@@ -26,6 +26,17 @@
 # - 残せなかったときは、時間割の知らせ(SharedReliefScheduler.stay_warnings)で知らせる
 # - 「複数の配置場所を回る」班・単独・固定の配置場所の割り振りは変えない
 # 選ぶたびに理由を記録し、自動配置画面で「なぜこの人がここに入ったか」を表示できるようにする。
+# 理由の1行目は、その人に決まった本当の決め手を「〜ため(なので・よう)、C の佐藤さんを選択」の形で書く
+# (目安40字前後)。決め手は次の順に見る:
+# - NGペア・D の人を外したことで選ぶ人が変わったとき → 「鈴木さんと NGペアの田中さんを避け、…」
+# - 方針に関係なく守る条件で絞ったとき(資格・A以上の人数・C・D だけにしない・初めての人だけにしない)
+#   → 「この配置場所に必要な資格（普通救命講習）を持つ…」「2人の配置場所が C・D だけにならないよう、…」
+# - あとの配置場所の「A以上◯人」に A以上を残したとき → 「A以上を「正門」に残すため、…」
+# - それ以外は方針の選び方(重要な配置場所は評価の高い順、重要でない配置場所は C から入れて
+#   B以上を残す、組ませる方針は A以上の人と C を組ませる)
+# 2行目からは、ほかに効いた条件と、同じ評価の人の中で経験の多さで決めたときの経験日数。
+# 同じ配置場所・同じ出勤・同じ方針なら、何度配置しても同じ人が同じ所に入り、同じ理由になる
+# (渡された順に左右されないよう、配置場所もスタッフも登録の順(ID)に並べ直してから選ぶ。乱数・時刻は使わない)。
 #
 # 戻り値の notes は { "ポストID" => { "reasons" => { "スタッフID" => [理由, ...] },
 #                                    "warnings" => [警告, ...] } }
@@ -51,20 +62,21 @@ class StaffAllocator
   end
 
   def initialize(posts:, staffs:, policy: DEFAULT_POLICY, date: Current.work_date)
-    @posts = posts
-    @staffs = staffs
+    # 渡された順(SQL の並びなど)で結果が変わらないよう、登録の順(ID)にそろえてから選ぶ
+    @posts = posts.sort_by(&:id)
+    @staffs = staffs.sort_by(&:id)
     @policy = self.class.normalize_policy(policy)
     @date = date
-    @score_book = ScoreBook.new(staffs, date)
+    @score_book = ScoreBook.new(@staffs, date)
     # 班(その日の回り方)ごとの重要な配置場所
-    stay_codes = RotationGroup.multi_post.where(rotation_style: :stay, name: posts.filter_map { |post| post.cycle_code_on(date) }).pluck(:name)
-    @key_by_post = posts.to_h do |post|
+    stay_codes = RotationGroup.multi_post.where(rotation_style: :stay, name: @posts.filter_map { |post| post.cycle_code_on(date) }).pluck(:name)
+    @key_by_post = @posts.to_h do |post|
       [ post.id, stay_codes.include?(post.cycle_code_on(date)) ? [ "stay", post.id ] : RotationScheduleGenerator.group_key_for(post, date) ]
     end
-    @important_by_key = posts.group_by { |post| @key_by_post[post.id] }.transform_values { |ps| ps.select(&:important?) }
+    @important_by_key = @posts.group_by { |post| @key_by_post[post.id] }.transform_values { |ps| ps.select(&:important?) }
     @ng_pairs = NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set
-    @qualification_book = QualificationBook.new(staffs)
-    @requirements = QualificationBook.requirements_by_post(posts.map(&:id))
+    @qualification_book = QualificationBook.new(@staffs)
+    @requirements = QualificationBook.requirements_by_post(@posts.map(&:id))
   end
 
   def call
@@ -75,7 +87,8 @@ class StaffAllocator
     posts = ordered_posts
     posts.each_with_index do |post, i|
       # このあとの配置場所が「A以上◯人」で必要とする人数(先に使い切らないように)
-      @later_a_need = posts.drop(i + 1).sum { |p| p.min_a_count.to_i }
+      @later_a_posts = posts.drop(i + 1).select { |p| p.min_a_count.to_i.positive? }
+      @later_a_need = @later_a_posts.sum { |p| p.min_a_count.to_i }
       fill_post(post)
     end
     keep_qualified_relievers!
@@ -122,7 +135,7 @@ class StaffAllocator
         chosen = lowest(stand_in, post)
         @assignments[post.id.to_s] = current.map { |s| s == holder ? chosen : s }.map(&:id)
         post_notes(post)["reasons"].delete(holder.id.to_s)
-        note(post, chosen, [ "#{who(chosen)}を選択", "休憩回しに資格者（#{qualification.name}）を残すため" ])
+        note(post, chosen, [ "資格（#{qualification.name}）のある#{holder.name}さんを休憩回しに残し、代わりに #{who(chosen)}を選択" ])
         @available.delete(chosen)
         @available << holder
         return holder
@@ -182,10 +195,10 @@ class StaffAllocator
         warn(post, "NGペアの組み合わせのため、これ以上配置できる人がいません")
         break
       end
-      ng_note = "NGペアを避けて選択" if candidates.size < @available.size
+      ng_excluded = @available - candidates
 
       # 重要な配置場所(を含む班)には、D の人を入れない(これは方針に関係なく守る)
-      excluded = []
+      d_excluded = []
       if guarded?(post)
         allowed = candidates.reject { |s| @score_book.caution?(s) }
         if allowed.empty? && post.important?
@@ -194,20 +207,18 @@ class StaffAllocator
         elsif allowed.empty?
           warn(post, "D の人しか残っていないため、重要な配置場所「#{important_names(post)}」のある班に入れました")
         else
-          excluded = candidates - allowed
+          d_excluded = candidates - allowed
           candidates = allowed
         end
       end
 
-      candidates, leads = narrow_candidates(post, current, candidates, req_count)
-      candidates, keep_lead = keep_a_for_later(post, current, candidates)
-      chosen, policy_lead = choose(post, current, candidates)
-      policy_lead = keep_lead if keep_lead && leads.empty?
-      # A以上でない人を選んだときは、D の人を外したことも書いておく(なぜ D の人ではないのか)
-      caution_note = "D の人は外して選択" if excluded.any? && !a_or_above?(chosen)
+      chosen, lines = pick(post, current, candidates, req_count, d_excluded:)
+      # NGペア・D の人を外したことが決め手なら、それを1行目にする(2行目以降のほかに効いた条件・経験日数は残す)
+      if (excluded_line = excluded_lines(post, current, req_count, chosen, ng_excluded, d_excluded))
+        lines = [ *excluded_line, *lines.drop(1) ]
+      end
 
-      primary, *rest = leads.presence || [ policy_lead ]
-      note(post, chosen, [ "#{primary}、#{who(chosen)}を選択", *rest, caution_note, ng_note ].compact)
+      note(post, chosen, lines)
       current << chosen
       @available.delete(chosen)
     end
@@ -218,10 +229,51 @@ class StaffAllocator
     @assignments[post.id.to_s] = current.map(&:id)
   end
 
+  # 候補から1人を選び、[選んだ人, 理由の行の配列] を返す。quiet のときは警告を残さない
+  # (NGペア・D の人を外さなかったら誰になったかを試すときに使う)
+  def pick(post, current, candidates, req_count, d_excluded: [], quiet: false)
+    candidates, leads = narrow_candidates(post, current, candidates, req_count, quiet:)
+    candidates, keep_lead = keep_a_for_later(post, current, candidates)
+    chosen, policy_line = choose(post, current, candidates, d_excluded:)
+
+    lines =
+      if leads.any? then [ leads.first.first.(chosen), *leads.drop(1).map(&:last) ]
+      elsif keep_lead then [ keep_lead.(chosen) ]
+      else [ policy_line ]
+      end
+    [ chosen, [ *lines, experience_note(post, chosen, candidates) ].compact ]
+  end
+
+  # NGペア・D の人を外したことで、選ぶ人が変わったときの理由(変わらなければ nil)
+  def excluded_lines(post, current, req_count, chosen, ng_excluded, d_excluded)
+    return if ng_excluded.empty? && d_excluded.empty?
+
+    pool = @available
+    pool = pool.reject { |s| @score_book.caution?(s) } if d_excluded.empty? && guarded?(post) && pool.any? { |s| !@score_book.caution?(s) }
+    would, = pick(post, current, pool, req_count, quiet: true)
+    return if would == chosen
+
+    if ng_excluded.include?(would)
+      partner = current.find { |s| ng_with_any?(would, [ s ]) }
+      [ "#{partner.name}さんと NGペアの#{would.name}さんを避け、#{who(chosen)}を選択" ]
+    elsif d_excluded.include?(would)
+      [ "#{guarded_place(post)}に D の人は入れないため、#{who(chosen)}を選択" ]
+    end
+  end
+
+  # 同じ評価の人の中で、この配置場所の経験の多さで決めたときの一言
+  def experience_note(post, chosen, candidates)
+    days = @score_book.experience(chosen, post)
+    peers = candidates.select { |s| s != chosen && grade(s).letter == grade(chosen).letter }
+    return if days.zero? || peers.empty? || peers.any? { |s| @score_book.experience(s, post) >= days }
+
+    "同じ #{grade(chosen).letter} の中で、ここの経験が多い（#{days}日）"
+  end
+
   # 方針に関係なく守りたい条件で、候補を絞り込む。絞り込むと誰も
   # 残らない場合は絞り込まずに選ぶ(警告は warn_unmet_conditions で残す)。
-  # 戻り値: [候補, 絞り込んだ理由(「〜ため」「〜よう」)の配列]
-  def narrow_candidates(post, current, candidates, req_count)
+  # 戻り値: [候補, 絞り込んだ理由の配列]。理由は [選んだ人から1行目を作る式, 2行目以降に書く短い文]
+  def narrow_candidates(post, current, candidates, req_count, quiet: false)
     remaining = req_count - current.size
     leads = []
 
@@ -235,7 +287,8 @@ class StaffAllocator
       next if qualified.empty?
 
       candidates = qualified
-      leads << "資格者（#{req.qualification.name}）が必要なため"
+      name = req.qualification.name
+      leads << [ ->(c) { "この配置場所に必要な資格（#{name}）を持つ #{who(c)}を選択" }, "資格者（#{name}）が必要なため" ]
     end
 
     # A以上の必要人数を、先に満たす
@@ -243,7 +296,8 @@ class StaffAllocator
       a_people = candidates.select { |s| a_or_above?(s) }
       if a_people.any?
         candidates = a_people
-        leads << "A以上が#{post.min_a_count}人必要なため"
+        need = post.min_a_count
+        leads << [ ->(c) { "A以上が#{need}人要る配置場所なので、#{who(c)}を選択" }, "A以上が#{need}人必要なため" ]
       end
     end
 
@@ -253,7 +307,7 @@ class StaffAllocator
       b_or_above = candidates.reject { |s| c_or_d?(s) }
       if b_or_above.any?
         candidates = b_or_above
-        leads << "C・D だけにならないよう"
+        leads << [ ->(c) { "#{req_count}人の配置場所が C・D だけにならないよう、#{who(c)}を選択" }, "C・D だけにならないよう" ]
       end
     end
 
@@ -262,8 +316,9 @@ class StaffAllocator
       experienced = candidates.reject { |s| @score_book.first_time?(s, post) }
       if experienced.any?
         candidates = experienced
-        leads << "この配置場所が初めての人だけにならないよう"
-      elsif candidates.all? { |s| @score_book.first_time?(s, post) }
+        leads << [ ->(c) { "初めての人だけにならないよう、ここを#{@score_book.experience(c, post)}日経験した #{who(c)}を選択" },
+                   "この配置場所が初めての人だけにならないよう" ]
+      elsif !quiet && candidates.all? { |s| @score_book.first_time?(s, post) }
         warn(post, "この配置場所の経験者がいないため、初めての人だけの組み合わせです")
       end
     end
@@ -272,52 +327,83 @@ class StaffAllocator
   end
 
   # この配置場所の「A以上◯人」を満たしたあと、残っている A以上の人がこのあとの配置場所の
-  # 「A以上◯人」でちょうど要る人数しかいなければ、ここには A以上でない人を入れる
+  # 「A以上◯人」でちょうど要る人数しかいなければ、ここには A以上でない人を入れる。
+  # 戻り値: [候補, 選んだ人から理由を作る式(残さなかったときは nil)]
   def keep_a_for_later(post, current, candidates)
     return [ candidates, nil ] if current.count { |s| a_or_above?(s) } < post.min_a_count.to_i
     return [ candidates, nil ] if @later_a_need.zero? || @available.count { |s| a_or_above?(s) } > @later_a_need
 
     others = candidates.reject { |s| a_or_above?(s) }
-    others.any? ? [ others, "A以上をほかの配置場所に残すため" ] : [ candidates, nil ]
+    return [ candidates, nil ] if others.empty?
+
+    names = @later_a_posts.map(&:name)
+    places = "「#{names.first(2).join("」「")}」#{"など" if names.size > 2}"
+    [ others, ->(c) { "A以上を#{places}に残すため、#{who(c)}を選択" } ]
   end
 
-  # 方針ごとの選び方。戻り値: [選んだ人, 理由(「〜ため」)]
+  # 方針ごとの選び方。戻り値: [選んだ人, 理由の1行目]
   # 重要な配置場所(班単位の扱いを含む)は、どの方針でも S → A → B → C の順に置く
-  def choose(post, current, candidates)
+  def choose(post, current, candidates, d_excluded: [])
     if guarded?(post)
-      entrust(candidates, post)
+      entrust(candidates, post, d_excluded)
     elsif @policy == "balanced_pair" && current.size.odd?
-      c_people = candidates.select { |s| grade(s).c? }
-      [ lowest(c_people.presence || candidates, post), current.any? { |s| a_or_above?(s) } ? "A以上と組ませるため" : "組の相手として" ]
+      pair_with(current.last, candidates, post)
     elsif @policy == "balanced_pair"
-      [ highest(candidates, post), "組の軸として" ]
+      chosen = highest(candidates, post)
+      [ chosen, candidates.size == 1 ? "ほかに入れる人がいないため、#{who(chosen)}を選択" : "C と組む軸として、評価の高い順に #{who(chosen)}を選択" ]
     else
       reserve(candidates, post)
     end
   end
 
-  # 重要な配置場所(を含む班)には、S → A → B → C の順に置く
-  def entrust(candidates, post)
-    chosen = highest(candidates, post)
-    lead =
-      if candidates.size == 1 then "ほかに入れる人がいないため"
-      elsif a_or_above?(chosen) then "重要な配置場所のため"
-      elsif grade(chosen).c? then "B以上の人が残っていないため"
-      else "A以上の人が残っていないため"
+  # 組ませる方針の2人目。1人目(partner)の相手に C の人を選ぶ
+  def pair_with(partner, candidates, post)
+    c_people = candidates.select { |s| grade(s).c? }
+    chosen = lowest(c_people.presence || candidates, post)
+    line =
+      if candidates.size == 1 then "ほかに入れる人がいないため、#{who(chosen)}を選択"
+      elsif c_people.empty? then "C の人が残っていないため、組の相手に #{who(chosen)}を選択"
+      elsif a_or_above?(partner) then "#{who(partner)}と組ませるため、#{who(chosen)}を選択"
+      # 1人目が A以上でないのは、本当に A以上が残っていないときだけそう書く
+      # (資格などの条件で1人目の候補が絞られただけなら、A以上はまだ待機にいる)
+      elsif @available.none? { |s| a_or_above?(s) } then "A以上が残っていないため、#{who(partner)}と組む #{who(chosen)}を選択"
+      else "組ませる方針なので、#{who(partner)}の相手に #{who(chosen)}を選択"
       end
-    [ chosen, lead ]
+    [ chosen, line ]
   end
 
-  # 条件を満たしたあとは、評価の低い人から入れて S・A を残しておく(ほかの配置場所や休憩回しに使う)
+  # 重要な配置場所(を含む班)には、S → A → B → C の順に置く
+  def entrust(candidates, post, d_excluded = [])
+    chosen = highest(candidates, post)
+    line =
+      if candidates.size == 1 && d_excluded.any? then "#{guarded_place(post)}に D の人は入れないため、#{who(chosen)}を選択"
+      elsif candidates.size == 1 then "ほかに入れる人がいないため、#{who(chosen)}を選択"
+      elsif grade(chosen).d? then "D の人しか残っていないため、#{who(chosen)}を選択"
+      elsif a_or_above?(chosen) && post.important? then "重要な配置場所なので、評価の高い順に #{who(chosen)}を選択"
+      elsif a_or_above?(chosen) then "班で重要な「#{important_names(post)}」も回るので、評価の高い順に #{who(chosen)}を選択"
+      elsif grade(chosen).c? then "B以上の人が残っていないため、#{who(chosen)}を選択"
+      else "A以上の人が残っていないため、#{who(chosen)}を選択"
+      end
+    [ chosen, line ]
+  end
+
+  # 「重要な配置場所」/「重要な配置場所のある班」
+  def guarded_place(post) = post.important? ? "重要な配置場所" : "重要な配置場所のある班"
+
+  # 条件を満たしたあとは、評価の低い人から入れて S・A を残しておく(ほかの配置場所や休憩回しに使う)。
+  # C(新人)を先に入れて経験を積ませ、D はその次。理由には、ほかに残した評価も書く
   def reserve(candidates, post)
     chosen = lowest(candidates, post)
-    if candidates.size == 1
-      [ chosen, "ほかに入れる人がいないため" ]
-    elsif !a_or_above?(chosen) && candidates.any? { |s| a_or_above?(s) }
-      [ chosen, "S・A を温存するため" ]
-    else
-      [ chosen, "条件を満たしているため" ]
+    return [ chosen, "ほかに入れる人がいないため、#{who(chosen)}を選択" ] if candidates.size == 1
+
+    order = RESERVE_ORDER.fetch(grade(chosen).letter)
+    kept = candidates.map { |s| grade(s).letter }.select { |l| l != "D" && RESERVE_ORDER.fetch(l) > order }
+    kept_label = if kept.include?("B") then "B以上"
+    elsif kept.include?("A") then "A以上"
+    elsif kept.include?("S") then "S"
     end
+    head = grade(chosen).c? ? "経験を積めるよう " : (grade(chosen).d? ? "" : "評価の低い順に ")
+    [ chosen, "重要でない配置場所なので、#{head}#{who(chosen)}を選択#{"（#{kept_label}はほかに残す）" if kept_label}" ]
   end
 
   def entrust_key(staff, post)

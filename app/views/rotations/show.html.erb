@@ -257,36 +257,29 @@
           </div>
         </div>
 
-        <%
-          cautions = []
-          @posts.each do |post|
-            check = post_assignment_check(post)
-            cautions.concat(post_caution_texts(post, check))
-          end
-          cautions.concat(important_caution_texts(@posts, @rest_forecast))
-          if @rest_forecast
-            seen = []
-            @posts.each do |post|
-              unit = @rest_forecast.for_post(post)
-              next if unit.nil? || seen.any? { |u| u.equal?(unit) }
-              seen << unit
-              label = unit.label
-              if unit.fixed
-                cautions << "「#{label}」は交代なしの配置なので、休憩は時間割の画面で入れてください。"
-              elsif unit.no_relief?
-                cautions << "「#{label}」は交代がなく、休憩が0になります。"
-              end
-            end
-          end
-        %>
-        <div class="aside-card">
-          <h2>気をつけること</h2>
+        <%# 配置場所のカードに出ている知らせを、ここに全部集める(同じ文は1行にまとめる)。
+            配置場所の名前を押すと、そのカードへ飛ぶ %>
+        <% cautions = rotation_caution_items(group_codes.flat_map { |code| posts_by_group[code] || [] } + single_posts, @rest_forecast) %>
+        <div class="aside-card" id="cautions">
+          <h2>気をつけること<% if cautions.any? %><span class="caution-count"><%= cautions.size %>件</span><% end %></h2>
           <ul class="caution-list">
             <% if cautions.empty? %>
               <li class="caution-ok"><%= icon(:check, small: true) %><span>今のところ、気になるところはありません。</span></li>
             <% end %>
             <% cautions.each do |caution| %>
-              <li><%= icon(:alert, small: true) %><span><%= caution %></span></li>
+              <li>
+                <%= icon(:alert, small: true) %>
+                <span class="caution-body">
+                  <% if caution.places.any? %>
+                    <span class="caution-places">
+                      <% caution.places.each do |place| %>
+                        <a href="#post-card-<%= place.id %>" class="caution-place"><%= place.name %></a>
+                      <% end %>
+                    </span>
+                  <% end %>
+                  <span class="caution-text"><%= caution.text %></span>
+                </span>
+              </li>
             <% end %>
           </ul>
         </div>

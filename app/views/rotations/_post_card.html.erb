@@ -4,7 +4,7 @@
 <% solo = local_assigns[:show_rest_forecast] %>
 <% fixed = post.rotation_type_on(Current.work_date) == "fixed" %>
 
-<div data-post-card="<%= post.id %>" class="post-card<%= ' post-card-solo' if solo %><%= ' is-short' unless check.all_ok %>">
+<div id="post-card-<%= post.id %>" data-post-card="<%= post.id %>" class="post-card<%= ' post-card-solo' if solo %><%= ' is-short' unless check.all_ok %>">
 
   <div class="ng-alert-banner">
     <strong>一緒にできない組み合わせがいます</strong>
@@ -26,7 +26,8 @@
     <p class="post-card-rest"><%= render "rest_forecast", unit: forecast %></p>
   <% end %>
 
-  <% post_warnings = post_notes["warnings"] || [] %>
+  <%# A以上の不足は下の「A以上 N人（今 M人）」と札で今の数を出すので、自動配置のときの古い数は出さない %>
+  <% post_warnings = saved_assignment_warnings(post) %>
   <% if post_warnings.any? %>
     <ul class="assign-warnings">
       <% post_warnings.each do |w| %>
