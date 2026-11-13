@@ -1,0 +1,117 @@
+# 紹介ページ(LP)・個人の申し込みの画面(/signup)・法人の申し込みの画面(/apply)を見た人の、
+# 日ごとの集計。LP を直したときに効いたかを、運営者が数字の画面(Funnel)で確かめるために使う。
+#
+# 持つのは「日付・ページ・来た元・utm_source ごとの人数と回数」だけ。1人ずつの記録
+# (IP アドレス・ブラウザの種類・閲覧の履歴)はデータベースに残さない。
+# - 人数(visitors): その日そのページをはじめて見た人の数。同じ人かどうかは VisitorMemory が
+#   その日だけの値で見分ける(サーバーのメモリの中だけ。日付が変わったら捨てる)。
+#   期間の人数は日ごとの人数の合計(同じ人が3日来れば3人)
+# - 回数(views): 開かれた回数(同じ人が読み直しても1回ずつ数える)
+# - 来た元(source): 来る前のサイトの名前。よく知られた検索サイト・SNS・メッセージ(KNOWN_SOURCES)
+#   だけを名前で残し(例: google・yahoo・x.com・t.co・line.me)、それ以外のサイトはすべて
+#   other_site(その他のサイト)にまとめる(会社の中のサイトの名前などを残さないため)。
+#   路地(パス・クエリ)は残さない。Referer が無ければ direct(直接)、このサービスの中から来たら
+#   internal(サイト内)
+# - utm_source: リンクに付けた utm_source(例: ?utm_source=x)。英数字と . _ - だけ・40字まで。
+#   それ以外の文字があれば other にまとめる
+# - 行が際限なく増えないよう、1日1ページあたりの来た元・utm_source の種類はそれぞれ
+#   MAX_KINDS_PER_DAY までにし、超えた新しいものは other_site・other にまとめる
+# - 人数は、来た元が分かれても1日1回だけ数える(はじめて来たときの来た元に付く)
+#
+# 数えないもの: ロボット(UA に bot・crawler・spider など)、ログインしている人、
+# ブラウザの先読み(prefetch)、GET 以外、200 以外の返事。/up などは数える画面に入れていない。
+# 数える処理が失敗しても、画面はそのまま出す(record は例外を外に出さない)
+class DailyPageVisit < ApplicationRecord
+  PAGES = %w[landing signup apply].freeze
+  DIRECT = "direct"
+  INTERNAL = "internal"
+  OTHER = "other"           # utm_source の「その他」
+  OTHER_SITE = "other_site" # 来た元の「その他のサイト」
+  MAX_KINDS_PER_DAY = 100
+  # 名前で残す来た元。左が残す名前、右がホスト名(先頭の www. を外したもの)の決まり
+  KNOWN_SOURCES = {
+    "google" => /\A([a-z0-9-]+\.)*google\.(com|co\.jp|jp|[a-z]{2}|com?\.[a-z]{2})\z/,
+    "yahoo" => /\A([a-z0-9-]+\.)*yahoo\.(com|co\.jp|jp)\z/,
+    "bing.com" => /\A([a-z0-9-]+\.)*bing\.com\z/,
+    "duckduckgo.com" => /\Aduckduckgo\.com\z/,
+    "x.com" => /\A([a-z0-9-]+\.)*x\.com\z/,
+    "t.co" => /\At\.co\z/,
+    "twitter.com" => /\A([a-z0-9-]+\.)*twitter\.com\z/,
+    "facebook.com" => /\A([a-z0-9-]+\.)*(facebook\.com|fb\.me)\z/,
+    "instagram.com" => /\A([a-z0-9-]+\.)*instagram\.com\z/,
+    "threads" => /\A([a-z0-9-]+\.)*threads\.(net|com)\z/,
+    "line.me" => /\A([a-z0-9-]+\.)*line\.me\z/,
+    "youtube.com" => /\A([a-z0-9-]+\.)*(youtube\.com|youtu\.be)\z/,
+    "tiktok.com" => /\A([a-z0-9-]+\.)*tiktok\.com\z/,
+    "linkedin.com" => /\A([a-z0-9-]+\.)*(linkedin\.com|lnkd\.in)\z/,
+    "note.com" => /\Anote\.com\z/,
+    "chatgpt.com" => /\A([a-z0-9-]+\.)*(chatgpt\.com|openai\.com)\z/,
+    "perplexity.ai" => /\A([a-z0-9-]+\.)*perplexity\.ai\z/
+  }.freeze
+  SOURCE_LABELS = { DIRECT => "直接（ブックマーク・アプリなど）", INTERNAL => "サイト内", OTHER_SITE => "その他のサイト",
+                    OTHER => "その他", "google" => "Google", "yahoo" => "Yahoo!", "threads" => "Threads" }.freeze
+  BOT_PATTERN = /bot|crawl|spider|slurp|scrap|preview|fetch|monitor|headless|lighthouse|facebookexternalhit|
+                 curl|wget|python|ruby|java\/|go-http|okhttp|axios|node-fetch|httpclient|libwww|uptime|pingdom/xi
+  OWN_HOSTS = /(\A|\.)rotepon\.com\z/
+
+  validates :page, inclusion: { in: PAGES }
+
+  scope :between, ->(range) { where(date: range) }
+
+  # 1回の閲覧を数える。数えないとき・失敗したときは何もしない(画面の表示は止めない)
+  def self.record(page:, request:, date: Date.current)
+    return unless countable?(request)
+
+    first = VisitorMemory.first_visit_today?(page, request.remote_ip, request.user_agent, date:)
+    source = capped(date, page, :source, source_of(request), OTHER_SITE)
+    utm_source = capped(date, page, :utm_source, utm_source_of(request.query_parameters["utm_source"]), OTHER)
+    upsert({ date:, page:, source:, utm_source:, visitors: first ? 1 : 0, views: 1 },
+           unique_by: :index_daily_page_visits_unique,
+           on_duplicate: Arel.sql("visitors = visitors + excluded.visitors, views = views + 1"))
+  rescue StandardError => e
+    Rails.error.report(e, handled: true, context: { page: })
+    nil
+  end
+
+  def self.countable?(request)
+    ua = request.user_agent.to_s
+    return false if ua.blank? || ua.match?(BOT_PATTERN)
+    return false unless request.get? && !request.head?
+
+    purpose = [ request.headers["Sec-Purpose"], request.headers["Purpose"], request.headers["X-Sec-Purpose"], request.headers["X-Moz"] ].join(" ")
+    !purpose.include?("prefetch")
+  end
+
+  # Referer から来た元の名前を決める(よく知られたサイトだけ名前で。ほかは「その他のサイト」)
+  def self.source_of(request)
+    referer = request.referer.to_s
+    return DIRECT if referer.blank?
+
+    host = URI.parse(referer).host.to_s.downcase.delete_prefix("www.")
+    return OTHER_SITE unless host.match?(/\A[a-z0-9.-]{1,253}\z/)
+    return INTERNAL if host == request.host.to_s.downcase || host.match?(OWN_HOSTS)
+
+    KNOWN_SOURCES.find { |_name, pattern| host.match?(pattern) }&.first || OTHER_SITE
+  rescue URI::InvalidURIError
+    OTHER_SITE
+  end
+
+  # その日そのページで、まだ無い種類が MAX_KINDS_PER_DAY を超えるなら、まとめ先(fallback)にする
+  def self.capped(date, page, column, value, fallback)
+    return value if value.blank? || value == fallback
+
+    scope = where(date:, page:)
+    return value if scope.exists?(column => value)
+
+    scope.distinct.count(column) >= MAX_KINDS_PER_DAY ? fallback : value
+  end
+
+  def self.utm_source_of(value)
+    value = value.to_s.strip.downcase
+    return "" if value.empty?
+
+    value.match?(/\A[a-z0-9._-]{1,40}\z/) ? value : OTHER
+  end
+
+  def self.source_label(source) = SOURCE_LABELS.fetch(source, source)
+end

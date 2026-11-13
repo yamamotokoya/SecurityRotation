@@ -1,0 +1,77 @@
+require "test_helper"
+
+# 入口から支払いまでの数(Funnel の先頭)
+class FunnelTest < ActiveSupport::TestCase
+  def signup!(name, created_at:)
+    travel_to(created_at) do
+      org = Organization.start_personal_trial(name:)
+      org.save!
+      org.sites.create!(name:)
+      org
+    end
+  end
+
+  setup do
+    @range = (Date.current - 29)..Date.current
+    DailyPageVisit.create!(date: Date.current - 1, page: "landing", visitors: 100, views: 120)
+    DailyPageVisit.create!(date: Date.current - 40, page: "landing", visitors: 999, views: 999) # 期間の外
+    DailyPageVisit.create!(date: Date.current - 1, page: "signup", source: "internal", visitors: 12, views: 14)
+    DailyPageVisit.create!(date: Date.current - 1, page: "apply", source: "internal", visitors: 4, views: 4)
+
+    @started = signup!("時間割を作った", created_at: 10.days.ago)
+    @paid = signup!("支払った", created_at: 5.days.ago)
+    @idle = signup!("何もしていない", created_at: 3.days.ago)
+    @late = signup!("試用のあとで作った", created_at: 20.days.ago)
+    @old = signup!("期間の前", created_at: 60.days.ago)
+
+    ScheduleChangeLog.create!(site: @started.sites.first, work_date: Date.current, summary: "時間割の一括作成", created_at: 9.days.ago)
+    ScheduleChangeLog.create!(site: @idle.sites.first, work_date: Date.current, summary: "名札の入れ替え")
+    @late.update!(trial_ends_at: 2.days.ago)
+    ScheduleChangeLog.create!(site: @late.sites.first, work_date: Date.current, summary: "班「A」の時間割の作成", created_at: 1.day.ago)
+    # コマが残っている会社(変更の記録が無くても数える)
+    group = RotationGroup.unscoped.create!(site: @paid.sites.first, name: "A班")
+    ScheduleSlot.unscoped.create!(rotation_group: group, staff: staffs(:one), work_date: Date.current, start_time: "08:00", end_time: "08:30")
+    @paid.update!(stripe_subscription_id: "sub_test_1", subscription_status: "canceled")
+    @idle.update!(stripe_subscription_id: "sub_test_2", subscription_status: "incomplete")
+    # 状態がまだ写っていない(NULL)会社も、支払いの登録として数える
+    @late.update!(stripe_subscription_id: "sub_test_3", subscription_status: nil)
+
+    CorporateApplication.create!(company_name: "A警備", office_name: "本社", contact_name: "佐藤", email_address: "a@example.com",
+                                 billing_cycle: "monthly", payment_method: "invoice")
+  end
+
+  test "個人の流れ: LP → 申し込みの画面 → 申し込み → 使い始めた → 支払い" do
+    steps = Funnel.new(@range).personal_steps
+    assert_equal [ 100, 12, 4, 2, 2 ], steps.map(&:count)
+    assert_equal [ nil, 12, 33, 50, 100 ], steps.map(&:rate)
+  end
+
+  test "法人の流れ: LP → 法人の申し込みの画面 → 法人の申し込み" do
+    steps = Funnel.new(@range).corporate_steps
+    assert_equal [ 100, 4, 1 ], steps.map(&:count)
+  end
+
+  test "日ごとの人数は0の日も入れて期間の日数ぶん" do
+    daily = Funnel.new(@range).daily_landing
+    assert_equal 30, daily.size
+    assert_equal 100, daily.to_h[Date.current - 1]
+    assert_equal 0, daily.to_h[Date.current]
+  end
+
+  test "1つ前が0なら割合を出さない" do
+    steps = Funnel.new((Date.current - 100)..(Date.current - 90)).personal_steps
+    assert_equal [ 0, 0, 0, 0, 0 ], steps.map(&:count)
+    assert steps.map(&:rate).all?(&:nil?)
+  end
+
+  test "今の契約: お試し中に支払いを登録した会社は「お試し中（支払い未登録）」に入れない" do
+    Organization.where.not(trial_ends_at: nil).update_all(trial_ends_at: nil)
+    trial = signup!("お試し中", created_at: 1.day.ago)
+    paid_in_trial = signup!("お試し中に支払い", created_at: 1.day.ago)
+    paid_in_trial.update!(stripe_subscription_id: "sub_test_9", subscription_status: "trialing")
+    funnel = Funnel.new(@range)
+    assert_equal 1, funnel.current_in_trial
+    assert_equal 1, funnel.current_paid_personal
+    assert trial.in_trial?
+  end
+end

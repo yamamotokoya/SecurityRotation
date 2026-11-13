@@ -1,0 +1,136 @@
+# 運営者の数字の画面(FunnelsController)で出す、入口から支払いまでの数。期間(日付の範囲)ごとに数える。
+#
+# 個人の流れ:
+# 1. LP を見た人: DailyPageVisit の landing の人数(日ごとに数えた延べ人数)
+# 2. 申し込みの画面を開いた人: DailyPageVisit の signup の人数
+# 3. 申し込み: 期間に /signup から作られた会社の数。/signup で作った会社だけが試用の終わる日
+#    (trial_ends_at)を持つので、それで見分ける(rake で作った会社・サンプルは入らない)。
+#    今は法人に切り替わった会社も、申し込んだときは個人なので入れる
+# 4. 使い始めた: 3 の会社のうち、試用の終わる日までに時間割を1回でも作った会社。
+#    時間割の作成・一括作成の変更の記録(ScheduleChangeLog)か、時間割のコマ(ScheduleSlot)・
+#    時間割の記録(ScheduleRecord)が試用中に作られていれば数える(消したコマは記録から拾う)
+# 5. 支払い: 3 の会社のうち、カードの支払いを登録した会社(Stripe の定期支払いがある)。
+#    あとで解約しても数える。支払いの途中で止まったもの(incomplete・incomplete_expired)は入れない
+#    (状態がまだ写っていない=NULL の会社は入れる)
+# 3〜5 は「期間に申し込んだ会社が、今どうなっているか」なので、最近の期間は、試用が終わって
+# いない会社が多く、支払いの数はあとから増える
+#
+# 法人の流れ:
+# 1. LP を見た人 → 2. 法人の申し込みの画面(/apply)を開いた人 → 3. 法人の申し込み
+#    (期間に届いた CorporateApplication の数)
+#
+# 割合(rate)は、1つ前の段階の数に対する割合。1つ前が0なら出さない
+class Funnel
+  Step = Struct.new(:key, :label, :count, :rate, :note, keyword_init: true)
+
+  UNPAID_STATUSES = %w[incomplete incomplete_expired].freeze
+  SCHEDULE_CREATED_SUMMARY = "%時間割の%作成"
+
+  attr_reader :range
+
+  def initialize(range)
+    @range = range
+  end
+
+  def personal_steps
+    @personal_steps ||= build_steps(
+      [ :landing, "紹介ページ（LP）を見た", landing_visitors ],
+      [ :signup_page, "申し込みの画面を開いた", page_visitors("signup") ],
+      [ :signups, "申し込んだ（試用を始めた）", signup_organizations.size ],
+      [ :started, "使い始めた（試用中に時間割を作った）", started_organization_ids.size ],
+      [ :paid, "支払いを登録した", paid_count ]
+    )
+  end
+
+  def corporate_steps
+    @corporate_steps ||= build_steps(
+      [ :landing, "紹介ページ（LP）を見た", landing_visitors ],
+      [ :apply_page, "法人の申し込みの画面を開いた", page_visitors("apply") ],
+      [ :applications, "法人の申し込みが届いた", corporate_applications ]
+    )
+  end
+
+  def landing_visitors = page_visitors("landing")
+  def landing_views = visits("landing").sum(:views)
+
+  # 日ごとの LP の人数。期間のすべての日を、0の日も入れて返す
+  def daily_landing
+    counts = visits("landing").group(:date).sum(:visitors)
+    range.map { |date| [ date, counts[date].to_i ] }
+  end
+
+  # LP の来た元(ホスト名)の上位
+  def top_sources(limit = 10)
+    visits("landing").group(:source).order(Arel.sql("SUM(visitors) DESC, SUM(views) DESC"))
+                     .limit(limit).pluck(:source, Arel.sql("SUM(visitors)"), Arel.sql("SUM(views)"))
+  end
+
+  # LP の utm_source の上位(utm_source の無い閲覧は入れない)
+  def top_utm_sources(limit = 10)
+    visits("landing").where.not(utm_source: "").group(:utm_source)
+                     .order(Arel.sql("SUM(visitors) DESC, SUM(views) DESC"))
+                     .limit(limit).pluck(:utm_source, Arel.sql("SUM(visitors)"), Arel.sql("SUM(views)"))
+  end
+
+  # 今の契約(期間に関係なく、今の時点)。お試し中でも支払いを登録した会社は「支払い登録済み」に入れ、
+  # 「お試し中(支払い未登録)」とは重ねない
+  def current_paid_personal = Organization.personal.where(subscription_status: Organization::PAID_STATUSES).count
+  def current_corporate = Organization.corporate.count
+
+  def current_in_trial
+    Organization.personal.where(trial_ends_at: Time.current..)
+                .where("subscription_status IS NULL OR subscription_status NOT IN (?)", Organization::PAID_STATUSES).count
+  end
+
+  private
+
+  def time_range = range.first.in_time_zone.beginning_of_day..range.last.in_time_zone.end_of_day
+
+  def visits(page) = DailyPageVisit.between(range).where(page:)
+  def page_visitors(page) = visits(page).sum(:visitors)
+
+  def signup_organizations
+    @signup_organizations ||= Organization.where(created_at: time_range).where.not(trial_ends_at: nil).pluck(:id)
+  end
+
+  def started_organization_ids
+    @started_organization_ids ||= begin
+      ids = signup_organizations
+      if ids.empty?
+        []
+      else
+        from_logs = within_trial(ScheduleChangeLog.unscoped.joins(join_sql(:schedule_change_logs)), :schedule_change_logs, ids)
+                      .where("schedule_change_logs.summary LIKE ?", SCHEDULE_CREATED_SUMMARY)
+        from_slots = within_trial(ScheduleSlot.unscoped.joins("INNER JOIN rotation_groups ON rotation_groups.id = schedule_slots.rotation_group_id")
+                                 .joins(join_sql(:rotation_groups)), :schedule_slots, ids)
+        from_records = within_trial(ScheduleRecord.unscoped.joins(join_sql(:schedule_records)), :schedule_records, ids)
+        [ from_logs, from_slots, from_records ].flat_map { |scope| scope.distinct.pluck("organizations.id") }.uniq
+      end
+    end
+  end
+
+  # 現場ごとのデータは、ログイン中の現場で絞る決まり(SiteScoped)があるので、会社までは SQL で直接つなぐ
+  def join_sql(table)
+    "INNER JOIN sites ON sites.id = #{table}.site_id INNER JOIN organizations ON organizations.id = sites.organization_id"
+  end
+
+  def within_trial(scope, table, ids)
+    scope.where(organizations: { id: ids }).where("#{table}.created_at <= organizations.trial_ends_at")
+  end
+
+  def paid_count
+    Organization.where(id: signup_organizations).where.not(stripe_subscription_id: [ nil, "" ])
+                .where("subscription_status IS NULL OR subscription_status NOT IN (?)", UNPAID_STATUSES).count
+  end
+
+  def corporate_applications = CorporateApplication.where(created_at: time_range).count
+
+  def build_steps(*rows)
+    previous = nil
+    rows.map do |key, label, count|
+      rate = previous&.positive? ? (count * 100.0 / previous).round : nil
+      previous = count
+      Step.new(key:, label:, count:, rate:)
+    end
+  end
+end

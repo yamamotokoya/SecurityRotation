@@ -3,6 +3,8 @@
 # 法人は受付記録を残し、運営者と申し込んだ人にメールを送る。請求書の送付と切り替えは運営者が手で行う
 class CorporateApplicationsController < ApplicationController
   allow_unauthenticated_access
+  include PageVisitCounting
+  count_page_visit :apply, only: :new
   rate_limit to: 5, within: 1.hour, only: :create,
     with: -> { redirect_to apply_path, alert: "申し込みの回数が多すぎます。しばらくしてから再度お試しください。" }
 

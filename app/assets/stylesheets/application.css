@@ -2999,3 +2999,82 @@ input[type="radio"]:focus-visible,
 
 /* 時間割を作るボタンの上の「人数が足りません」 */
 .shortage-note { margin: 0 0 12px; font-size: 13px; }
+
+/* ==================================================================
+   数字の画面(運営者だけ。FunnelsController)
+================================================================== */
+.funnel-period { display: grid; gap: 14px; }
+.funnel-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.funnel-preset {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-full);
+  background: var(--surface); color: var(--muted); font-size: var(--fs-small); font-weight: 600; text-decoration: none;
+}
+.funnel-preset:hover { color: var(--text); border-color: var(--gray-400); }
+.funnel-preset-active, .funnel-preset-active:hover { background: var(--navy); border-color: var(--navy); color: #fff; }
+.funnel-preset:focus-visible { outline: 2px solid var(--navy-2); outline-offset: 2px; }
+.funnel-custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.funnel-custom .form-group { margin: 0; min-width: 0; flex: 1 1 140px; max-width: 200px; }
+.funnel-period-label { margin: 0; color: var(--navy); font-weight: 700; font-size: var(--fs-body); }
+
+.funnel-caution {
+  display: flex; gap: 8px; align-items: flex-start;
+  margin: 0 0 16px; padding: 10px 14px;
+  background: var(--group-bg); color: var(--group-text); border-radius: var(--radius-md);
+  font-size: var(--fs-small); line-height: 1.7;
+}
+.funnel-caution .icon { flex: none; margin-top: 3px; }
+
+.funnel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.funnel-card-title { margin: 0 0 14px; font-size: var(--fs-card); color: var(--navy); }
+.funnel-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
+.funnel-total { margin: 0 0 14px; color: var(--muted); font-size: var(--fs-small); }
+.funnel-total strong { color: var(--navy); font-size: var(--fs-body); }
+.funnel-sub-title { margin: 0 0 8px; font-size: var(--fs-small); color: var(--muted); font-weight: 700; }
+
+/* 入口から先の段階。棒は最初の段階に対する長さ */
+.funnel-steps { list-style: none; margin: 0 0 12px; padding: 0; }
+.funnel-step { padding: 0; }
+.funnel-step-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.funnel-step-label { font-size: var(--fs-small); color: var(--text); font-weight: 600; min-width: 0; }
+.funnel-step-count {
+  flex: none; font-size: 22px; font-weight: 800; color: var(--navy);
+  font-variant-numeric: tabular-nums; line-height: 1.3;
+}
+.funnel-step-count small { font-size: var(--fs-small); font-weight: 600; margin-left: 2px; color: var(--muted); }
+.funnel-bar { height: 10px; margin-top: 4px; background: var(--gray-100); border-radius: var(--radius-full); overflow: hidden; }
+.funnel-bar span { display: block; height: 100%; background: var(--navy-2); border-radius: var(--radius-full); }
+.funnel-step-last .funnel-bar span { background: var(--navy); }
+.funnel-rate {
+  margin: 6px 0 6px 10px; padding-left: 12px; border-left: 2px solid var(--line-strong);
+  font-size: var(--fs-caption); color: var(--muted); line-height: 1.9;
+}
+.funnel-rate strong { color: var(--navy); font-size: var(--fs-small); }
+
+.funnel-now { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+.funnel-now-list { margin: 0; display: grid; gap: 4px; }
+.funnel-now-list > div { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-small); }
+.funnel-now-list dt { color: var(--muted); }
+.funnel-now-list dd { margin: 0; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+
+/* 日ごとの人数の棒グラフ(外部のライブラリは使わない) */
+.funnel-chart { position: relative; }
+.funnel-chart-peak { display: block; font-size: var(--fs-caption); color: var(--muted); margin-bottom: 4px; }
+.funnel-chart-bars {
+  display: flex; align-items: flex-end; gap: 2px; height: 140px;
+  padding-top: 2px; border-top: 1px dashed var(--line-strong); border-bottom: 1px solid var(--line-strong);
+}
+.funnel-chart-bar { flex: 1 1 0; min-width: 1px; background: var(--navy-2); border-radius: 2px 2px 0 0; }
+.funnel-chart-bar-weekend { background: var(--navy-soft); opacity: 0.7; }
+.funnel-chart-axis { display: flex; justify-content: space-between; font-size: var(--fs-caption); color: var(--muted); margin-top: 4px; }
+.funnel-daily-table { margin: 14px 0 0; }
+.funnel-daily-table summary { cursor: pointer; color: var(--navy-2); font-size: var(--fs-small); font-weight: 600; min-height: var(--tap); display: flex; align-items: center; }
+.funnel-table-scroll { max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.funnel-table td { overflow-wrap: anywhere; }
+.funnel-table td:not(:first-child), .funnel-table th:not(:first-child) { text-align: right; white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .funnel-grid { grid-template-columns: minmax(0, 1fr); }
+  .funnel-custom .form-group { max-width: none; }
+  .funnel-chart-bars { height: 110px; gap: 1px; }
+}

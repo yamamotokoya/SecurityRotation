@@ -2,7 +2,9 @@
 # ログイン中の人は routes の振り分けで配置画面(rotations#show)へ行くので、ここには来ない
 class LandingController < ApplicationController
   allow_unauthenticated_access
+  include PageVisitCounting
   layout "landing"
+  count_page_visit :landing, only: :show
 
   def show; end
 

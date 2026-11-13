@@ -25,6 +25,8 @@ Rails.application.routes.draw do
   get "apply", to: "corporate_applications#new", as: :apply
   post "apply", to: "corporate_applications#create"
   get "apply/thanks", to: "corporate_applications#thanks", as: :apply_thanks
+  # 運営者だけが見る数字の画面(LP を見た人から支払いまで)。ほかの人には「見つからない」を返す
+  get "numbers", to: "funnels#show", as: :funnel
   # 利用規約・プライバシーポリシー・特定商取引法に基づく表記
   get "terms", to: "pages#terms"
   get "privacy", to: "pages#privacy"

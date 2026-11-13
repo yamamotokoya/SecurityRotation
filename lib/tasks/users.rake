@@ -5,6 +5,11 @@
 # パスワードを忘れたときは
 #   bin/rails "users:password[admin@example.com]"
 # で設定し直す。
+# 運営者(サービスの持ち主)の印は
+#   bin/rails "users:operator[owner@example.com]"      (付ける)
+#   bin/rails "users:operator_off[owner@example.com]"  (外す)
+# で付け外しする。印のある人だけが、上の帯の「数字」(LP を見た人から支払いまで)を見られる。
+# 本番では kamal app exec --interactive --reuse "bin/rails users:operator[メールアドレス]"
 namespace :users do
   # 入力を画面に出さずに読む。SSH越し(kamal app exec)では改行が "\r" で
   # 届くことがあるので、末尾の改行コードはまとめて取り除く
@@ -46,5 +51,23 @@ namespace :users do
     puts "#{user.email_address} のパスワードを設定し直しました。"
   rescue ActiveRecord::RecordInvalid => e
     abort "設定できませんでした: #{e.record.errors.full_messages.join(', ')}"
+  end
+
+  desc "運営者の印を付ける(数字の画面を見られるようにする)"
+  task :operator, [ :email_address ] => :environment do |_t, args|
+    email = args[:email_address].presence || abort("メールアドレスを指定してください: bin/rails \"users:operator[owner@example.com]\"")
+    user = User.find_by(email_address: email.strip.downcase) || abort("#{email} のユーザーは見つかりませんでした。")
+
+    user.update!(operator: true)
+    puts "#{user.email_address} を運営者にしました。上の帯の「数字」から見られます。"
+  end
+
+  desc "運営者の印を外す"
+  task :operator_off, [ :email_address ] => :environment do |_t, args|
+    email = args[:email_address].presence || abort("メールアドレスを指定してください: bin/rails \"users:operator_off[owner@example.com]\"")
+    user = User.find_by(email_address: email.strip.downcase) || abort("#{email} のユーザーは見つかりませんでした。")
+
+    user.update!(operator: false)
+    puts "#{user.email_address} の運営者の印を外しました。"
   end
 end

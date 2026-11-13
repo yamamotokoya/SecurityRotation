@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_13_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_13_130100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -53,6 +53,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_13_120000) do
     t.string "payment_method", null: false
     t.string "phone"
     t.datetime "updated_at", null: false
+  end
+
+  create_table "daily_page_visits", force: :cascade do |t|
+    t.date "date", null: false
+    t.string "page", null: false
+    t.string "source", default: "", null: false
+    t.string "utm_source", default: "", null: false
+    t.integer "views", default: 0, null: false
+    t.integer "visitors", default: 0, null: false
+    t.index ["date", "page", "source", "utm_source"], name: "index_daily_page_visits_unique", unique: true
   end
 
   create_table "day_notes", force: :cascade do |t|
@@ -409,6 +419,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_13_120000) do
     t.string "email_address", null: false
     t.datetime "email_verified_at"
     t.datetime "onboarding_dismissed_at"
+    t.boolean "operator", default: false, null: false
     t.integer "organization_id", null: false
     t.string "password_digest", null: false
     t.string "role", default: "manager", null: false

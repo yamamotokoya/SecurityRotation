@@ -46,6 +46,10 @@
           <%= nav_link "トラブル報告", trouble_reports_path, :trouble_reports %>
           <span class="nav-spacer" aria-hidden="true"></span>
           <div class="nav-account" id="nav-account">
+          <%# 運営者(サービスの持ち主)だけ。LP を見た人から支払いまでの数(FunnelsController) %>
+          <% if Current.user&.operator? %>
+            <%= nav_link "数字", funnel_path, :funnel %>
+          <% end %>
           <% if Current.user&.admin? %>
             <%= nav_link "会社の設定", organization_path, :organization %>
             <% unless Current.user.organization.complimentary? %>

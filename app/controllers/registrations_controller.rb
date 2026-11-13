@@ -4,6 +4,8 @@ class RegistrationsController < ApplicationController
   allow_unauthenticated_access
   before_action :require_signup_enabled
   before_action -> { redirect_to root_path if authenticated? }
+  include PageVisitCounting
+  count_page_visit :signup, only: :new
   rate_limit to: 10, within: 1.hour, only: :create,
     with: -> { redirect_to signup_path, alert: "申し込みの回数が多すぎます。しばらくしてから再度お試しください。" }
 

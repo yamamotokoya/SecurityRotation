@@ -1,0 +1,23 @@
+<%# 入口から先の段階を、上から順に並べる。棒の長さは最初の段階に対する大きさ %>
+<% first = steps.first.count %>
+<ol class="funnel-steps">
+  <% steps.each_with_index do |step, i| %>
+    <li class="funnel-step<%= ' funnel-step-last' if i == steps.size - 1 %>">
+      <% if i.positive? %>
+        <p class="funnel-rate">
+          <% if step.rate %>
+            1つ前の<strong><%= step.rate %>%</strong>
+          <% else %>
+            1つ前が0のため割合なし
+          <% end %>
+        </p>
+      <% end %>
+      <div class="funnel-step-head">
+        <span class="funnel-step-label"><%= step.label %></span>
+        <span class="funnel-step-count"><%= number_with_delimiter(step.count) %><small><%= units.fetch(step.key, "人") %></small></span>
+      </div>
+      <% width = first.positive? ? [ (step.count * 100.0 / first), (step.count.positive? ? 1.5 : 0) ].max.round(1) : 0 %>
+      <div class="funnel-bar" aria-hidden="true"><span style="width: <%= width %>%"></span></div>
+    </li>
+  <% end %>
+</ol>
