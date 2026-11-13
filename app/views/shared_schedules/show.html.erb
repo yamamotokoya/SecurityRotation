@@ -43,7 +43,7 @@
         <ol class="shared-timeline">
           <% @selected_slots.each do |slot| %>
             <li class="shared-timeline-item <%= slot.color_class %>">
-              <span class="shared-timeline-time"><%= slot.start_time.strftime("%H:%M") %>〜<%= slot.end_time.strftime("%H:%M") %></span>
+              <span class="shared-timeline-time"><%= slot.time_range_label %></span>
               <span class="shared-timeline-place"><%= render "posts/staff_guide", post: (slot.post if slot.duty?), label: slot.display_name.presence || "—" %></span>
             </li>
           <% end %>
@@ -54,8 +54,9 @@
       <% @groups.each do |group, group_slots| %>
         <%
           staff_columns = group_slots.map(&:staff).uniq.sort_by { |s| s.name.to_s }
-          times = group_slots.map { |s| [ s.start_time.strftime("%H:%M"), s.end_time.strftime("%H:%M") ] }.uniq.sort
-          slot_map = group_slots.index_by { |s| [ s.staff_id, s.start_time.strftime("%H:%M") ] }
+          # コマは勤務日の中の時刻の順に並んでいる(夜勤の翌日のコマは後ろ)。表には「翌02:00」の形で出す
+          times = group_slots.map { |s| [ s.start_label, s.time_range_label ] }.uniq
+          slot_map = group_slots.index_by { |s| [ s.staff_id, s.start_label ] }
         %>
         <section class="shared-group">
           <h2><%= group.name %></h2>
@@ -70,9 +71,9 @@
                 </tr>
               </thead>
               <tbody>
-                <% times.each do |start_time, end_time| %>
+                <% times.each do |start_time, time_range| %>
                   <tr>
-                    <td class="sticky-col shared-time"><%= start_time %>〜<%= end_time %></td>
+                    <td class="sticky-col shared-time"><%= time_range %></td>
                     <% staff_columns.each do |staff| %>
                       <% slot = slot_map[[ staff.id, start_time ]] %>
                       <td class="<%= slot&.color_class %>"><%= render "posts/staff_guide", post: (slot.post if slot&.duty?), label: slot&.display_name %></td>

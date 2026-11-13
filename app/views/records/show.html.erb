@@ -28,8 +28,14 @@
       </div>
       <div class="form-group">
         <%= f.label :time, "時間", class: "form-label" %>
-        <%= f.time_field :time, value: @time, class: "form-control" %>
+        <%= f.time_field :time, value: @time&.delete_prefix(ShiftClock::NEXT_DAY), class: "form-control" %>
       </div>
+      <% if @book&.next_day? || @time&.start_with?(ShiftClock::NEXT_DAY) %>
+        <div class="form-group">
+          <%= f.label :next_day, "どちらの日の時刻か", class: "form-label" %>
+          <%= f.select :next_day, options_for_select([ [ "その日", "" ], [ "翌日（夜勤）", "1" ] ], @time&.start_with?(ShiftClock::NEXT_DAY) ? "1" : ""), {}, class: "form-control" %>
+        </div>
+      <% end %>
       <div class="form-group record-filter-actions">
         <%= f.submit "絞り込む", name: nil, class: "btn btn-primary" %>
         <% if @post_name || @time %>
@@ -37,7 +43,7 @@
         <% end %>
       </div>
     </div>
-    <p class="form-help">配置場所と時間を選ぶと、その時間その場所にいた人と、その前後の交代・休憩が出ます。日付を変えたら、配置場所はもう一度選んでください。</p>
+    <p class="form-help">配置場所と時間を選ぶと、その時間その場所にいた人と、その前後の交代・休憩が出ます。日付を変えたら、配置場所はもう一度選んでください。夜勤のコマは始まった日の記録に「翌02:00」のように入っています（11月14日の2:00なら、11月13日の「翌日」の2:00を選びます）。</p>
   <% end %>
 
   <% if !@viewable %>
@@ -194,7 +200,7 @@
         <ul class="record-export-kinds">
           <li>
             <%= f.button "時間割の記録", name: "kind", value: "schedule", class: "btn btn-outline" %>
-            <span class="text-muted">1行に1コマ。日付・時間・配置場所の順で、休憩・待機も入ります（日報用）。</span>
+            <span class="text-muted">1行に1コマ。日付・時間・配置場所の順で、休憩・待機も入ります（日報用）。夜勤の日をまたいだ時刻は「翌02:00」と書き、最後の列に実際の日時が入ります。</span>
           </li>
           <li>
             <%= f.button "出勤の一覧", name: "kind", value: "attendance", class: "btn btn-outline" %>

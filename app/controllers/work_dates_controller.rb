@@ -16,6 +16,8 @@ class WorkDatesController < ApplicationController
     end
 
     if date
+      # 選んだ日付を使う(夜勤の最中に自動で前の日にしていた分は取り消す。ApplicationController の先頭)
+      clear_night_shift_date!
       session[:work_date] = date.iso8601
       redirect_back fallback_location: rotation_path
     else

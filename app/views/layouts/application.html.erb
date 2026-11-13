@@ -101,6 +101,14 @@
               <%= f.date_field :date, value: Current.work_date, class: "form-control work-date-input", onchange: "this.form.requestSubmit()", "aria-label": "日付を選ぶ" %>
             <% end %>
           </div>
+          <%# 夜勤の最中に開いたときは、前の日(夜勤の始まった日)を出していることを知らせる %>
+          <% if Current.running_night_shift %>
+            <div class="work-date-night-note">
+              <p class="form-help">いま動いている夜勤（<%= Current.work_date.month %>月<%= Current.work_date.day %>日の分）を表示しています。</p>
+              <%= button_to "今日（#{Date.current.month}月#{Date.current.day}日）に切り替える", work_date_path, method: :patch, params: { shift: "today" },
+                    class: "btn btn-outline btn-sm", form_class: "inline-form work-date-night-today" %>
+            </div>
+          <% end %>
         </div>
       </div>
     <% end %>

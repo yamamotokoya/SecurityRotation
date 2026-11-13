@@ -29,9 +29,10 @@
       </div>
       <div class="form-group col">
         <%= f.label :slot_duration_minutes, "交代の間隔（分）", class: "form-label required" %>
-        <%= f.number_field :slot_duration_minutes, class: "form-control", min: 1, step: 1, required: true %>
+        <%= f.number_field :slot_duration_minutes, class: "form-control", min: RotationGroup::MIN_SLOT_MINUTES, step: 1, required: true %>
       </div>
     </div>
+    <p class="form-help">終了時刻が開始時刻より前なら、翌日の終了時刻として扱います（夜勤。例: 22:00〜6:00 は翌6:00まで）。同じ時刻なら24時間の勤務です。日付は始まった日の時間割になります。</p>
   </div>
 
   <%# 特定の時間帯だけ交代時間を変える設定は、時間割画面（各コマの見出しの分数）から行う %>

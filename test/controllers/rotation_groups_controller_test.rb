@@ -330,13 +330,41 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ @staff1.id, @staff2.id ].sort, @group.staff_ids.sort
   end
 
-  test "saving an overnight shift (end before start) warns that no schedule will be made" do
+  test "新しく終了時刻が開始時刻より前になったら、夜勤として作ることを注意の知らせで出す(打ち間違いに気付けるように)" do
     patch update_settings_rotation_group_url(@group), params: {
-      rotation_group: { start_time: "22:00", end_time: "06:00", slot_duration_minutes: 60 }
+      rotation_group: { start_time: "17:00", end_time: "08:00", slot_duration_minutes: 60 }
     }
 
     assert_redirected_to rotation_group_url(@group)
-    assert_match(/日をまたぐ勤務時間にはまだ対応していない/, flash[:alert])
+    assert_match(/17:00〜翌08:00（翌日の8:00まで・夜勤）として時間割を作ります。日付は始まった日の時間割になります。打ち間違いでないか確かめてください。/, flash[:alert])
+  end
+
+  test "開始時刻と終了時刻が同じなら、24時間の勤務と注意の知らせで出す" do
+    patch update_settings_rotation_group_url(@group), params: {
+      rotation_group: { start_time: "09:00", end_time: "09:00", slot_duration_minutes: 60 }
+    }
+
+    assert_match(/開始時刻と終了時刻が同じなので、09:00〜翌09:00（24時間）の勤務として時間割を作ります/, flash[:alert])
+  end
+
+  test "もともと夜勤の班の設定を保存し直したときは、注意の知らせを出さない" do
+    @group.update!(start_time: Time.zone.parse("22:00"), end_time: Time.zone.parse("06:00"))
+    patch update_settings_rotation_group_url(@group), params: {
+      rotation_group: { start_time: "22:00", end_time: "06:00", slot_duration_minutes: 30 }
+    }
+
+    assert_nil flash[:alert]
+  end
+
+  test "交代の間隔は5分以上(4分では保存できない)" do
+    patch update_settings_rotation_group_url(@group), params: {
+      rotation_group: { start_time: "08:00", end_time: "17:00", slot_duration_minutes: 4 }
+    }
+    assert_response :unprocessable_entity
+    assert_not_equal 4, @group.reload.slot_duration_minutes
+
+    patch update_time_slot_rotation_group_url(@group), params: { start_time: "09:00", slot_duration_minutes: 4 }
+    assert_match "交代の間隔は5分以上にしてください", flash[:alert]
   end
 
   test "saving a normal day shift shows no overnight warning" do

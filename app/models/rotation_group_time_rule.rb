@@ -8,5 +8,5 @@ class RotationGroupTimeRule < ApplicationRecord
   belongs_to :rotation_group
 
   validates :start_time, presence: true
-  validates :slot_duration_minutes, presence: true, numericality: { greater_than: 0 }
+  validates :slot_duration_minutes, presence: true, numericality: { only_integer: true, greater_than_or_equal_to: RotationGroup::MIN_SLOT_MINUTES }
 end

@@ -181,21 +181,25 @@ class SharedReliefScheduler
       end
 
       stay_groups.each do |group|
-        duty = group.slots_on(date).where(slot_type: :duty).group(:post_id, :start_time).count
-        times = group.slots_on(date).distinct.pluck(:start_time)
+        duty = group.slots_on(date).where(slot_type: :duty).group(:post_id, :start_time, :next_day).count
+        times = group.slots_on(date).distinct.pluck(:start_time, :next_day)
         next if times.empty?
 
         group.posts.each do |post|
-          short = times.select { |time| duty.fetch([ post.id, time ], 0) < (post.required_count.presence || 1) }
+          short = times.select { |time, next_day| duty.fetch([ post.id, time, next_day ], 0) < (post.required_count.presence || 1) }
           next if short.empty?
 
-          warnings << "「#{post.name}」は、資格やNGペアのため入れる人がいない時間があり、人が足りません（#{short.sort.map { |time| time.strftime('%H:%M') }.join('、')}）。"
+          labels = short.map { |time, next_day| ShiftClock.with_next_day(time, next_day) }.sort.map { |minute| ShiftClock.label(minute) }
+          warnings << "「#{post.name}」は、資格やNGペアのため入れる人がいない時間があり、人が足りません（#{labels.join('、')}）。"
         end
       end
 
       bundles = stay_bundles(stay_groups, date)
       if bundles.size >= 2
         bundles.drop(1).each do |bundle|
+          # 勤務時間が重ならないまとまり(昼と夜勤)は、もともと休憩回しを分け合えないので知らせない
+          next unless bundle.any? { |group| bundles.first.any? { |first| first.hours_overlap?(group) } }
+
           warnings << "「#{bundle.map(&:name).join('」「')}」は、交代の間隔か始業・終業の時間がほかの「配置場所は固定」の班（「#{bundles.first.map(&:name).join('」「')}」）と違うため、休憩回しの人を共有できません。休憩回しの人は班の人数に合わせて分けて回ります。"
         end
       end
@@ -211,7 +215,10 @@ class SharedReliefScheduler
       return [] if candidates.size < 2
 
       shared_ids = Array(saved(candidates.first.site_id, date)["group_ids"])
-      candidates.reject { |group| shared_ids.include?(group.id) }
+      # 勤務時間がほかのどの班とも重ならない班(昼の班がある日の夜勤の班など)は、時間をそろえる話ではないので出さない
+      candidates.reject do |group|
+        shared_ids.include?(group.id) || candidates.none? { |other| other != group && other.hours_overlap?(group) }
+      end
     end
 
     # 共有した班のどれか1つを作り直すときは、共有した班ごと作り直す(休憩回しが
@@ -348,7 +355,7 @@ class SharedReliefScheduler
     @slots_written = Hash.new { |h, k| h[k] = [] }
 
     @overrides = @groups.flat_map { |group| group.overrides_on(@date).to_a }
-      .index_by { |override| [ override.staff_id, override.start_time.strftime("%H:%M") ] }
+      .index_by { |override| [ override.staff_id, override.start_minute ] }
     @requirements = QualificationBook.requirements_by_post(@seats_by_group.values.flatten.map { |seat| seat.post.id }.uniq)
     @qualification_book = QualificationBook.new(@people)
     @ng_pairs = NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set
@@ -403,7 +410,7 @@ class SharedReliefScheduler
   end
 
   def schedule_slot_time(t, start_time, end_time)
-    time_key = start_time.strftime("%H:%M")
+    time_key = ShiftClock.slot_minute(start_time)
     filled = {} # seat => staff
     busy = {}   # staff => [group, post, slot_type]
 
@@ -458,7 +465,7 @@ class SharedReliefScheduler
         filled[seat] = staff
         floaters.delete(staff)
       else
-        @warnings << "#{time_key} の「#{seat.post.name}」に入れる人がいません"
+        @warnings << "#{ShiftClock.label(time_key)} の「#{seat.post.name}」に入れる人がいません"
       end
     end
     resting.concat(floaters) # 席が足りずに余った人は休憩
@@ -655,7 +662,7 @@ class SharedReliefScheduler
       slots.each do |slot|
         group = slot[:group] || rest_group
         group.schedule_slots.create!(work_date: @date, staff:, post: slot[:post], start_time: slot[:start_time],
-                                     end_time: slot[:end_time], slot_type: slot[:slot_type])
+                                     end_time: slot[:end_time], next_day: ShiftClock.next_day?(slot[:start_time]), slot_type: slot[:slot_type])
         members[group] << staff.id
       end
     end

@@ -6,8 +6,8 @@ one:
   work_date: <%= Date.current %>
   post: one
   slot_type: 1
-  start_time: 2026-07-31 16:27:51
-  end_time: 2026-07-31 16:27:51
+  start_time: "16:00"
+  end_time: "16:30"
 
 two:
   rotation_group: two
@@ -15,5 +15,5 @@ two:
   work_date: <%= Date.current %>
   post: two
   slot_type: 1
-  start_time: 2026-07-31 16:27:51
-  end_time: 2026-07-31 16:27:51
+  start_time: "16:00"
+  end_time: "16:30"

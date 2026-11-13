@@ -23,9 +23,9 @@ class RotationScheduleGenerator
 
     # 基本は巡回順序通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
     # したい場合に使う永続的な例外ルール（ScheduleOverride）。
-    # スタッフID・時間帯(HH:MM)で引けるようにしておく。
+    # スタッフID・時間帯(勤務日の0時からの分。夜勤の翌日のコマは翌日の分)で引けるようにしておく。
     @overrides = rotation_group.overrides_on(date).each_with_object({}) do |o, h|
-      h[[ o.staff_id, o.start_time.strftime("%H:%M") ]] = o
+      h[[ o.staff_id, o.start_minute ]] = o
     end
   end
 
@@ -477,7 +477,7 @@ class RotationScheduleGenerator
     # にすることで、時間が進むほどrole_sequenceを設定した順に前進するようにする。
     time_slots.each_with_index do |(start_time, end_time), slot_idx|
       staffs.each_with_index do |staff, staff_idx|
-        override = @overrides[[ staff.id, start_time.strftime("%H:%M") ]]
+        override = @overrides[[ staff.id, ShiftClock.slot_minute(start_time) ]]
 
         if override
           # 例外配置：このスタッフ・この時間帯だけは巡回順序を無視して固定
@@ -508,47 +508,47 @@ class RotationScheduleGenerator
       post: post,
       start_time: start_time,
       end_time: end_time,
+      next_day: ShiftClock.next_day?(start_time),
       slot_type: slot_type
     )
   end
 
+  # この班のコマの刻み。始業から終業まで、基本の交代時間(そのコマだけ交代時間を変えた分は
+  # RotationGroupTimeRule の間隔)で区切る。
+  # 夜勤(終業が始業以前)は翌日の終業までを区切る(決まりは ShiftClock の先頭)。
+  # 例: 22:00〜翌6:00 の60分交代 → 22:00-23:00 … 翌05:00-翌06:00 の8コマ。
+  # 仮眠などで長いコマが要るときは、そのコマだけ交代時間を変える(例: 翌02:00 から180分)
   def calculate_time_slots
     slots = []
-    base_date = Date.current
     group_start = @group.start_time || Time.zone.parse("08:00")
     group_end   = @group.end_time || Time.zone.parse("17:00")
 
-    current = Time.zone.local(base_date.year, base_date.month, base_date.day, group_start.hour, group_start.min)
-    end_t   = Time.zone.local(base_date.year, base_date.month, base_date.day, group_end.hour, group_end.min)
-
-    # ★ 追加: 夜勤などで終業が始業以前(日をまたぐ)の設定だと、同じ日付で
-    # 比較しているため下のループが1回も回らずコマが0件になる。日またぎの
-    # 本対応は未実装のため、気付けるようにログだけ残す(画面側の警告は
-    # RotationGroup#crosses_midnight? を使って保存時に出している)。
-    if @group.crosses_midnight?
-      Rails.logger.warn("[RotationScheduleGenerator] 日をまたぐ勤務時間(#{group_start.strftime('%H:%M')}〜#{group_end.strftime('%H:%M')})には未対応のため、時間割のコマが作られません: rotation_group_id=#{@group.id}")
-    end
+    # 勤務日の0時からの分で数える(翌日の時刻は 24時間 = 1440分 を足した分)
+    day_minute = ->(time, ending: false) { @group.start_time ? @group.day_minute(time, ending:) : ShiftClock.minutes(time) }
+    current = day_minute.(group_start)
+    end_m   = @group.start_time && @group.end_time ? day_minute.(group_end, ending: true) : ShiftClock.minutes(group_end)
 
     rules = @group.rotation_group_time_rules.to_a
 
-    while current < end_t
+    while current < end_m
       active_rule = rules.find do |r|
-        r_start = Time.zone.local(base_date.year, base_date.month, base_date.day, r.start_time.hour, r.start_time.min)
+        r_start = day_minute.(r.start_time)
         # ★ 修正: end_time は nullable(マイグレーションで明示的にNULL許可)なのに
         # r.end_time.hour を呼んでいたため、終了時刻なしの例外ルールが1件でも
         # あると NoMethodError で時間割の生成・表示が落ちていた。終了時刻なしは
         # 「その開始時刻から終業まで」適用されるものとして扱う
         # (削除した旧 ScheduleGeneratorService も同じ解釈だった)。
-        r_end = r.end_time ? Time.zone.local(base_date.year, base_date.month, base_date.day, r.end_time.hour, r.end_time.min) : end_t
+        r_end = r.end_time ? day_minute.(r.end_time, ending: true) : end_m
+        r_end += ShiftClock::DAY_MINUTES if r_end <= r_start
         current >= r_start && current < r_end
       end
 
       duration = active_rule ? active_rule.slot_duration_minutes : @group.slot_duration_minutes
 
-      nxt = current + duration.minutes
-      nxt = end_t if nxt > end_t
+      nxt = [ current + duration, end_m ].min
 
-      slots << [current, nxt]
+      # 刻みの時刻は決まった日の0時から数える(翌日の分は次の日付。ShiftClock.slot_time)
+      slots << [ ShiftClock.slot_time(current), ShiftClock.slot_time(nxt) ]
       current = nxt
     end
 

@@ -359,9 +359,11 @@ class StayRotationTest < ActiveSupport::TestCase
     generate!(assignments(keepers))
     group = RotationGroup.find_by!(name: "固定班")
     before = slots.count
-    group.update_columns(end_time: group.start_time) # コマが作れない時間にする
+    generator = RotationScheduleGenerator.new(group.reload, date: @date)
+    # コマが作れないようにする(始業 = 終業は24時間の当務になったので、刻みを空にして作り直しを失敗させる)
+    no_slots = Struct.new(:time_slots) { def call = false }.new([])
 
-    assert_not RotationScheduleGenerator.new(group.reload, date: @date).call
+    RotationScheduleGenerator.stub(:new, ->(*, **) { no_slots }) { assert_not generator.call }
 
     assert SharedReliefScheduler.stay_record_for(group, @date), "記録は残る"
     assert_equal before, slots.count, "時間割も残る"

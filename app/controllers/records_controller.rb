@@ -2,6 +2,7 @@
 # 取引先からクレームが来たときに、日付 → 配置場所 → 時間で絞り込んで
 # 「その時間その場所にいた人」と、その前後の交代・休憩を調べる。
 # 日付だけなら、その日の全体(配置場所ごと)・変更の記録・メモを出す。印刷できる。
+# 夜勤のコマは始まった日の記録に入る(22:00〜翌6:00 は始まった日)。時間は「翌日」も選べる。
 # 見られる期間はプランで決まる(Organization#record_view_days)。決まりは ScheduleRecordDay の先頭
 class RecordsController < ApplicationController
   def show
@@ -29,7 +30,9 @@ class RecordsController < ApplicationController
       end
     @book = ScheduleRecordBook.new(entries)
     @post_name = params[:post].presence if @book.post_names.include?(params[:post])
+    # 夜勤のコマは始まった日の記録に「翌02:00」の形で入っている(ShiftClock の先頭)。「翌日」を選んだら翌日の時刻で探す
     @time = params[:time].to_s[/\A\d{2}:\d{2}/]
+    @time = "#{ShiftClock::NEXT_DAY}#{@time}" if @time && params[:next_day] == "1"
     @change_logs = ScheduleChangeLog.where(work_date: @date).order(:created_at)
     @notes = DayNote.where(work_date: @date).order(:created_at)
   end

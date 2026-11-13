@@ -3,6 +3,9 @@ class Current < ActiveSupport::CurrentAttributes
   # ★ 追加: 管理者が今どの日付の配置・時間割を編集しているか
   # (ApplicationController#set_work_date で毎リクエスト設定する)。
   attribute :work_date
+  # 夜勤の最中に開いて、既定の作業日を前の日(いま動いている夜勤の日)にしたとき true
+  # (ApplicationController#follow_running_night_shift。画面に1行知らせる)
+  attribute :running_night_shift
   # 今操作している現場(ApplicationController#set_site で設定する)。
   # 現場ごと・会社ごとのデータはこれで絞り込む(SiteScoped / OrganizationScoped)
   attribute :site

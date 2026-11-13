@@ -194,6 +194,7 @@ class RotationGroupsController < ApplicationController
   end
 
   def update_settings
+    was_overnight = @rotation_group.crosses_midnight?
     if @rotation_group.update(rotation_group_settings_params)
       notice = case regenerate_schedule
                 when true  then "時間割の設定を更新し、時間割に反映しました。"
@@ -201,7 +202,7 @@ class RotationGroupsController < ApplicationController
                 else            "時間割の設定を更新しました。"
       end
 
-      redirect_to url_from(params[:return_to]) || @rotation_group, notice: notice, alert: overnight_alert(@rotation_group)
+      redirect_to url_from(params[:return_to]) || @rotation_group, notice: notice, alert: (overnight_alert(@rotation_group) unless was_overnight)
     else
       render :edit_settings, status: :unprocessable_entity
     end
@@ -215,10 +216,15 @@ class RotationGroupsController < ApplicationController
     redirect_target = url_from(params[:return_to]) || @rotation_group
 
     new_duration = params[:slot_duration_minutes].to_i
-    start_time = parse_column_start_time(params[:start_time])
+    # 列の見出しの時刻(「02:00」か夜勤の翌日の「翌02:00」)。交代時間の例外ルールは班の定義なので時刻だけで持つ
+    start_time, next_day = ShiftClock.parse(params[:start_time])
 
     if start_time.nil? || new_duration <= 0
       redirect_to redirect_target, alert: "交代時間の指定が正しくありません。"
+      return
+    end
+    if new_duration < RotationGroup::MIN_SLOT_MINUTES
+      redirect_to redirect_target, alert: "交代の間隔は#{RotationGroup::MIN_SLOT_MINUTES}分以上にしてください。"
       return
     end
 
@@ -247,7 +253,7 @@ class RotationGroupsController < ApplicationController
       end
     end
 
-    label = "#{start_time.strftime('%H:%M')}〜のコマ"
+    label = "#{ShiftClock.label(ShiftClock.with_next_day(start_time, next_day))}〜のコマ"
     case regenerate_schedule
     when false
       redirect_to redirect_target, alert: "#{label}を#{new_duration}分交代に変更しましたが、時間割の再作成に失敗しました。"
@@ -267,7 +273,8 @@ class RotationGroupsController < ApplicationController
     redirect_target = url_from(params[:return_to]) || @rotation_group
 
     staff_id = params[:staff_id].to_i
-    start_time = parse_column_start_time(params[:start_time])
+    # 夜勤の翌日のコマは「翌02:00」で送られてくる。例外配置には翌日かどうかも残す(ShiftClock の先頭)
+    start_time, next_day = ShiftClock.parse(params[:start_time])
     # post_id パラメータの値は3通り: 空("") = 解除, "rest" = 休憩に固定,
     # それ以外 = その配置場所IDに固定
     raw_value = params[:post_id].presence
@@ -283,10 +290,11 @@ class RotationGroupsController < ApplicationController
       @rotation_group.schedule_overrides.destroy(existing) if existing
     else
       attrs = raw_value == "rest" ? { slot_type: :rest, post_id: nil } : { slot_type: :duty, post_id: raw_value.to_i }
+      attrs[:next_day] = next_day
       existing ? existing.update!(attrs) : @rotation_group.schedule_overrides.create!(attrs.merge(staff_id: staff_id, start_time: start_time, work_date: Current.work_date))
     end
 
-    label = "#{start_time.strftime('%H:%M')}〜のコマ"
+    label = "#{ShiftClock.label(ShiftClock.with_next_day(start_time, next_day))}〜のコマ"
     case regenerate_schedule
     when false
       redirect_to redirect_target, alert: "#{label}の例外配置を保存しましたが、時間割の再作成に失敗しました。"
@@ -300,7 +308,7 @@ class RotationGroupsController < ApplicationController
       # ★ 追加：例外配置を差し込んだ結果、その配置場所のその時間帯の人数が
       # 必要人数と過不足していないかをチェックし、あれば別途警告する
       # (休憩への例外には必要人数の概念が無いのでチェック対象外)。
-      warning = (raw_value.present? && raw_value != "rest") ? staffing_mismatch_message(raw_value.to_i, start_time) : nil
+      warning = (raw_value.present? && raw_value != "rest") ? staffing_mismatch_message(raw_value.to_i, start_time, next_day) : nil
       redirect_to redirect_target, notice: notice, alert: warning
     end
   rescue ActiveRecord::RecordInvalid => e
@@ -380,6 +388,8 @@ class RotationGroupsController < ApplicationController
   # 名前を変えたときも、配置場所側のグループ名をここで揃える
   def save_cycle(form, notice)
     old_name = @rotation_group.name_in_database
+    was_overnight = @rotation_group.persisted? &&
+      RotationGroup.new(start_time: @rotation_group.start_time_in_database, end_time: @rotation_group.end_time_in_database).crosses_midnight?
     @rotation_group.chosen_posts = Post.for_rotation.where(id: Array(params.dig(:rotation_group, :post_ids)).compact_blank).to_a
     members_before = old_name ? Post.where(rotation_type: "multi_post", rotation_group_code: old_name).to_a : []
 
@@ -398,7 +408,7 @@ class RotationGroupsController < ApplicationController
     end
 
     if saved
-      redirect_to rotation_groups_path, notice: format(notice, @rotation_group.name), alert: overnight_alert(@rotation_group)
+      redirect_to rotation_groups_path, notice: format(notice, @rotation_group.name), alert: (overnight_alert(@rotation_group) unless was_overnight)
     else
       load_cycle_post_choices
       render form, status: :unprocessable_entity
@@ -416,13 +426,19 @@ class RotationGroupsController < ApplicationController
       @cycle_posts.select { |post| own_name && post.rotation_group_code == own_name }).map(&:id)
   end
 
-  # ★ 追加: 夜勤など終業が始業以前(日をまたぐ)の設定は保存はできるが、
-  # 時間割のコマが0件になってしまう(日またぎは未対応)。黙って空の時間割に
-  # ならないよう、保存直後に警告を出す。
+  # 終業が始業以前(日をまたぐ)の設定は夜勤として時間割を作る(決まりは ShiftClock の先頭)。
+  # 打ち間違い(17:00〜08:00 など)に気付けるよう、新しく日をまたぐ設定になったときは注意の知らせを出す
+  # (すでに夜勤の班の設定を保存し直したときは出さない)
   def overnight_alert(rotation_group)
     return unless rotation_group.crosses_midnight?
 
-    "終了時刻(#{rotation_group.end_time.strftime('%H:%M')})が開始時刻(#{rotation_group.start_time.strftime('%H:%M')})以前になっています。日をまたぐ勤務時間にはまだ対応していないため、時間割が作られません。"
+    note =
+      if rotation_group.full_day?
+        "開始時刻と終了時刻が同じなので、#{rotation_group.hours_label}の勤務として時間割を作ります。"
+      else
+        "終了時刻が開始時刻より前なので、#{rotation_group.hours_label}（翌日の#{rotation_group.end_time.strftime('%-H:%M')}まで・夜勤）として時間割を作ります。"
+      end
+    "#{note}日付は始まった日の時間割になります。打ち間違いでないか確かめてください。"
   end
 
   # ★ 追加：1グループぶんの時間割マトリクス表示に必要なデータをまとめて構築する
@@ -433,18 +449,23 @@ class RotationGroupsController < ApplicationController
   # (過去の日付を見たとき、その後グループから外れた配置場所のコマが
   # 表示から漏れないようにするため)。
   def build_board(rotation_group, date = Current.work_date)
-    schedule_slots = rotation_group.slots_on(date).includes(:staff, :post).order(:start_time)
+    # 夜勤の班は翌日のコマ(翌02:00 など)が後ろに来るよう、勤務日の中の時刻で並べる(ShiftClock の先頭)
+    schedule_slots = rotation_group.slots_on(date).includes(:staff, :post).order(:start_time, :id).to_a
+                                   .sort_by.with_index { |slot, i| [ slot.start_minute, i ] }
     posts = (rotation_group.posts.to_a + schedule_slots.filter_map(&:post)).uniq
 
     generator = RotationScheduleGenerator.new(rotation_group)
-    time_slots = generator.send(:calculate_time_slots).map do |s_time, e_time|
-      [s_time.strftime("%H:%M"), e_time.strftime("%H:%M")]
+    # 列の時刻は「22:00」「翌02:00」の形(夜勤の翌日は「翌」付き。ShiftClock の先頭)。
+    # 表示にも、コマ・例外配置との突き合わせにも、フォームで送る値にもこの形を使う
+    time_slots = generator.time_slots.map do |s_time, e_time|
+      [ ShiftClock.label(ShiftClock.slot_minute(s_time)), ShiftClock.label(ShiftClock.slot_minute(e_time)) ]
     end
 
     # 【重要】 group_by にすることで、同じポスト・同じ時間に複数人が入っていても潰れずに全員保持します
-    slot_map = schedule_slots.group_by { |s| [s.post_id, s.start_time.strftime("%H:%M")] }
+    slot_map = schedule_slots.group_by { |s| [ s.post_id, s.start_label ] }
 
-    { rotation_group: rotation_group, posts: posts, schedule_slots: schedule_slots, time_slots: time_slots, slot_map: slot_map }
+    { rotation_group: rotation_group, posts: posts, schedule_slots: schedule_slots, time_slots: time_slots, slot_map: slot_map,
+      cross_day_warnings: CrossDayOverlap.warnings(rotation_group, date, slots: schedule_slots) }
   end
 
   # ★ 修正：以前は NgPair.pluck(:ng_staff_id, :staff_id) で [ [ng_id, id], ... ] という
@@ -466,36 +487,21 @@ class RotationGroupsController < ApplicationController
   # ★ 追加：例外配置を差し込んだ配置場所・時間帯について、再生成後の実際の
   # 配置人数がその配置場所の必要人数と一致しているかを確認する。
   # 一致していなければ過不足の内容を伝えるメッセージを返す（無ければnil）。
-  def staffing_mismatch_message(post_id, start_time)
+  def staffing_mismatch_message(post_id, start_time, next_day)
     post = Post.find_by(id: post_id)
     return nil unless post
 
     required = post.required_count.presence || 1
-    actual = @rotation_group.slots_on(Current.work_date).where(post_id: post_id, start_time: start_time, slot_type: :duty).count
+    actual = @rotation_group.slots_on(Current.work_date).where(post_id: post_id, start_time: start_time, next_day: next_day, slot_type: :duty).count
     return nil if actual == required
 
-    time_label = start_time.strftime("%H:%M")
+    time_label = ShiftClock.label(ShiftClock.with_next_day(start_time, next_day))
 
     if actual > required
       "「#{post.name}」の#{time_label}台は必要人数#{required}名に対して#{actual}名になり、#{actual - required}名過剰です。"
     else
       "「#{post.name}」の#{time_label}台は必要人数#{required}名に対して#{actual}名で、#{required - actual}名不足しています。"
     end
-  end
-
-  # 時間割の列ヘッダーに表示されている "HH:MM" 形式の文字列を、
-  # 本日の日付を持つ Time（time型カラムとの比較・計算に使えるもの）に変換する
-  def parse_column_start_time(str)
-    return nil if str.blank?
-
-    match = str.match(/\A(\d{1,2}):(\d{2})\z/)
-    return nil unless match
-
-    hour, min = match[1].to_i, match[2].to_i
-    return nil unless hour.between?(0, 23) && min.between?(0, 59)
-
-    base_date = Date.current
-    Time.zone.local(base_date.year, base_date.month, base_date.day, hour, min)
   end
 
   def set_rotation_group

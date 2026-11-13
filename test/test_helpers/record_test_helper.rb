@@ -5,9 +5,10 @@ module RecordTestHelper
                           end_time: Time.zone.parse(end_at), slot_duration_minutes: 60)
   end
 
-  def record_slot(group, staff, from, to, date:, post: nil, type: :duty)
+  # next_day: 夜勤の翌日のコマ(始まりが翌日の時刻)
+  def record_slot(group, staff, from, to, date:, post: nil, type: :duty, next_day: false)
     group.schedule_slots.create!(staff:, post:, start_time: Time.zone.parse(from), end_time: Time.zone.parse(to),
-                                 slot_type: type, work_date: date)
+                                 slot_type: type, work_date: date, next_day:)
   end
 
   def at_time(date, clock)

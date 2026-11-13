@@ -47,7 +47,9 @@ class RotationGroup < ApplicationRecord
   has_many :schedule_overrides, dependent: :destroy
 
   validates :name, presence: true
-  validates :slot_duration_minutes, presence: true, numericality: { greater_than: 0 }
+  # 交代の間隔は5分以上(24時間の当務でも1日のコマが多くなりすぎないように)
+  MIN_SLOT_MINUTES = 5
+  validates :slot_duration_minutes, presence: true, numericality: { only_integer: true, greater_than_or_equal_to: MIN_SLOT_MINUTES }
 
   # 循環グループの画面で選んだ配置場所(保存前に入れる)。
   # 選んだ数と、単独交代の配置場所かどうかを確かめるのに使う
@@ -91,14 +93,67 @@ class RotationGroup < ApplicationRecord
     rotation_group_staffs.find_or_create_by!(staff: staff, work_date: date)
   end
 
-  # ★ 追加: 終業時刻が始業時刻以前(夜勤などで日をまたぐ、または同時刻)の
-  # 設定かどうか。RotationScheduleGenerator#calculate_time_slots は始業・
-  # 終業を同じ日付の時刻として比較しているため、この設定だとコマが0件に
-  # なり時間割が空になる。日またぎの本対応までは、保存時に警告を出すために使う。
+  # ■ 夜勤(日をまたぐ班。決まりは ShiftClock の先頭)
+  # 終業が始業以前(同じ時刻を含む)なら、翌日の終業とみなす(最長24時間)。
+  # 22:00〜06:00 は 22:00〜翌06:00、9:00〜9:00 は 9:00〜翌9:00 の24時間の当務。
+  # 夜勤の日付は始まった日。コマ・例外配置・メンバー・出勤は、始まった日の分として持つ
   def crosses_midnight?
     return false if start_time.nil? || end_time.nil?
 
     end_time.strftime("%H:%M") <= start_time.strftime("%H:%M")
+  end
+
+  # 始業と終業が同じ時刻(24時間の当務)
+  def full_day? = crosses_midnight? && end_time.strftime("%H:%M") == start_time.strftime("%H:%M")
+
+  # この班の時刻を、勤務日の0時からの分にする。日をまたぐ班では、始業より前の時刻は翌日
+  # (コマの終わり ending: true は、始業と同じ時刻も翌日。24時間の当務の最後のコマの終わり)
+  def day_minute(time, ending: false)
+    minute = ShiftClock.minutes(time)
+    return minute unless crosses_midnight?
+
+    start = ShiftClock.minutes(start_time)
+    (ending ? minute <= start : minute < start) ? minute + ShiftClock::DAY_MINUTES : minute
+  end
+
+  # この班の時刻を「22:00」「翌02:00」の形で
+  def clock_label(time, ending: false) = ShiftClock.label(day_minute(time, ending:))
+
+  # 同じ勤務日の中で、ほかの班と勤務時間が重なるか。昼の班(8:00〜17:00)と夜勤の班
+  # (22:00〜翌6:00)のように重ならない班どうしは、そもそも休憩回しの人を分け合えない
+  def hours_overlap?(other)
+    return false if [ start_time, end_time, other.start_time, other.end_time ].any?(&:nil?)
+
+    day_minute(start_time) < other.day_minute(other.end_time, ending: true) &&
+      other.day_minute(other.start_time) < day_minute(end_time, ending: true)
+  end
+
+  # いま動いている夜勤 [前の日, 夜勤の終わりの日時]。なければ nil。
+  # 今の現場の日をまたぐ班のうち、前の日にコマかメンバーがある班(前の日に実際に夜勤が動いた班)の
+  # 終わり(班の終業と、翌日のコマの終わりの遅いほう)がまだ来ていなければ、前の日を返す。
+  # 日をまたぐ班があっても、前の日に動いていなければ今日のまま(当務と日勤がある現場で、
+  # 当務の無かった日の翌朝に日勤の出勤を付けると前の日に入る、ということが無いように)
+  def self.running_night_shift(now = Time.current)
+    yesterday = now.to_date - 1
+    groups = all.select(&:crosses_midnight?)
+    return nil if groups.empty?
+
+    slots = ScheduleSlot.where(work_date: yesterday, rotation_group_id: groups.map(&:id)).to_a
+    members = RotationGroupStaff.where(work_date: yesterday, rotation_group_id: groups.map(&:id)).distinct.pluck(:rotation_group_id)
+    ends = groups.select { |group| members.include?(group.id) || slots.any? { |slot| slot.rotation_group_id == group.id } }
+                 .map { |group| ShiftClock.at(yesterday, group.day_minute(group.end_time, ending: true)) }
+    return nil if ends.empty?
+
+    ends_at = (ends + slots.map { |slot| slot.real_range.end }).max
+    [ yesterday, ends_at ] if now < ends_at
+  end
+
+  # 勤務時間の書き方。「08:00〜17:00」「22:00〜翌06:00」「09:00〜翌09:00（24時間）」
+  def hours_label
+    return "" if start_time.nil? || end_time.nil?
+
+    text = "#{clock_label(start_time)}〜#{clock_label(end_time, ending: true)}"
+    full_day? ? "#{text}（24時間）" : text
   end
 
   # この循環グループに入っている配置場所(このグループ名を持つもの)。

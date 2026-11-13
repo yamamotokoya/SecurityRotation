@@ -3,7 +3,7 @@
 # 表示するのは氏名と持ち場だけで、社員番号・評価(S〜D)・NG理由などは出さない。
 class SharedSchedulesController < ApplicationController
   allow_unauthenticated_access
-  skip_before_action :set_work_date
+  skip_before_action :set_work_date, :follow_running_night_shift
   layout "shared"
 
   def show
@@ -15,7 +15,10 @@ class SharedSchedulesController < ApplicationController
     end
     Current.site = @work_day.site
 
-    slots = ScheduleSlot.where(work_date: @work_day.date).includes(:staff, :post, :rotation_group).order(:start_time)
+    # 夜勤の班は、その日(始まった日)の時間割に翌朝までのコマが入る。翌02:00 などが後ろに来るよう、
+    # 勤務日の中の時刻で並べる(ShiftClock の先頭)
+    slots = ScheduleSlot.where(work_date: @work_day.date).includes(:staff, :post, :rotation_group).order(:start_time, :id).to_a
+                        .sort_by.with_index { |slot, i| [ slot.start_minute, i ] }
     @groups = slots.group_by(&:rotation_group).sort_by { |group, _| group.name }
     @staffs = slots.map(&:staff).uniq.sort_by { |staff| staff.name.to_s }
     @selected_staff = @staffs.find { |staff| staff.id == params[:staff_id].to_i }

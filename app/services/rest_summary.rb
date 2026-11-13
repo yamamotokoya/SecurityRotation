@@ -35,5 +35,6 @@ class RestSummary
 
   private
 
-  def minutes_of(slot) = ((slot.end_time - slot.start_time) / 60).round
+  # 夜中の0時をまたぐコマ(23:30〜翌00:30)も、その長さで数える
+  def minutes_of(slot) = slot.duration_minutes
 end

@@ -231,14 +231,12 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     assert_equal %w[08:00-09:00 09:00-09:30 09:30-10:00 10:00-11:00 11:00-12:00], slot_labels(group)
   end
 
-  # 夜勤など終業が始業より前(日をまたぐ)設定は、現状はコマが0件になる。
-  # 本対応(翌日扱いでのコマ計算)は未実装のため、ここでは「検知できること」
-  # と「現状の挙動(0件)」を記録しておく。本対応時はこのテストを書き換える。
-  test "overnight shift is detected and currently yields no slots" do
+  # 夜勤など終業が始業より前(日をまたぐ)設定は、翌日の終業までコマを作る(くわしくは NightShiftTest)
+  test "終業が始業より前の班は夜勤として、翌朝の終業までコマができる" do
     group = build_time_group("22:00", "06:00")
 
     assert group.crosses_midnight?
-    assert_equal [], slot_labels(group)
+    assert_equal %w[22:00-23:00 23:00-00:00 00:00-01:00 01:00-02:00 02:00-03:00 03:00-04:00 04:00-05:00 05:00-06:00], slot_labels(group)
   end
 
   test "day shift is not treated as overnight" do

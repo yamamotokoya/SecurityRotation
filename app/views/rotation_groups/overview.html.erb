@@ -9,7 +9,7 @@
       <p class="page-subtitle">
         <%# 「配置場所は固定」の班は見出しの札で分かるので、「班で回す」は出さない %>
         <% unless @rotation_group.stays_put? %><%= @rotation_group.rotation_type_text %>／<% end %>
-        <%= @rotation_group.start_time.strftime("%H:%M") %>〜<%= @rotation_group.end_time.strftime("%H:%M") %>
+        <%= @rotation_group.hours_label %>
         （基本<%= @rotation_group.slot_duration_minutes %>分交代）
       </p>
     </div>

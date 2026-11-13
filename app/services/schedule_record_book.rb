@@ -1,6 +1,7 @@
 # 記録の画面で「その日その時間その場所に誰がいたか」を引くための帳面。
 # 書き写した記録(ScheduleRecord)か、まだ書き写していない日は今の時間割から作った
-# 同じ形の行(保存しない ScheduleRecord)を渡す。時刻は "HH:MM" の文字で比べる。
+# 同じ形の行(保存しない ScheduleRecord)を渡す。時刻は "HH:MM" の文字で比べる
+# (夜勤で日をまたいだ時刻は "翌02:00"。文字のまま比べても時刻の順になる。ShiftClock の先頭)。
 class ScheduleRecordBook
   # 同じ時間帯にその場所に入っていた人たち
   Block = Struct.new(:start_time, :end_time, :entries) do
@@ -14,6 +15,9 @@ class ScheduleRecordBook
   end
 
   def empty? = entries.empty?
+
+  # 夜勤で日をまたいだコマがあるか(記録の画面で「翌日」の時間を選べるようにする)
+  def next_day? = entries.any?(&:next_day?)
 
   def post_names = entries.select(&:duty?).filter_map(&:post_name).uniq.sort
 

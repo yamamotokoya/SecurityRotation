@@ -3,7 +3,7 @@
 class StripeWebhooksController < ApplicationController
   allow_unauthenticated_access
   skip_forgery_protection
-  skip_before_action :set_work_date
+  skip_before_action :set_work_date, :follow_running_night_shift
 
   SUBSCRIPTION_EVENTS = %w[customer.subscription.created customer.subscription.updated customer.subscription.deleted].freeze
 

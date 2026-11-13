@@ -10,11 +10,12 @@
   # (誰が休憩回しかは、時間割を作ったときの記録 WorkDay#shared_relief の "stay" から引く)
   stay_reliever_ids = rotation_group.stays_put? ? stay_reliever_ids_for(rotation_group, schedule_slots.first&.work_date || Current.work_date) : Set.new
   staff_columns = staff_columns.sort_by.with_index { |s, i| [ stay_reliever_ids.include?(s.id) ? 1 : 0, i ] } if stay_reliever_ids.any?
-  slot_map_by_staff = schedule_slots.each_with_object({}) { |s, h| h[[s.staff_id, s.start_time.strftime("%H:%M")]] = s }
+  # 列の時刻は「22:00」「翌02:00」の形(RotationGroupsController#build_board)。コマ・例外配置も同じ形で引く
+  slot_map_by_staff = schedule_slots.each_with_object({}) { |s, h| h[[s.staff_id, s.start_label]] = s }
 
   # 🆕 基本はローテーション順通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
   # 固定している場合の一覧（コマごとの編集フォームの初期値・強調表示に使う）
-  overrides_by_staff_time = rotation_group.overrides_on(Current.work_date).each_with_object({}) { |o, h| h[[o.staff_id, o.start_time.strftime("%H:%M")]] = o }
+  overrides_by_staff_time = rotation_group.overrides_on(Current.work_date).each_with_object({}) { |o, h| h[[o.staff_id, ShiftClock.label(o.start_minute)]] = o }
 
   # 例外配置の選択肢は、この班の担当の配置場所に限らずシステム全体の
   # 配置場所から選べるようにする（他エリアへの臨時応援なども想定するため）
@@ -28,9 +29,11 @@
 
   # ★ 追加: 別の班のコマと入れ替えた人は、この表では入れ替えた時間
   # 以外が空欄になる。空欄の時間には、その人が別の班で入っている
-  # 配置場所を薄く出し、「配置が無い」と誤解されないようにする
-  elsewhere_slots = ScheduleSlot.where(work_date: schedule_slots.first&.work_date || Current.work_date, staff_id: staff_columns.map(&:id))
-    .where.not(rotation_group_id: rotation_group.id).includes(:post, :rotation_group).group_by(&:staff_id)
+  # 配置場所を薄く出し、「配置が無い」と誤解されないようにする。
+  # 夜勤は翌朝まで続くので、前の日・次の日の時間割のコマも実際の日時で重ねて見る
+  board_date = schedule_slots.first&.work_date || Current.work_date
+  elsewhere_slots = ScheduleSlot.where(work_date: (board_date - 1)..(board_date + 1), staff_id: staff_columns.map(&:id))
+    .where.not(rotation_group_id: rotation_group.id, work_date: board_date).includes(:post, :rotation_group).group_by(&:staff_id)
 
   # ★ 追加: 担当の配置場所に必要な資格を資格ごとに合計し、この時間割のメンバー
   # 全体で有資格者が足りているかを見る(班では時間ごとの厳密な
@@ -55,7 +58,7 @@
         <%= rotation_style_pill(rotation_group) %>
         <span class="badge badge-secondary">基本: <%= rotation_group.slot_duration_minutes %>分交代</span>
         <span class="badge badge-secondary">
-          <%= rotation_group.start_time.strftime("%H:%M") %> 〜 <%= rotation_group.end_time.strftime("%H:%M") %>
+          <%= rotation_group.hours_label %>
         </span>
       </div>
     </div>
@@ -66,6 +69,11 @@
       <p class="rest-warning">交代なしの配置のため休憩が入っていません（<%= no_rest.map(&:name).join("、") %>）。各自の欄の「✎」から「休憩にする」を選んで休憩を入れてください。</p>
     <% elsif no_rest.any? %>
       <p class="rest-warning">この班は交代がありません。休憩0分の人がいます（<%= no_rest.map(&:name).join("、") %>）。</p>
+    <% end %>
+
+    <%# 前の日・次の日の時間割と同じ人の時間が重なる(夜勤明けなど)。作るのは止めずに知らせる(CrossDayOverlap) %>
+    <% Array(local_assigns[:cross_day_warnings]).each do |message| %>
+      <p class="rest-warning"><%= message %></p>
     <% end %>
 
     <% if schedule_slots.any? && qualification_shortages.any? %>
@@ -127,7 +135,7 @@
           </thead>
           <tbody>
             <% time_slots.each do |start_time, end_time| %>
-              <% duration_min = ((Time.zone.parse(end_time) - Time.zone.parse(start_time)) / 60).round %>
+              <% duration_min = slot_length_minutes(start_time, end_time) %>
               <% is_custom = custom_starts.include?(start_time) %>
 
               <tr>
@@ -142,7 +150,7 @@
                       <%= hidden_field_tag :return_to, return_to %>
                     <% end %>
                     <div class="time-slot-row">
-                      <%= number_field_tag :slot_duration_minutes, duration_min, min: 1, step: 1 %>
+                      <%= number_field_tag :slot_duration_minutes, duration_min, min: RotationGroup::MIN_SLOT_MINUTES, step: 1 %>
                       <span class="time-slot-unit">分</span>
                       <button type="submit" title="このコマの交代時間を変更" aria-label="<%= start_time %>のコマの交代時間を変える">✓</button>
                     </div>
@@ -182,17 +190,19 @@
                       <% end %>
                     </ul>
 
-                    <% if slot.nil? && (other = elsewhere_slots[staff.id]&.find { |o| o.start_time.strftime("%H:%M") < end_time && o.end_time.strftime("%H:%M") > start_time }) %>
+                    <% row_range = ShiftClock.at(board_date, ShiftClock.minutes(start_time))...ShiftClock.at(board_date, ShiftClock.minutes(start_time) + slot_length_minutes(start_time, end_time)) %>
+                    <% if slot.nil? && (other = elsewhere_slots[staff.id]&.find { |o| ScheduleSlot.ranges_overlap?(o.real_range, row_range) }) %>
+                      <% other_day = { -1 => "・前の日", 1 => "・次の日" }[(other.work_date - board_date).to_i] %>
                       <% if stay_reliever_ids.include?(staff.id) && other.rotation_group.stays_put? %>
                         <%# 休憩回しで別の「配置場所は固定」の班へ入っているコマ。空きに見えないよう、はっきり書く %>
                         <div class="staff-slot-elsewhere staff-slot-relief" title="休憩回しで「<%= other.rotation_group.name %>」に入っています">
-                          <strong><%= other.rotation_group.name %>へ</strong>
+                          <strong><%= other.rotation_group.name %><%= other_day %>へ</strong>
                           <small><%= other.display_name.presence || "（名前なし）" %></small>
                         </div>
                       <% else %>
                         <div class="staff-slot-elsewhere" title="「<%= other.rotation_group.name %>」の時間割に入っています">
                           <%= other.display_name.presence || "（名前なし）" %>
-                          <small>（<%= other.rotation_group.name %>）</small>
+                          <small>（<%= other.rotation_group.name %><%= other_day %>）</small>
                         </div>
                       <% end %>
                     <% end %>

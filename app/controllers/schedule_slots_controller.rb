@@ -48,7 +48,7 @@ class ScheduleSlotsController < ApplicationController
 
   def swap_error(slot_a, slot_b)
     return "別の日の時間割とは入れ替えられません。" if slot_a.work_date != slot_b.work_date
-    if slot_a.rotation_group_id != slot_b.rotation_group_id && (slot_a.start_time != slot_b.start_time || slot_a.end_time != slot_b.end_time)
+    if slot_a.rotation_group_id != slot_b.rotation_group_id && slot_a.real_range != slot_b.real_range
       return "別の班とは、時間帯がまったく同じコマどうしでのみ入れ替えられます。"
     end
     "この入れ替えを行うと同じ時間帯に同じスタッフが重複して配置されてしまいます。" if double_booking?(slot_a, slot_b)
@@ -64,12 +64,13 @@ class ScheduleSlotsController < ApplicationController
   end
 
   # 応援隊員がほかの現場で同じ時間に入っていないかも見るため、現場で絞らずに探す
-  # (スタッフは会社ごとなので、ほかの会社のコマは引っかからない)
+  # (スタッフは会社ごとなので、ほかの会社のコマは引っかからない)。
+  # 夜勤は翌朝まで続くので、前の日・次の日のコマとも実際の日時で比べる(ShiftClock の先頭)
   def staff_busy?(slot, staff_id, excluded_ids)
-    ScheduleSlot.unscoped.where(work_date: slot.work_date, staff_id: staff_id)
-                .where("start_time < ? AND end_time > ?", slot.end_time, slot.start_time)
-                .where.not(id: excluded_ids)
-                .exists?
+    range = slot.real_range
+    others = ScheduleSlot.unscoped.where(work_date: (slot.work_date - 1)..(slot.work_date + 1), staff_id: staff_id)
+                         .where.not(id: excluded_ids)
+    others.any? { |other| ScheduleSlot.ranges_overlap?(range, other.real_range) }
   end
 
   def schedule_slot_params

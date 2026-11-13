@@ -18,7 +18,7 @@
         <span class="badge badge-info"><%= @rotation_group.rotation_type_text %></span>
         <span class="badge badge-secondary">基本: <%= @rotation_group.slot_duration_minutes %>分交代</span>
         <span class="badge badge-secondary">
-          <%= @rotation_group.start_time.strftime("%H:%M") %> 〜 <%= @rotation_group.end_time.strftime("%H:%M") %>
+          <%= @rotation_group.hours_label %>
         </span>
       </div>
     </div>

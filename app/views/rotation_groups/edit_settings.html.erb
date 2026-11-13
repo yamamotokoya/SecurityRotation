@@ -37,7 +37,7 @@
             <%= f.number_field :slot_duration_minutes,
                   class: "form-control",
                   placeholder: "例: 30",
-                  min: 1,
+                  min: RotationGroup::MIN_SLOT_MINUTES,
                   step: 1 %>
             <span class="input-group-text">分</span>
           </div>
@@ -56,6 +56,7 @@
           <%= f.time_field :end_time, class: "form-control" %>
         </div>
       </div>
+      <p class="form-help">終了時刻が開始時刻より前なら、翌日の終了時刻として扱います（夜勤。例: 22:00〜6:00 は翌6:00まで）。同じ時刻なら24時間の勤務です。日付は始まった日の時間割になります。</p>
     </div>
 
     <%= render "rotation_style_field", f: f if @rotation_group.multi_post? %>

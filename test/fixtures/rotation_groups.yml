@@ -4,14 +4,14 @@ one:
   site: one
   name: FixtureRotationGroupOne
   rotation_type: 1
-  slot_duration_minutes: 1
-  start_time: 2026-07-31 16:23:10
-  end_time: 2026-07-31 16:23:10
+  slot_duration_minutes: 30
+  start_time: "08:00"
+  end_time: "17:00"
 
 two:
   site: one
   name: FixtureRotationGroupTwo
   rotation_type: 1
-  slot_duration_minutes: 1
-  start_time: 2026-07-31 16:23:10
-  end_time: 2026-07-31 16:23:10
+  slot_duration_minutes: 30
+  start_time: "08:00"
+  end_time: "17:00"

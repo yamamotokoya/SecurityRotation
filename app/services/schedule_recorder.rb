@@ -54,8 +54,8 @@ class ScheduleRecorder
   def recordable_at(date)
     groups = groups_on(date).index_by(&:id)
     ends = groups.values.filter_map { |group| work_end(date, group) }
-    slots_on(date).distinct.pluck(:rotation_group_id, :start_time, :end_time).each do |group_id, start_time, end_time|
-      ends << slot_end(date, groups[group_id], start_time, end_time)
+    slots_on(date).distinct.pluck(:start_time, :end_time, :next_day).each do |start_time, end_time, next_day|
+      ends << slot_end(date, start_time, end_time, next_day)
     end
     return start_of(date) + 1.day + ScheduleRecordDay::FALLBACK_HOUR.hours if ends.empty?
 
@@ -114,23 +114,16 @@ class ScheduleRecorder
 
   def start_of(date) = Time.zone.local(date.year, date.month, date.day)
 
-  def minutes(time) = time.hour * 60 + time.min
-
-  def at(date, time) = start_of(date) + minutes(time).minutes
-
-  # 班のその日の終業の時刻。終業が始業以前なら日付をまたぐ夜勤として翌日の時刻にする
+  # 班のその日の終業の時刻。終業が始業以前なら日付をまたぐ夜勤として翌日の時刻にする(ShiftClock の先頭)
   def work_end(date, group)
     return nil if group.start_time.nil? || group.end_time.nil?
 
-    overnight?(group) ? at(date + 1, group.end_time) : at(date, group.end_time)
+    ShiftClock.at(date, group.day_minute(group.end_time, ending: true))
   end
 
-  def overnight?(group) = group && group.start_time && group.end_time && minutes(group.end_time) <= minutes(group.start_time)
-
-  # コマの終わりの時刻。夜勤の班で始業より前に始まるコマは翌日、終わりが始まり以前のコマも翌日にまたぐ
-  def slot_end(date, group, start_time, end_time)
-    day = overnight?(group) && minutes(start_time) < minutes(group.start_time) ? date + 1 : date
-    day += 1 if minutes(end_time) <= minutes(start_time)
-    at(day, end_time)
+  # コマの終わりの時刻。夜勤の翌日のコマ(next_day)は翌日、終わりが始まり以前のコマも翌日にまたぐ。
+  # 翌日かどうかはコマを作ったときの印に従う(班の開始・終了時刻をあとから変えても、書き写す時刻はずれない)
+  def slot_end(date, start_time, end_time, next_day)
+    ScheduleSlot.new(work_date: date, start_time:, end_time:, next_day:).real_range.end
   end
 end

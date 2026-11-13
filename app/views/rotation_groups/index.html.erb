@@ -60,7 +60,7 @@
             <tr>
               <td class="cell-main"><strong><%= rotation_group.name %></strong> <%= rotation_style_pill(rotation_group) %></td>
               <td class="nowrap" data-label="時間設定">
-                <%= rotation_group.start_time.strftime("%H:%M") %>〜<%= rotation_group.end_time.strftime("%H:%M") %>
+                <%= rotation_group.hours_label %>
                 （基本<%= rotation_group.slot_duration_minutes %>分交代）
               </td>
               <td data-label="回る配置場所">

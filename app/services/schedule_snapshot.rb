@@ -3,13 +3,12 @@
 #
 #   コマの見分け方 = 時刻(始まり〜終わり) + 場所(持ち場は配置場所名、休憩・待機は班名つき)
 #   例: 10:00〜10:30 正面ゲート に 鈴木 → 田中 なら「10:00〜10:30 正面ゲート: 鈴木 → 田中」
+#   夜勤の翌日のコマは「翌02:00〜翌03:00」と書く(ShiftClock の先頭。文字のまま並べても時刻の順になる)
 class ScheduleSnapshot
   # { [始まり, 終わり, 場所] => [名前, ...] }
   def self.capture(date)
     ScheduleSlot.where(work_date: date).includes(:staff, :post, :rotation_group).each_with_object({}) do |slot, map|
-      start_time = slot.start_time.strftime("%H:%M")
-      end_time = slot.end_time.strftime("%H:%M")
-      (map[[ start_time, end_time, place_label(slot) ]] ||= []) << slot.staff&.name.to_s
+      (map[[ slot.start_label, slot.end_label, place_label(slot) ]] ||= []) << slot.staff&.name.to_s
     end.transform_values(&:sort)
   end
 

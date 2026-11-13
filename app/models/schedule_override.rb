@@ -23,6 +23,11 @@ class ScheduleOverride < ApplicationRecord
   enum :slot_type, { duty: 0, rest: 1, standby: 2 }
 
   validates :start_time, presence: true
-  validates :staff_id, uniqueness: { scope: [ :rotation_group_id, :start_time ] }
+  # 同じ人・同じ班・同じ日・同じ時刻の例外は1つ(データベースの一意の索引と同じ組)
+  validates :staff_id, uniqueness: { scope: [ :rotation_group_id, :work_date, :start_time ] }
+
+  # 夜勤の翌日のコマの例外は next_day が true(時刻は「02:00」のまま。ShiftClock の先頭)。
+  # 時間割を作るときは、勤務日の0時からの分でコマと突き合わせる
+  def start_minute = ShiftClock.with_next_day(start_time, next_day)
   validates :post_id, presence: true, if: :duty?
 end

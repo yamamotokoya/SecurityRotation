@@ -7,6 +7,11 @@ require "csv"
 #   (班の欄でどの班の休憩か分かる)。
 #   書き写し済みの日は記録(ScheduleRecord)を、まだ書き写していない日(今日など)は
 #   記録の画面と同じく、今の時間割と先取りの分を出す
+#   夜勤(ShiftClock の先頭): 日付の列は始まった日のまま。開始・終了の列は画面と同じく、
+#   日をまたいだ時刻を「翌02:00」と書く(日報に貼ったときに読みやすいように)。
+#   「翌02:00」は Excel では文字になり、時刻として計算・並べ替えできないので、最後に
+#   実際の日時の「開始日時」「終了日時」(例: 2026/11/14 02:00)の列を足す。Excel はこちらを日時として読む。
+#   今までの列の並びは変えない(足した列は最後)
 # - 出勤の一覧(attendance): 1行=1人。給与担当に渡す出勤簿の形。
 #   出勤日数のあとに期間の日付ごとの列を並べ、出勤した日に「○」。
 #   期間内に1日も出勤していない人は出さない。評価(S〜D)は出さない(Staff の先頭)
@@ -37,11 +42,11 @@ class RecordCsv
   end
 
   def schedule
-    build(%w[日付 曜日 現場 班 開始 終了 区分 配置場所 氏名 社員番号]) do |csv|
+    build(%w[日付 曜日 現場 班 開始 終了 区分 配置場所 氏名 社員番号 開始日時 終了日時]) do |csv|
       schedule_entries.each do |entry|
         csv << [ date_text(entry.work_date), WEEKDAYS[entry.work_date.wday], site.name, entry.group_name,
                  entry.start_time, entry.end_time, entry.slot_type_text, (entry.post_name if entry.duty?),
-                 entry.staff_name, entry.employee_number ]
+                 entry.staff_name, entry.employee_number, date_time_text(entry.starts_at), date_time_text(entry.ends_at) ]
       end
     end
   end
@@ -101,6 +106,7 @@ class RecordCsv
   end
 
   def date_text(date) = date.strftime("%Y/%m/%d")
+  def date_time_text(time) = time.strftime("%Y/%m/%d %H:%M")
 
   def schedule_entries
     record_days = ScheduleRecordDay.where(site_id: site.id, work_date: range)

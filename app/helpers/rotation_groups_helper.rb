@@ -60,9 +60,14 @@ module RotationGroupsHelper
   # time_slots: [["08:00", "08:30"], ...] の配列
   def custom_duration_starts(time_slots, base_duration_minutes)
     (time_slots || []).each_with_object(Set.new) do |(start_time, end_time), set|
-      duration = ((Time.zone.parse(end_time) - Time.zone.parse(start_time)) / 60).round
-      set << start_time if duration != base_duration_minutes
+      set << start_time if slot_length_minutes(start_time, end_time) != base_duration_minutes
     end
+  end
+
+  # コマの長さ(分)。"HH:MM" どうしで、夜中の0時をまたぐコマ(23:30〜翌00:30)も数える
+  def slot_length_minutes(start_time, end_time)
+    length = (ShiftClock.minutes(end_time) - ShiftClock.minutes(start_time)) % ShiftClock::DAY_MINUTES
+    length.zero? ? ShiftClock::DAY_MINUTES : length
   end
 
   # 時間割（スタッフ列表示）用の色。見出しの背景と、待機/休憩のコマの塗り分けに使う。

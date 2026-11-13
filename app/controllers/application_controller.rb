@@ -8,6 +8,7 @@ class ApplicationController < ActionController::Base
 
   before_action :set_work_date
   before_action :set_site
+  before_action :follow_running_night_shift
   helper_method :signup_enabled?
 
   private
@@ -23,6 +24,44 @@ class ApplicationController < ActionController::Base
   rescue ArgumentError # Date::Error も、長すぎる文字列の ArgumentError もまとめて受ける
     session.delete(:work_date)
     Current.work_date = Date.current
+  end
+
+  # 夜勤の最中(暦の翌朝。例: 22:00〜翌6:00 の班の、翌日の2:00)に画面を開いたときは、いま動いている
+  # 夜勤の日(前の日)を既定の作業日にする(夜勤の日付は始まった日。ShiftClock の先頭)。
+  # - 前の日にその夜勤の班のコマかメンバーがあるときだけ(RotationGroup.running_night_shift)
+  # - 画面を開いたとき(GET)に決め、その日付をセッションに残す。出勤の切り替え・例外配置などの操作
+  #   (POST/PATCH)は、開いた画面と同じ日付で処理する(5:55 に開いて 6:01 に押しても前の日の分)
+  # - 夜勤の終わりを過ぎてから画面を開いたら、今日に戻す。現場を切り替えたときも今日に戻す
+  # - 利用者が日付を選んでいれば(WorkDatesController。「今日に切り替える」も)、そちらを使う
+  def follow_running_night_shift
+    return if Current.site.nil?
+
+    if session[:night_shift_until]
+      expired = request.get? && Time.current >= Time.zone.parse(session[:night_shift_until].to_s)
+      if expired || session[:night_shift_site_id] != Current.site.id
+        clear_night_shift_date!
+        Current.work_date = Date.current
+      else
+        Current.running_night_shift = true
+        return
+      end
+    end
+    return if session[:work_date].present? || !request.get?
+
+    night_date, ends_at = RotationGroup.running_night_shift
+    return unless night_date
+
+    session[:work_date] = night_date.iso8601
+    session[:night_shift_until] = ends_at.iso8601
+    session[:night_shift_site_id] = Current.site.id
+    Current.work_date = night_date
+    Current.running_night_shift = true
+  end
+
+  # 夜勤の最中に自動で前の日にした分を取り消す(日付を選んだとき・夜勤が終わったとき)
+  def clear_night_shift_date!
+    session.delete(:work_date) if session.delete(:night_shift_until)
+    session.delete(:night_shift_site_id)
   end
 
   # ログイン中の人が触れる現場の中から、今の現場(CurrentSitesControllerで切り替え)を

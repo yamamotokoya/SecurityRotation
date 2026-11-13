@@ -8,7 +8,7 @@
 #   画面を開いたまま時間がたって確かめに失敗したときは、書いた文章を残してもう一度送ってもらう
 class SharedReportsController < ApplicationController
   allow_unauthenticated_access
-  skip_before_action :set_work_date, :set_site
+  skip_before_action :set_work_date, :set_site, :follow_running_night_shift
   layout "shared"
   rescue_from ActionController::InvalidAuthenticityToken, with: :ask_to_send_again
   before_action :set_shared_work_day
