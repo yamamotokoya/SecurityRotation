@@ -281,18 +281,16 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select "#relay .lp-relay-step.is-down .lp-relay-dir", text: "責任者からスタッフへ"
     assert_select "#relay .lp-relay-step.is-up .lp-relay-dir", text: "スタッフから責任者へ"
     assert_select "#relay .lp-relay-step h3", text: "現場のルールを、いつでも読める場所に。"
-    assert_select "#relay .lp-relay-step h3", text: "面と向かって言いにくいことも、リンクから。"
-    assert_select "#relay .lp-relay-step h3", text: "現場で起きたことを、会社と同じページで。"
+    assert_select "#relay .lp-relay-step h3", text: "些細なことも逃さずキャッチ"
+    assert_select "#relay .lp-relay-step h3", text: "現場で起きたことを、会社とリアルタイムで共有"
     relay = css_select("#relay").text
-    assert_includes relay, "現場ごとのルール（3000字まで）"
-    assert_includes relay, "最終更新日も出る"
-    assert_includes relay, "名前は書かなくても送れ、そのときは責任者・管理者にも名前は伝わりません。"
-    assert_includes relay, "受け付けは現場ごとにオン・オフでき、初めはオフです。"
-    assert_includes relay, "けが人や急ぎのことは、これまでどおり無線や電話で。"
-    assert_includes relay, "区分（トラブル・事故・傷病者・迷子捜索・その他）"
-    assert_includes relay, "写真（4枚まで）"
-    assert_includes relay, "撮った場所の位置情報を消して保存します。"
-    assert_includes relay, "メールでのお知らせはありません。"
+    # 機能と得だけを短く書く(細かい仕様はよくある質問へ)。「通知」とは書かない(メールなどの知らせは無い)
+    assert_includes relay, "会社の管理者の画面にもリアルタイムで表示。取引先へのフォローも迅速に。"
+    assert_includes relay, "「言った・言わない」のスタッフ間の無用なトラブルを減らせます。"
+    assert_includes relay, "現場に長くいて、そう感じてきました。"
+    assert_includes relay, "名前を書かずに報告できる"
+    assert_not_includes relay, "通知"
+    assert_select "#relay .lp-relay-sub", count: 0
     # 置き場所: できることの後、作った人の前
     body = response.body
     assert body.index('id="features"') < body.index('id="relay"')
@@ -305,7 +303,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     get root_url
     # トラブル報告の欄の札と本文
     assert_select "#relay .lp-relay-step-wide .lp-relay-tag.is-corp", text: "法人プランだけ"
-    assert_select "#relay .lp-relay-step-wide p", text: /\Aトラブル報告は、法人プランだけの機能です。/
+    assert_select "#relay .lp-relay-step-wide .lp-relay-tag.is-corp", text: "法人プランだけ"
     assert_select "#relay .lp-relay-pair .lp-relay-tag", text: "個人・法人どちらも", count: 2
     # 料金: トラブル報告は法人のカードだけ。ルールと報告は無料・個人のカードにも
     assert_select ".lp-plan-corp li", text: "トラブル報告を、会社と現場の同じページで共有できる"
@@ -323,7 +321,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     get root_url
     added = [ css_select("#relay").text, css_select(".lp-more").text, css_select(".lp-plans").text,
               css_select(".lp-faq-item").select { |item| item.text.include?("報告") }.map(&:text).join ].join
-    %w[最適 必ず 公平 連携 チャット 勤怠管理 リアルタイム 自動で届 すぐに届 通知されます].each do |word|
+    %w[最適 必ず 公平 連携 チャット 勤怠管理 自動で届 すぐに届 通知されます].each do |word|
       assert_not_includes added, word
     end
     # できることの「ほかにも」に足した3つは、言い切らない言い方
