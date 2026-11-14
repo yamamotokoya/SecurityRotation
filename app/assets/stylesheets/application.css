@@ -1314,9 +1314,10 @@ textarea.form-control { min-height: 0; }
   text-overflow: ellipsis;
   pointer-events: none;
 }
-/* 待機の欄では、動かしている名札を欄の中に出さない(大きな名札が入ると、ほかの名札が
-   指の下へずれて、空いたところで離しても入れ替えになってしまうため) */
-ul[data-drag-swap="hover"] > .sortable-ghost { display: none; }
+/* 動かしている名札は待機の欄へは入れず、元の場所に薄く残す(drag_controller.js の onMove)。
+   入れ替えか加わるかは、指(マウス)の位置で決めて、名札の「ここで離すと入れ替え」・帯で見せる */
+/* 指の下に付いてくる名札の写し(body に置く)。名札の幅のまま、横書きで出す */
+.sortable-fallback { box-shadow: var(--shadow-md); white-space: normal; writing-mode: horizontal-tb; }
 /* 加わる位置にいる間は帯を、入れ替えになる名札の上にいる間はその名札を強調する */
 .standby-group-list.is-drop-add::before,
 .standby-pool-list.is-drop-add::before {

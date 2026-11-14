@@ -96,6 +96,9 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     assert_select "ul.matrix-people-list[data-controller=drag][data-drag-mode-value=swap_staff][data-rotation-group-id='#{@group.id}']" do
       assert_select "li.matrix-person[data-staff-id='#{@ito.id}'][data-staff-name='伊藤'][data-action='click->tap-swap#pickStaff']"
     end
+    # ドラッグの相手は、指(マウス)の下の名札を drag_controller.js の pointerSwapSelector で探す
+    assert_select "ul[data-drag-mode-value='schedule_slot'] > li[data-slot-id]", count: 6
+    assert_select "ul[data-drag-mode-value='swap_staff'] > li.matrix-person", count: 3
     # 直す道具は［直す］のときだけ
     assert_select ".matrix-people-note.edit-only", text: /2人の名前を順に押すと/
     assert_select "li.place-tag .override-editor.edit-only", count: 6

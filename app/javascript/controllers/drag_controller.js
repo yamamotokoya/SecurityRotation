@@ -38,6 +38,9 @@ export default class extends Controller {
       touchStartThreshold: 6,
       ghostClass: "sortable-ghost",
       chosenClass: "sortable-chosen",
+      // 指で動かすとき、指の下に付いてくる名札の写しは body に置く(欄の枠や横スクロールの枠で切れたり、
+      // 欄の CSS で形が崩れたりしないように)
+      fallbackOnBody: true,
       // 時間割の「見る」状態(schedule_edit_controller.js)では動かさない。読んでいるときの長押しで
       // 入れ替わらないようにする。指のスクロールは止めない(preventOnFilter: false)
       // 名札の中の ✎(例外配置のフォーム)もつかまない(選択肢を選べるように)
@@ -49,12 +52,16 @@ export default class extends Controller {
       },
 
       onMove: (evt) => {
+        // 時間割の表(名札・「この班の人」)では、名札を欄から欄へ動かさない。入れ替える相手は
+        // 指(マウス)の下の名札だけで決める(表の並びがずれず、横に動かしても縦に動かしても同じに効く)
+        if (this.pointerSwapSelector()) return false
         const related = evt.related
         const itemSelector = this.modeValue === "swap_staff" ? ".matrix-person" : "li[data-slot-id]"
-        // 待機の欄(data-drag-swap="hover")では、入れ替え先は指(マウス)の位置だけで決める
-        // (trackPointer)。ここで決めると、空いたところへ移ったときに onMove が呼ばれず、
-        // 前に重ねた名札が残ってしまう
-        if (this.isHoverList(evt.to)) return true
+        // 待機の欄(data-drag-swap="hover")には、動かしている名札を入れない。入れ替えか加わるかは
+        // 指(マウス)の位置だけで決める(startPointerTracking)。名札を欄に入れると、元の欄が縮んで
+        // 待機の欄が指の下へずれ、帯で離したつもりでも名札に重なって入れ替え(=待機の人が持ち場へ移る)
+        // になることがあった
+        if (this.isHoverList(evt.to)) return false
         if (related && related.matches(itemSelector) && related !== evt.dragged) {
           if (this.lastHighlighted && this.lastHighlighted !== related) {
             this.lastHighlighted.classList.remove("drop-target-highlight")
@@ -73,9 +80,13 @@ export default class extends Controller {
       },
 
       onEnd: async (evt) => {
-        // 待機の欄へ落としたときは、離した場所に名札があるかどうかで入れ替え/加わるを決める
-        const hoverDrop = this.isHoverList(evt.to)
-        const hoverTarget = hoverDrop ? this.itemAtDropPoint(evt) : null
+        // 時間割の表: 離した場所(指・マウスの下)の名札と入れ替える
+        const pointerTarget = this.pointerSwapSelector() ? this.pointerTargetAtDrop(evt) : null
+        // 待機の欄へ落としたときは、離した場所に名札があるかどうかで入れ替え/加わるを決める。
+        // 動かしている間に見せていたもの(名札の「ここで離すと入れ替え」／帯の「ここで離すと待機に加わります」)と
+        // 同じになるよう、見せていた名札があればそれを使う
+        const hoverList = this.pointerSwapSelector() ? null : this.hoverListAtDrop(evt)
+        const hoverTarget = hoverList ? this.hoverTargetAtDrop(evt, hoverList) : null
         this.stopPointerTracking()
 
         document.querySelectorAll(".drop-target-highlight").forEach(el => {
@@ -86,7 +97,7 @@ export default class extends Controller {
         // 2人のその日のローテーションを丸ごと入れ替える
         if (this.modeValue === "swap_staff") {
           const draggedStaffId = evt.item.dataset.staffId
-          const targetItem = this.targetSlotItem
+          const targetItem = pointerTarget
           const targetStaffId = targetItem?.dataset.staffId
           this.targetSlotItem = null
           this.lastHighlighted = null
@@ -171,15 +182,31 @@ export default class extends Controller {
         const staffId = evt.item.dataset.staffId
         const slotId  = evt.item.dataset.slotId
         const fromId  = evt.from.dataset.dragId
-        const toId    = evt.to.dataset.dragId
+        const toId    = (hoverList || evt.to).dataset.dragId
 
-        let swappedItem = hoverDrop ? hoverTarget : this.targetSlotItem
+        // 時間割の表：指(マウス)の下の名札と入れ替える。名札の無いところで離したときは何もしない
+        if (this.modeValue === "schedule_slot") {
+          this.putBack(evt)
+          this.targetSlotItem = null
+          this.lastHighlighted = null
+          if (!pointerTarget) return
+          await this.sendSlotSwap(slotId, pointerTarget.dataset.slotId)
+          return
+        }
+
+        let swappedItem = hoverList ? hoverTarget : this.targetSlotItem
         this.targetSlotItem = null
         this.lastHighlighted = null
 
+        // 待機の欄で離したときは、名札はもとの欄に置いたまま(上の onMove)。同じ欄の中で離しただけなら何もしない
+        if (hoverList) {
+          this.putBack(evt)
+          if (hoverList === evt.from && !swappedItem) return
+        }
+
         // 💡 補正: ドロップ先の枠内に他の要素があれば自動的に交換対象として検出
         // (班の待機メンバーの欄は人数を増やせるよう、名札に重ねたときだけ入れ替える)
-        if (!swappedItem && evt.to && evt.to.dataset.dragSwap !== "hover") {
+        if (!swappedItem && !hoverList && evt.to && evt.to.dataset.dragSwap !== "hover") {
           const otherItems = evt.to.querySelectorAll("li[data-slot-id]")
           otherItems.forEach(el => {
             if (el !== evt.item) {
@@ -188,21 +215,7 @@ export default class extends Controller {
           })
         }
 
-        if (evt.from === evt.to && !swappedItem) {
-          if (this.modeValue === "schedule_slot") {
-            this.putBack(evt)
-            this.checkNgPairsAllPosts()
-          }
-          return
-        }
-
-        // 時間割の画面：入れ替える相手の名札が無いところ(空きのマスなど)に落としたときは、名札を元の場所へ戻す。
-        // 見た目(休憩の点線・NG の赤)を変える前に戻し、戻したあとの並びで NG を見直す
-        if (this.modeValue === "schedule_slot" && !swappedItem) {
-          this.putBack(evt)
-          this.checkNgPairsAllPosts()
-          return
-        }
+        if (!hoverList && evt.from === evt.to && !swappedItem) return
 
         let targetSlotId = null
         if (swappedItem) {
@@ -215,27 +228,6 @@ export default class extends Controller {
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
 
         try {
-          if (this.modeValue === "schedule_slot") {
-            const response = await fetch(`/schedule_slots/${slotId}/swap`, {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-                "X-CSRF-Token": csrfToken
-              },
-              body: JSON.stringify({ target_slot_id: targetSlotId })
-            })
-
-            if (!response.ok) {
-              const data = await response.json().catch(() => ({}))
-              alert(data.message || "配置の入れ替えに失敗しました。")
-              window.location.reload()
-              return
-            }
-
-            window.location.reload()
-            return
-          }
-
           const response = await fetch("/rotation", {
             method: "PATCH",
             headers: {
@@ -284,22 +276,92 @@ export default class extends Controller {
     }
   }
 
+  // 時間割の表で、入れ替える相手になる名札(指・マウスの下で探す)。ほかの画面では null
+  pointerSwapSelector() {
+    if (this.modeValue === "schedule_slot") return 'ul[data-drag-mode-value="schedule_slot"] > li[data-slot-id]'
+    if (this.modeValue === "swap_staff") return 'ul[data-drag-mode-value="swap_staff"] > li.matrix-person'
+    return null
+  }
+
+  // 点の下にある、入れ替える相手の名札(動かしている名札・指の下の写しは除く)
+  pointerTargetAt(point) {
+    const selector = this.pointerSwapSelector()
+    if (!selector || !point) return null
+    const target = document.elementFromPoint(point.x, point.y)?.closest(selector)
+    if (!target || target === this.draggedItem || target.classList.contains("sortable-fallback")) return null
+    if (target.closest(".is-viewing")) return null
+    return target
+  }
+
+  // 離した点。指を離したときの位置(取れなければ、動かしている間に覚えた最後の位置)
+  dropPoint(evt) {
+    const oe = evt.originalEvent
+    const p = oe?.changedTouches?.[0] || oe
+    if (p && typeof p.clientX === "number" && !(p.clientX === 0 && p.clientY === 0)) return { x: p.clientX, y: p.clientY }
+    return this.lastPoint
+  }
+
+  pointerTargetAtDrop(evt) {
+    const target = this.pointerTargetAt(this.dropPoint(evt))
+    return target && target !== evt.item ? target : null
+  }
+
+  // 待機の欄で離したときの入れ替えの相手。動かしている間に「ここで離すと入れ替え」を見せていた名札があればそれ、
+  // 帯(「ここで離すと待機に加わります」)を見せていたなら null(加わる)。どちらも見せていないときだけ、離した点で探す
+  hoverTargetAtDrop(evt, list) {
+    if (this.hoverShown !== undefined && this.hoverShownList === list) {
+      return this.hoverShown && list.contains(this.hoverShown) && this.hoverShown !== evt.item ? this.hoverShown : null
+    }
+    return this.itemAtDropPoint(evt, list)
+  }
+
+  // 自動配置の待機の欄(指・マウスの下)。帯や名札の間の空いたところも欄に入る
+  hoverListAt(point) {
+    if (!point) return null
+    return document.elementFromPoint(point.x, point.y)?.closest('ul[data-drag-swap="hover"]:not([data-drag-mode-value])') || null
+  }
+
+  hoverListAtDrop(evt) {
+    return this.hoverListAt(this.dropPoint(evt))
+  }
+
   // 動かした名札を、つかむ前の欄・位置へ戻す
   putBack(evt) {
     const ref = evt.from.children[evt.oldIndex] || null
     if (ref !== evt.item) evt.from.insertBefore(evt.item, ref)
   }
 
+  async sendSlotSwap(slotId, targetSlotId) {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
+    try {
+      const response = await fetch(`/schedule_slots/${slotId}/swap`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+        body: JSON.stringify({ target_slot_id: targetSlotId })
+      })
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}))
+        alert(data.message || "配置の入れ替えに失敗しました。")
+      }
+    } catch (error) {
+      console.error("Schedule slot swap error:", error)
+      alert("配置の入れ替えに失敗しました。")
+    }
+    window.location.reload()
+  }
+
   isHoverList(list) {
     return list?.dataset?.dragSwap === "hover"
   }
 
-  // ドラッグ中の指(マウス)の位置を覚えておき、待機の欄では名札の上にいるときだけ強調する。
-  // 待機の欄の中では動かしている名札を隠しておく(CSS)ので、ほかの名札の並びはずれない
+  // ドラッグ中の指(マウス)の位置を覚えておき、待機の欄・時間割の表では名札の上にいるときだけ強調する。
+  // 動かしている名札は待機の欄・時間割の表の欄へは入れない(onMove)ので、ほかの名札の並びはずれない
   startPointerTracking(item) {
     this.stopPointerTracking()
     this.draggedItem = item
     this.lastPoint = null
+    this.hoverShown = undefined
+    this.hoverShownList = null
     this.pointerHandler = (e) => {
       const p = e.touches?.[0] || e.changedTouches?.[0] || e
       if (typeof p.clientX !== "number" || (p.clientX === 0 && p.clientY === 0)) return
@@ -331,11 +393,21 @@ export default class extends Controller {
   }
 
   refreshHoverHighlight() {
-    const list = this.draggedItem?.parentNode
+    // 時間割の表: 指(マウス)の下の名札を強調する
+    if (this.pointerSwapSelector()) {
+      const target = this.pointerTargetAt(this.lastPoint)
+      if (this.lastHighlighted && this.lastHighlighted !== target) this.lastHighlighted.classList.remove("drop-target-highlight")
+      if (target) target.classList.add("drop-target-highlight")
+      this.lastHighlighted = target
+      return
+    }
+    const list = this.hoverListAt(this.lastPoint)
     document.querySelectorAll(".is-drop-add").forEach(el => {
       if (el !== list) el.classList.remove("is-drop-add")
     })
     if (!this.isHoverList(list)) {
+      this.hoverShown = undefined
+      this.hoverShownList = null
       // 待機の欄から出たら、そこで付けた強調を消す(配置場所の欄の強調は onMove に任せる)
       if (this.lastHighlighted && this.isHoverList(this.lastHighlighted.parentNode)) {
         this.lastHighlighted.classList.remove("drop-target-highlight")
@@ -350,8 +422,9 @@ export default class extends Controller {
     if (target) target.classList.add("drop-target-highlight")
     this.lastHighlighted = target
     this.targetSlotItem = null
-    // 時間割の表では名札が無いところへは加えないので、「ここに加える」の印は出さない
-    list.classList.toggle("is-drop-add", !target && this.modeValue !== "schedule_slot")
+    this.hoverShown = target
+    this.hoverShownList = list
+    list.classList.toggle("is-drop-add", !target)
   }
 
   // 欄の中で、点が真ん中あたりにはっきり乗っている名札(動かしている名札は除く)。
@@ -369,23 +442,11 @@ export default class extends Controller {
     }) || null
   }
 
-  // 離した場所の名札。onEnd の時点では動かした名札が欄に戻って並びがずれるので、
-  // いったん隠して、ドラッグ中と同じ並びで確かめる
-  itemAtDropPoint(evt) {
-    const oe = evt.originalEvent
-    const p = oe?.changedTouches?.[0] || oe
-    let point = this.lastPoint
-    if (p && typeof p.clientX === "number" && !(p.clientX === 0 && p.clientY === 0)) {
-      point = { x: p.clientX, y: p.clientY }
-    }
-    if (!point) return null
-    const item = evt.item
-    const display = item.style.display
-    item.style.display = "none"
-    const target = this.itemAt(evt.to, point)
-    item.style.display = display
-    return target
+  // 離した場所の名札(動かしている名札は待機の欄に入れないので、並びはドラッグ中と同じ)
+  itemAtDropPoint(evt, list) {
+    return this.itemAt(list, this.dropPoint(evt))
   }
+
 
   // 動かした名札の見た目を、落とした先に合わせる(待機は点線の名札)。色は CSS 側で決める
   updateItemStyles(el, postId) {
