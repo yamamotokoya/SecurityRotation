@@ -100,20 +100,29 @@ class SharedSchedulesControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_acceptable
   end
 
-  test "一番下に紹介が出て、会社の設定で消せる。申し込みを閉じている間はリンクを付けない" do
+  test "一番下に紹介が出て、紹介ページへ utm_source=share で送る(トークンは入れない)。会社の設定で消せる" do
     work_day = WorkDay.for(Date.current).tap(&:issue_share_token!)
+    token = work_day.share_token
 
-    get shared_schedule_url(work_day.share_token)
-    assert_select ".shared-footer a[href=?]", signup_url
-
+    get shared_schedule_url(token)
+    landing_link = landing_url(utm_source: "share")
+    assert_equal "http://www.example.com/?utm_source=share", landing_link
+    assert_select ".shared-footer a[href=?][rel~=noreferrer]", landing_link, text: "ローテポン"
+    assert_select ".shared-footer a" do |links|
+      links.each do |link|
+        assert_not_includes link["href"], token
+        assert_not_includes link["href"], "/s/"
+        assert_not_includes link["href"], "共有太郎"
+      end
+    end
+    # 個人の申し込みを閉じている間(本番で SIGNUP_ENABLED が無い)も、紹介ページへは送る
     Rails.env.stub(:production?, true) do
-      get shared_schedule_url(work_day.share_token)
-      assert_select ".shared-footer", text: /ローテポン/
-      assert_select ".shared-footer a", false
+      get shared_schedule_url(token)
+      assert_select ".shared-footer a[href=?]", landing_link
     end
 
     organizations(:one).update!(show_share_footer: false)
-    get shared_schedule_url(work_day.share_token)
+    get shared_schedule_url(token)
     assert_select ".shared-footer", false
   end
 

@@ -30,6 +30,9 @@ Rails.application.routes.draw do
   get "apply/thanks", to: "corporate_applications#thanks", as: :apply_thanks
   # 運営者だけが見る数字の画面(LP を見た人から支払いまで)。ほかの人には「見つからない」を返す
   get "numbers", to: "funnels#show", as: :funnel
+  # 検索エンジン向け(出す・出さないページは SearchEnginesController の先頭)
+  get "robots.txt", to: "search_engines#robots", format: false, as: :robots
+  get "sitemap.xml", to: "search_engines#sitemap", format: false, as: :sitemap
   # 利用規約・プライバシーポリシー・特定商取引法に基づく表記
   get "terms", to: "pages#terms"
   get "privacy", to: "pages#privacy"

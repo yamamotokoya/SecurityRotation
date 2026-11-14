@@ -150,12 +150,13 @@
     </div>
   <% end %>
 
-  <%# 時間割を受け取ったスタッフから、ほかの現場の責任者へ広がるきっかけ。会社向けプランでは消せる %>
+  <%# 時間割を受け取ったスタッフから、ほかの現場の責任者へ広がるきっかけ。会社向けプランでは消せる。
+      行き先は紹介ページ(何のサービスかを知らない人が多いので、申し込みの画面ではなく)。
+      ?utm_source=share で、数字の画面に「共有リンクから」として分けて数える(DailyPageVisit の先頭)。
+      リンクには共有リンクのトークン・現場・スタッフの情報を入れない(画面の referrer も no-referrer) %>
   <% if @work_day.site.organization.show_share_footer %>
     <p class="shared-footer no-print">
-      この時間割は
-      <% if signup_enabled? %><%= link_to "ローテポン", signup_url %><% else %>ローテポン<% end %>
-      で作成しています（現場の責任者向け・小さい現場は無料）
+      この時間割は<%= link_to "ローテポン", landing_url(utm_source: DailyPageVisit::SHARE_UTM_SOURCE), target: "_blank", rel: "noopener noreferrer" %>で作成しています（現場の責任者向け・小さい現場は無料）
     </p>
   <% end %>
 </div>

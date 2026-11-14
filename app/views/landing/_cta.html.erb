@@ -2,10 +2,10 @@
     「自動で課金しない」とは書かない(お試し中にカードを登録した人は、お試しのあと支払いが始まるため) %>
 <div class="lp-cta">
   <% if signup_enabled? %>
-    <%= link_to "#{Organization::TRIAL_DAYS}日間無料で試す", signup_path, class: "lp-btn lp-btn-primary lp-btn-large" %>
+    <%= link_to "#{Organization::TRIAL_DAYS}日間無料で試す", signup_path(utm_source: carried_utm_source), class: "lp-btn lp-btn-primary lp-btn-large" %>
     <p class="lp-cta-note"><span>カードの登録はいりません・</span><span>お試しのあと勝手に請求されません</span></p>
   <% else %>
-    <%= link_to "法人プランの申し込み", apply_path(type: "corporate"), class: "lp-btn lp-btn-primary lp-btn-large" %>
+    <%= link_to "法人プランの申し込み", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-primary lp-btn-large" %>
     <p class="lp-cta-note">個人の申し込みは準備中です</p>
   <% end %>
 </div>

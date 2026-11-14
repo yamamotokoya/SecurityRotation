@@ -54,6 +54,20 @@
     </section>
   </div>
 
+  <%# スタッフ向けの共有リンクの画面の下の1行(?utm_source=share)から来た人。紹介ページのボタンが印を引き継ぐ %>
+  <section class="card" aria-labelledby="funnel-share">
+    <h2 id="funnel-share" class="funnel-card-title">共有リンクから来た人</h2>
+    <dl class="funnel-now-list">
+      <% @funnel.share_steps.each do |step| %>
+        <div>
+          <dt><%= step.label %><% if step.rate %>（紹介ページを見た人の<%= step.rate %>%）<% end %></dt>
+          <dd><%= number_with_delimiter(step.count) %>人</dd>
+        </div>
+      <% end %>
+    </dl>
+    <p class="form-help">スタッフ向けの共有リンクの画面のいちばん下「この時間割はローテポンで作成しています」から紹介ページを開いた人です（リンクに <code>?utm_source=share</code> を付けています）。申し込んだ会社には来た元を残していないので、申し込みから先は分けていません。</p>
+  </section>
+
   <% daily = @funnel.daily_landing %>
   <% peak = daily.map(&:last).max.to_i %>
   <section class="card" aria-labelledby="funnel-daily">

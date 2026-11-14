@@ -171,4 +171,42 @@ class PageVisitCountingTest < ActionDispatch::IntegrationTest
     DailyPageVisit.send(:remove_const, :MAX_KINDS_PER_DAY)
     DailyPageVisit.const_set(:MAX_KINDS_PER_DAY, original)
   end
+
+  test "共有リンクの画面の下の1行から来た人を「共有リンクから」と数え、申し込みの画面まで分けて追える" do
+    work_day = WorkDay.for(Date.current).tap(&:issue_share_token!)
+    get shared_schedule_path(work_day.share_token), headers: { "User-Agent" => BROWSER }
+    link = css_select(".shared-footer a").first["href"]
+    assert_not_includes link, work_day.share_token
+
+    # 共有リンクの画面は no-referrer なので、Referer なしで LP に来る
+    visit URI.parse(link).request_uri
+    assert_response :success
+    row = DailyPageVisit.find_by!(page: "landing")
+    assert_equal [ "direct", "share", 1 ], [ row.source, row.utm_source, row.visitors ]
+
+    # LP の申し込みのボタンは utm_source=share を引き継ぐ(ほかの値・変な値は付けない)
+    assert_select "a[href=?]", signup_path(utm_source: "share")
+    assert_select "a[href=?]", apply_path(type: "corporate", utm_source: "share")
+    visit signup_path(utm_source: "share"), referer: "http://www.example.com/?utm_source=share"
+    visit apply_path(type: "corporate", utm_source: "share"), referer: "http://www.example.com/?utm_source=share"
+    # 印の無い人は別に数える
+    visit "/", ip: "198.51.100.50"
+
+    funnel = Funnel.new(Date.current..Date.current)
+    assert_equal [ 1, 1, 1 ], funnel.share_steps.map(&:count)
+    assert_equal [ nil, 100, 100 ], funnel.share_steps.map(&:rate)
+    assert_equal({ "share" => 1, "direct" => 1 }, funnel.top_sources.to_h { |source, visitors, _| [ source, visitors ] })
+
+    users(:one).update!(operator: true)
+    sign_in_as users(:one)
+    get funnel_path, headers: { "User-Agent" => BROWSER }
+    assert_select "#funnel-share"
+    assert_select ".funnel-table td", text: "共有リンクから"
+  end
+
+  test "LP の申し込みのボタンは、印が無い・変な値のときは何も付けない" do
+    visit "/?utm_source=%E6%97%A5%E6%9C%AC"
+    assert_select "a[href=?]", signup_path
+    assert_select "a[href*='utm_source']", false
+  end
 end

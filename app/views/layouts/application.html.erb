@@ -9,6 +9,14 @@
     <meta name="mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
+    <%# 検索に出す公開ページ(利用規約・申し込みなど)だけが、説明と正しいアドレス(canonical)を持つ。
+        アドレスは SearchEnginesController の本番のホスト名で書く %>
+    <% if content_for?(:description) %>
+      <meta name="description" content="<%= content_for(:description) %>">
+    <% end %>
+    <% if content_for?(:canonical_path) %>
+      <link rel="canonical" href="<%= SearchEnginesController.canonical_url(content_for(:canonical_path)) %>">
+    <% end %>
 
     <%= yield :head %>
 

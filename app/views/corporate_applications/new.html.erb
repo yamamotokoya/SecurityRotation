@@ -1,4 +1,6 @@
 <% content_for :title, "プランの申し込み" %>
+<% content_for :canonical_path, "/apply" %>
+<% content_for :description, "ローテポンの法人プラン（1事業所ごと）の申し込み画面です。請求書払いもできます。個人で使う方へのご案内もあります。" %>
 <% discounted_yen = Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN %>
 
 <div class="page-container auth-page is-wide">

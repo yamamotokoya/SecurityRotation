@@ -19,6 +19,11 @@
 # 1. LP を見た人 → 2. 法人の申し込みの画面(/apply)を開いた人 → 3. 法人の申し込み
 #    (期間に届いた CorporateApplication の数)
 #
+# 共有リンクからの流れ(share_steps):
+# スタッフ向けの共有リンクの画面の下の1行(utm_source=share)から来た人の、LP を見た → 申し込みの画面を
+# 開いた・法人の申し込みの画面を開いた。LP のボタンが utm_source を引き継ぐので分けて数えられる。
+# 申し込み(会社)そのものには来た元を残していない(データベースに持たない)ので、申し込み以降は分けない
+#
 # 割合(rate)は、1つ前の段階の数に対する割合。1つ前が0なら出さない
 class Funnel
   Step = Struct.new(:key, :label, :count, :rate, :note, keyword_init: true)
@@ -50,6 +55,21 @@ class Funnel
     )
   end
 
+  # 共有リンク(utm_source=share)から来た人の流れ。申し込みの画面と法人の申し込みの画面は、
+  # どちらも LP を見た人に対する割合(rate)を持つ(LP から2つに分かれるので、1つ前は LP)
+  def share_steps
+    @share_steps ||= begin
+      share = DailyPageVisit::SHARE_UTM_SOURCE
+      landing = landing_visits.where(utm_source: share).sum(:visitors)
+      rate = ->(count) { landing.positive? ? (count * 100.0 / landing).round : nil }
+      signup = visits("signup").where(utm_source: share).sum(:visitors)
+      apply = visits("apply").where(utm_source: share).sum(:visitors)
+      [ Step.new(key: :landing, label: "紹介ページ（LP）を見た", count: landing),
+        Step.new(key: :signup_page, label: "申し込みの画面を開いた", count: signup, rate: rate.(signup)),
+        Step.new(key: :apply_page, label: "法人の申し込みの画面を開いた", count: apply, rate: rate.(apply)) ]
+    end
+  end
+
   # LP の人数・回数は、サイト内から開いた分を入れない(DailyPageVisit の先頭。数え方を変える前に
   # 人数に入っていた分も、ここで外す)
   def landing_visitors = landing_visits.sum(:visitors)
@@ -63,10 +83,13 @@ class Funnel
     range.map { |date| [ date, counts[date].to_i ] }
   end
 
-  # LP の来た元(ホスト名)の上位(サイト内は入れない)
+  # LP の来た元(ホスト名)の上位(サイト内は入れない)。共有リンク(utm_source=share)から来た分は、
+  # Referer が無く「直接」になるので、来た元にかかわらず「共有リンクから」(share)にまとめて分ける
   def top_sources(limit = 10)
-    landing_visits.group(:source).order(Arel.sql("SUM(visitors) DESC, SUM(views) DESC"))
-                     .limit(limit).pluck(:source, Arel.sql("SUM(visitors)"), Arel.sql("SUM(views)"))
+    source = Arel.sql(DailyPageVisit.sanitize_sql_array(
+      [ "CASE WHEN utm_source = ? THEN ? ELSE source END", DailyPageVisit::SHARE_UTM_SOURCE, DailyPageVisit::SHARE_UTM_SOURCE ]))
+    landing_visits.group(source).order(Arel.sql("SUM(visitors) DESC, SUM(views) DESC"))
+                     .limit(limit).pluck(source, Arel.sql("SUM(visitors)"), Arel.sql("SUM(views)"))
   end
 
   # LP の utm_source の上位(utm_source の無い閲覧・サイト内は入れない)

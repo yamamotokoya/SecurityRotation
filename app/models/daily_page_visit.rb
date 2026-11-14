@@ -13,7 +13,13 @@
 #   路地(パス・クエリ)は残さない。Referer が無ければ direct(直接)、このサービスの中から来たら
 #   internal(サイト内)
 # - utm_source: リンクに付けた utm_source(例: ?utm_source=x)。英数字と . _ - だけ・40字まで。
-#   それ以外の文字があれば other にまとめる
+#   それ以外の文字があれば other にまとめる。
+#   紹介ページの申し込みのボタンは、来たときの utm_source を申し込みの画面・法人の申し込みの画面へ
+#   引き継ぐ(LandingHelper)ので、その先の画面の人数も utm_source ごとに分けて見られる
+# - 共有リンクから(utm_source=share): スタッフ向けの共有リンクの画面の下の1行から来た人。
+#   共有リンクの画面は Referer を送らない(no-referrer)ので、来た元は direct になる。数字の画面では
+#   来た元の表で「共有リンクから」として直接と分けて出す(Funnel#top_sources)。リンクには共有リンクの
+#   トークンなどは入れない
 # - 行が際限なく増えないよう、1日1ページあたりの来た元・utm_source の種類はそれぞれ
 #   MAX_KINDS_PER_DAY までにし、超えた新しいものは other_site・other にまとめる
 # - 人数は、来た元が分かれても1日1回だけ数える(はじめて来たときの来た元に付く)
@@ -31,6 +37,7 @@ class DailyPageVisit < ApplicationRecord
   INTERNAL = "internal"
   OTHER = "other"           # utm_source の「その他」
   OTHER_SITE = "other_site" # 来た元の「その他のサイト」
+  SHARE_UTM_SOURCE = "share" # スタッフ向けの共有リンクの画面の下の1行に付ける utm_source
   MAX_KINDS_PER_DAY = 100
   # 名前で残す来た元。左が残す名前、右がホスト名(先頭の www. を外したもの)の決まり
   KNOWN_SOURCES = {
@@ -53,7 +60,7 @@ class DailyPageVisit < ApplicationRecord
     "perplexity.ai" => /\A([a-z0-9-]+\.)*perplexity\.ai\z/
   }.freeze
   SOURCE_LABELS = { DIRECT => "直接（ブックマーク・アプリなど）", INTERNAL => "サイト内", OTHER_SITE => "その他のサイト",
-                    OTHER => "その他", "google" => "Google", "yahoo" => "Yahoo!", "threads" => "Threads" }.freeze
+                    OTHER => "その他", SHARE_UTM_SOURCE => "共有リンクから", "google" => "Google", "yahoo" => "Yahoo!", "threads" => "Threads" }.freeze
   BOT_PATTERN = /bot|crawl|spider|slurp|scrap|preview|fetch|monitor|headless|lighthouse|facebookexternalhit|
                  curl|wget|python|ruby|java\/|go-http|okhttp|axios|node-fetch|httpclient|libwww|uptime|pingdom/xi
   OWN_HOSTS = /(\A|\.)rotepon\.com\z/
