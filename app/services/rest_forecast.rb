@@ -97,8 +97,12 @@ class RestForecast
   end
 
   # 待機の人が今入る班の cluster_id({ スタッフID => cluster_id })。班をまたぐ休憩回しの人は含めない
+  # (班のカードの待機の欄に出る人だけ。「配置場所は固定」・班をまたぐ休憩回しの班や固定配置の空いた席を埋める人は、
+  # 手で班に決められない(時間割を作るときも使わない)ので含めない)
   def standby_cluster_ids
-    @destination_keys.filter_map { |staff_id, key| [ staff_id, RotationScheduleGenerator.cluster_id(key) ] unless key == :shared || key.first == :stay }.to_h
+    @destination_keys.filter_map do |staff_id, key|
+      [ staff_id, RotationScheduleGenerator.cluster_id(key) ] if card_standby_key?(key)
+    end.to_h
   end
 
   # その配置場所が入る班の cluster_id(自動配置画面の待機メンバーの欄の行き先に使う)
@@ -106,6 +110,11 @@ class RestForecast
 
   # 待機の人の行き先(割り当て済みの人や、出勤していない人は nil)
   def destination_for(staff) = @destinations[staff.id]
+
+  # 待機の人の名札を、班(単独の配置場所)のカードの待機の欄に出すか。
+  # 班をまたぐ休憩回し・「配置場所は固定」のまとまり・固定配置のカードには待機の欄が無いので、そこへ回る人
+  # (空いた席を埋める人を含む)は「待機（休憩を回す人）」の欄に出す。どちらか一方にだけ出るように、ここで決める
+  def card_standby?(staff) = card_standby_key?(@destination_keys[staff.id])
 
   # その配置場所の班へ、待機から入る人 [[スタッフ, kind], ...]。
   # 班をまたぐ休憩回しの人は特定の班に入らないので、ここには含めない
@@ -347,6 +356,12 @@ class RestForecast
       lists << [ "unassigned", nil ] if shared? || stay?
       lists
     end
+  end
+
+  def card_standby_key?(key)
+    return false if key.nil? || pool_unit?(key)
+
+    !@shared_keys.include?(key) && !stay_unit_key(key) && !fixed_key?(key)
   end
 
   # 固定配置(交代なし)には休憩要員を入れないので、待機の欄も無い

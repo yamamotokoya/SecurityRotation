@@ -191,9 +191,9 @@
           <% destinations = unassigned_staffs.index_with { |staff| @rest_forecast&.destination_for(staff) } %>
           <% kind_order = { fill: 0, rest: 1, shared: 2 } %>
           <% unassigned_staffs = unassigned_staffs.sort_by { |staff| d = destinations[staff]; [ d ? kind_order[d.kind] : 3, d&.label.to_s ] } %>
-          <%# 班の中で休憩を回す人は各班のカードに出したので、ここには班をまたぐ休憩回しの人と、
-              どの班にも入らない人だけを出す %>
-          <% unassigned_staffs = unassigned_staffs.select { |staff| @rest_forecast.nil? || destinations[staff].nil? || destinations[staff].kind == :shared } %>
+          <%# 班の中で休憩を回す人は各班のカードの待機の欄に出したので、ここにはそれ以外の人を出す
+              (班をまたぐ休憩回し・「配置場所は固定」の休憩回し、それらの班や固定配置の空いた席を埋める人、どの班にも入らない人) %>
+          <% unassigned_staffs = unassigned_staffs.reject { |staff| @rest_forecast&.card_standby?(staff) } %>
           <%# 「配置場所は固定」の班の休憩回しへ入れるときも、この欄へ落とすので、0人でも出す %>
           <% if unassigned_staffs.any? || @rest_forecast&.shared? || @rest_forecast&.stay? %>
             <div class="standby-pool">
