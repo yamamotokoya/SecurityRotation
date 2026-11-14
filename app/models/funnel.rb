@@ -1,7 +1,7 @@
 # 運営者の数字の画面(FunnelsController)で出す、入口から支払いまでの数。期間(日付の範囲)ごとに数える。
 #
 # 個人の流れ:
-# 1. LP を見た人: DailyPageVisit の landing の人数(日ごとに数えた延べ人数)
+# 1. LP を見た人: DailyPageVisit の landing の人数(日ごとに数えた延べ人数)。サイト内から開いた分は入れない
 # 2. 申し込みの画面を開いた人: DailyPageVisit の signup の人数
 # 3. 申し込み: 期間に /signup から作られた会社の数。/signup で作った会社だけが試用の終わる日
 #    (trial_ends_at)を持つので、それで見分ける(rake で作った会社・サンプルは入らない)。
@@ -50,24 +50,28 @@ class Funnel
     )
   end
 
-  def landing_visitors = page_visitors("landing")
-  def landing_views = visits("landing").sum(:views)
+  # LP の人数・回数は、サイト内から開いた分を入れない(DailyPageVisit の先頭。数え方を変える前に
+  # 人数に入っていた分も、ここで外す)
+  def landing_visitors = landing_visits.sum(:visitors)
+  def landing_views = landing_visits.sum(:views)
+  # サイト内から LP を開いた回数(人数・回数とは別に、参考に出す)
+  def landing_internal_views = visits("landing").where(source: DailyPageVisit::INTERNAL).sum(:views)
 
   # 日ごとの LP の人数。期間のすべての日を、0の日も入れて返す
   def daily_landing
-    counts = visits("landing").group(:date).sum(:visitors)
+    counts = landing_visits.group(:date).sum(:visitors)
     range.map { |date| [ date, counts[date].to_i ] }
   end
 
-  # LP の来た元(ホスト名)の上位
+  # LP の来た元(ホスト名)の上位(サイト内は入れない)
   def top_sources(limit = 10)
-    visits("landing").group(:source).order(Arel.sql("SUM(visitors) DESC, SUM(views) DESC"))
+    landing_visits.group(:source).order(Arel.sql("SUM(visitors) DESC, SUM(views) DESC"))
                      .limit(limit).pluck(:source, Arel.sql("SUM(visitors)"), Arel.sql("SUM(views)"))
   end
 
-  # LP の utm_source の上位(utm_source の無い閲覧は入れない)
+  # LP の utm_source の上位(utm_source の無い閲覧・サイト内は入れない)
   def top_utm_sources(limit = 10)
-    visits("landing").where.not(utm_source: "").group(:utm_source)
+    landing_visits.where.not(utm_source: "").group(:utm_source)
                      .order(Arel.sql("SUM(visitors) DESC, SUM(views) DESC"))
                      .limit(limit).pluck(:utm_source, Arel.sql("SUM(visitors)"), Arel.sql("SUM(views)"))
   end
@@ -87,7 +91,8 @@ class Funnel
   def time_range = range.first.in_time_zone.beginning_of_day..range.last.in_time_zone.end_of_day
 
   def visits(page) = DailyPageVisit.between(range).where(page:)
-  def page_visitors(page) = visits(page).sum(:visitors)
+  def landing_visits = visits("landing").where.not(source: DailyPageVisit::INTERNAL)
+  def page_visitors(page) = page == "landing" ? landing_visitors : visits(page).sum(:visitors)
 
   def signup_organizations
     @signup_organizations ||= Organization.where(created_at: time_range).where.not(trial_ends_at: nil).pluck(:id)

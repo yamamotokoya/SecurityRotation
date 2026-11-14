@@ -17,6 +17,10 @@
 # - 行が際限なく増えないよう、1日1ページあたりの来た元・utm_source の種類はそれぞれ
 #   MAX_KINDS_PER_DAY までにし、超えた新しいものは other_site・other にまとめる
 # - 人数は、来た元が分かれても1日1回だけ数える(はじめて来たときの来た元に付く)
+# - LP をサイト内(ログイン画面・ログアウトのあとなど、このサービスの画面)から開いたときは、
+#   回数だけ数え、人数には入れない。外から新しく来た人ではなく、使っている人や運営者の行き来なので。
+#   その日の「はじめて」も使わない(あとで同じ人が検索などから来たら、そこで1人と数える)。
+#   申し込みの画面・法人の申し込みの画面は、LP から進むのが本来の道なので、サイト内からでも人数に入れる
 #
 # 数えないもの: ロボット(UA に bot・crawler・spider など)、ログインしている人、
 # ブラウザの先読み(prefetch)、GET 以外、200 以外の返事。/up などは数える画面に入れていない。
@@ -62,8 +66,9 @@ class DailyPageVisit < ApplicationRecord
   def self.record(page:, request:, date: Date.current)
     return unless countable?(request)
 
-    first = VisitorMemory.first_visit_today?(page, request.remote_ip, request.user_agent, date:)
     source = capped(date, page, :source, source_of(request), OTHER_SITE)
+    first = !uncounted_visitor?(page, source) &&
+            VisitorMemory.first_visit_today?(page, request.remote_ip, request.user_agent, date:)
     utm_source = capped(date, page, :utm_source, utm_source_of(request.query_parameters["utm_source"]), OTHER)
     upsert({ date:, page:, source:, utm_source:, visitors: first ? 1 : 0, views: 1 },
            unique_by: :index_daily_page_visits_unique,
@@ -72,6 +77,9 @@ class DailyPageVisit < ApplicationRecord
     Rails.error.report(e, handled: true, context: { page: })
     nil
   end
+
+  # 回数だけ数え、人数に入れない閲覧(LP をサイト内から開いたとき)
+  def self.uncounted_visitor?(page, source) = page == "landing" && source == INTERNAL
 
   def self.countable?(request)
     ua = request.user_agent.to_s

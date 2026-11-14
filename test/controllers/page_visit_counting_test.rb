@@ -97,6 +97,22 @@ class PageVisitCountingTest < ActionDispatch::IntegrationTest
     assert_equal %w[line.me other_site t.co], DailyPageVisit.distinct.pluck(:source).sort
   end
 
+  test "LP をサイト内から開いたときは回数だけ数え、人数に入れない。あとで外から来たら1人と数える" do
+    visit "/", referer: "https://app.rotepon.com/session/new"
+    visit "/", referer: "https://rotepon.com/terms"
+    internal = DailyPageVisit.find_by(page: "landing", source: "internal")
+    assert_equal [ 0, 2 ], [ internal.visitors, internal.views ]
+
+    visit "/", referer: "https://www.google.co.jp/"
+    assert_equal 1, DailyPageVisit.find_by(page: "landing", source: "google").visitors
+  end
+
+  test "申し込みの画面は、LP から(サイト内から)進んだ人も人数に入れる" do
+    visit "/signup", referer: "https://app.rotepon.com/"
+    visit "/apply", referer: "https://app.rotepon.com/"
+    assert_equal({ "signup" => 1, "apply" => 1 }, DailyPageVisit.where(source: "internal").group(:page).sum(:visitors))
+  end
+
   test "申し込みの画面・法人の申し込みの画面も数える" do
     visit "/signup"
     visit "/apply"

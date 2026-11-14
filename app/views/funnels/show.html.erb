@@ -88,7 +88,7 @@
         </table>
       </div>
     </details>
-    <p class="form-help">人数は1日ごとに数えています（同じ人が3日来れば3人）。ロボットとログインしている人は数えていません。</p>
+    <p class="form-help">人数は1日ごとに数えています（同じ人が3日来れば3人）。ロボット・ログインしている人・サイト内（ログイン画面やログアウトのあとなど）から開いた分は数えていません。</p>
   </section>
 
   <div class="funnel-grid">
@@ -106,6 +106,10 @@
             <% end %>
           </tbody>
         </table>
+      <% end %>
+      <% internal_views = @funnel.landing_internal_views %>
+      <% if internal_views.positive? %>
+        <p class="form-help">ほかに、サイト内（ログイン画面やログアウトのあとなど）から開いた回数が<%= internal_views %>回あります。外から来た人ではないので、人数には入れていません。</p>
       <% end %>
     </section>
 

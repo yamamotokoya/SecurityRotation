@@ -30,6 +30,19 @@ class FunnelsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Google"
   end
 
+  test "サイト内から LP を開いた分は、来た元の表に出さず、回数だけ下に添える" do
+    users(:one).update!(operator: true)
+    DailyPageVisit.create!(date: Date.current, page: "landing", source: "direct", visitors: 3, views: 4)
+    DailyPageVisit.create!(date: Date.current, page: "landing", source: "internal", visitors: 58, views: 62)
+    sign_in_as users(:one)
+
+    get funnel_path, headers: { "User-Agent" => BROWSER }
+    assert_response :success
+    assert_select ".funnel-table td", text: "サイト内", count: 0
+    assert_includes response.body, "サイト内（ログイン画面やログアウトのあとなど）から開いた回数が62回"
+    assert_includes response.body, "合計 <strong>3人</strong>"
+  end
+
   test "期間を選べる。日付が逆でも並べ直す" do
     users(:one).update!(operator: true)
     sign_in_as users(:one)

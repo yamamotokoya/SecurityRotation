@@ -58,6 +58,17 @@ class FunnelTest < ActiveSupport::TestCase
     assert_equal 0, daily.to_h[Date.current]
   end
 
+  test "LP の人数・回数・日ごと・来た元から、サイト内から開いた分を外す(前の数え方で人数に入った分も)" do
+    DailyPageVisit.create!(date: Date.current - 1, page: "landing", source: "internal", visitors: 58, views: 62)
+    funnel = Funnel.new(@range)
+    assert_equal 100, funnel.landing_visitors
+    assert_equal 120, funnel.landing_views
+    assert_equal 62, funnel.landing_internal_views
+    assert_equal 100, funnel.daily_landing.to_h[Date.current - 1]
+    assert_equal 100, funnel.personal_steps.first.count
+    refute_includes funnel.top_sources.map(&:first), "internal"
+  end
+
   test "1つ前が0なら割合を出さない" do
     steps = Funnel.new((Date.current - 100)..(Date.current - 90)).personal_steps
     assert_equal [ 0, 0, 0, 0, 0 ], steps.map(&:count)
