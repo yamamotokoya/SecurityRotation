@@ -5,7 +5,7 @@ export default class extends Controller {
   // mode: "rotation"（自動配置画面：セッション上の割当を更新）
   //       "schedule_slot"（時間割マトリクス画面：ScheduleSlot同士を直接入れ替え）
   //       "assign_staff"（未配属の出勤メンバー欄：ドラッグ先のグループへ加入させる）
-  //       "swap_staff"（時間割マトリクスの列見出し：2人のその日のローテを丸ごと入れ替え）
+  //       "swap_staff"（場所ごとの時間割の上の「この班の人」の名前：2人のその日のローテを丸ごと入れ替え）
   static values = { mode: { type: String, default: "rotation" } }
 
   isViewing() {
@@ -18,7 +18,7 @@ export default class extends Controller {
     // 未配属メンバー欄はここから他へ渡すだけで、他のリストからここへは
     // ドロップさせない。時間割マトリクスの各セルは、通常の入れ替え(同じ
     // グループ内)に加えて、未配属メンバー欄からのドロップ(グループへの
-    // 追加)も受け付ける。列見出し(スタッフ名)は見出し同士でのみ入れ替える。
+    // 追加)も受け付ける。「この班の人」の名前は名前どうしでのみ入れ替える。
     let groupConfig
     if (this.modeValue === "assign_staff") {
       groupConfig = { name: groupName, pull: true, put: false }
@@ -40,7 +40,8 @@ export default class extends Controller {
       chosenClass: "sortable-chosen",
       // 時間割の「見る」状態(schedule_edit_controller.js)では動かさない。読んでいるときの長押しで
       // 入れ替わらないようにする。指のスクロールは止めない(preventOnFilter: false)
-      filter: () => this.isViewing(),
+      // 名札の中の ✎(例外配置のフォーム)もつかまない(選択肢を選べるように)
+      filter: (evt) => this.isViewing() || Boolean(evt.target?.closest?.(".override-editor")),
       preventOnFilter: false,
 
       onStart: (evt) => {
@@ -49,7 +50,7 @@ export default class extends Controller {
 
       onMove: (evt) => {
         const related = evt.related
-        const itemSelector = this.modeValue === "swap_staff" ? "th[data-staff-id]" : "li[data-slot-id]"
+        const itemSelector = this.modeValue === "swap_staff" ? ".matrix-person" : "li[data-slot-id]"
         // 待機の欄(data-drag-swap="hover")では、入れ替え先は指(マウス)の位置だけで決める
         // (trackPointer)。ここで決めると、空いたところへ移ったときに onMove が呼ばれず、
         // 前に重ねた名札が残ってしまう
@@ -81,7 +82,7 @@ export default class extends Controller {
           el.classList.remove("drop-target-highlight")
         })
 
-        // 列見出し(スタッフ名)をドラッグした場合：個々のコマではなく、
+        // 「この班の人」の名前をドラッグした場合：個々のコマではなく、
         // 2人のその日のローテーションを丸ごと入れ替える
         if (this.modeValue === "swap_staff") {
           const draggedStaffId = evt.item.dataset.staffId
@@ -90,13 +91,25 @@ export default class extends Controller {
           this.targetSlotItem = null
           this.lastHighlighted = null
 
-          if (!targetStaffId) return
+          // 名前の無いところへ落としたときは、元の場所へ戻す
+          if (!targetStaffId) {
+            this.putBack(evt)
+            return
+          }
 
           const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
           // 別のグループの表の名前に重ねたときは、そのグループの人と入れ替える
           const groupId = this.element.dataset.rotationGroupId
           const targetGroupId = targetItem.closest("[data-rotation-group-id]")?.dataset.rotationGroupId || groupId
-          if (targetStaffId === draggedStaffId && targetGroupId === groupId) return
+          if (targetStaffId === draggedStaffId && targetGroupId === groupId) {
+            this.putBack(evt)
+            return
+          }
+          const names = [evt.item, targetItem].map((el) => `${el.dataset.staffName || "この人"}さん`)
+          if (!window.confirm(`${names.join("と")}の1日の担当を丸ごと入れ替えます。よろしいですか？\n（もう一度同じように入れ替えると元に戻ります）`)) {
+            window.location.reload()
+            return
+          }
 
           try {
             const response = await fetch(`/rotation_groups/${groupId}/swap_staff_schedules`, {
@@ -175,7 +188,21 @@ export default class extends Controller {
           })
         }
 
-        if (evt.from === evt.to && !swappedItem) return
+        if (evt.from === evt.to && !swappedItem) {
+          if (this.modeValue === "schedule_slot") {
+            this.putBack(evt)
+            this.checkNgPairsAllPosts()
+          }
+          return
+        }
+
+        // 時間割の画面：入れ替える相手の名札が無いところ(空きのマスなど)に落としたときは、名札を元の場所へ戻す。
+        // 見た目(休憩の点線・NG の赤)を変える前に戻し、戻したあとの並びで NG を見直す
+        if (this.modeValue === "schedule_slot" && !swappedItem) {
+          this.putBack(evt)
+          this.checkNgPairsAllPosts()
+          return
+        }
 
         let targetSlotId = null
         if (swappedItem) {
@@ -189,9 +216,6 @@ export default class extends Controller {
 
         try {
           if (this.modeValue === "schedule_slot") {
-            // 時間割マトリクス画面：交代先が無い場合は何もしない（時間割は常に全枠が埋まっている想定）
-            if (!swappedItem) return
-
             const response = await fetch(`/schedule_slots/${slotId}/swap`, {
               method: "PATCH",
               headers: {
@@ -243,10 +267,9 @@ export default class extends Controller {
       }
     }
 
-    // 列見出し(スタッフ名)の並び替えは、Sortableの通常の要素すべてではなく
-    // th.staff-header だけを対象にする（左端の「時間」見出しは動かさない）
+    // 「この班の人」の欄では、名前(.matrix-person)だけを動かす
     if (this.modeValue === "swap_staff") {
-      sortableOptions.draggable = ".staff-header"
+      sortableOptions.draggable = ".matrix-person"
     }
 
     this.sortable = new Sortable(this.element, sortableOptions)
@@ -259,6 +282,12 @@ export default class extends Controller {
     if (this.sortable) {
       this.sortable.destroy()
     }
+  }
+
+  // 動かした名札を、つかむ前の欄・位置へ戻す
+  putBack(evt) {
+    const ref = evt.from.children[evt.oldIndex] || null
+    if (ref !== evt.item) evt.from.insertBefore(evt.item, ref)
   }
 
   isHoverList(list) {
@@ -321,7 +350,8 @@ export default class extends Controller {
     if (target) target.classList.add("drop-target-highlight")
     this.lastHighlighted = target
     this.targetSlotItem = null
-    list.classList.toggle("is-drop-add", !target)
+    // 時間割の表では名札が無いところへは加えないので、「ここに加える」の印は出さない
+    list.classList.toggle("is-drop-add", !target && this.modeValue !== "schedule_slot")
   }
 
   // 欄の中で、点が真ん中あたりにはっきり乗っている名札(動かしている名札は除く)。

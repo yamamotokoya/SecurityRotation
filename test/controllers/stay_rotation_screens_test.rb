@@ -112,7 +112,7 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
     assert_no_match "「配置場所は固定」の班について", response.body
   end
 
-  test "時間割の表: ②の休憩回しの人は持ち場の人のあとに並び、列見出しに札が出て、別の班へ入るコマは「◯◯へ」と出る" do
+  test "時間割の表: 横は②の班の配置場所と「休憩」。休憩回しの人は「この班の人」の最後に札つきで並び、持ち場の人が休むコマにはその配置場所のマスに名前が出る" do
     west = stay_group("固定西", %w[正面ゲート 駐車場])
     east = stay_group("固定東", %w[東門 搬入口])
     keepers = (west + east).to_h { |post| [ post, staff("持ち場#{post.name}") ] }
@@ -122,11 +122,22 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
     assert ScheduleSlot.where(work_date: @date, staff: reliever, rotation_group: group).exists?, "前提: 休憩回しの人が固定西にも入る"
 
     get rotation_group_url(group)
-    headers = css_select("th.staff-header").map { |th| th.text.squish }
-    assert_match(/\Aあ回し 休憩回し/, headers.last, "休憩回しの人は最後の列")
-    assert_select "th.staff-header .staff-relief-tag", count: 1, text: "休憩回し"
-    assert_select ".staff-slot-relief strong", text: "固定東へ"
-    assert_select ".staff-slot-elsewhere:not(.staff-slot-relief)", 0
+    assert_equal %w[正面ゲート 駐車場 休憩], css_select("th.place-col-head .place-col-name").map { |th| th.text.strip }
+    people = css_select(".matrix-person .matrix-person-name").map { |el| el.text.strip }
+    assert_equal "あ回し", people.last, "休憩回しの人は最後"
+    assert_select ".matrix-person .staff-relief-tag", count: 1, text: "休憩回し"
+
+    # 休憩回しの人が入っているコマは、その配置場所の列のマスに名前が出る(札の下線つき)
+    relief_slot = ScheduleSlot.where(work_date: @date, staff: reliever, rotation_group: group).where.not(post_id: nil).first
+    column = css_select("th.place-col-head").index { |th| th["data-column-key"] == relief_slot.post_id.to_s }
+    row = css_select(".place-matrix-table tbody tr").find { |tr| tr.at_css(".time-start").text.strip == relief_slot.start_label }
+    assert_equal "あ回し", row.css("td")[column].at_css("li.place-tag-reliever .slot-name").text.strip
+    # 持ち場の人はその時間「休憩」の列に出る
+    keeper = keepers[relief_slot.post]
+    rest_column = css_select("th.place-col-head").index { |th| th["data-column-key"] == "standby:rest" }
+    assert_includes row.css("td")[rest_column].css(".slot-name").map { |el| el.text.strip }, keeper.name
+    # ほかの班の時間はこの向きの表には出さない(人ごとの表で見る)
+    assert_no_match "固定東へ", response.body
   end
 
   test "①の班の時間割の表は、札も並べ替えもしない" do
@@ -137,7 +148,7 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
 
     get rotation_group_url(RotationGroup.find_by!(name: "回る西"))
     assert_select ".staff-relief-tag", 0
-    assert_select ".staff-slot-relief", 0
+    assert_select ".place-tag-reliever", 0
   end
 
   test "②の班には「ローテーション順」のボタンを出さない(①には出す)" do

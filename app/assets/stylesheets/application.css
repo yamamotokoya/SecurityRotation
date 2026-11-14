@@ -1737,22 +1737,7 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 /* 基本の交代時間と違うコマ(このコマだけ時間を変えている) */
 .time-header-custom { background-color: var(--warn-bg) !important; }
 .slot-cell-custom { background-color: var(--warn-bg); }
-.slot-cell-custom .slot-item:not(.staff-slot-item-off) { background-color: #FEF5EC; }
 
-/* 時間割: 列 = 人、行 = 時間。休憩・待機のコマはその人の列の色で塗る */
-.staff-matrix-table thead th.staff-header {
-  font-weight: 700;
-  font-size: 13px;
-  padding: 8px 6px;
-  min-width: 100px;
-  width: 100px;
-  cursor: grab;
-  user-select: none;
-  -webkit-user-select: none;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.staff-matrix-table thead th.staff-header:active { cursor: grabbing; }
 
 .time-row-label {
   background-color: var(--bg);
@@ -1763,23 +1748,7 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   padding: 8px 4px;
 }
 
-.staff-slot-cell { width: 100px; min-width: 100px; max-width: 100px; }
-.staff-slot-list { min-height: 30px; align-items: stretch; gap: 4px; }
 
-/* 名札。「正面ゲート」のような名前を単語の途中で折り返さず、
-   入りきらないときは「…」で切って、全部の名前は title で見せる */
-.staff-slot-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  min-height: 36px;
-  justify-content: center;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 4px 6px;
-}
 .slot-name {
   display: block;
   max-width: 100%;
@@ -1787,11 +1756,142 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.staff-slot-item .exp-badge { font-size: 10px; padding: 0 6px; line-height: 1.5; }
-.staff-slot-item-off { border-style: solid; }
+
+/* ---- 場所ごとの時間割(_matrix): 横 = 配置場所、縦 = 時刻、マス = そこに入る人の名札 ----
+   壁に貼る配置表の形。見出しの行は紺、休憩・待機の列は地の色にして「持ち場にいない人」と分ける。
+   名札は人ごとの色(--tag-bg / --tag-text。表の上の「この班の人」と同じ色)で、誰がどこへ動いたかを追う */
+.place-matrix-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--navy);
+  color: #FFFFFF;
+  border-color: var(--navy-soft);
+  font-size: 13px;
+  font-weight: 700;
+  width: 104px;
+  min-width: 104px;
+  padding: 8px 4px;
+  line-height: 1.35;
+}
+.place-matrix-table thead th.place-corner { z-index: 6; background: var(--navy) !important; color: var(--on-navy); font-weight: 500; font-size: 12px; }
+.place-matrix-table thead th.place-col-off { background: var(--solo-bg); color: var(--solo-text); border-color: var(--line); }
+.place-col-name { display: block; overflow-wrap: anywhere; }
+.place-col-count { display: block; margin-top: 1px; font-size: 10.5px; font-weight: 500; color: var(--on-navy); }
+
+.place-slot-cell { width: 104px; min-width: 104px; max-width: 104px; }
+.place-slot-cell.place-col-off { background-color: var(--bg); }
+.place-matrix-table .place-off-start { border-left: 2px solid var(--line-strong); }
+.place-matrix-table thead .place-off-start { border-left-color: var(--navy-soft); }
+.place-slot-list { min-height: 32px; gap: 4px; }
+
+.place-tag {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 4px;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  background: var(--tag-bg, var(--surface));
+  color: var(--tag-text, var(--text));
+  font-size: 12.5px;
+  text-align: center;
+}
+.place-tag .slot-name { font-weight: 700; }
+.place-tag .exp-badge { font-size: 10px; padding: 0 6px; line-height: 1.5; }
+.place-col-off .place-tag { border-color: var(--line-strong); border-style: dashed; }
+/* 「配置場所は固定」の休憩回しの人は、持ち場の人と見分けられるよう下に線 */
+.place-tag-reliever { box-shadow: inset 0 -2px 0 var(--tag-text, var(--navy)); }
+.place-override-mark {
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--navy-2);
+  box-shadow: inset 0 0 0 1px var(--navy-2);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+/* 人が足りない時間(配置場所に誰もいない・人数が足りない) */
+/* 名札(人ごとの色。橙もある)と見分けるため、文字は灰色・塗りなし。枠の点線だけ注意の色 */
+.place-gap {
+  display: block;
+  margin-top: 4px;
+  padding: 3px 4px;
+  border: 1px dashed var(--warn);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.place-slot-list:empty + .place-gap { margin-top: 0; }
+
+/* 名札の ✎(例外配置)。右上の角に小さく置き、開くと名札の下に選ぶ欄が出る */
+.place-tag .override-editor { margin: 0; }
+.place-tag .override-editor summary {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  min-height: 22px;
+  color: inherit;
+  opacity: 0.7;
+}
+.place-tag .override-editor[open] { flex-basis: 100%; }
+.place-tag .override-editor[open] summary { opacity: 1; }
+.place-tag .override-form select { background: var(--surface); color: var(--text); }
+.is-editing .place-tag:has(.override-editor) { padding-right: 20px; }
+
+/* この班の人(名札の色の見本・休憩の合計・2人の1日を丸ごと入れ替える) */
+.matrix-people { margin: 0 0 10px; }
+.matrix-people-lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 6px; }
+.matrix-people-title { font-size: var(--fs-small); font-weight: 700; color: var(--navy); }
+.matrix-people-note { font-size: 12px; color: var(--muted); }
+.matrix-people-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.matrix-person {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-height: 32px;
+  align-content: center;
+  padding: 3px 12px;
+  border-radius: var(--radius-full);
+  background: var(--tag-bg);
+  color: var(--tag-text);
+  font-size: 13px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.matrix-person-name { font-weight: 700; }
+.matrix-person .staff-rest-minutes { display: inline; font-size: 11.5px; }
+.matrix-person .staff-relief-tag { display: inline-block; margin: 0; }
+.is-editing .matrix-person { cursor: pointer; box-shadow: inset 0 0 0 1px currentColor; }
+.matrix-person.drop-target-highlight { outline: 2px solid var(--navy); outline-offset: 2px; }
+
+/* 表は枠の中で縦にも動かし、配置場所の名前の行を上に残す(時刻の列は左に残る)。スマホは下の狭い画面の決まり */
+.matrix-board .matrix-scroll-wrapper { max-height: 78vh; overflow: auto; }
+/* スマホ幅だけ、8コマごとに配置場所の名前の行をはさむ */
+.place-repeat-head { display: none; }
+.place-repeat-head td {
+  padding: 3px 4px;
+  background: var(--group-bg);
+  color: var(--navy);
+  font-size: 11px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.place-repeat-head td.place-col-off { background: var(--solo-bg); color: var(--solo-text); }
+.place-repeat-head td.sticky-col { background: var(--group-bg); }
 
 /* 名札を押して選んだ状態(tap_swap_controller.js) */
-.tap-swap-selected { outline: 3px solid var(--navy); outline-offset: 2px; box-shadow: 0 0 0 5px rgba(242, 140, 40, 0.45); }
+.tap-swap-selected { outline: 3px solid var(--navy); outline-offset: 2px; box-shadow: 0 0 0 6px rgba(45, 74, 128, 0.28); }
 
 .tap-swap-guide {
   position: fixed;
@@ -1808,22 +1908,7 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   box-shadow: var(--shadow-md);
 }
 
-/* 別の班の時間割に入っている時間 */
-.staff-slot-elsewhere {
-  padding: 4px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 11px;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.staff-slot-elsewhere small { display: block; font-size: 10px; }
-/* 「配置場所は固定」の休憩回しが、別の班へ入っているコマ(空きに見えないよう実線で) */
-.staff-slot-relief { border-style: solid; border-color: var(--line-strong); background: var(--surface); color: var(--navy); }
-.staff-slot-relief strong { display: block; font-size: 11px; }
-.staff-slot-relief small { color: var(--muted); }
-/* 時間割の列見出しの「休憩回し」の札 */
+/* 「休憩回し」の札(場所ごとの表の「この班の人」・人ごとの表の見出し) */
 .staff-relief-tag {
   display: block;
   width: fit-content;
@@ -1838,9 +1923,6 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   line-height: 1.6;
 }
 
-/* この時間だけ例外の配置場所にしているコマ */
-.staff-slot-cell-override { background-color: var(--group-bg); }
-.staff-slot-cell-override .slot-item:not(.staff-slot-item-off) { background-color: var(--group-bg); }
 
 .override-editor { margin-top: 2px; }
 .override-editor summary {
@@ -2633,7 +2715,9 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 
   body { background: #FFFFFF; }
 
-  .matrix-scroll-wrapper { overflow: visible !important; }
+  .matrix-scroll-wrapper { overflow: visible !important; max-height: none !important; }
+  .place-matrix-table thead th { position: static; }
+  .place-repeat-head { display: none !important; }
 
   .rotation-show-container,
   .shared-group { break-inside: avoid; }
@@ -2641,7 +2725,8 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   .slot-cell,
   .matrix-table td,
   .matrix-table th,
-  .staff-header {
+  .matrix-person,
+  .place-tag {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -2993,6 +3078,24 @@ input[type="radio"]:focus-visible,
 @media (max-width: 640px) {
   :root { --fs-title: 22px; --fs-section: 18px; }
   .matrix-board .header-card { align-items: stretch; }
+  /* 時刻の列を細くして、配置場所の列が2つ半ほど見えるようにする */
+  .place-matrix-table .sticky-col { min-width: 80px !important; width: 80px !important; }
+  .place-matrix-table .time-row-label .time-end { display: block; }
+  .place-matrix-table .time-slot-edit-form input[type="number"] { width: 38px; }
+  .place-matrix-table thead th, .place-slot-cell { width: 96px; min-width: 96px; max-width: 96px; }
+  /* 表の中の縦のスクロールはやめ、ページと一緒に動かす(指が表とページの間で引っかからないように)。
+     横は表の中だけで動かす。見出しの行はページの上に残せないので、8コマごとに名前の行をはさむ */
+  .matrix-board .matrix-scroll-wrapper { max-height: none; overflow-x: auto; overflow-y: hidden; }
+  .place-matrix-table thead th { position: static; }
+  .place-matrix-table thead th.sticky-col { position: sticky; }
+  .place-repeat-head { display: table-row; }
+  /* ✎ は名札の右の帯全体を押せるようにする(押し外して入れ替えの選択が始まらないように) */
+  .place-tag .override-editor summary { width: 30px; min-height: 0; top: 0; bottom: 0; height: auto; font-size: 13px; }
+  .is-editing .place-tag:has(.override-editor) { padding-right: 28px; }
+  .place-tag .override-editor[open] summary { bottom: auto; height: 32px; }
+  /* ✎ の帯のぶん、［直す］のときだけマスを広げて名前が切れないようにする */
+  .is-editing .place-matrix-table thead th:not(.sticky-col),
+  .is-editing .place-slot-cell { width: 116px; min-width: 116px; max-width: 116px; }
 }
 
 /* 会社の名簿の「名簿から削除」: 押すと理由(退職した／間違えて登録した)のボタンが開く */
@@ -3243,7 +3346,7 @@ input[type="radio"]:focus-visible,
 
 /* 「見る」状態では、直すための道具を出さない。名札をつかむ形のカーソルもやめる */
 .is-viewing .edit-only { display: none !important; }
-.is-viewing .staff-matrix-table thead th.staff-header,
+.is-viewing .matrix-person,
 .is-viewing .unassigned-pool-list li,
 .unassigned-pool-list-static li { cursor: default; }
 

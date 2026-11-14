@@ -1,7 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
-// 時間割マトリクスで、名札(または列見出しの名前)を1回押して選び、相手を押すと
-// 入れ替える。ドラッグは長い距離や細かい位置合わせが難しく、スマホでも
+// 場所ごとの時間割で、名札を1回押して選び、相手の名札を押すと、その時間の担当を入れ替える。
+// 表の上の「この班の人」の名前を同じように選ぶと、2人の1日の担当を丸ごと入れ替える(確かめてから)。
+// ドラッグは長い距離や細かい位置合わせが難しく、スマホでも
 // 使いにくいので、押すだけで入れ替えられるようにする。
 // 全グループの表を並べた画面では表ごとにこのコントローラーが付くので、
 // 選んだものはモジュールの変数に持ち、別の表の相手とも入れ替えられるようにする。
@@ -9,6 +10,8 @@ let selected = null // { kind: "slot" | "staff", element }
 
 export default class extends Controller {
   pickSlot(event) {
+    // 名札の中の ✎(例外配置のフォーム)を押したときは選ばない
+    if (event.target.closest(".override-editor")) return
     this.pick("slot", event.currentTarget)
   }
 
@@ -29,7 +32,7 @@ export default class extends Controller {
       this.clear()
       selected = { kind, element }
       element.classList.add("tap-swap-selected")
-      this.showGuide(kind === "slot" ? "入れ替える相手の名札を押してください" : "入れ替える相手の名前を押してください")
+      this.showGuide(kind === "slot" ? "入れ替える相手の名札を押してください" : "1日の担当を丸ごと入れ替える相手の名前を押してください")
       return
     }
 
@@ -38,6 +41,9 @@ export default class extends Controller {
     if (kind === "slot") {
       this.send(`/schedule_slots/${source.dataset.slotId}/swap`, { target_slot_id: element.dataset.slotId })
     } else {
+      if (source === element) return
+      const names = [source, element].map((el) => `${el.dataset.staffName || "この人"}さん`)
+      if (!window.confirm(`${names.join("と")}の1日の担当を丸ごと入れ替えます。よろしいですか？\n（もう一度同じように入れ替えると元に戻ります）`)) return
       const groupId = this.groupIdOf(source)
       this.send(`/rotation_groups/${groupId}/swap_staff_schedules`, {
         staff_a_id: source.dataset.staffId,

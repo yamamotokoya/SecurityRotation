@@ -88,6 +88,45 @@ module RotationGroupsHelper
     STAFF_COLUMN_COLORS[index % STAFF_COLUMN_COLORS.size]
   end
 
+  # 場所ごとの表(_matrix)の列。横 = 配置場所、縦 = 時刻、マス = その時間にそこへ入る人。
+  #   key       … ドラッグの欄の名前(data-drag-id)。配置場所は ID、休憩は "standby:rest"、待機は "standby:standby"
+  #   kind      … :duty / :rest / :standby
+  #   watch_gap … 人が足りない時間に「空き」を出すか。その日にこの班で回している配置場所だけ
+  #               (例外配置で1コマだけ入った、ほかの班・例外専用の配置場所には出さない)
+  PlaceColumn = Data.define(:key, :label, :post, :kind, :watch_gap) do
+    def off? = kind != :duty
+  end
+
+  # 並び: その班の配置場所を登録した順(自動配置の画面と同じ) → 例外配置で入ったほかの配置場所を登録した順 →
+  # 右端に「休憩」「待機」(その日に休憩・待機の人がいるときだけ)。
+  # 班の配置場所でも、その日に必要でない場所・その日だけ単独交代で使う場所(Post#solo_on?。単独交代の班の表に出る)は、
+  # この班のコマが無ければ出さない
+  def place_matrix_columns(rotation_group, posts, schedule_slots, date)
+    used_post_ids = schedule_slots.filter_map { |s| s.post_id if s.duty? }.to_set
+    active_post_ids = Post.active_on(date).where(id: posts.map(&:id)).ids.to_set
+    group_post_ids = rotation_group.post_ids.to_set
+    run_here = posts.select do |p|
+      group_post_ids.include?(p.id) && active_post_ids.include?(p.id) && !(rotation_group.multi_post? && p.solo_on?(date))
+    end.map(&:id).to_set
+
+    columns = posts.select { |p| used_post_ids.include?(p.id) || run_here.include?(p.id) }
+                   .sort_by { |p| [ group_post_ids.include?(p.id) ? 0 : 1, p.id ] }
+                   .map { |p| PlaceColumn.new(key: p.id.to_s, label: p.name, post: p, kind: :duty, watch_gap: run_here.include?(p.id)) }
+    columns << PlaceColumn.new(key: "standby:rest", label: "休憩", post: nil, kind: :rest, watch_gap: false) if schedule_slots.any?(&:rest?)
+    if schedule_slots.any? { |s| place_matrix_column_key(s) == "standby:standby" }
+      columns << PlaceColumn.new(key: "standby:standby", label: "待機", post: nil, kind: :standby, watch_gap: false)
+    end
+    columns
+  end
+
+  # コマがどの列に入るか(配置場所の無い勤務のコマは待機の列に出す)
+  def place_matrix_column_key(slot)
+    return "standby:rest" if slot.rest?
+    return slot.post_id.to_s if slot.duty? && slot.post_id
+
+    "standby:standby"
+  end
+
   # 班ごとの知らせ(休憩の無い人・夜勤明けの重なり・資格者の不足)。場所ごとの表の班の見出しと、
   # 人ごとの表の上の「班ごとの知らせ」の両方に出す。[文, CSS のクラス] の並び
   def group_caution_messages(board, rest_summary)
@@ -98,7 +137,7 @@ module RotationGroupsHelper
     # 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手動で入れてもらう
     no_rest = schedule_slots.any? && rest_summary ? rest_summary.resting_none_in(group) : []
     if no_rest.any? && group.fixed?
-      messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。［直す］を押し、各自の欄の「✎」から「休憩にする」を選んで休憩を入れてください。", "rest-warning" ]
+      messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。［直す］を押し、名札の「✎」から「休憩にする」を選んで休憩を入れてください。", "rest-warning" ]
     elsif no_rest.any?
       messages << [ "この班は交代がありません。休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。", "rest-warning" ]
     end

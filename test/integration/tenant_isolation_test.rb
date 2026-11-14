@@ -108,8 +108,8 @@ class TwoSitesFlowTest < ActionDispatch::IntegrationTest
       post rotation_url, params: { policy: "standard" }
       post generate_by_code_rotation_groups_url
       get board_rotation_groups_url(view: "place")
-      # 説明文ではなく、時間割の表のセルに配置場所の名前が出ていること(救護室は説明文に出てこない)
-      assert_select ".staff-slot-item .slot-name", text: "救護室", minimum: 1
+      # 説明文ではなく、時間割の表の列の見出しに配置場所の名前が出ていること(救護室は説明文に出てこない)
+      assert_select "th.place-col-head .place-col-name", text: "救護室", minimum: 1
     end
 
     a, b = sites

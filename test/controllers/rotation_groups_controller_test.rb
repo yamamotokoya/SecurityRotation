@@ -526,7 +526,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/#{Regexp.escape(@staff1.name)}/, response.body)
   end
 
-  test "別のグループと入れ替えた時間以外の空欄には、別のグループで入っている配置場所を出す" do
+  test "別の班のコマと入れ替えると、その時間のマスには入れ替えた相手の名前が出る(ほかの班へ行った人はこの表に出さない)" do
     other_post = Post.create!(name: "駐車場検証", required_count: 1, rotation_type: "single_post")
     other = RotationGroup.create!(name: "駐車場検証G", start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("10:00"), slot_duration_minutes: 30)
     helper = Staff.create!(name: "応援三郎", employee_number: "verify-3")
@@ -540,7 +540,11 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     get rotation_group_path(@group)
-    assert_select ".staff-slot-elsewhere", text: /駐車場検証.*駐車場検証G/m
+    row = css_select(".place-matrix-table tbody tr").find { |tr| tr.at_css(".time-start").text.strip == "08:00" }
+    names = row.css("td .slot-name").map { |el| el.text.strip }
+    assert_includes names, helper.name
+    assert_not_includes names, @staff1.name
+    assert_select ".staff-slot-elsewhere", 0
   end
 
   test "時間割の画面で、班の配置場所のスタッフ向けの説明を開ける" do

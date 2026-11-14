@@ -149,6 +149,8 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     ScheduleSlot.create!(rotation_group: @night, staff:, post: night_post, slot_type: :duty, work_date: @date - 1,
                          start_time: Time.zone.parse("10:00"), end_time: Time.zone.parse("11:00"), next_day: true)
 
+    # 前の日の夜勤が終わる 11:00 より前に流すと、「いま動いている夜勤」として前の日の表が開くので、昼に固定する
+    travel_to Time.zone.local(@date.year, @date.month, @date.day, 15, 0)
     get board_rotation_groups_url(view: "person")
     assert_select "td.person-cell-elsewhere", count: 1 do
       assert_select ".person-cell-label", text: night_post.name

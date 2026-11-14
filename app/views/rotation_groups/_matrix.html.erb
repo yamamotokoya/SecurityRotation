@@ -1,39 +1,43 @@
+<%#
+  場所ごとの時間割(全部の班の時間割の［場所ごと］と、班ごとの時間割)。壁に貼る配置表の形:
+    横 = 配置場所(登録した順)。右端に「休憩」「待機」
+    縦 = 時刻(コマごとに交代の間隔を変える欄つき。夜勤の翌日は「翌02:00」)
+    マス = その時間にその配置場所へ入る人の名札(2人以上の配置場所は名札を並べる)
+  名札は人ごとの色にして、誰がどこへ動いたかを追えるようにする(色は表の上の「この班の人」の色と同じ)。
+  ほかの班に入っている時間はこの表には出さない(人ごとの表で見る)。
+  入れ替えは［直す］のときだけ: 名札を押して相手の名札を押す／長押しで相手の名札に重ねる(コマどうしの入れ替え)。
+  「この班の人」の名前どうしで、2人の1日の担当を丸ごと入れ替える
+%>
 <%
   custom_starts = custom_duration_starts(time_slots, rotation_group.slot_duration_minutes)
   # 全班の表で同じ名前にして、別の班の表とも名札を入れ替えられるようにする
   drag_group_name = "rotation-matrix"
+  board_date = schedule_slots.first&.work_date || Current.work_date
 
-  # 列 = スタッフ。実際に時間割上に登場するスタッフだけを、名前順で列にする
-  staff_columns = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
+  columns = place_matrix_columns(rotation_group, posts, schedule_slots, board_date)
+  # マス = [列, 時刻]。時刻は「22:00」「翌02:00」の形(RotationGroupsController#build_board)。例外配置も同じ形で引く
+  slots_by_cell = schedule_slots.group_by { |s| [ place_matrix_column_key(s), s.start_label ] }
 
+  # この班の人(名前順)。名札の色はこの並びで決める
+  staff_list = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
   # 「配置場所は固定」の班は、持ち場の人 → 休憩回しの人の順に並べ、休憩回しの人に札を付ける
   # (誰が休憩回しかは、時間割を作ったときの記録 WorkDay#shared_relief の "stay" から引く)
-  stay_reliever_ids = rotation_group.stays_put? ? stay_reliever_ids_for(rotation_group, schedule_slots.first&.work_date || Current.work_date) : Set.new
-  staff_columns = staff_columns.sort_by.with_index { |s, i| [ stay_reliever_ids.include?(s.id) ? 1 : 0, i ] } if stay_reliever_ids.any?
-  # 列の時刻は「22:00」「翌02:00」の形(RotationGroupsController#build_board)。コマ・例外配置も同じ形で引く
-  slot_map_by_staff = schedule_slots.each_with_object({}) { |s, h| h[[s.staff_id, s.start_label]] = s }
+  stay_reliever_ids = rotation_group.stays_put? ? stay_reliever_ids_for(rotation_group, board_date) : Set.new
+  staff_list = staff_list.sort_by.with_index { |s, i| [ stay_reliever_ids.include?(s.id) ? 1 : 0, i ] } if stay_reliever_ids.any?
+  color_by_staff = staff_list.each_with_index.to_h { |s, i| [ s.id, staff_column_color(i) ] }
 
-  # 🆕 基本はローテーション順通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
-  # 固定している場合の一覧（コマごとの編集フォームの初期値・強調表示に使う）
+  # 基本はローテーション順通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
+  # 固定している場合の一覧（名札の ✎ のフォームの初期値・印に使う）
   overrides_by_staff_time = rotation_group.overrides_on(Current.work_date).each_with_object({}) { |o, h| h[[o.staff_id, ShiftClock.label(o.start_minute)]] = o }
 
   # 例外配置の選択肢は、この班の担当の配置場所に限らずシステム全体の
   # 配置場所から選べるようにする（他エリアへの臨時応援なども想定するため）
   override_post_options = Post.order(:name).map { |p| [p.name, p.id] }
 
-  # ★ 追加: その日に初めて入る配置場所のコマに「初」を付けるための慣れ度
-  experience_book = ScoreBook.new(staff_columns, schedule_slots.first&.work_date || Current.work_date)
-  # 1日に何コマも同じ配置場所へ入るので、「初」はその人がその配置場所に入る
-  # 最初のコマにだけ付ける
+  # その日に初めて入る配置場所のコマに「初」を付ける。1日に何コマも同じ配置場所へ入るので、
+  # その人がその配置場所に入る最初のコマにだけ付ける
+  experience_book = ScoreBook.new(staff_list, board_date)
   first_time_marked = Set.new
-
-  # ★ 追加: 別の班のコマと入れ替えた人は、この表では入れ替えた時間
-  # 以外が空欄になる。空欄の時間には、その人が別の班で入っている
-  # 配置場所を薄く出し、「配置が無い」と誤解されないようにする。
-  # 夜勤は翌朝まで続くので、前の日・次の日の時間割のコマも実際の日時で重ねて見る
-  board_date = schedule_slots.first&.work_date || Current.work_date
-  elsewhere_slots = ScheduleSlot.where(work_date: (board_date - 1)..(board_date + 1), staff_id: staff_columns.map(&:id))
-    .where.not(rotation_group_id: rotation_group.id, work_date: board_date).includes(:post, :rotation_group).group_by(&:staff_id)
 
   # 今の時刻の線(今日・夜勤が続く前の日だけ。now_line_controller.js)
   now_day_start = now_line_day_start(board_date)
@@ -78,49 +82,81 @@
     </div>
   </div>
 
-  <!-- 時間割マトリクス表エリア -->
+  <!-- 時間割の表 -->
   <% if schedule_slots.empty? %>
     <div class="empty-state">
       <h3>この班の時間割はまだありません</h3>
       <p><%= link_to "配置の画面", rotation_path %>で「この配置で時間割を作る」を押すと作られます。</p>
     </div>
   <% else %>
+    <%# この班の人。名札の色の見本・休憩の合計・「2人の1日を丸ごと入れ替える」を兼ねる %>
+    <section class="matrix-people" aria-label="<%= rotation_group.name %>の人と休憩の合計">
+      <p class="matrix-people-lead">
+        <span class="matrix-people-title">この班の人</span>
+        <span class="matrix-people-note edit-only">2人の名前を順に押すと、その2人の1日の担当が丸ごと入れ替わります（ほかの班の人とも）。</span>
+      </p>
+      <ul class="matrix-people-list"
+          data-controller="drag"
+          data-drag-group="rotation-people"
+          data-rotation-group-id="<%= rotation_group.id %>"
+          data-drag-mode-value="swap_staff">
+        <% staff_list.each do |staff| %>
+          <% color = color_by_staff[staff.id] %>
+          <li class="matrix-person"
+              data-staff-id="<%= staff.id %>"
+              data-staff-name="<%= staff.name %>"
+              data-action="click->tap-swap#pickStaff"
+              title="［直す］のとき: 押して、もう1人の名前を押すと、2人の1日の担当を丸ごと入れ替えます"
+              style="--tag-bg: <%= color[:bg] %>; --tag-text: <%= color[:text] %>;">
+            <span class="matrix-person-name"><%= staff.name %></span>
+            <% if stay_reliever_ids.include?(staff.id) %>
+              <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
+            <% end %>
+            <% if @rest_summary %>
+              <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかの班の分も含む）">休憩 <%= @rest_summary.minutes_for(staff) %>分</small>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+
     <div class="matrix-card">
-      <div class="matrix-scroll-wrapper">
+      <div class="matrix-scroll-wrapper" tabindex="0" role="region" aria-label="<%= rotation_group.name %>の時間割（表の中を横にスクロールできます）">
         <div class="now-layer"<% if now_day_start %> data-controller="now-line" data-now-line-day-start-value="<%= now_day_start %>"<% end %>>
-        <table class="matrix-table staff-matrix-table">
+        <table class="matrix-table place-matrix-table">
           <thead>
-            <tr data-controller="drag"
-                data-drag-group="rotation-header"
-                data-rotation-group-id="<%= rotation_group.id %>"
-                data-drag-mode-value="swap_staff">
-              <th class="sticky-col header-staff">時間</th>
-              <% staff_columns.each_with_index do |staff, idx| %>
-                <% color = staff_column_color(idx) %>
-                <th class="staff-header"
-                    data-staff-id="<%= staff.id %>"
-                    data-action="click->tap-swap#pickStaff"
-                    title="ドラッグして他のスタッフ（別の班の人も可）とローテーションを丸ごと入れ替え"
-                    style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>;">
-                  <%= staff.name %>
-                  <% if stay_reliever_ids.include?(staff.id) %>
-                    <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
-                  <% end %>
-                  <% if @rest_summary %>
-                    <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかの班の分も含む）">休憩 <%= @rest_summary.minutes_for(staff) %>分</small>
+            <tr>
+              <th class="sticky-col header-staff place-corner" scope="col">時間</th>
+              <% columns.each_with_index do |column, i| %>
+                <% off_start = column.off? && (i.zero? || !columns[i - 1].off?) %>
+                <th class="place-col-head<%= ' place-col-off' if column.off? %><%= ' place-off-start' if off_start %>" scope="col" data-column-key="<%= column.key %>">
+                  <span class="place-col-name" title="<%= column.label %>"><%= column.label %></span>
+                  <% if column.post && column.post.required_count.to_i > 1 %>
+                    <small class="place-col-count"><%= column.post.required_count %>人</small>
                   <% end %>
                 </th>
               <% end %>
             </tr>
           </thead>
           <tbody>
-            <% time_slots.each do |start_time, end_time| %>
+            <% time_slots.each_with_index do |(start_time, end_time), row_index| %>
+              <%# スマホでは表の縦の高さを決めず(ページと一緒に動かす)、見出しの行が画面の外へ出るので、
+                  8コマごとに配置場所の名前の行をはさむ(スマホ幅のときだけ出す。読み上げでは飛ばす) %>
+              <% if row_index.positive? && (row_index % 8).zero? && columns.size > 1 %>
+                <tr class="place-repeat-head" aria-hidden="true">
+                  <td class="sticky-col place-repeat-corner"></td>
+                  <% columns.each_with_index do |column, i| %>
+                    <% off_start = column.off? && (i.zero? || !columns[i - 1].off?) %>
+                    <td class="place-repeat-name<%= ' place-col-off' if column.off? %><%= ' place-off-start' if off_start %>"><%= column.label %></td>
+                  <% end %>
+                </tr>
+              <% end %>
               <% duration_min = slot_length_minutes(start_time, end_time) %>
               <% is_custom = custom_starts.include?(start_time) %>
 
               <% row_from = ShiftClock.minutes(start_time) %>
               <tr data-now-row data-now-from="<%= row_from %>" data-now-to="<%= row_from + duration_min %>" data-now-until="<%= row_from + duration_min %>">
-                <td class="sticky-col time-row-label<%= ' time-header-custom' if is_custom %>">
+                <th scope="row" class="sticky-col time-row-label<%= ' time-header-custom' if is_custom %>">
                   <div class="time-start"><%= start_time %></div>
                   <div class="time-sep">〜</div>
                   <div class="time-end"><%= end_time %></div>
@@ -131,86 +167,81 @@
                       <%= hidden_field_tag :return_to, return_to %>
                     <% end %>
                     <div class="time-slot-row">
-                      <%= number_field_tag :slot_duration_minutes, duration_min, min: RotationGroup::MIN_SLOT_MINUTES, step: 1 %>
+                      <%= number_field_tag :slot_duration_minutes, duration_min, min: RotationGroup::MIN_SLOT_MINUTES, step: 1, "aria-label": "#{start_time}のコマの長さ（分）" %>
                       <span class="time-slot-unit">分</span>
                       <button type="submit" title="このコマの交代時間を変更" aria-label="<%= start_time %>のコマの交代時間を変える">✓</button>
                     </div>
                   <% end %>
-                </td>
+                </th>
 
-                <% staff_columns.each_with_index do |staff, idx| %>
-                  <% slot = slot_map_by_staff[[staff.id, start_time]] %>
-                  <% color = staff_column_color(idx) %>
-                  <% is_off = slot && (slot.rest? || slot.standby?) %>
-                  <% cell_drag_id = slot ? (slot.post_id || "unassigned") : "unassigned" %>
-                  <% override = overrides_by_staff_time[[staff.id, start_time]] %>
+                <% columns.each_with_index do |column, i| %>
+                  <% cell_slots = slots_by_cell[[column.key, start_time]] || [] %>
+                  <% off_start = column.off? && (i.zero? || !columns[i - 1].off?) %>
+                  <% needed = column.post ? [ column.post.required_count.to_i, 1 ].max : 0 %>
+                  <%# 名札が2枚以上並ぶマス(休憩・待機・2人以上の配置場所)は、指を離したところの名札と入れ替える %>
+                  <% hover_swap = column.off? || needed > 1 || cell_slots.size > 1 %>
 
-                  <td class="slot-cell staff-slot-cell<%= ' slot-cell-custom' if custom_starts.include?(start_time) %><%= ' staff-slot-cell-override' if override %>" data-post-card>
+                  <td class="slot-cell place-slot-cell<%= ' slot-cell-custom' if is_custom %><%= ' place-col-off' if column.off? %><%= ' place-off-start' if off_start %>" data-post-card>
                     <div class="ng-alert-banner">
                       NG: <span class="ng-reason-details"></span>
                     </div>
 
-                    <ul class="slot-list-container staff-slot-list"
+                    <ul class="slot-list-container place-slot-list"
                         data-controller="drag"
-                        data-drag-id="<%= cell_drag_id %>"
+                        data-drag-id="<%= column.key %>"
                         data-drag-group="<%= drag_group_name %>"
                         data-rotation-group-id="<%= rotation_group.id %>"
+                        <% if hover_swap %>data-drag-swap="hover"<% end %>
                         data-drag-mode-value="schedule_slot">
-                      <% if slot %>
-                        <li class="slot-item staff-slot-item<%= ' staff-slot-item-off' if is_off %>"
+                      <% cell_slots.each do |slot| %>
+                        <% color = color_by_staff[slot.staff_id] || staff_column_color(0) %>
+                        <% override = overrides_by_staff_time[[slot.staff_id, start_time]] %>
+                        <% staff_label = slot.staff&.name.presence || "（名前なし）" %>
+                        <li class="slot-item place-tag<%= ' place-tag-override' if override %><%= ' place-tag-reliever' if stay_reliever_ids.include?(slot.staff_id) %>"
                             data-staff-id="<%= slot.staff_id %>"
                             data-slot-id="<%= slot.id %>"
                             data-action="click->tap-swap#pickSlot"
-                            <% if is_off %>style="background-color: <%= color[:bg] %>; color: <%= color[:text] %>; border-color: <%= color[:bg] %>;"<% end %>>
-                          <% slot_label = slot.display_name.presence || "（名前なし）" %>
-                          <span class="slot-name" title="<%= slot_label %>"><%= slot_label %></span>
+                            title="<%= staff_label %>（<%= start_time %>〜<%= end_time %> <%= slot.custom_title.presence || column.label %>）"
+                            style="--tag-bg: <%= color[:bg] %>; --tag-text: <%= color[:text] %>;">
+                          <strong class="slot-name"><%= staff_label %></strong>
                           <% if slot.duty? && slot.post && experience_book.first_time?(slot.staff, slot.post) && first_time_marked.add?([ slot.staff_id, slot.post_id ]) %>
                             <span class="exp-badge exp-badge-first" title="この配置場所は初めて">初</span>
                           <% end %>
+                          <% if override %>
+                            <span class="place-override-mark" title="この時間だけ例外の配置にしています">例外</span>
+                          <% end %>
+
+                          <details class="override-editor edit-only<%= ' override-active' if override %>">
+                            <summary title="この時間だけ例外の配置場所に変更" aria-label="<%= staff_label %>さんの<%= start_time %>の配置を変える">✎</summary>
+                            <%= form_with url: set_staff_override_rotation_group_path(rotation_group), method: :patch, local: true, class: "override-form" do %>
+                              <%= hidden_field_tag :staff_id, slot.staff_id %>
+                              <%= hidden_field_tag :start_time, start_time %>
+                              <% if local_assigns[:return_to] %>
+                                <%= hidden_field_tag :return_to, return_to %>
+                              <% end %>
+                              <%
+                                # 通常のローテーション順のコマでは「戻す」先の例外が無いので、
+                                # 先頭の選択肢は中立な案内にし、例外が入っている
+                                # コマでだけ「通常のローテーション順に戻す」を出す
+                                blank_option_label = override ? "（通常のローテーション順に戻す）" : "（例外配置を選択）"
+                                override_select_value = override&.rest? ? "rest" : override&.post_id
+                              %>
+                              <%= select_tag :post_id,
+                                    options_for_select(
+                                      [[blank_option_label, ""], ["休憩にする", "rest"]] + override_post_options,
+                                      override_select_value
+                                    ),
+                                    onchange: "this.form.requestSubmit()",
+                                    "aria-label": "#{staff_label}さんの#{start_time}の配置" %>
+                            <% end %>
+                          </details>
                         </li>
                       <% end %>
                     </ul>
 
-                    <% row_range = ShiftClock.at(board_date, ShiftClock.minutes(start_time))...ShiftClock.at(board_date, ShiftClock.minutes(start_time) + slot_length_minutes(start_time, end_time)) %>
-                    <% if slot.nil? && (other = elsewhere_slots[staff.id]&.find { |o| ScheduleSlot.ranges_overlap?(o.real_range, row_range) }) %>
-                      <% other_day = { -1 => "・前の日", 1 => "・次の日" }[(other.work_date - board_date).to_i] %>
-                      <% if stay_reliever_ids.include?(staff.id) && other.rotation_group.stays_put? %>
-                        <%# 休憩回しで別の「配置場所は固定」の班へ入っているコマ。空きに見えないよう、はっきり書く %>
-                        <div class="staff-slot-elsewhere staff-slot-relief" title="休憩回しで「<%= other.rotation_group.name %>」に入っています">
-                          <strong><%= other.rotation_group.name %><%= other_day %>へ</strong>
-                          <small><%= other.display_name.presence || "（名前なし）" %></small>
-                        </div>
-                      <% else %>
-                        <div class="staff-slot-elsewhere" title="「<%= other.rotation_group.name %>」の時間割に入っています">
-                          <%= other.display_name.presence || "（名前なし）" %>
-                          <small>（<%= other.rotation_group.name %><%= other_day %>）</small>
-                        </div>
-                      <% end %>
+                    <% if column.watch_gap && cell_slots.size < needed %>
+                      <span class="place-gap" title="この時間、<%= column.label %>に入る人が<%= needed - cell_slots.size %>人足りません">空き</span>
                     <% end %>
-
-                    <details class="override-editor edit-only<%= ' override-active' if override %>">
-                      <summary title="この時間だけ例外の配置場所に変更" aria-label="<%= staff.name %>さんの<%= start_time %>の配置を変える"><%= override ? "例外" : "✎" %></summary>
-                      <%= form_with url: set_staff_override_rotation_group_path(rotation_group), method: :patch, local: true, class: "override-form" do %>
-                        <%= hidden_field_tag :staff_id, staff.id %>
-                        <%= hidden_field_tag :start_time, start_time %>
-                        <% if local_assigns[:return_to] %>
-                          <%= hidden_field_tag :return_to, return_to %>
-                        <% end %>
-                        <%
-                          # 通常のローテーション順のコマでは「戻す」先の例外が無いので、
-                          # 先頭の選択肢は中立な案内にし、例外が入っている
-                          # コマでだけ「通常のローテーション順に戻す」を出す
-                          blank_option_label = override ? "（通常のローテーション順に戻す）" : "（例外配置を選択）"
-                          override_select_value = override&.rest? ? "rest" : override&.post_id
-                        %>
-                        <%= select_tag :post_id,
-                              options_for_select(
-                                [[blank_option_label, ""], ["休憩にする", "rest"]] + override_post_options,
-                                override_select_value
-                              ),
-                              onchange: "this.form.requestSubmit()" %>
-                      <% end %>
-                    </details>
                   </td>
                 <% end %>
               </tr>
