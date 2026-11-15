@@ -59,4 +59,28 @@ class WorkDatesControllerTest < ActionDispatch::IntegrationTest
     assert staff.work_histories.exists?(work_date: Date.current.tomorrow)
     assert_not staff.work_histories.exists?(work_date: Date.current)
   end
+
+  test "選んだ日付は選んだ日のうちだけ。翌日に開くと今日に戻る(前の日の時間割を作ってしまわないように)" do
+    travel_to Time.zone.local(2026, 12, 10, 18, 0) do
+      patch work_date_path, params: { shift: "prev" }
+      get rotation_path
+      assert_select "h1.page-title", text: "昨日の配置"
+    end
+
+    travel_to Time.zone.local(2026, 12, 11, 8, 0) do
+      get rotation_path
+      assert_select "h1.page-title", text: "本日の配置"
+    end
+  end
+
+  test "ログアウトして別の人がログインしても、前の人が選んだ日付を持ち越さない" do
+    patch work_date_path, params: { shift: "prev" }
+    get rotation_path
+    assert_select "h1.page-title", text: "昨日の配置"
+
+    delete session_path
+    post session_path, params: { email_address: users(:one).email_address, password: "password" }
+    get rotation_path
+    assert_select "h1.page-title", text: "本日の配置"
+  end
 end

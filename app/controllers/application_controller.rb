@@ -19,11 +19,25 @@ class ApplicationController < ActionController::Base
 
   # ★ 追加: 編集中の日付(WorkDatesControllerで切り替え)を Current.work_date に
   # 反映する。未選択・不正な値なら今日。
+  # 選んだ日付は、選んだその日のうちだけ使う。日をまたいで開いたら今日に戻す
+  # (前の日に選んだ日付が残ったまま、翌朝に気づかず前の日の時間割を作ってしまわないように)。
+  # 夜勤の最中に自動で前の日にした分は、夜勤の終わりで戻す(follow_running_night_shift)
   def set_work_date
+    if session[:night_shift_until].blank? && session[:work_date_chosen_on] != Date.current.iso8601
+      clear_work_date!
+    end
     Current.work_date = Date.iso8601(session[:work_date].to_s)
   rescue ArgumentError # Date::Error も、長すぎる文字列の ArgumentError もまとめて受ける
-    session.delete(:work_date)
+    clear_work_date!
     Current.work_date = Date.current
+  end
+
+  # 選んだ日付を消して今日に戻す(日をまたいだとき・ログイン/ログアウトのとき)
+  def clear_work_date!
+    session.delete(:work_date)
+    session.delete(:work_date_chosen_on)
+    session.delete(:night_shift_until)
+    session.delete(:night_shift_site_id)
   end
 
   # 夜勤の最中(暦の翌朝。例: 22:00〜翌6:00 の班の、翌日の2:00)に画面を開いたときは、いま動いている

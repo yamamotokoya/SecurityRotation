@@ -38,7 +38,9 @@ module Authentication
       session.delete(:return_to_after_authenticating) || root_url
     end
 
+    # ログイン・申し込み・ログアウトでは、前の人が選んでいた日付を持ち越さない(今日から始める)
     def start_new_session_for(user)
+      clear_work_date!
       user.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
         Current.session = session
         cookies.signed.permanent[:session_id] = { value: session.id, httponly: true, same_site: :lax }
@@ -46,6 +48,7 @@ module Authentication
     end
 
     def terminate_session
+      clear_work_date!
       Current.session.destroy
       cookies.delete(:session_id)
     end

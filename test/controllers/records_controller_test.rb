@@ -325,16 +325,17 @@ class RecordsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "夜勤の最中に開くと、上の帯と同じ「いま動いている夜勤」の日(前の日)を出す" do
+    # setup の記録の日(@date)と重ならない日にして、その翌日の夜中に開く
+    night_date = Date.current + 10
+    travel_to Time.zone.local(night_date.year, night_date.month, night_date.day) + 1.day + 150.minutes
     night = record_group("記録の夜勤", start_at: "22:00", end_at: "06:00")
-    night_date = Date.new(2026, 11, 13)
     record_slot(night, @tanaka, "22:00", "23:00", date: night_date, post: @gate)
     record_slot(night, @tanaka, "02:00", "03:00", date: night_date, post: @gate, next_day: true)
-    travel_to Time.zone.local(2026, 11, 14, 2, 30)
     sign_in_as users(:one)
 
     get records_path
-    assert_select ".work-date-current", text: /11月13日/
-    assert_select "input#date[value=?]", "2026-11-13"
+    assert_select ".work-date-current", text: /#{night_date.month}月#{night_date.day}日/
+    assert_select "input#date[value=?]", night_date.iso8601
     assert_match(/いま動いている夜勤の分は、勤務が終わってから記録になります（翌日 \d{1,2}:\d{2}ごろ）/, response.body)
   end
 end
