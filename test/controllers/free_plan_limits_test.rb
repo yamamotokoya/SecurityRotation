@@ -50,6 +50,16 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     assert_match "2人は名簿にだけ入れ", flash[:alert]
   end
 
+  test "エクセルからの貼り付けでも、上限を超える分は名簿にだけ入る" do
+    attend!(9)
+    rows = %w[一 二 三].each_with_index.to_h { |name, i| [ i.to_s, { include: "1", employee_number: "", name: "貼付#{name}" } ] }
+    post paste_save_staffs_url, params: { attend: "1", rows: }
+
+    assert_equal 3, Staff.where("name LIKE ?", "貼付%").count
+    assert_equal 10, Staff.attending_on(Date.current).count
+    assert_match "2人は名簿にだけ入れ", flash[:alert]
+  end
+
   test "11人以上出勤している日は、自動配置と時間割作成が止まる" do
     attend!(11)
     post rotation_url, params: { policy: "standard" }

@@ -2123,6 +2123,53 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .file-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .file-row input[type="file"] { max-width: 100%; font: inherit; font-size: 14px; }
 
+/* エクセルからの貼り付け(スタッフ画面の「スタッフを増やす」) */
+.paste-roster-form { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+.paste-roster-textarea { width: 100%; min-height: 8em; font-size: 16px; line-height: 1.6; tab-size: 8; }
+
+/* 名簿の確認(写真・貼り付け): PC は表のように1行に並べ、スマホは1人ずつのカードにする */
+.roster-confirm { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+.roster-confirm-head,
+.roster-confirm-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1.3fr);
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+}
+.roster-confirm-head { font-size: 13px; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--gray-25); }
+.roster-confirm-head span:first-child { text-align: center; }
+.roster-confirm-row + .roster-confirm-row { border-top: 1px solid var(--line); }
+.roster-confirm-row.is-flagged { background: var(--warn-bg); }
+.roster-confirm-row.is-flagged .badge { background: var(--surface); border: 1px solid #F3C9A4; }
+.roster-confirm-row.is-flagged .badge-danger { border-color: currentColor; }
+.roster-confirm-check { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; }
+.roster-confirm-check input { width: 20px; height: 20px; }
+.roster-confirm-field { display: block; min-width: 0; margin: 0; }
+.roster-confirm-field .form-control { width: 100%; }
+.roster-confirm-status { font-size: 13px; min-width: 0; }
+.roster-confirm-status .badge { white-space: normal; text-align: left; border-radius: 8px; line-height: 1.5; }
+.roster-confirm-mobile-label { display: none; }
+.roster-confirm-attend { display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; }
+.roster-confirm-attend input { width: 20px; height: 20px; }
+.roster-confirm-buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+@media (max-width: 640px) {
+  .roster-confirm-head { display: none; }
+  .roster-confirm-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 10px; padding: 12px; }
+  .roster-confirm-check { justify-content: flex-start; min-height: 0; font-weight: 700; }
+  .roster-confirm-status { text-align: right; }
+  .roster-confirm-field:nth-of-type(3) { grid-column: 1 / -1; order: -1; }
+  .roster-confirm-check { order: -2; }
+  .roster-confirm-status { order: -2; }
+  .roster-confirm-mobile-label { display: inline; font-size: 12px; color: var(--muted); }
+  .roster-confirm-field .roster-confirm-mobile-label { display: block; margin-bottom: 2px; }
+  /* 下に付いてくる登録ボタンの帯は、名簿を隠しすぎないよう低くする */
+  .roster-confirm + .sticky-actions { padding: 10px 12px; gap: 8px; }
+  .roster-confirm-buttons { flex-wrap: nowrap; width: 100%; gap: 8px; }
+  .roster-confirm-buttons .btn-large { flex: 1 1 auto; padding: 12px 10px; font-size: 15px; }
+  .roster-confirm-buttons .btn-outline { flex: 0 0 auto; padding-inline: 14px; }
+}
+
 /* 写真取り込みの確認: スクロールしても押せる位置に付いてくる */
 .sticky-actions {
   position: sticky;

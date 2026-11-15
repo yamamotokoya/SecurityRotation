@@ -303,4 +303,180 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
       }
     end
   end
+
+  # ===== エクセルからの貼り付け =====
+
+  test "スタッフの画面に、エクセルから貼り付ける欄がある(Turbo を使わずに送る)" do
+    get staffs_url
+    assert_select "form[action='#{paste_confirm_staffs_path}'][data-turbo='false'] textarea[name='roster_text']"
+  end
+
+  test "貼り付けると確認画面が出て、同じ名前の人がいる行は既定でチェックを外す" do
+    Staff.create!(name: "既存 花子", organization: organizations(:one))
+    post paste_confirm_staffs_url, params: { roster_text: "山田 太郎\n既存　花子\n山田太郎\n" }
+
+    assert_response :success
+    assert_select "h1", "貼り付けた名簿を確かめる"
+    assert_select "form[action='#{paste_save_staffs_path}']"
+    assert_select "input[name='rows[0][name]'][value='山田 太郎']"
+    assert_select "input[name='rows[0][include]'][checked]"
+    assert_select "input[name='rows[1][include]']:not([checked])"
+    assert_select "input[name='rows[2][include]']:not([checked])"
+    assert_match "名簿に同じ名前の人がいます", response.body
+    assert_match "上の行と同じ名前です", response.body
+    assert_select "input[type=checkbox][name='attend'][checked]"
+  end
+
+  test "ほかの会社に同じ名前の人がいても、同じ名前とはみなさない" do
+    Current.set(site: sites(:other)) { Staff.create!(name: "他社 一郎", organization: organizations(:other)) }
+    post paste_confirm_staffs_url, params: { roster_text: "他社 一郎" }
+
+    assert_select "input[name='rows[0][include]'][checked]"
+    assert_no_match "名簿に同じ名前の人がいます", response.body
+  end
+
+  test "社員番号が名簿にあり名前も同じ行は「更新」と出す" do
+    post paste_confirm_staffs_url, params: { roster_text: "MyString1\tMy String" }
+    assert_match "更新: MyString", response.body
+    assert_select "input[name='rows[0][employee_number]'][value='MyString1']"
+    assert_select "input[name='rows[0][include]'][checked]"
+  end
+
+  test "社員番号で見つかる人の名前が違う行は、別の人の上書きを防ぐためチェックを外して知らせる" do
+    post paste_confirm_staffs_url, params: { roster_text: "社員番号\t氏名\nMyString1\t新しい 名前" }
+    assert_match "社員番号が同じ別の人（MyString）がいます。番号の列が違うかもしれません", response.body
+    assert_select "input[name='rows[0][include]']:not([checked])"
+  end
+
+  test "名前が無い行・同じ社員番号が2回目の行・長すぎる名前の行は、チェックを外して知らせる" do
+    long = "長" * 51
+    post paste_confirm_staffs_url, params: { roster_text: "社員番号\t氏名\nA-1\t\nB-1\t一人目\nB-1\t二人目\nC-1\t#{long}" }
+    assert_match "名前がありません", response.body
+    assert_match "上の行と同じ社員番号です", response.body
+    assert_match "長すぎます", response.body
+    assert_select "input[name='rows[0][include]']:not([checked])"
+    assert_select "input[name='rows[1][include]'][checked]"
+    assert_select "input[name='rows[2][include]']:not([checked])"
+    assert_select "input[name='rows[3][include]']:not([checked])"
+  end
+
+  test "貼り付けた文字が長すぎるときは、お知らせを出して戻す" do
+    post paste_confirm_staffs_url, params: { roster_text: "あ" * 20_000 }
+    assert_redirected_to staffs_url
+    assert_match "長すぎます。何回かに分けて", flash[:alert]
+  end
+
+  test "名前の無い人は、社員番号があっても新しくは作らない。既存の人の更新なら名前はそのまま" do
+    assert_no_difference("Staff.count") do
+      post paste_save_staffs_url, params: { rows: {
+        "0" => { include: "1", employee_number: "NEW-1", name: "" },
+        "1" => { include: "1", employee_number: "MyString1", name: "", branch_name: "名古屋支社" }
+      } }
+    end
+    assert_equal "MyString", @staff.reload.name
+    assert_equal "名古屋支社", @staff.branch_name
+  end
+
+  test "長すぎる名前は登録しない" do
+    assert_no_difference("Staff.count") do
+      post paste_save_staffs_url, params: { rows: { "0" => { include: "1", employee_number: "", name: "長" * 51 } } }
+    end
+    assert_match "登録できませんでした", flash[:alert]
+  end
+
+  test "写真の保存では、ふりがなを渡さない" do
+    enable_photo_import
+    post photo_save_staffs_url, params: {
+      rows: { "0" => { include: "1", employee_number: "9010", name: "写真 一郎", name_kana: "しゃしん いちろう" } }
+    }
+    assert_nil Staff.find_by(employee_number: "9010").name_kana
+  end
+
+  test "空の貼り付けは、お知らせを出して戻す" do
+    post paste_confirm_staffs_url, params: { roster_text: " \n " }
+    assert_redirected_to staffs_url
+    assert_match "名前を読み取れませんでした", flash[:alert]
+  end
+
+  test "多すぎる貼り付けは、お知らせを出して戻す" do
+    post paste_confirm_staffs_url, params: { roster_text: (1..201).map { |i| "人#{i}" }.join("\n") }
+    assert_redirected_to staffs_url
+    assert_match "200人まで", flash[:alert]
+  end
+
+  test "登録すると、社員番号が無い人も新しく登録し、この現場に入れて出勤にする" do
+    assert_difference("Staff.count", 2) do
+      post paste_save_staffs_url, params: {
+        attend: "1",
+        rows: {
+          "0" => { include: "1", employee_number: "", name: "貼付 太郎", branch_name: "東京支社" },
+          "1" => { include: "1", employee_number: "P-1", name: "貼付 次郎", branch_name: "" },
+          "2" => { include: "0", employee_number: "", name: "外した 人", branch_name: "" }
+        }
+      }
+    end
+    assert_redirected_to staffs_url
+    assert_match "2人をスタッフに登録しました", flash[:notice]
+
+    taro = Staff.find_by(name: "貼付 太郎")
+    assert_nil taro.employee_number
+    assert_equal "東京支社", taro.branch_name
+    assert taro.sites.include?(sites(:one))
+    assert taro.work_histories.exists?(work_date: Date.current, site: sites(:one))
+    assert Staff.find_by(employee_number: "P-1").work_histories.exists?(work_date: Date.current)
+  end
+
+  test "「出勤にもする」を外すと、名簿と現場に入れるだけで出勤にはしない" do
+    post paste_save_staffs_url, params: {
+      attend: "0",
+      rows: { "0" => { include: "1", employee_number: "", name: "休み 太郎" } }
+    }
+    staff = Staff.find_by(name: "休み 太郎")
+    assert staff.sites.include?(sites(:one))
+    assert_not staff.work_histories.exists?
+    assert_match "出勤にはしていません", flash[:notice]
+  end
+
+  test "同じ名前の人がいても、チェックを付ければ別の人として新しく登録する" do
+    Staff.create!(name: "同名 花子", organization: organizations(:one))
+    assert_difference("Staff.count", 1) do
+      post paste_save_staffs_url, params: { rows: { "0" => { include: "1", employee_number: "", name: "同名 花子" } } }
+    end
+    assert_equal 2, Staff.where(name: "同名 花子").count
+  end
+
+  test "社員番号が名簿にある行は、新しく作らずに更新する" do
+    assert_no_difference("Staff.count") do
+      post paste_save_staffs_url, params: { rows: { "0" => { include: "1", employee_number: "MyString1", name: "更新 太郎", branch_name: "大阪支社" } } }
+    end
+    assert_equal "更新 太郎", @staff.reload.name
+    assert_equal "大阪支社", @staff.branch_name
+  end
+
+  test "ほかの会社に同じ社員番号の人がいても、その人は変えずに自分の会社に登録する" do
+    other = Current.set(site: sites(:other)) { Staff.create!(name: "他社 一郎", employee_number: "X-1", organization: organizations(:other)) }
+    assert_difference -> { Staff.unscoped.where(organization: organizations(:one)).count }, 1 do
+      post paste_save_staffs_url, params: { rows: { "0" => { include: "1", employee_number: "X-1", name: "自社 一郎" } } }
+    end
+    assert_equal "他社 一郎", Staff.unscoped.find(other.id).name
+  end
+
+  test "チェックした行が無ければ、お知らせを出す" do
+    assert_no_difference("Staff.count") do
+      post paste_save_staffs_url, params: { rows: { "0" => { include: "0", employee_number: "", name: "外した 人" } } }
+    end
+    assert_match "登録する人がいませんでした", flash[:alert]
+  end
+
+  test "写真の確認画面も同じ画面で出し、写真の文言のまま" do
+    enable_photo_import
+    get staffs_url # セッションを作る
+    rows = [ { "employee_number" => "MyString1", "name" => "MyString", "branch_name" => "" } ]
+    StaffPhotoExtractor.stub(:new, ->(_) { Struct.new(:call).new(rows) }) do
+      post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
+    end
+    get photo_confirm_staffs_url
+    assert_select "h1", "写真から読み取った内容を確かめる"
+    assert_select "form[action='#{photo_save_staffs_path}']"
+  end
 end

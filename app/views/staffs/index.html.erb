@@ -19,14 +19,24 @@
   <%# 会社の名簿にいて、この現場にはまだいない人を加える(別の現場の応援スタッフなど)。
       朝の出勤の切り替えをすぐできるよう、取り込みは畳んでおく %>
   <details class="help-card" <%= "open" if @site_staff_count.to_i.zero? %>>
-    <summary><%= icon(:plus) %>スタッフを増やす（会社の名簿・CSV<%= "・写真" if StaffPhotoExtractor.enabled? %>）</summary>
+    <summary><%= icon(:plus) %>スタッフを増やす（エクセルから貼り付け・会社の名簿・CSV<%= "・写真" if StaffPhotoExtractor.enabled? %>）</summary>
     <div class="help-card-body">
+      <%# 確認画面の行がクッキーに入りきらないことがあるので、Turbo を使わずに送る(StaffsController#paste_confirm) %>
+      <h3 class="card-title">エクセルから貼り付けて登録</h3>
+      <p class="form-help">エクセルの名前の列（社員番号・所属先の列も一緒でよい）を選んでコピーし、ここに貼り付けてください。1行に1人。次の画面で確かめてから登録します。</p>
+      <%= form_with url: paste_confirm_staffs_path, data: { turbo: false }, class: "paste-roster-form" do |f| %>
+        <%= f.text_area :roster_text, rows: 6, required: true, class: "form-control paste-roster-textarea",
+              aria: { label: "エクセルからコピーした名簿" },
+              placeholder: "例:\n山田 太郎\n佐藤 花子\n\n社員番号・所属先の列も一緒なら:\n1001\t鈴木 一郎\t東京支社" %>
+        <%= f.submit "貼り付けた名簿を読み込む", class: "btn btn-outline btn-sm" %>
+      <% end %>
+
       <h3 class="card-title">会社の名簿から加える</h3>
       <% if @joinable_count > 0 %>
         <p class="form-help">ほかの現場に登録されている人を、この現場のスタッフにも加えます。名前や資格は共通で、備考と評価は現場ごとに別です。</p>
         <p><%= link_to "名簿から選んで加える（#{@joinable_count}名）", roster_staffs_path, class: "btn btn-outline" %></p>
       <% else %>
-        <p class="form-help">会社の名簿の人は、全員この現場に入っています。新しい人は「＋ スタッフを登録」か、CSV<%= "・写真" if StaffPhotoExtractor.enabled? %>の取り込みで登録してください。</p>
+        <p class="form-help">会社の名簿の人は、全員この現場に入っています。新しい人は、上のエクセルからの貼り付けか「＋ スタッフを登録」、CSV<%= "・写真" if StaffPhotoExtractor.enabled? %>の取り込みで登録してください。</p>
       <% end %>
 
       <h3 class="card-title">名簿の CSV を取り込む</h3>

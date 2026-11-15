@@ -1,0 +1,96 @@
+<%# 名簿の確認画面。名簿の写真(AIで読み取り)と、エクセルからの貼り付けの両方で使う(@source が :photo / :paste) %>
+<% paste = @source == :paste %>
+<% content_for :title, paste ? "貼り付けた名簿の確認" : "写真取込の確認" %>
+<% day = work_day_word %>
+<% day_label = day == japanese_date_label(Current.work_date) ? day : "#{day}（#{japanese_date_label(Current.work_date)}）" %>
+
+<div class="page-container">
+  <div class="page-header">
+    <h1 class="page-title"><%= paste ? "貼り付けた名簿を確かめる" : "写真から読み取った内容を確かめる" %></h1>
+  </div>
+
+  <div class="notice-card notice-card-warning">
+    <strong>まだ登録していません。</strong>
+    <%= @rows.size %><%= paste ? "人分を読み込みました" : "件読み取りました" %>。内容を確かめて直したうえで、
+    下の <strong>「<%= paste ? "チェックした人を登録する" : "この内容でスタッフ台帳に取り込む" %>」</strong> を押すとスタッフ一覧に入ります。
+    <br>
+    <span>
+      <% if paste %>
+        列の見分けは推測です。名前と社員番号が入れ替わっていたら直してください。登録しない行はチェックを外してください。
+        社員番号は空でも登録できます。色の付いた行（名簿に同じ名前の人がいる・社員番号が同じ別の人がいる・名前が無い など）は、二重の登録や別の人の上書きを防ぐためチェックを外してあります。確かめて正しければ、チェックを付けてください。
+      <% else %>
+        AIによる自動読み取りのため、社員番号・氏名を誤読している場合があります。取り込まない行はチェックを外してください。
+        右端の「登録状況」が、登録済みのはずの人なのに「新しく登録」になっているときは、社員番号の誤読が疑われます。
+      <% end %>
+    </span>
+  </div>
+
+  <%= form_with url: paste ? paste_save_staffs_path : photo_save_staffs_path, method: :post do %>
+    <div class="roster-confirm">
+      <div class="roster-confirm-head" aria-hidden="true">
+        <span>登録</span><span>社員番号</span><span>氏名</span><span>所属先</span><span>登録状況</span>
+      </div>
+      <% @rows.each_with_index do |row, i| %>
+        <% status = @row_statuses[i] %>
+        <% existing_name = @existing_staff_names_by_employee_number[row["employee_number"]] %>
+        <% checked = paste ? %i[new update].include?(status) : row["employee_number"].present? %>
+        <div class="roster-confirm-row<%= " is-flagged" if paste && !%i[new update].include?(status) %>">
+          <label class="roster-confirm-check">
+            <%= check_box_tag "rows[#{i}][include]", "1", checked, id: "rows_#{i}_include" %>
+            <span class="roster-confirm-mobile-label">登録する</span>
+          </label>
+          <label class="roster-confirm-field">
+            <span class="roster-confirm-mobile-label">社員番号</span>
+            <%= text_field_tag "rows[#{i}][employee_number]", row["employee_number"], class: "form-control", aria: { label: "#{i + 1}行目の社員番号" } %>
+          </label>
+          <label class="roster-confirm-field">
+            <span class="roster-confirm-mobile-label">氏名</span>
+            <%= text_field_tag "rows[#{i}][name]", row["name"], class: "form-control", aria: { label: "#{i + 1}行目の氏名" } %>
+          </label>
+          <label class="roster-confirm-field">
+            <span class="roster-confirm-mobile-label">所属先</span>
+            <%= text_field_tag "rows[#{i}][branch_name]", row["branch_name"], class: "form-control", aria: { label: "#{i + 1}行目の所属先" } %>
+          </label>
+          <% if row["name_kana"].present? %>
+            <%= hidden_field_tag "rows[#{i}][name_kana]", row["name_kana"] %>
+          <% end %>
+          <div class="roster-confirm-status">
+            <% case status %>
+            <% when :update %>
+              <span class="badge badge-info">更新: <%= existing_name %></span>
+            <% when :no_number %>
+              <span class="text-muted">社員番号なし</span>
+            <% when :no_name %>
+              <span class="badge badge-warning">名前がありません</span>
+            <% when :same_name %>
+              <span class="badge badge-warning">名簿に同じ名前の人がいます</span>
+            <% when :same_name_in_paste %>
+              <span class="badge badge-warning">上の行と同じ名前です</span>
+            <% when :same_number_in_paste %>
+              <span class="badge badge-warning">上の行と同じ社員番号です</span>
+            <% when :number_mismatch %>
+              <span class="badge badge-danger">社員番号が同じ別の人（<%= existing_name %>）がいます。番号の列が違うかもしれません</span>
+            <% when :too_long %>
+              <span class="badge badge-warning">名前か所属先が長すぎます（<%= StaffPasteParser::MAX_LENGTH %>文字まで）</span>
+            <% else %>
+              <span class="badge <%= paste ? "badge-success" : "badge-warning" %>">新しく登録</span>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+
+    <!-- スクロールしても常に見える位置に固定し、ボタンを見落とさないようにする -->
+    <div class="sticky-actions">
+      <label class="roster-confirm-attend">
+        <%= hidden_field_tag :attend, "0", id: nil %>
+        <%= check_box_tag :attend, "1", true %>
+        <%= day_label %>の出勤にもする
+      </label>
+      <div class="roster-confirm-buttons">
+        <%= submit_tag paste ? "チェックした人を登録する" : "この内容でスタッフ台帳に取り込む", class: "btn btn-primary btn-large" %>
+        <%= link_to "やめる", staffs_path, class: "btn btn-outline" %>
+      </div>
+    </div>
+  <% end %>
+</div>

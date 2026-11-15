@@ -168,41 +168,58 @@ class StaffsController < ApplicationController
     # 社員番号が誤読されていると「既存スタッフの更新」のつもりが別人として
     # 新規登録されてしまう恐れがあるため、既存スタッフと一致するかどうかを
     # あらかじめ突き合わせて確認画面に表示する
-    employee_numbers = @rows.filter_map { |row| row["employee_number"].presence }
-    @existing_staff_names_by_employee_number =
-      Staff.where(employee_number: employee_numbers).pluck(:employee_number, :name).to_h
+    @source = :photo
+    load_roster_matches
+    render :roster_confirm
   end
 
   # ★ 追加：確認画面で修正された内容をスタッフ台帳へ反映する
   def photo_save
-    rows = params.fetch(:rows, {}).values
-    count = 0
-    skipped = 0
-
-    ActiveRecord::Base.transaction do
-      rows.each do |row|
-        next unless row[:include] == "1"
-
-        staff = Staff.upsert_from_roster_row!(
-          employee_number: row[:employee_number],
-          name: row[:name],
-          branch_name: row[:branch_name]
-        )
-        count += 1 if staff
-        skipped += 1 if staff&.attendance_skipped
-      end
-    end
+    count, skipped = save_roster_rows(paste: false)
 
     session.delete(:photo_extracted_rows)
     flash[:alert] = attendance_skipped_message(skipped) if skipped > 0
 
     if count > 0
-      redirect_to staffs_path, notice: "#{count}件の名簿を写真から取り込み、出勤履歴を更新しました！"
+      redirect_to staffs_path, notice: "#{count}件の名簿を写真から取り込み、#{attend_param? ? '出勤履歴を更新しました！' : 'スタッフ一覧に入れました（出勤にはしていません）。'}"
     else
       redirect_to staffs_path, alert: "取り込む行がありませんでした（チェックが外れているか、社員番号が空欄です）。"
     end
   rescue StandardError => e
     redirect_to staffs_path, alert: "保存できませんでした: #{e.message}"
+  end
+
+  # エクセルの名簿の列をコピーして貼り付けた文字を読み、確認画面を出す(AIは使わない)。
+  # 写真と違い、読んだ行はセッション(クッキー)に入りきらないことがあるので、
+  # フォームは Turbo を使わずに送ってもらい、確認画面をそのまま返す
+  def paste_confirm
+    parser = StaffPasteParser.new(params[:roster_text])
+    if parser.too_long?
+      return redirect_to staffs_path, alert: "貼り付けた名簿が長すぎます。何回かに分けて貼り付けてください。"
+    elsif parser.too_many?
+      return redirect_to staffs_path, alert: "一度に貼り付けられるのは#{StaffPasteParser::MAX_ROWS}人までです。何回かに分けて貼り付けてください。"
+    elsif parser.empty?
+      return redirect_to staffs_path, alert: "貼り付けた名簿から名前を読み取れませんでした。エクセルの名前の列を選んでコピーし、貼り付けてください。"
+    end
+
+    @rows = parser.rows
+    @source = :paste
+    load_roster_matches
+    render :roster_confirm
+  end
+
+  # 貼り付けた名簿の確認画面から登録する。社員番号が空の行も、名前があれば新しい人として登録する
+  def paste_save
+    count, skipped = save_roster_rows(paste: true)
+    flash[:alert] = attendance_skipped_message(skipped) if skipped > 0
+
+    if count > 0
+      redirect_to staffs_path, notice: "#{count}人をスタッフに登録しました（#{attend_param? ? "#{helpers.work_day_word}の出勤にもしました" : '出勤にはしていません'}）。"
+    else
+      redirect_to staffs_path, alert: "登録する人がいませんでした（チェックが外れているか、名前が空欄です）。"
+    end
+  rescue StandardError => e
+    redirect_to staffs_path, alert: "登録できませんでした: #{e.message}"
   end
 
   # ★ 追加：本日の出勤/休み切り替えアクション
@@ -266,6 +283,86 @@ class StaffsController < ApplicationController
 
     # 会社の名簿にいて、この現場にはまだいない人
     def joinable_staffs = Staff.where.not(id: Staff.in_current_site.select(:id))
+
+    # 名簿の確認画面(写真・貼り付け)で、各行が名簿の誰に当たるかを調べておく。
+    # 社員番号が誤読・打ち間違いされていると「既存スタッフの更新」のつもりが別人として
+    # 新しく登録されてしまうので、社員番号で見つかる人を出す。
+    # 貼り付けでは、次の行は知らせて既定でチェックを外す(二重登録・別の人の上書きを防ぐ):
+    # - 名前が無い・長すぎる行
+    # - 社員番号で見つかる人の名前が違う行(連番・年齢などの列を社員番号と取り違えたかもしれない)
+    # - 貼り付けの中で同じ社員番号・同じ名前が2回目に出てきた行
+    # - 社員番号が無く、同じ会社の名簿に同じ名前の人がいる行(同姓同名の別人なら、付け直せば新しく登録する)
+    def load_roster_matches
+      employee_numbers = @rows.filter_map { |row| row["employee_number"].presence }
+      @existing_staff_names_by_employee_number =
+        Staff.where(employee_number: employee_numbers).pluck(:employee_number, :name).to_h
+      @row_statuses = @source == :paste ? paste_row_statuses : photo_row_statuses
+    end
+
+    def photo_row_statuses
+      @rows.map do |row|
+        number = row["employee_number"].presence
+        if number.nil? then :no_number
+        elsif @existing_staff_names_by_employee_number[number] then :update
+        else :new
+        end
+      end
+    end
+
+    def paste_row_statuses
+      roster_names = Staff.pluck(:name).map { |name| name_key(name) }.to_set
+      seen_names = Set.new
+      seen_numbers = Set.new
+      @rows.map do |row|
+        number = row["employee_number"].presence
+        key = name_key(row["name"])
+        existing_name = number && @existing_staff_names_by_employee_number[number]
+        status =
+          if key.empty? then :no_name
+          elsif [ row["name"], row["branch_name"] ].any? { |value| value.to_s.length > StaffPasteParser::MAX_LENGTH } then :too_long
+          elsif number && seen_numbers.include?(number) then :same_number_in_paste
+          elsif existing_name then name_key(existing_name) == key ? :update : :number_mismatch
+          elsif number then :new
+          elsif roster_names.include?(key) then :same_name
+          elsif seen_names.include?(key) then :same_name_in_paste
+          else :new
+          end
+        seen_names << key unless key.empty?
+        seen_numbers << number if number
+        status
+      end
+    end
+
+    def name_key(name) = name.to_s.gsub(/[[:space:]]/, "")
+
+    # 確認画面でチェックの付いた行を、スタッフ台帳に入れる。[登録した人数, 上限で出勤にできなかった人数]
+    # 貼り付け(paste: true)は社員番号が空の行も新しく登録する。ふりがなは貼り付けのときだけ使う(写真は今までどおり渡さない)
+    def save_roster_rows(paste:)
+      rows = params.fetch(:rows, {}).values
+      count = 0
+      skipped = 0
+
+      ActiveRecord::Base.transaction do
+        rows.each do |row|
+          next unless row[:include] == "1"
+
+          staff = Staff.upsert_from_roster_row!(
+            employee_number: row[:employee_number],
+            name: row[:name],
+            branch_name: row[:branch_name],
+            name_kana: (row[:name_kana].presence if paste),
+            attend: attend_param?,
+            without_number: paste
+          )
+          count += 1 if staff
+          skipped += 1 if staff&.attendance_skipped
+        end
+      end
+      [ count, skipped ]
+    end
+
+    # 確認画面の「この日の出勤にもする」。チェック欄が無い(古い画面から送られた)ときは出勤にする
+    def attend_param? = params[:attend] != "0"
 
     def attendance_skipped_message(skipped)
       "#{skipped}人は名簿にだけ入れ、出勤にはしていません。#{AttendanceLimit.new.message}"

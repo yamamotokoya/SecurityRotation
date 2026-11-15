@@ -63,6 +63,8 @@ class Staff < ApplicationRecord
   # 既存レコードを検索してから更新するため元々重複しないが、手動登録フォームや
   # 取込時の誤読による意図しない重複を防ぐための保険)
   validates :employee_number, uniqueness: { scope: :organization_id }, allow_nil: true
+  # 名前・所属先の長さ(貼り付けの読み違いで長い文が入るのを防ぐ)。変えたときだけ見るので、前からの長い名前はそのまま残る
+  validates :name, :branch_name, length: { maximum: 50 }, if: -> { will_save_change_to_name? || will_save_change_to_branch_name? }
   validate { errors.add(:grade_override, "を選んでください") unless grade_override.nil? || GRADES.key?(grade_override) }
 
   # 新しく登録した人は、登録した現場のスタッフにする。備考・評価の手入力の変更もここで保存する
@@ -238,17 +240,28 @@ class Staff < ApplicationRecord
   attr_accessor :attendance_skipped
 
   # ★ 追加: 名簿（CSV／写真取込）の1行分をスタッフ台帳に反映し、本日の出勤登録も行う
-  # employee_numberが空の行は取り込まない
-  def self.upsert_from_roster_row!(employee_number:, name: nil, branch_name: nil, name_kana: nil)
-    return nil if employee_number.blank?
+  # employee_numberが空の行は取り込まない。
+  # ただしエクセルからの貼り付け(without_number: true)は名前だけの名簿が多いので、
+  # 社員番号が空でも名前があれば新しい人として登録する(同じ名前の人がいるかは確認画面で知らせる)。
+  # attend: false なら名簿と現場に入れるだけで、出勤は付けない
+  def self.upsert_from_roster_row!(employee_number:, name: nil, branch_name: nil, name_kana: nil, attend: true, without_number: false)
+    if employee_number.blank?
+      return nil unless without_number && name.present?
 
-    staff = find_or_initialize_by(employee_number: employee_number.to_s)
+      staff = new
+    else
+      staff = find_or_initialize_by(employee_number: employee_number.to_s)
+    end
+    # 名前の無い人は新しく作らない(既にいる人の更新なら、名前はそのまま)
+    return nil if staff.new_record? && name.blank?
+
     staff.name = name.to_s.strip if name.present?
     staff.branch_name = branch_name.to_s.strip if branch_name.present?
     staff.name_kana = name_kana if name_kana.present?
     staff.staff_type = "アルバイト" if staff.staff_type.blank?
     staff.save!
     staff.join_current_site!
+    return staff unless attend
 
     # プランの1日の上限に達していれば、名簿にだけ入れて出勤は付けない
     if staff.work_histories.exists?(work_date: Current.work_date) || AttendanceLimit.new.allows_adding?
