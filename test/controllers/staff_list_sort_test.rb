@@ -64,6 +64,6 @@ class StaffListSortTest < ActionDispatch::IntegrationTest
   test "the CSV import reads the furigana column" do
     file = Rack::Test::UploadedFile.new(StringIO.new("社員番号,氏名,ふりがな\n500,川口 次郎,カワグチ ジロウ\n"), "text/csv", original_filename: "roster.csv")
     post import_staffs_url, params: { file: }
-    assert_equal "かわぐち じろう", Staff.find_by!(employee_number: "500").name_kana
+    assert_select "input[type=hidden][name='rows[0][name_kana]'][value='かわぐち じろう']"
   end
 end

@@ -364,9 +364,9 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "貼り付けた文字が長すぎるときは、お知らせを出して戻す" do
-    post paste_confirm_staffs_url, params: { roster_text: "あ" * 20_000 }
+    post paste_confirm_staffs_url, params: { roster_text: "あ" * 70_000 }
     assert_redirected_to staffs_url
-    assert_match "長すぎます。何回かに分けて", flash[:alert]
+    assert_match "長すぎます。何回かに分けて貼り付けて", flash[:alert]
   end
 
   test "名前の無い人は、社員番号があっても新しくは作らない。既存の人の更新なら名前はそのまま" do
@@ -402,9 +402,9 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "多すぎる貼り付けは、お知らせを出して戻す" do
-    post paste_confirm_staffs_url, params: { roster_text: (1..201).map { |i| "人#{i}" }.join("\n") }
+    post paste_confirm_staffs_url, params: { roster_text: (1..501).map { |i| "人#{i}" }.join("\n") }
     assert_redirected_to staffs_url
-    assert_match "200人まで", flash[:alert]
+    assert_match "500人まで", flash[:alert]
   end
 
   test "登録すると、社員番号が無い人も新しく登録し、この現場に入れて出勤にする" do
@@ -539,11 +539,11 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "割り当てを直して読み直しても、長さ・行数の上限は同じ" do
-    post paste_confirm_staffs_url, params: { roster_text: "あ" * 20_000, header: "0", columns: %w[name] }
+    post paste_confirm_staffs_url, params: { roster_text: "あ" * 70_000, header: "0", columns: %w[name] }
     assert_redirected_to staffs_url
-    post paste_confirm_staffs_url, params: { roster_text: (1..201).map { |i| "人#{i}" }.join("\n"), header: "0", columns: %w[name] }
+    post paste_confirm_staffs_url, params: { roster_text: (1..501).map { |i| "人#{i}" }.join("\n"), header: "0", columns: %w[name] }
     assert_redirected_to staffs_url
-    assert_match "200人まで", flash[:alert]
+    assert_match "500人まで", flash[:alert]
   end
 
   test "割り当てを直して読み直しても、ほかの会社の人は同じ名前・同じ社員番号とみなさない" do
@@ -682,6 +682,91 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     get new_staff_url
     assert_select "datalist#staff-type-options option[value='契約']"
     assert_select "datalist#staff-type-options option[value='#{"長" * 21}']", 0
+  end
+
+  # ===== 名簿の CSV(貼り付けと同じ確認画面を通す) =====
+
+  def roster_csv(content, name = "roster.csv") = Rack::Test::UploadedFile.new(StringIO.new(content), "text/csv", original_filename: name)
+
+  test "スタッフの画面の CSV の取り込みは、Turbo を使わずに送る" do
+    get staffs_url
+    assert_select "form[action='#{import_staffs_path}'][data-turbo='false'] input[type=file][name='file']"
+  end
+
+  test "見出しが違う CSV(Shift_JIS)でも、すぐ登録せず列の割り当てつきの確認画面を出す" do
+    csv = "従業員ID,スタッフ名,雇用形態,携帯\r\nK-1,取込 一郎,派遣,090-1111-2222\r\n".encode("CP932").b
+    assert_no_difference("Staff.count") { post import_staffs_url, params: { file: roster_csv(csv) } }
+    assert_response :success
+    assert_select "h1", "取り込んだ名簿を確かめる"
+    assert_select "select#paste_column_0 option[selected][value='employee_number']"
+    assert_select "select#paste_column_1 option[selected][value='name']"
+    assert_select "select#paste_column_2 option[selected][value='staff_type']"
+    assert_select "select#paste_column_3 option[selected][value='skip']"
+    assert_select "input[name='rows[0][name]'][value='取込 一郎']"
+    assert_select "input[name='rows[0][staff_type]'][value='派遣']"
+    # 読み直しも CSV の確認画面のまま
+    assert_select "form[action='#{paste_confirm_staffs_path}'] input[type=hidden][name='source'][value='csv']"
+    assert_select "form[action='#{paste_save_staffs_path}']"
+  end
+
+  test "CSV の確認画面で割り当てを直して読み直し、登録できる(社員番号なしの行も)" do
+    text = "姓\t名前\t会社\n取込\t二郎\tA警備"
+    post paste_confirm_staffs_url, params: { source: "csv", roster_text: text, header: "1", columns: %w[last_name first_name branch_name] }
+    assert_select "h1", "取り込んだ名簿を確かめる"
+    assert_select "input[name='rows[0][name]'][value='取込 二郎']"
+    assert_difference("Staff.count", 1) do
+      post paste_save_staffs_url, params: { attend: "1", rows: { "0" => { include: "1", employee_number: "", name: "取込 二郎", branch_name: "A警備" } } }
+    end
+    assert Staff.find_by(name: "取込 二郎").work_histories.exists?(work_date: Date.current)
+  end
+
+  test "CSV: BOM 付き UTF-8 のセル内カンマ・改行も1人分として読む" do
+    post import_staffs_url, params: { file: roster_csv(%(\uFEFF氏名,所属先\n"取込 三郎","東京,本社\n2階"\n)) }
+    assert_select "input[name='rows[0][name]'][value='取込 三郎']"
+    assert_select "input[name='rows[0][branch_name]'][value='東京,本社 2階']"
+    assert_select "input[name='rows[1][name]']", 0
+  end
+
+  test "CSV: エクセルのファイル・空・大きすぎる・多すぎるときは、お知らせを出して戻す" do
+    post import_staffs_url, params: { file: roster_csv("PK", "名簿.xlsx") }
+    assert_redirected_to staffs_url
+    assert_match "CSV UTF-8（コンマ区切り）", flash[:alert]
+
+    post import_staffs_url, params: { file: roster_csv("") }
+    assert_match "名前を読み取れませんでした", flash[:alert]
+
+    post import_staffs_url, params: { file: roster_csv("あ" * 70_000) }
+    assert_match "大きすぎます（200KBまで）", flash[:alert]
+
+    post import_staffs_url, params: { file: roster_csv((1..501).map { |i| "人#{i}" }.join("\n")) }
+    assert_match "500人までです。何回かに分けて取り込んでください", flash[:alert]
+
+    post import_staffs_url
+    assert_match "CSVファイルを選んでください", flash[:alert]
+  end
+
+  test "CSV: Shift_JIS で 200KB 以下なら、UTF-8 で膨らんでも読む。読み直しでも同じ上限" do
+    names = (1..450).map { |i| "取込 #{"髙" * 195}#{i}" }
+    csv = ("氏名\r\n" + names.join("\r\n")).encode("CP932").b
+    assert_operator csv.bytesize, :<=, StaffPasteParser::MAX_BYTES
+    assert_operator csv.force_encoding("CP932").encode("UTF-8").bytesize, :>, StaffPasteParser::MAX_BYTES
+    post import_staffs_url, params: { file: roster_csv(csv.b) }
+    assert_response :success
+    text = css_select("input[type=hidden][name='roster_text']").first["value"]
+    post paste_confirm_staffs_url, params: { source: "csv", roster_text: text, header: "1", columns: %w[name] }
+    assert_response :success
+    assert_select "input[name='rows[449][name]']"
+  end
+
+  test "CSV: 名簿の上の題名の行は読まず、確認画面で知らせる" do
+    post import_staffs_url, params: { file: roster_csv("派遣スタッフ名簿,,\n,,\n社員番号,氏名,所属先\nT-1,題名 一郎,A警備\n") }
+    assert_match "上の1行は題名とみなして読みませんでした", response.body
+    assert_select "input[name='rows[0][name]'][value='題名 一郎']"
+  end
+
+  test "CSV: 名前を読めなかったときは、名前の列があるかを確かめるよう知らせる" do
+    post import_staffs_url, params: { file: roster_csv(",,\n") }
+    assert_match "名前の列があるか、中身が空でないか確かめてください", flash[:alert]
   end
 
   test "チェックした行が無ければ、お知らせを出す" do

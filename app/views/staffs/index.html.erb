@@ -40,10 +40,12 @@
       <% end %>
 
       <h3 class="card-title">名簿の CSV を取り込む</h3>
-      <%= form_with url: import_staffs_path, multipart: true do |f| %>
+      <p class="form-help">一度に<%= StaffPasteParser::MAX_ROWS %>人までです。次の画面で確かめてから登録します（見出しの言い方・列の並びは会社ごとに違ってよい）。エクセルのファイルは「CSV UTF-8（コンマ区切り）」で保存してから選んでください。</p>
+      <%# 確認画面をそのまま返すので、貼り付けと同じく Turbo を使わずに送る(StaffsController#import) %>
+      <%= form_with url: import_staffs_path, multipart: true, data: { turbo: false } do |f| %>
         <div class="file-row">
-          <%= f.file_field :file, accept: ".csv", required: true, aria: { label: "名簿の CSV ファイル" } %>
-          <%= f.submit "名簿を取り込む", class: "btn btn-outline btn-sm" %>
+          <%= f.file_field :file, accept: ".csv,text/csv", required: true, aria: { label: "名簿の CSV ファイル" } %>
+          <%= f.submit "CSV を読み込む", class: "btn btn-outline btn-sm" %>
         </div>
       <% end %>
 

@@ -1,12 +1,14 @@
-<%# 名簿の確認画面。名簿の写真(AIで読み取り)と、エクセルからの貼り付けの両方で使う(@source が :photo / :paste) %>
-<% paste = @source == :paste %>
-<% content_for :title, paste ? "貼り付けた名簿の確認" : "写真取込の確認" %>
+<%# 名簿の確認画面。名簿の写真(AIで読み取り)・エクセルからの貼り付け・CSV の取り込みで使う(@source が :photo / :paste / :csv)。
+    貼り付けと CSV は同じ流れ(列の割り当て・守り・区分)で、見出しの言葉だけ変える %>
+<% paste = @source.in?(%i[paste csv]) %>
+<% csv = @source == :csv %>
+<% content_for :title, csv ? "取り込んだ名簿の確認" : paste ? "貼り付けた名簿の確認" : "写真取込の確認" %>
 <% day = work_day_word %>
 <% day_label = day == japanese_date_label(Current.work_date) ? day : "#{day}（#{japanese_date_label(Current.work_date)}）" %>
 
 <div class="page-container">
   <div class="page-header">
-    <h1 class="page-title"><%= paste ? "貼り付けた名簿を確かめる" : "写真から読み取った内容を確かめる" %></h1>
+    <h1 class="page-title"><%= csv ? "取り込んだ名簿を確かめる" : paste ? "貼り付けた名簿を確かめる" : "写真から読み取った内容を確かめる" %></h1>
   </div>
 
   <% if @rows.any? %>
@@ -32,7 +34,10 @@
         貼り付けた文字は隠し欄で持ち、同じ確認画面(paste_confirm)へもう一度送る(クッキーには入れない) %>
     <section class="card paste-columns" aria-labelledby="paste-columns-title">
       <h2 class="card-title" id="paste-columns-title">列の割り当て</h2>
-      <p class="form-help">貼り付けた表の列ごとに、何の列かを選んでください（最初は推測で選んであります）。「姓」と「名」の列は、つないで氏名にします。直したら「この割り当てで読み直す」を押してください。下の一覧で直した内容は、読み直すと元に戻ります。</p>
+      <p class="form-help"><%= csv ? "名簿" : "貼り付けた表" %>の列ごとに、何の列かを選んでください（最初は推測で選んであります）。「姓」と「名」の列は、つないで氏名にします。直したら「この割り当てで読み直す」を押してください。下の一覧で直した内容は、読み直すと元に戻ります。</p>
+      <% if @paste_parser.title_rows > 0 %>
+        <p class="form-help paste-columns-title-note"><%= icon(:info, small: true) %>上の<%= @paste_parser.title_rows %>行は題名とみなして読みませんでした。</p>
+      <% end %>
       <% if @paste_parser.warnings.any? %>
         <div class="notice-card notice-card-warning paste-columns-warnings" role="alert">
           <% @paste_parser.warnings.each do |warning| %>
@@ -42,6 +47,7 @@
       <% end %>
       <%= form_with url: paste_confirm_staffs_path, data: { turbo: false } do %>
         <%= hidden_field_tag :roster_text, @roster_text, id: nil %>
+        <%= hidden_field_tag :source, "csv", id: nil if csv %>
         <label class="paste-columns-header">
           <%= hidden_field_tag :header, "0", id: nil %>
           <%= check_box_tag :header, "1", @paste_parser.header?, id: "paste_header" %>

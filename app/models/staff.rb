@@ -1,4 +1,3 @@
-require "csv"
 # 会社の名簿のスタッフ。働く現場ごとの記録(備考・評価の手入力)は SiteStaff に持つ。
 #
 # ■ スタッフの評価 S〜D(現場ごと。配置の任せ方はこれで決める)
@@ -202,48 +201,12 @@ class Staff < ApplicationRecord
     Grade.new(letter:, days:, last_work:, manual: false, dropped:, gap:, returning:)
   end
 
-  # ==============================================================================
-  # TODO: 将来的にユーザー設定画面から「CSVヘッダーマッピング」を変更できるようにする
-  # 例: 設定テーブルを作って { emp_num: "スタッフID", name: "氏名" } などを保存できるように改善
-  # ==============================================================================
-
-  # 取り込んだ人数と、無料プランの上限で出勤にできなかった人数
-  ImportResult = Data.define(:count, :skipped)
-
-  def self.import(file)
-    return ImportResult.new(count: 0, skipped: 0) if file.nil?
-
-    file_content = File.read(file.path)
-    file_content = file_content.force_encoding("UTF-8").sub("\xEF\xBB\xBF", "")
-
-    unless file_content.valid_encoding?
-      file_content = File.read(file.path).encode("UTF-8", "Shift_JIS", invalid: :replace, undef: :replace, replace: '')
-    end
-
-    count = 0
-    skipped = 0
-    CSV.parse(file_content, headers: true) do |row|
-      row_hash = row.to_h.transform_keys { |k| k&.to_s&.strip }
-
-      emp_num = row_hash["社員番号"] || row_hash["社員コード"] || row_hash["employee_number"]
-      name    = row_hash["氏名"] || row_hash["名前"] || row_hash["name"]
-      name_kana = row_hash["ふりがな"] || row_hash["フリガナ"] || row_hash["よみがな"] || row_hash["name_kana"]
-      # ★ 修正: 表記を「支社名」→「所属先」に変更。旧ヘッダーのCSVも
-      # 引き続き取り込めるように「支社名」「支社」も後方互換で受け付ける
-      branch  = row_hash["所属先"] || row_hash["支社名"] || row_hash["支社"] || row_hash["branch_name"]
-
-      staff = upsert_from_roster_row!(employee_number: emp_num, name: name, branch_name: branch, name_kana:)
-      count += 1 if staff
-      skipped += 1 if staff&.attendance_skipped
-    end
-
-    ImportResult.new(count:, skipped:)
-  end
+  # 名簿の CSV の取り込みは、貼り付けと同じ確認画面(列の割り当て)を通す(StaffCsvReader → StaffsController#import)
 
   # 名簿の取り込みで、無料プランの上限のため出勤を付けなかったとき true
   attr_accessor :attendance_skipped
 
-  # ★ 追加: 名簿（CSV／写真取込）の1行分をスタッフ台帳に反映し、本日の出勤登録も行う
+  # ★ 追加: 名簿（貼り付け・CSV／写真取込）の1行分をスタッフ台帳に反映し、本日の出勤登録も行う
   # employee_numberが空の行は取り込まない。
   # ただしエクセルからの貼り付け(without_number: true)は名前だけの名簿が多いので、
   # 社員番号が空でも名前があれば新しい人として登録する(同じ名前の人がいるかは確認画面で知らせる)。

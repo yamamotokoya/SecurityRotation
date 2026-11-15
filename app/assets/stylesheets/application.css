@@ -2131,6 +2131,8 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .paste-columns { margin-top: 16px; }
 .paste-columns form { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .paste-columns-warnings { margin-bottom: 12px; }
+.paste-columns-title-note { display: flex; gap: 6px; align-items: flex-start; }
+.paste-columns-title-note .icon { flex: 0 0 auto; margin-top: 3px; }
 .paste-columns-warnings p { display: flex; gap: 6px; align-items: flex-start; margin: 0; }
 .paste-columns-warnings p + p { margin-top: 4px; }
 .paste-columns-warnings .icon { flex: 0 0 auto; margin-top: 4px; }

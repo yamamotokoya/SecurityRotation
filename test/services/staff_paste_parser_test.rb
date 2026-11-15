@@ -82,7 +82,7 @@ class StaffPasteParserTest < ActiveSupport::TestCase
   end
 
   test "長すぎる貼り付けは読まずに知らせる" do
-    parser = StaffPasteParser.new("あ" * 20_000)
+    parser = StaffPasteParser.new("あ" * 70_000)
     assert parser.too_long?
     assert parser.empty?
   end
@@ -226,5 +226,28 @@ class StaffPasteParserTest < ActiveSupport::TestCase
     parser = StaffPasteParser.new("木村\t拓也\tキムラ\tタクヤ\tA警備\n")
     assert_equal %w[last_name first_name kana_last kana_first branch_name], parser.columns
     assert_equal "きむら たくや", parser.rows.first["name_kana"]
+  end
+
+  test "見出しが2〜5行目にあれば、上の行は題名とみなして読まない" do
+    parser = StaffPasteParser.new("11月 派遣スタッフ名簿\n作成: 総務\n社員番号\t氏名\n1001\t鈴木 一郎\n")
+    assert_equal 2, parser.title_rows
+    assert parser.header?
+    assert_equal [ row("鈴木 一郎", employee_number: "1001") ], parser.rows
+    # 見出しが見つからなければ今のまま
+    parser = StaffPasteParser.new("名簿\n鈴木 一郎\n")
+    assert_equal 0, parser.title_rows
+    assert_equal 2, parser.rows.size
+  end
+
+  test "CSV から読んだ文字の上限は、貼り付けより緩い" do
+    text = "氏名\n" + "あ" * 80_000
+    assert StaffPasteParser.new(text).too_long?
+    assert_not StaffPasteParser.new(text, csv: true).too_long?
+  end
+
+  test "2〜5行目で見出しとみなすのは、見出しの言葉が2つ以上ある行だけ" do
+    parser = StaffPasteParser.new("山田 太郎\tA警備\n名\tB警備\n佐藤 花子\tC警備")
+    assert_equal 0, parser.title_rows
+    assert_includes parser.rows.map { |row| row["name"] }, "山田 太郎"
   end
 end

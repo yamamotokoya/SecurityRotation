@@ -118,20 +118,12 @@ class StaffsController < ApplicationController
     end
   end
 
+  # 名簿の CSV を読み、貼り付けと同じ確認画面(列の割り当てつき)を出す。すぐには登録しない。
+  # 読んだ表はタブ区切りの文字に直し、確認画面の隠し欄で持つ(読み直し・登録は貼り付けと同じ流れ)
   def import
-    if params[:file].present?
-      result = Staff.import(params[:file])
-      if result.count > 0
-        flash[:alert] = attendance_skipped_message(result.skipped) if result.skipped > 0
-        redirect_to staffs_path, notice: "#{result.count}件の派遣名簿（CSV）を取り込み、出勤履歴を更新しました！"
-      else
-        redirect_to staffs_path, alert: "CSVから有効なデータが検出されませんでした。1行目の見出しが「社員番号」「氏名」「所属先」になっているか確認してください。"
-      end
-    else
-      redirect_to staffs_path, alert: "CSVファイルを選んでください。"
-    end
-  rescue StandardError => e
-    redirect_to staffs_path, alert: "取り込めませんでした: #{e.message}"
+    render_roster_confirm(StaffCsvReader.call(params[:file]), source: :csv)
+  rescue StaffCsvReader::Error => e
+    redirect_to staffs_path, alert: e.message
   end
 
   # ★ 追加：名簿の写真をAIに読み取らせる
@@ -194,24 +186,9 @@ class StaffsController < ApplicationController
   # フォームは Turbo を使わずに送ってもらい、確認画面をそのまま返す。
   # 確認画面の「列の割り当て」を直して「この割り当てで読み直す」を押すと、貼り付けた文字(隠し欄)と
   # 割り当て(columns[]・header)をつけてここへもう一度送られ、その割り当てで読み直す
+  # CSV の確認画面からの読み直し(source=csv)もここに来る
   def paste_confirm
-    columns = params[:columns].is_a?(Array) ? params[:columns].map(&:to_s) : nil
-    remap = columns.present?
-    parser = StaffPasteParser.new(params[:roster_text], columns: columns, header: (params[:header] == "1" if remap))
-    if parser.too_long?
-      return redirect_to staffs_path, alert: "貼り付けた名簿が長すぎます。何回かに分けて貼り付けてください。"
-    elsif parser.too_many?
-      return redirect_to staffs_path, alert: "一度に貼り付けられるのは#{StaffPasteParser::MAX_ROWS}人までです。何回かに分けて貼り付けてください。"
-    elsif parser.blank? || (parser.empty? && !remap)
-      return redirect_to staffs_path, alert: "貼り付けた名簿から名前を読み取れませんでした。エクセルの名前の列を選んでコピーし、貼り付けてください。"
-    end
-
-    @rows = parser.rows
-    @paste_parser = parser
-    @roster_text = params[:roster_text].to_s
-    @source = :paste
-    load_roster_matches
-    render :roster_confirm
+    render_roster_confirm(params[:roster_text].to_s, source: params[:source] == "csv" ? :csv : :paste)
   end
 
   # 貼り付けた名簿の確認画面から登録する。社員番号が空の行も、名前があれば新しい人として登録する
@@ -307,8 +284,8 @@ class StaffsController < ApplicationController
       employee_numbers = @rows.filter_map { |row| row["employee_number"].presence }
       existing_staffs = Staff.where(employee_number: employee_numbers).index_by(&:employee_number)
       @existing_staff_names_by_employee_number = existing_staffs.transform_values(&:name)
-      @row_statuses = @source == :paste ? paste_row_statuses : photo_row_statuses
-      @row_changes = @source == :paste ? paste_row_changes(existing_staffs) : []
+      @row_statuses = @source == :photo ? photo_row_statuses : paste_row_statuses
+      @row_changes = @source == :photo ? [] : paste_row_changes(existing_staffs)
     end
 
     # 貼り付けで既にいる人を更新する行の、変わる項目(「区分: アルバイト → 派遣」など)。
@@ -363,6 +340,32 @@ class StaffsController < ApplicationController
     end
 
     def name_key(name) = name.to_s.gsub(/[[:space:]]/, "")
+
+    # 貼り付け・CSV の文字(タブ区切り)を読み、確認画面を出す。列の割り当て(columns[]・header)があればそのとおりに読む
+    def render_roster_confirm(text, source:)
+      columns = params[:columns].is_a?(Array) ? params[:columns].map(&:to_s) : nil
+      remap = columns.present?
+      parser = StaffPasteParser.new(text, columns: columns, header: (params[:header] == "1" if remap), csv: source == :csv)
+      verb = source == :csv ? "取り込んで" : "貼り付けて"
+      if parser.too_long?
+        return redirect_to staffs_path, alert: "名簿が長すぎます。何回かに分けて#{verb}ください。"
+      elsif parser.too_many?
+        return redirect_to staffs_path, alert: "一度に読めるのは#{StaffPasteParser::MAX_ROWS}人までです。何回かに分けて#{verb}ください。"
+      elsif parser.blank? || (parser.empty? && !remap)
+        empty_message =
+          if source == :csv then "名簿のファイルから名前を読み取れませんでした。名前の列があるか、中身が空でないか確かめてください。"
+          else "貼り付けた名簿から名前を読み取れませんでした。エクセルの名前の列を選んでコピーし、貼り付けてください。"
+          end
+        return redirect_to staffs_path, alert: empty_message
+      end
+
+      @rows = parser.rows
+      @paste_parser = parser
+      @roster_text = text
+      @source = source
+      load_roster_matches
+      render :roster_confirm
+    end
 
     # 確認画面でチェックの付いた行を、スタッフ台帳に入れる。[登録した人数, 上限で出勤にできなかった人数, 登録できなかった行]
     # 貼り付け(paste: true)は社員番号が空の行も新しく登録する。ふりがなは貼り付けのときだけ使う(写真は今までどおり渡さない)。

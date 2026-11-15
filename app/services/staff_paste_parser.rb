@@ -9,6 +9,7 @@
 #   「区分」は名簿の言い方(社員・アルバイト・派遣など)をそのまま使う(長さは確認画面で確かめる)。
 #   同じ役を2つの列に選んだときは、左の列を使い、warnings で知らせる。
 # - 推測:
+#   - 1行目に見出しの言葉が無く2〜5行目にあれば、上の行は題名とみなして読まない。
 #   - 1行目に見出しの言葉(HEADERS。「社員番号」「氏名」「姓」「名」「派遣元」など)があれば見出しとみなし、その並びで読む。
 #     見出しで社員番号とみなした列でも、連番・2桁以下の数字・電話番号らしければ使わないにして知らせる。
 #     見出しは空白・全角半角・大文字小文字をそろえて比べる。「番号」「No」だけの見出しは連番が多いので社員番号にしない。
@@ -20,8 +21,12 @@
 # - 空行・前後の空白は除く。全角スペースは半角にそろえる。
 # - MAX_ROWS 行より多いときは読まない(too_many? が true)。
 class StaffPasteParser
-  MAX_ROWS = 200
-  MAX_BYTES = 50_000
+  MAX_ROWS = 500
+  MAX_BYTES = 200_000
+  # CSV から読んだ文字の上限。Shift_JIS は UTF-8 に直すと膨らむので、ファイルの大きさ(MAX_BYTES)より緩める
+  CSV_MAX_BYTES = 300_000
+  # 名簿の上に題名の行があるとき、見出しの行を探す深さ(何行目まで)
+  TITLE_SEARCH_ROWS = 5
   MAX_LENGTH = 50
   # 確認画面で割り当てを選べる列の数(これより右の列は使わない)
   MAX_COLUMNS = 20
@@ -68,17 +73,20 @@ class StaffPasteParser
   PHONE_PATTERN = /\A0\d{0,4}-\d{1,4}-\d{3,4}\z|\A0\d{9,10}\z/
   HYPHENS = "‐‑‒–—―−ー".freeze
 
-  attr_reader :rows, :columns, :warnings
+  attr_reader :rows, :columns, :warnings, :title_rows
 
-  # columns: 列ごとの役(ROLES のキー)の配列。header: 1行目が見出しなら true。どちらも nil なら推測する
-  def initialize(text, columns: nil, header: nil)
+  # columns: 列ごとの役(ROLES のキー)の配列。header: 1行目が見出しなら true。どちらも nil なら推測する。
+  # csv: true なら CSV から読んだ表(StaffCsvReader がタブ区切りに直したもの)。タブだけで分け、セルの中のカンマでは分けない
+  def initialize(text, columns: nil, header: nil, csv: false)
     @text = text.to_s
+    @csv = csv
     @rows = []
     @columns = []
     @warnings = []
     @table = []
+    @title_rows = 0
     @too_many = false
-    @too_long = @text.bytesize > MAX_BYTES
+    @too_long = @text.bytesize > (csv ? CSV_MAX_BYTES : MAX_BYTES)
     parse(columns, header) unless @too_long
   end
 
@@ -112,6 +120,7 @@ class StaffPasteParser
     @table = @text.sub("﻿", "").split(/\r\n|\r|\n/).map { |line| split_line(line) }.reject { |cells| cells.all?(&:blank?) }
     return if @table.empty?
 
+    skip_title_rows
     width = [ @table.map(&:size).max, MAX_COLUMNS ].min
     header_roles = header_roles(@table.first)
     @header = header.nil? ? !header_roles.nil? : header
@@ -168,6 +177,19 @@ class StaffPasteParser
     roles
   end
 
+  # 名簿の上に題名(「11月 派遣スタッフ名簿」など)の行があり、見出しの言葉が1行目に無く2〜5行目にあれば、
+  # その行を見出しとみなし、上の行は読まない(title_rows に何行飛ばしたかを持つ)
+  def skip_title_rows
+    return if header_roles(@table.first)
+
+    # 2〜5行目は、見出しの言葉が2つ以上ある行だけを見出しとみなす(名前が「名」1文字の人などの行を見出しと取り違えない)
+    index = (1...[ TITLE_SEARCH_ROWS, @table.size ].min).find { |i| header_roles(@table[i])&.compact.to_a.size.to_i >= 2 }
+    return unless index
+
+    @title_rows = index
+    @table = @table.drop(index)
+  end
+
   # 同じ役が2つの列にある・名前の列が無い を知らせる
   def check_columns
     @columns.tally.each do |role, count|
@@ -182,6 +204,8 @@ class StaffPasteParser
 
   # タブがあればタブで、無ければカンマ(全角も)で区切る。エクセルが付ける前後の " は外す
   def split_line(line)
+    return line.split("\t", -1).map { |cell| normalize_text(cell) } if @csv
+
     cells = line.include?("\t") ? line.split("\t", -1) : line.split(/[,，]/, -1)
     cells.map { |cell| normalize_text(cell.to_s.strip.delete_prefix('"').delete_suffix('"')) }
   end

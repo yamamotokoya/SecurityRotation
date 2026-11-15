@@ -44,6 +44,9 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     attend!(9)
     csv = Rack::Test::UploadedFile.new(StringIO.new("社員番号,氏名\nC1,一\nC2,二\nC3,三\n"), "text/csv", original_filename: "r.csv")
     post import_staffs_url, params: { file: csv }
+    assert_select "input[name='rows[2][name]'][value='三']"
+    rows = %w[一 二 三].each_with_index.to_h { |name, i| [ i.to_s, { include: "1", employee_number: "C#{i + 1}", name: } ] }
+    post paste_save_staffs_url, params: { attend: "1", rows: }
 
     assert_equal 3, Staff.where(employee_number: %w[C1 C2 C3]).count
     assert_equal 10, Staff.attending_on(Date.current).count
