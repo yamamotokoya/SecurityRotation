@@ -191,18 +191,24 @@ class StaffsController < ApplicationController
 
   # エクセルの名簿の列をコピーして貼り付けた文字を読み、確認画面を出す(AIは使わない)。
   # 写真と違い、読んだ行はセッション(クッキー)に入りきらないことがあるので、
-  # フォームは Turbo を使わずに送ってもらい、確認画面をそのまま返す
+  # フォームは Turbo を使わずに送ってもらい、確認画面をそのまま返す。
+  # 確認画面の「列の割り当て」を直して「この割り当てで読み直す」を押すと、貼り付けた文字(隠し欄)と
+  # 割り当て(columns[]・header)をつけてここへもう一度送られ、その割り当てで読み直す
   def paste_confirm
-    parser = StaffPasteParser.new(params[:roster_text])
+    columns = params[:columns].is_a?(Array) ? params[:columns].map(&:to_s) : nil
+    remap = columns.present?
+    parser = StaffPasteParser.new(params[:roster_text], columns: columns, header: (params[:header] == "1" if remap))
     if parser.too_long?
       return redirect_to staffs_path, alert: "貼り付けた名簿が長すぎます。何回かに分けて貼り付けてください。"
     elsif parser.too_many?
       return redirect_to staffs_path, alert: "一度に貼り付けられるのは#{StaffPasteParser::MAX_ROWS}人までです。何回かに分けて貼り付けてください。"
-    elsif parser.empty?
+    elsif parser.blank? || (parser.empty? && !remap)
       return redirect_to staffs_path, alert: "貼り付けた名簿から名前を読み取れませんでした。エクセルの名前の列を選んでコピーし、貼り付けてください。"
     end
 
     @rows = parser.rows
+    @paste_parser = parser
+    @roster_text = params[:roster_text].to_s
     @source = :paste
     load_roster_matches
     render :roster_confirm
@@ -288,7 +294,7 @@ class StaffsController < ApplicationController
     # 社員番号が誤読・打ち間違いされていると「既存スタッフの更新」のつもりが別人として
     # 新しく登録されてしまうので、社員番号で見つかる人を出す。
     # 貼り付けでは、次の行は知らせて既定でチェックを外す(二重登録・別の人の上書きを防ぐ):
-    # - 名前が無い・長すぎる行
+    # - 名前が無い・長すぎる行、名前が見出しの言葉(「氏名」など)の行(見出しの行を1人目として読んだかもしれない)
     # - 社員番号で見つかる人の名前が違う行(連番・年齢などの列を社員番号と取り違えたかもしれない)
     # - 貼り付けの中で同じ社員番号・同じ名前が2回目に出てきた行
     # - 社員番号が無く、同じ会社の名簿に同じ名前の人がいる行(同姓同名の別人なら、付け直せば新しく登録する)
@@ -319,6 +325,7 @@ class StaffsController < ApplicationController
         existing_name = number && @existing_staff_names_by_employee_number[number]
         status =
           if key.empty? then :no_name
+          elsif StaffPasteParser::HEADER_ROLES.key?(StaffPasteParser.header_key(row["name"])) then :header_like
           elsif [ row["name"], row["branch_name"] ].any? { |value| value.to_s.length > StaffPasteParser::MAX_LENGTH } then :too_long
           elsif number && seen_numbers.include?(number) then :same_number_in_paste
           elsif existing_name then name_key(existing_name) == key ? :update : :number_mismatch

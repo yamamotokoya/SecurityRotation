@@ -2127,6 +2127,28 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .paste-roster-form { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
 .paste-roster-textarea { width: 100%; min-height: 8em; font-size: 16px; line-height: 1.6; tab-size: 8; }
 
+/* 貼り付けた名簿の「列の割り当て」: 列ごとに見本と選択欄を並べる(スマホは1列ずつ縦に) */
+.paste-columns { margin-top: 16px; }
+.paste-columns form { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.paste-columns-warnings { margin-bottom: 12px; }
+.paste-columns-warnings p { display: flex; gap: 6px; align-items: flex-start; margin: 0; }
+.paste-columns-warnings p + p { margin-top: 4px; }
+.paste-columns-warnings .icon { flex: 0 0 auto; margin-top: 4px; }
+.paste-columns-header { display: flex; align-items: flex-start; gap: 8px; font-weight: 700; cursor: pointer; }
+.paste-columns-header input { width: 20px; height: 20px; flex: 0 0 auto; margin: 2px 0 0; }
+.paste-columns-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; width: 100%; }
+.paste-column { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--gray-25); }
+.paste-column-label { font-weight: 700; font-size: 14px; color: var(--navy); overflow-wrap: anywhere; }
+.paste-column-heading { font-weight: 400; color: var(--muted); }
+.paste-column-samples { list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--muted); }
+.paste-column-samples li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paste-column .form-control { width: 100%; font-size: 16px; }
+@media (max-width: 640px) {
+  .paste-columns { padding: 14px; }
+  .paste-columns-list { grid-template-columns: minmax(0, 1fr); }
+  .paste-columns form .btn { width: 100%; justify-content: center; }
+}
+
 /* 名簿の確認(写真・貼り付け): PC は表のように1行に並べ、スマホは1人ずつのカードにする */
 .roster-confirm { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
 .roster-confirm-head,

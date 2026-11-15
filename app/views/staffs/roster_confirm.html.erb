@@ -9,6 +9,7 @@
     <h1 class="page-title"><%= paste ? "貼り付けた名簿を確かめる" : "写真から読み取った内容を確かめる" %></h1>
   </div>
 
+  <% if @rows.any? %>
   <div class="notice-card notice-card-warning">
     <strong>まだ登録していません。</strong>
     <%= @rows.size %><%= paste ? "人分を読み込みました" : "件読み取りました" %>。内容を確かめて直したうえで、
@@ -16,7 +17,7 @@
     <br>
     <span>
       <% if paste %>
-        列の見分けは推測です。名前と社員番号が入れ替わっていたら直してください。登録しない行はチェックを外してください。
+        列の見分けは推測です。違っていたら、すぐ下の「列の割り当て」で直してください。登録しない行はチェックを外してください。
         社員番号は空でも登録できます。色の付いた行（名簿に同じ名前の人がいる・社員番号が同じ別の人がいる・名前が無い など）は、二重の登録や別の人の上書きを防ぐためチェックを外してあります。確かめて正しければ、チェックを付けてください。
       <% else %>
         AIによる自動読み取りのため、社員番号・氏名を誤読している場合があります。取り込まない行はチェックを外してください。
@@ -24,7 +25,55 @@
       <% end %>
     </span>
   </div>
+  <% end %>
 
+  <% if paste && @paste_parser %>
+    <%# 列の割り当て。会社ごとに名簿の形が違うので、どの列が何かを選び直して読み直せるようにする。
+        貼り付けた文字は隠し欄で持ち、同じ確認画面(paste_confirm)へもう一度送る(クッキーには入れない) %>
+    <section class="card paste-columns" aria-labelledby="paste-columns-title">
+      <h2 class="card-title" id="paste-columns-title">列の割り当て</h2>
+      <p class="form-help">貼り付けた表の列ごとに、何の列かを選んでください（最初は推測で選んであります）。「姓」と「名」の列は、つないで氏名にします。直したら「この割り当てで読み直す」を押してください。下の一覧で直した内容は、読み直すと元に戻ります。</p>
+      <% if @paste_parser.warnings.any? %>
+        <div class="notice-card notice-card-warning paste-columns-warnings" role="alert">
+          <% @paste_parser.warnings.each do |warning| %>
+            <p><%= icon(:alert, small: true) %><%= warning %></p>
+          <% end %>
+        </div>
+      <% end %>
+      <%= form_with url: paste_confirm_staffs_path, data: { turbo: false } do %>
+        <%= hidden_field_tag :roster_text, @roster_text, id: nil %>
+        <label class="paste-columns-header">
+          <%= hidden_field_tag :header, "0", id: nil %>
+          <%= check_box_tag :header, "1", @paste_parser.header?, id: "paste_header" %>
+          1行目は見出し（名前ではなく「氏名」「社員番号」などの列の名前）
+        </label>
+        <div class="paste-columns-list">
+          <% @paste_parser.column_samples.each do |column| %>
+            <div class="paste-column">
+              <label class="paste-column-label" for="paste_column_<%= column[:index] %>">
+                <%= column[:index] + 1 %>列目<% if column[:heading].present? %><span class="paste-column-heading">「<%= column[:heading] %>」</span><% end %>
+              </label>
+              <ul class="paste-column-samples" aria-label="<%= column[:index] + 1 %>列目の見本">
+                <% column[:samples].each do |sample| %>
+                  <li><%= sample.presence || "（空欄）" %></li>
+                <% end %>
+              </ul>
+              <%= select_tag "columns[]", options_for_select(StaffPasteParser::ROLES.invert, column[:role]),
+                    id: "paste_column_#{column[:index]}", class: "form-control" %>
+            </div>
+          <% end %>
+        </div>
+        <button type="submit" class="btn btn-outline"><%= icon(:check, small: true) %>この割り当てで読み直す</button>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if paste && @rows.empty? %>
+    <div class="notice-card notice-card-warning" role="status">
+      読み取れた人がいません。上の「列の割り当て」で、名前の列を選んで読み直してください。
+    </div>
+    <p><%= link_to "やめる", staffs_path, class: "btn btn-outline" %></p>
+  <% else %>
   <%= form_with url: paste ? paste_save_staffs_path : photo_save_staffs_path, method: :post do %>
     <div class="roster-confirm">
       <div class="roster-confirm-head" aria-hidden="true">
@@ -62,6 +111,8 @@
               <span class="text-muted">社員番号なし</span>
             <% when :no_name %>
               <span class="badge badge-warning">名前がありません</span>
+            <% when :header_like %>
+              <span class="badge badge-warning">見出しの行のようです</span>
             <% when :same_name %>
               <span class="badge badge-warning">名簿に同じ名前の人がいます</span>
             <% when :same_name_in_paste %>
@@ -92,5 +143,6 @@
         <%= link_to "やめる", staffs_path, class: "btn btn-outline" %>
       </div>
     </div>
+  <% end %>
   <% end %>
 </div>

@@ -2,69 +2,162 @@
 # (AIは使わない。読んだ結果は確認画面で直してから登録する)
 #
 # - 区切りはタブ(エクセルからのコピー)。タブが無い行は、カンマ区切りも受ける。1列だけなら名前だけ。
-# - 1行目が見出し(「社員番号」「氏名」「名前」「所属先」「ふりがな」など。CSV の取り込みと同じ)なら、その並びで読む。
-# - 見出しが無いとき: 1列なら名前。2列以上なら、数字(と英字・ハイフン)だけの列を社員番号、
-#   残りの最初の列を名前、その次の列を所属先とみなす(推測なので、確認画面で直してもらう)。
-#   ただし 1,2,3… と1ずつ増える列(連番)や、2桁以下の数字だけの列(年齢など)は社員番号とみなさない。
-#   数字だけの列は名前・所属先にもしない。
+# - 会社ごとに名簿の形が違うので、確認画面で「どの列が何か(列の割り当て)」と「1行目は見出しか」を選び直せる。
+#   選んだ割り当て(columns:)・見出しの有無(header:)を渡すと、そのとおりに読む。渡さなければ推測する。
+# - 列の役は ROLES のとおり。「姓」と「名」の列は、間に空白を1つ入れてつないで氏名にする(「氏名」の列があればそちらを使う)。
+#   同じ役を2つの列に選んだときは、左の列を使い、warnings で知らせる。
+# - 推測:
+#   - 1行目に見出しの言葉(HEADERS。「社員番号」「氏名」「姓」「名」「派遣元」など)があれば見出しとみなし、その並びで読む。
+#     見出しで社員番号とみなした列でも、連番・2桁以下の数字・電話番号らしければ使わないにして知らせる。
+#     見出しは空白・全角半角・大文字小文字をそろえて比べる。「番号」「No」だけの見出しは連番が多いので社員番号にしない。
+#   - 見出しが無いとき: 1列なら名前。2列以上なら、数字(と英字・ハイフン)だけの列を社員番号、
+#     残りの最初の列を名前、その次の列を所属先とみなす。1〜3文字の漢字の列が2つ並び(2列目に同じ値のくり返しが無い)、
+#     その右にもう1列あれば姓と名とみなす(迷う形は名前＋所属先として読む)。
+#     1,2,3… と1ずつ増える列(連番)、2桁以下の数字だけの列(年齢など)、電話番号らしい列は社員番号とみなさない。
+#     数字だけの列・電話番号の列は名前・所属先にもしない。
 # - 空行・前後の空白は除く。全角スペースは半角にそろえる。
 # - MAX_ROWS 行より多いときは読まない(too_many? が true)。
 class StaffPasteParser
   MAX_ROWS = 200
   MAX_BYTES = 50_000
   MAX_LENGTH = 50
+  # 確認画面で割り当てを選べる列の数(これより右の列は使わない)
+  MAX_COLUMNS = 20
+  # 確認画面の「列の割り当て」に出す見本の行数
+  SAMPLE_ROWS = 3
 
+  # 列の役(確認画面の選択欄の並び)
+  ROLES = {
+    "name" => "氏名",
+    "last_name" => "姓",
+    "first_name" => "名",
+    "employee_number" => "社員番号",
+    "branch_name" => "所属先",
+    "name_kana" => "ふりがな",
+    "skip" => "使わない"
+  }.freeze
+
+  # 見出しの言い方(比べるときは header_key でそろえる)
   HEADERS = {
-    "employee_number" => %w[社員番号 社員コード 社員no 社員No 社員NO employee_number],
-    "name" => %w[氏名 名前 お名前 name],
-    "name_kana" => %w[ふりがな フリガナ よみがな ヨミガナ name_kana],
-    "branch_name" => %w[所属先 所属 支社名 支社 会社名 branch_name]
+    "employee_number" => %w[社員番号 社員コード 社員no 社員No 社員NO 社員ID 従業員番号 従業員No 従業員コード
+                            スタッフNo スタッフID スタッフ番号 スタッフコード ID コード employee_number],
+    "name" => %w[氏名 名前 お名前 スタッフ名 従業員名 社員名 氏名(漢字) 名前(漢字) 漢字氏名 name],
+    "last_name" => %w[姓 苗字 名字 氏],
+    "first_name" => %w[名],
+    "name_kana" => %w[ふりがな フリガナ よみがな ヨミガナ カナ かな フリガナ氏名 氏名カナ 氏名(カナ) 名前(カナ)
+                      氏名ふりがな セイメイ name_kana],
+    "branch_name" => %w[所属先 所属 支社名 支社 会社名 派遣元 派遣会社 所属会社 所属支社 所属支店 所属営業所 会社 支店 営業所 branch_name]
   }.freeze
 
   # 社員番号らしい値(数字を含み、英数字とハイフンだけ)
   EMPLOYEE_NUMBER_PATTERN = /\A(?=.*\d)[0-9A-Za-z\-]+\z/
+  # 電話番号らしい値(0から始まりハイフン入り、または0から始まる10〜11桁)
+  PHONE_PATTERN = /\A0\d{0,4}-\d{1,4}-\d{3,4}\z|\A0\d{9,10}\z/
+  HYPHENS = "‐‑‒–—―−ー".freeze
 
-  attr_reader :rows
+  attr_reader :rows, :columns, :warnings
 
-  def initialize(text)
+  # columns: 列ごとの役(ROLES のキー)の配列。header: 1行目が見出しなら true。どちらも nil なら推測する
+  def initialize(text, columns: nil, header: nil)
     @text = text.to_s
     @rows = []
+    @columns = []
+    @warnings = []
+    @table = []
     @too_many = false
     @too_long = @text.bytesize > MAX_BYTES
-    parse unless @too_long
+    parse(columns, header) unless @too_long
   end
 
   def too_many? = @too_many
   def too_long? = @too_long
   def empty? = rows.empty?
+  # 読める文字が1つも無い(空の貼り付け)
+  def blank? = @table.empty?
+  def header? = @header
+
+  # 確認画面に出す、列ごとの見本: [{ index:, heading:, samples: [...], role: }]
+  def column_samples
+    data = @header ? @table.drop(1) : @table
+    @columns.each_with_index.map do |role, index|
+      { index: index, heading: (@table.first[index].to_s if @header),
+        samples: data.first(SAMPLE_ROWS).map { |cells| cells[index].to_s }, role: role }
+    end
+  end
+
+  # 見出しの言葉をそろえる(空白を除き、全角半角・大文字小文字をそろえる)
+  def self.header_key(value) = value.to_s.unicode_normalize(:nfkc).gsub(/[[:space:]]/, "").downcase
+
+  HEADER_ROLES = HEADERS.flat_map { |role, words| words.map { |word| [ header_key(word), role ] } }.to_h.freeze
 
   private
 
-  def parse
-    lines = @text.sub("﻿", "").split(/\r\n|\r|\n/).map { |line| split_line(line) }.reject { |cells| cells.all?(&:blank?) }
-    return if lines.empty?
+  def parse(columns, header)
+    @table = @text.sub("﻿", "").split(/\r\n|\r|\n/).map { |line| split_line(line) }.reject { |cells| cells.all?(&:blank?) }
+    return if @table.empty?
 
-    columns = header_columns(lines.first)
-    if columns
-      lines = lines.drop(1)
-    else
-      columns = guess_columns(lines)
-    end
+    width = [ @table.map(&:size).max, MAX_COLUMNS ].min
+    header_roles = header_roles(@table.first)
+    @header = header.nil? ? !header_roles.nil? : header
+    @columns =
+      if columns
+        Array.new(width) { |index| ROLES.key?(columns[index].to_s) ? columns[index].to_s : "skip" }
+      elsif @header && header_roles
+        guard_number_column(Array.new(width) { |index| header_roles[index] || "skip" })
+      else
+        guess_columns(@header ? @table.drop(1) : @table, width, pair: !@header)
+      end
+    check_columns
 
+    lines = @header ? @table.drop(1) : @table
     if lines.size > MAX_ROWS
       @too_many = true
       return
     end
 
-    @rows = lines.filter_map do |cells|
-      row = columns.to_h { |key, index| [ key, index && cells[index].to_s ] }
-      row = {
-        "employee_number" => normalize_number(row["employee_number"]),
-        "name" => normalize_text(row["name"]),
-        "branch_name" => normalize_text(row["branch_name"]),
-        "name_kana" => normalize_kana(row["name_kana"])
-      }
-      row if row["name"].present? || row["employee_number"].present?
+    @rows = lines.filter_map { |cells| build_row(cells) }
+  end
+
+  def build_row(cells)
+    value = ->(role) { (index = @columns.index(role)) ? cells[index].to_s : "" }
+    name = normalize_text(value.("name"))
+    name = normalize_text([ value.("last_name"), value.("first_name") ].compact_blank.join(" ")) if name.empty?
+    row = {
+      "employee_number" => normalize_number(value.("employee_number")),
+      "name" => name,
+      "branch_name" => normalize_text(value.("branch_name")),
+      "name_kana" => normalize_kana(value.("name_kana"))
+    }
+    row if row["name"].present? || row["employee_number"].present?
+  end
+
+  # 見出しで社員番号とみなした列でも、連番・2桁以下の数字・電話番号らしければ使わない(推測のときだけ。選び直せば従う)
+  def guard_number_column(roles)
+    index = roles.index("employee_number")
+    return roles unless index
+
+    column = @table.drop(1).map { |cells| cells[index].to_s }.reject(&:blank?)
+    reason =
+      if column.empty? then nil
+      elsif phone?(column) then "電話番号"
+      elsif serial?(column) || small_numbers?(column) then "連番"
+      end
+    if reason
+      roles[index] = "skip"
+      @warnings << "#{index + 1}列目は#{reason}のようなので社員番号にしていません。社員番号なら選び直してください。"
+    end
+    roles
+  end
+
+  # 同じ役が2つの列にある・名前の列が無い を知らせる
+  def check_columns
+    @columns.tally.each do |role, count|
+      next if role == "skip" || count < 2
+
+      @warnings << "「#{ROLES[role]}」が#{count}つの列で選ばれています。1つにしてください（いまは左の列で読んでいます）。"
+    end
+    unless @columns.include?("name") || @columns.include?("last_name")
+      @warnings << "名前の列を選んでください（「氏名」か、「姓」と「名」）。"
     end
   end
 
@@ -74,33 +167,48 @@ class StaffPasteParser
     cells.map { |cell| normalize_text(cell.to_s.strip.delete_prefix('"').delete_suffix('"')) }
   end
 
-  # 1行目が見出しなら、項目 => 何列目 を返す。見出しでなければ nil
-  def header_columns(cells)
-    found = {}
-    cells.each_with_index do |cell, index|
-      key = HEADERS.find { |_, words| words.any? { |word| word.casecmp?(cell.to_s.delete(" ")) } }&.first
-      found[key] ||= index if key
-    end
-    return nil unless found.key?("name") || found.key?("employee_number")
+  # 1行目が見出しなら、列ごとの役の配列を返す(見出しの言葉でない列は nil)。見出しでなければ nil
+  def header_roles(cells)
+    roles = cells.map { |cell| HEADER_ROLES[self.class.header_key(cell)] }
+    seen = []
+    roles = roles.map { |role| role && !seen.include?(role) ? (seen << role).last : nil }
+    return nil unless (roles & %w[name last_name first_name employee_number]).any?
 
-    HEADERS.keys.to_h { |key| [ key, found[key] ] }
+    roles
   end
 
-  def guess_columns(lines)
-    width = lines.map(&:size).max
-    return { "employee_number" => nil, "name" => 0, "branch_name" => nil, "name_kana" => nil } if width == 1
+  # pair: 姓・名の2列を推測してよいか(見出しが無いときだけ)
+  def guess_columns(lines, width, pair: true)
+    return [ "name" ] if width == 1
 
-    values = (0...width).to_h { |index| [ index, lines.map { |cells| cells[index].to_s }.reject(&:blank?) ] }
+    values = Array.new(width) { |index| lines.map { |cells| cells[index].to_s }.reject(&:blank?) }
+    roles = Array.new(width, "skip")
     number_index = (0...width).find do |index|
       column = values[index]
       column.any? && column.count { |value| number_like?(value) } * 2 >= column.size &&
-        !serial?(column) && !small_numbers?(column)
+        !serial?(column) && !small_numbers?(column) && !phone?(column)
     end
-    # 名前・所属先は、空でない値があり、数字だけではない列から選ぶ(連番・年齢の列は使わない)
+    roles[number_index] = "employee_number" if number_index
+
+    # 名前・所属先は、空でない値があり、数字だけ・電話番号ではない列から選ぶ(連番・年齢・電話の列は使わない)
     rest = (0...width).reject do |index|
-      index == number_index || values[index].empty? || values[index].all? { |value| digits?(value) }
+      index == number_index || values[index].empty? ||
+        values[index].all? { |value| digits?(value) } || phone?(values[index])
     end
-    { "employee_number" => number_index, "name" => rest[0], "branch_name" => rest[1], "name_kana" => nil }
+    return roles if rest.empty?
+
+    if pair && name_pair?(values, rest)
+      roles[rest[0]] = "last_name"
+      roles[rest[1]] = "first_name"
+      rest = rest.drop(2)
+    else
+      roles[rest.shift] = "name"
+    end
+    kana_index = rest.find { |index| values[index].all? { |value| kana?(value) } }
+    roles[kana_index] = "name_kana" if kana_index
+    branch_index = (rest - [ kana_index ]).first
+    roles[branch_index] = "branch_name" if branch_index
+    roles
   end
 
   def digits?(value) = value.unicode_normalize(:nfkc).match?(/\A\d+\z/)
@@ -116,13 +224,30 @@ class StaffPasteParser
   # 2桁以下の数字だけの列(年齢・班の番号など)
   def small_numbers?(column) = column.all? { |value| value.unicode_normalize(:nfkc).match?(/\A\d{1,2}\z/) }
 
-  def number_like?(value) = value.unicode_normalize(:nfkc).tr("‐‑‒–—―−ー", "-").match?(EMPLOYEE_NUMBER_PATTERN)
+  # 電話番号らしい値が半分以上の列
+  def phone?(column)
+    column.any? && column.count { |value| value.unicode_normalize(:nfkc).tr(HYPHENS, "-").match?(PHONE_PATTERN) } * 2 >= column.size
+  end
+
+  # 姓と名の2列らしい: 並んだ2列がどの行も1〜3文字の漢字で、2列目に同じ値がくり返し出ず(くり返すなら所属先らしい)、
+  # その右に所属先などの列がもう1つある。迷う形(2列だけ・カナ・くり返し)は、今までどおり氏名＋所属先として読む
+  def name_pair?(values, rest)
+    return false unless rest.size >= 3 && rest[1] == rest[0] + 1
+
+    first, second = values[rest[0]], values[rest[1]]
+    [ first, second ].all? { |column| column.any? && column.all? { |value| value.match?(/\A[\p{Han}々]{1,3}\z/) } } &&
+      second.uniq.size == second.size
+  end
+
+  def kana?(value) = value.unicode_normalize(:nfkc).match?(/\A[ぁ-ゖァ-ヶー ]+\z/)
+
+  def number_like?(value) = value.unicode_normalize(:nfkc).tr(HYPHENS, "-").match?(EMPLOYEE_NUMBER_PATTERN)
 
   def normalize_text(value) = value.to_s.tr("　", " ").gsub(/[[:space:]]+/, " ").strip
 
   def normalize_number(value)
     value = normalize_text(value)
-    value.unicode_normalize(:nfkc).tr("‐‑‒–—―−ー", "-").strip
+    value.unicode_normalize(:nfkc).tr(HYPHENS, "-").strip
   end
 
   # ふりがなは、ひらがな・カタカナでなければ捨てる(登録のときに止まらないように)

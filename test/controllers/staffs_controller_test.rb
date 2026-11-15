@@ -272,6 +272,9 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
     assert_match(/更新: #{Regexp.escape(staffs(:one).name)}/, response.body)
     assert_match(/新しく登録/, response.body)
+    # 写真の確認画面には、貼り付け用の「列の割り当て」を出さない
+    assert_select "select[name='columns[]']", 0
+    assert_no_match "列の割り当て", response.body
   end
 
   test "photo_confirm redirects back with an alert when there is nothing to review" do
@@ -459,6 +462,109 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
       post paste_save_staffs_url, params: { rows: { "0" => { include: "1", employee_number: "X-1", name: "自社 一郎" } } }
     end
     assert_equal "他社 一郎", Staff.unscoped.find(other.id).name
+  end
+
+  # ===== 列の割り当て(会社ごとに形の違う名簿) =====
+
+  test "貼り付けの確認画面に列の割り当てを出し、貼った文字を隠し欄で持つ" do
+    post paste_confirm_staffs_url, params: { roster_text: "山田\t太郎\tA警備\n佐藤\t花子\tB警備" }
+    assert_select "form[action='#{paste_confirm_staffs_path}'][data-turbo='false']" do
+      assert_select "input[type=hidden][name='roster_text']" do |inputs|
+        assert_equal "山田\t太郎\tA警備\n佐藤\t花子\tB警備", inputs.first["value"]
+      end
+      assert_select "select[name='columns[]']", 3
+      assert_select "select#paste_column_0 option[selected][value='last_name']"
+      assert_select "select#paste_column_1 option[selected][value='first_name']"
+      assert_select "select#paste_column_2 option[selected][value='branch_name']"
+      assert_select "input[type=checkbox][name='header']:not([checked])"
+    end
+    assert_select "input[name='rows[0][name]'][value='山田 太郎']"
+    assert_select "input[name='rows[0][branch_name]'][value='A警備']"
+  end
+
+  test "割り当てを直して読み直すと、その割り当てで一覧を作り直し、登録できる" do
+    text = "ID\t姓\t名\t電話\n5001\t割当\t太郎\t090-1111-2222\n5002\t割当\t次郎\t090-3333-4444"
+    post paste_confirm_staffs_url, params: { roster_text: text, header: "1", columns: %w[employee_number last_name first_name skip] }
+    assert_response :success
+    assert_select "input[name='rows[0][employee_number]'][value='5001']"
+    assert_select "input[name='rows[0][name]'][value='割当 太郎']"
+    assert_select "input[name='rows[1][name]'][value='割当 次郎']"
+    assert_select "input[name='rows[2][name]']", 0
+    assert_select "input[type=checkbox][name='header'][checked]"
+    assert_select "select#paste_column_3 option[selected][value='skip']"
+
+    assert_difference("Staff.count", 2) do
+      post paste_save_staffs_url, params: { rows: {
+        "0" => { include: "1", employee_number: "5001", name: "割当 太郎" },
+        "1" => { include: "1", employee_number: "5002", name: "割当 次郎" }
+      } }
+    end
+    assert_equal "割当 太郎", Staff.find_by(employee_number: "5001").name
+  end
+
+  test "同じ役を2つの列に選ぶと知らせる。名前の列が無ければ知らせ、どの行もチェックしない" do
+    post paste_confirm_staffs_url, params: { roster_text: "1001\t2002\t山田 太郎", header: "0", columns: %w[employee_number employee_number name] }
+    assert_match "「社員番号」が2つの列で選ばれています", response.body
+
+    post paste_confirm_staffs_url, params: { roster_text: "1001\t山田 太郎", header: "0", columns: %w[employee_number skip] }
+    assert_response :success
+    assert_match "名前の列を選んでください", response.body
+    assert_select "input[name='rows[0][include]']:not([checked])"
+    assert_match "名前がありません", response.body
+  end
+
+  test "どの列も使わないにすると、登録ボタンを出さずに割り当ての画面のままにする" do
+    post paste_confirm_staffs_url, params: { roster_text: "山田 太郎\tA警備", header: "0", columns: %w[skip skip] }
+    assert_response :success
+    assert_match "読み取れた人がいません", response.body
+    assert_select "form[action='#{paste_save_staffs_path}']", 0
+  end
+
+  test "割り当てを直したあとの行にも、同名・社員番号が同じ別人・重複・長すぎるの守りが効く" do
+    Staff.create!(name: "既存 花子", organization: organizations(:one))
+    long = "長" * 26
+    text = "既存\t花子\t\nMy\tSan\tMyString1\n新しい\t人\tMyString1\n別\t人\t\n別\t人\t\n#{long}\t#{long}\t"
+    post paste_confirm_staffs_url, params: { roster_text: text, header: "0", columns: %w[last_name first_name employee_number] }
+    assert_match "名簿に同じ名前の人がいます", response.body
+    assert_match "上の行と同じ社員番号です", response.body
+    assert_match "上の行と同じ名前です", response.body
+    assert_match "長すぎます", response.body
+    assert_select "input[name='rows[0][include]']:not([checked])"
+    assert_select "input[name='rows[1][include]']:not([checked])" # 「My San」は社員番号 MyString1 の人(MyString)と別の名前
+    assert_match "社員番号が同じ別の人（MyString）がいます", response.body
+    assert_select "input[name='rows[2][include]']:not([checked])"
+    assert_select "input[name='rows[3][include]'][checked]"
+    assert_select "input[name='rows[4][include]']:not([checked])"
+    assert_select "input[name='rows[5][include]']:not([checked])"
+  end
+
+  test "割り当てを直して読み直しても、長さ・行数の上限は同じ" do
+    post paste_confirm_staffs_url, params: { roster_text: "あ" * 20_000, header: "0", columns: %w[name] }
+    assert_redirected_to staffs_url
+    post paste_confirm_staffs_url, params: { roster_text: (1..201).map { |i| "人#{i}" }.join("\n"), header: "0", columns: %w[name] }
+    assert_redirected_to staffs_url
+    assert_match "200人まで", flash[:alert]
+  end
+
+  test "割り当てを直して読み直しても、ほかの会社の人は同じ名前・同じ社員番号とみなさない" do
+    Current.set(site: sites(:other)) { Staff.create!(name: "他社 一郎", employee_number: "X-1", organization: organizations(:other)) }
+    post paste_confirm_staffs_url, params: { roster_text: "X-1\t他社\t一郎", header: "0", columns: %w[employee_number last_name first_name] }
+    assert_select "input[name='rows[0][include]'][checked]"
+    assert_no_match "同じ名前の人がいます", response.body
+    assert_no_match "社員番号が同じ別の人（", response.body
+  end
+
+  test "名前が見出しの言葉の行は、見出しの行のようだと知らせてチェックを外す" do
+    post paste_confirm_staffs_url, params: { roster_text: "従業員No\t氏名\n1001\t山田 太郎", header: "0", columns: %w[employee_number name] }
+    assert_match "見出しの行のようです", response.body
+    assert_select "input[name='rows[0][include]']:not([checked])"
+    assert_select "input[name='rows[1][include]'][checked]"
+  end
+
+  test "読み取れた人が0人のときは、登録を案内する文を出さない" do
+    post paste_confirm_staffs_url, params: { roster_text: "山田 太郎", header: "0", columns: %w[skip] }
+    assert_no_match "人分を読み込みました", response.body
+    assert_no_match "まだ登録していません", response.body
   end
 
   test "チェックした行が無ければ、お知らせを出す" do
