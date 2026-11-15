@@ -75,9 +75,23 @@
     <p><%= link_to "やめる", staffs_path, class: "btn btn-outline" %></p>
   <% else %>
   <%= form_with url: paste ? paste_save_staffs_path : photo_save_staffs_path, method: :post do %>
-    <div class="roster-confirm">
+    <% if paste %>
+      <%# 区分(社員・アルバイト・派遣など自由に書ける)。区分の列が無い名簿では、新しく登録する人の区分を入れてもらう(今までどおりアルバイトが既定) %>
+      <%= staff_type_datalist %>
+      <% if @paste_parser&.staff_type_column? %>
+        <%= hidden_field_tag :default_staff_type, "アルバイト", id: nil %>
+      <% else %>
+        <div class="roster-confirm-type-default">
+          <label for="default_staff_type">区分の列が無い人は</label>
+          <%= text_field_tag :default_staff_type, "アルバイト", class: "form-control", list: "staff-type-options",
+                maxlength: StaffPasteParser::MAX_TYPE_LENGTH, autocomplete: "off" %>
+          <span class="form-help">新しく登録する人の区分です（例: 社員・アルバイト・派遣）。すでにいる人の区分は変えません。</span>
+        </div>
+      <% end %>
+    <% end %>
+    <div class="roster-confirm<%= " has-type" if paste %>">
       <div class="roster-confirm-head" aria-hidden="true">
-        <span>登録</span><span>社員番号</span><span>氏名</span><span>所属先</span><span>登録状況</span>
+        <span>登録</span><span>社員番号</span><span>氏名</span><span>所属先</span><% if paste %><span>区分</span><% end %><span>登録状況</span>
       </div>
       <% @rows.each_with_index do |row, i| %>
         <% status = @row_statuses[i] %>
@@ -94,12 +108,20 @@
           </label>
           <label class="roster-confirm-field">
             <span class="roster-confirm-mobile-label">氏名</span>
-            <%= text_field_tag "rows[#{i}][name]", row["name"], class: "form-control", aria: { label: "#{i + 1}行目の氏名" } %>
+            <%= text_field_tag "rows[#{i}][name]", row["name"], class: "form-control", maxlength: (StaffPasteParser::MAX_LENGTH if paste), aria: { label: "#{i + 1}行目の氏名" } %>
           </label>
           <label class="roster-confirm-field">
             <span class="roster-confirm-mobile-label">所属先</span>
-            <%= text_field_tag "rows[#{i}][branch_name]", row["branch_name"], class: "form-control", aria: { label: "#{i + 1}行目の所属先" } %>
+            <%= text_field_tag "rows[#{i}][branch_name]", row["branch_name"], class: "form-control", maxlength: (StaffPasteParser::MAX_LENGTH if paste), aria: { label: "#{i + 1}行目の所属先" } %>
           </label>
+          <% if paste %>
+            <label class="roster-confirm-field">
+              <span class="roster-confirm-mobile-label">区分</span>
+              <%= text_field_tag "rows[#{i}][staff_type]", row["staff_type"], class: "form-control", list: "staff-type-options",
+                    maxlength: StaffPasteParser::MAX_TYPE_LENGTH,
+                    autocomplete: "off", aria: { label: "#{i + 1}行目の区分" } %>
+            </label>
+          <% end %>
           <% if row["name_kana"].present? %>
             <%= hidden_field_tag "rows[#{i}][name_kana]", row["name_kana"] %>
           <% end %>
@@ -107,16 +129,25 @@
             <% case status %>
             <% when :update %>
               <span class="badge badge-info">更新: <%= existing_name %></span>
+              <% if @row_changes[i].present? %>
+                <ul class="roster-confirm-changes" aria-label="<%= i + 1 %>行目で変わる項目">
+                  <% @row_changes[i].each do |change| %>
+                    <li><%= change %></li>
+                  <% end %>
+                </ul>
+              <% end %>
             <% when :no_number %>
               <span class="text-muted">社員番号なし</span>
             <% when :no_name %>
               <span class="badge badge-warning">名前がありません</span>
+            <% when :type_too_long %>
+              <span class="badge badge-warning">区分が長すぎます（<%= StaffPasteParser::MAX_TYPE_LENGTH %>文字まで）</span>
             <% when :header_like %>
               <span class="badge badge-warning">見出しの行のようです</span>
             <% when :same_name %>
-              <span class="badge badge-warning">名簿に同じ名前の人がいます</span>
+              <span class="badge badge-warning">名簿に同じ名前の人がいます。別の人なら、チェックを付ければ新しく登録します</span>
             <% when :same_name_in_paste %>
-              <span class="badge badge-warning">上の行と同じ名前です</span>
+              <span class="badge badge-warning">上の行と同じ名前です。別の人なら、チェックを付ければ登録します</span>
             <% when :same_number_in_paste %>
               <span class="badge badge-warning">上の行と同じ社員番号です</span>
             <% when :number_mismatch %>

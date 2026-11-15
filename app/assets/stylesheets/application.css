@@ -2159,6 +2159,15 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   align-items: center;
   padding: 10px 14px;
 }
+/* 貼り付けは区分の列が増える */
+.roster-confirm.has-type .roster-confirm-head,
+.roster-confirm.has-type .roster-confirm-row {
+  grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1.3fr);
+}
+.roster-confirm-type-default { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.roster-confirm-type-default label { font-weight: 700; }
+.roster-confirm-type-default .form-control { width: 12em; max-width: 100%; font-size: 16px; }
+.roster-confirm-type-default .form-help { flex-basis: 100%; margin: 0; }
 .roster-confirm-head { font-size: 13px; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--gray-25); }
 .roster-confirm-head span:first-child { text-align: center; }
 .roster-confirm-row + .roster-confirm-row { border-top: 1px solid var(--line); }
@@ -2172,12 +2181,14 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .roster-confirm-status { font-size: 13px; min-width: 0; }
 .roster-confirm-status .badge { white-space: normal; text-align: left; border-radius: 8px; line-height: 1.5; }
 .roster-confirm-mobile-label { display: none; }
+.roster-confirm-changes { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .roster-confirm-attend { display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; }
 .roster-confirm-attend input { width: 20px; height: 20px; }
 .roster-confirm-buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 @media (max-width: 640px) {
   .roster-confirm-head { display: none; }
-  .roster-confirm-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 10px; padding: 12px; }
+  .roster-confirm-row,
+  .roster-confirm.has-type .roster-confirm-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 10px; padding: 12px; }
   .roster-confirm-check { justify-content: flex-start; min-height: 0; font-weight: 700; }
   .roster-confirm-status { text-align: right; }
   .roster-confirm-field:nth-of-type(3) { grid-column: 1 / -1; order: -1; }

@@ -567,6 +567,123 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "まだ登録していません", response.body
   end
 
+  # ===== 区分(社員・アルバイト・派遣など自由に書ける) =====
+
+  test "区分の列は行ごとの入力欄にそのまま入り、20文字を超える行はチェックを外して知らせる" do
+    Staff.create!(name: "候補 用", staff_type: "契約", organization: organizations(:one))
+    Current.set(site: sites(:other)) { Staff.create!(name: "他社 区分", staff_type: "他社だけの区分", organization: organizations(:other)) }
+    post paste_confirm_staffs_url, params: { roster_text: "氏名\t雇用形態\n区分 一\t正社員\n区分 二\t派遣\n区分 三\t#{"長" * 21}" }
+    assert_select "input[name='rows[0][staff_type]'][value='正社員'][list='staff-type-options']"
+    assert_select "input[name='rows[1][staff_type]'][value='派遣']"
+    assert_select "input[name='rows[1][include]'][checked]"
+    assert_select "input[name='rows[2][include]']:not([checked])"
+    assert_match "区分が長すぎます（20文字まで）", response.body
+    # 候補は社員・アルバイトと、この会社の区分だけ
+    assert_select "datalist#staff-type-options option[value='社員']"
+    assert_select "datalist#staff-type-options option[value='契約']"
+    assert_select "datalist#staff-type-options option[value='他社だけの区分']", 0
+    # 区分の列があるときは「区分の列が無い人は」を出さない
+    assert_select "input[type=text][name='default_staff_type']", 0
+  end
+
+  test "区分の列が無いときは「区分の列が無い人は」を出し、既定はアルバイト" do
+    post paste_confirm_staffs_url, params: { roster_text: "区分 なし" }
+    assert_select "input[type=text][name='default_staff_type'][value='アルバイト']"
+    assert_select "input[name='rows[0][staff_type]'][value='']"
+  end
+
+  test "登録: 新しい人は行の区分、空なら「区分の列が無い人は」、それも空ならアルバイト。既にいる人は区分が空でないときだけ変える" do
+    @staff.update!(staff_type: "アルバイト")
+    other = Staff.create!(name: "既存 区分", employee_number: "K-1", staff_type: "社員", organization: organizations(:one))
+    post paste_save_staffs_url, params: {
+      default_staff_type: " 派遣 ",
+      rows: {
+        "0" => { include: "1", employee_number: "", name: "区分 契約", staff_type: "契約社員" },
+        "1" => { include: "1", employee_number: "", name: "区分 空欄", staff_type: "" },
+        "2" => { include: "1", employee_number: "MyString1", name: "MyString", staff_type: "社員" },
+        "3" => { include: "1", employee_number: "K-1", name: "既存 区分", staff_type: " " }
+      }
+    }
+    assert_equal "契約社員", Staff.find_by(name: "区分 契約").staff_type
+    assert_equal "派遣", Staff.find_by(name: "区分 空欄").staff_type
+    assert_equal "社員", @staff.reload.staff_type
+    assert_equal "社員", other.reload.staff_type
+
+    post paste_save_staffs_url, params: { default_staff_type: "", rows: { "0" => { include: "1", employee_number: "", name: "区分 既定" } } }
+    assert_equal "アルバイト", Staff.find_by(name: "区分 既定").staff_type
+  end
+
+  test "登録: 区分が20文字を超えると登録しない" do
+    assert_no_difference("Staff.count") do
+      post paste_save_staffs_url, params: { rows: { "0" => { include: "1", employee_number: "", name: "区分 長い", staff_type: "長" * 21 } } }
+    end
+    assert_match "登録できませんでした", flash[:alert]
+  end
+
+  test "手動の登録フォームの区分は自由入力で、候補を出す。前後の空白はそろえる" do
+    get new_staff_url
+    assert_select "input[type=text][name='staff[staff_type]'][list='staff-type-options']"
+    assert_select "datalist#staff-type-options option[value='アルバイト']"
+    post staffs_url, params: { staff: { name: "手動 区分", staff_type: "　派遣 " } }
+    assert_equal "派遣", Staff.find_by(name: "手動 区分").staff_type
+  end
+
+  test "貼り付けの中で同じ名前が2回出たら、社員番号が違っても2回目のチェックを外す" do
+    post paste_confirm_staffs_url, params: { roster_text: "従業員ID\tスタッフ名\nS-301\t浜田 一樹\nS-305\t浜田　一樹" }
+    assert_select "input[name='rows[0][include]'][checked]"
+    assert_select "input[name='rows[1][include]']:not([checked])"
+    assert_match "上の行と同じ名前です", response.body
+  end
+
+  test "既にいる人を更新する行は、変わる項目(区分・所属先・氏名)を出す。空の欄・同じ値は出さない" do
+    @staff.update!(staff_type: "アルバイト", branch_name: "東京支社")
+    text = "社員番号\t氏名\t所属先\t区分\nMyString1\tMyString\t大阪支社\t派遣"
+    post paste_confirm_staffs_url, params: { roster_text: text }
+    assert_select ".roster-confirm-changes li", text: "区分: アルバイト → 派遣"
+    assert_select ".roster-confirm-changes li", text: "所属先: 東京支社 → 大阪支社"
+    assert_select ".roster-confirm-changes li", 2
+
+    post paste_confirm_staffs_url, params: { roster_text: "社員番号\t氏名\t所属先\nMyString1\tMyString\t東京支社" }
+    assert_match "更新: MyString", response.body
+    assert_select ".roster-confirm-changes", 0
+  end
+
+  test "確認画面の区分・氏名・所属先の欄には長さの上限がある" do
+    post paste_confirm_staffs_url, params: { roster_text: "区分 なし" }
+    assert_select "input[name='rows[0][staff_type]'][maxlength='20']"
+    assert_select "input[name='rows[0][name]'][maxlength='50']"
+    assert_select "input[name='rows[0][branch_name]'][maxlength='50']"
+    assert_select "input[name='default_staff_type'][maxlength='20']"
+  end
+
+  test "登録できない行があっても、その行だけ飛ばしてほかの人は登録し、理由を知らせる" do
+    assert_difference("Staff.count", 1) do
+      post paste_save_staffs_url, params: { rows: {
+        "0" => { include: "1", employee_number: "", name: "飛ばす 人", staff_type: "長" * 21 },
+        "1" => { include: "1", employee_number: "", name: "残る 人", staff_type: "派遣" }
+      } }
+    end
+    assert Staff.exists?(name: "残る 人")
+    assert_not Staff.exists?(name: "飛ばす 人")
+    assert_match "1人をスタッフに登録しました", flash[:notice]
+    assert_match "1人は登録できませんでした（飛ばす 人: 区分は20文字以内で入力してください）", flash[:alert]
+  end
+
+  test "同じ名前の印には、別の人ならチェックを付ければ登録できると添える" do
+    Staff.create!(name: "既存 花子", organization: organizations(:one))
+    post paste_confirm_staffs_url, params: { roster_text: "既存 花子\n山田 太郎\n山田 太郎" }
+    assert_match "名簿に同じ名前の人がいます。別の人なら、チェックを付ければ新しく登録します", response.body
+    assert_match "上の行と同じ名前です。別の人なら、チェックを付ければ登録します", response.body
+  end
+
+  test "区分の候補は20文字以下の値だけ" do
+    Staff.create!(name: "候補 短い", staff_type: "契約", organization: organizations(:one))
+    Staff.new(name: "候補 長い", staff_type: "長" * 21, organization: organizations(:one)).save!(validate: false)
+    get new_staff_url
+    assert_select "datalist#staff-type-options option[value='契約']"
+    assert_select "datalist#staff-type-options option[value='#{"長" * 21}']", 0
+  end
+
   test "チェックした行が無ければ、お知らせを出す" do
     assert_no_difference("Staff.count") do
       post paste_save_staffs_url, params: { rows: { "0" => { include: "0", employee_number: "", name: "外した 人" } } }

@@ -216,11 +216,16 @@ class StaffsController < ApplicationController
 
   # 貼り付けた名簿の確認画面から登録する。社員番号が空の行も、名前があれば新しい人として登録する
   def paste_save
-    count, skipped = save_roster_rows(paste: true)
-    flash[:alert] = attendance_skipped_message(skipped) if skipped > 0
+    count, skipped, failures = save_roster_rows(paste: true)
+    alerts = []
+    alerts << "#{failures.size}人は登録できませんでした（#{failures.first(3).join('、')}#{' ほか' if failures.size > 3}）。" if failures.any?
+    alerts << attendance_skipped_message(skipped) if skipped > 0
+    flash[:alert] = alerts.join(" ") if alerts.any?
 
     if count > 0
       redirect_to staffs_path, notice: "#{count}人をスタッフに登録しました（#{attend_param? ? "#{helpers.work_day_word}の出勤にもしました" : '出勤にはしていません'}）。"
+    elsif failures.any?
+      redirect_to staffs_path
     else
       redirect_to staffs_path, alert: "登録する人がいませんでした（チェックが外れているか、名前が空欄です）。"
     end
@@ -294,15 +299,31 @@ class StaffsController < ApplicationController
     # 社員番号が誤読・打ち間違いされていると「既存スタッフの更新」のつもりが別人として
     # 新しく登録されてしまうので、社員番号で見つかる人を出す。
     # 貼り付けでは、次の行は知らせて既定でチェックを外す(二重登録・別の人の上書きを防ぐ):
-    # - 名前が無い・長すぎる行、名前が見出しの言葉(「氏名」など)の行(見出しの行を1人目として読んだかもしれない)
+    # - 名前が無い・長すぎる行、区分が長すぎる行、名前が見出しの言葉(「氏名」など)の行(見出しの行を1人目として読んだかもしれない)
     # - 社員番号で見つかる人の名前が違う行(連番・年齢などの列を社員番号と取り違えたかもしれない)
-    # - 貼り付けの中で同じ社員番号・同じ名前が2回目に出てきた行
+    # - 貼り付けの中で同じ社員番号・同じ名前が2回目に出てきた行(同じ名前は社員番号が違っても)
     # - 社員番号が無く、同じ会社の名簿に同じ名前の人がいる行(同姓同名の別人なら、付け直せば新しく登録する)
     def load_roster_matches
       employee_numbers = @rows.filter_map { |row| row["employee_number"].presence }
-      @existing_staff_names_by_employee_number =
-        Staff.where(employee_number: employee_numbers).pluck(:employee_number, :name).to_h
+      existing_staffs = Staff.where(employee_number: employee_numbers).index_by(&:employee_number)
+      @existing_staff_names_by_employee_number = existing_staffs.transform_values(&:name)
       @row_statuses = @source == :paste ? paste_row_statuses : photo_row_statuses
+      @row_changes = @source == :paste ? paste_row_changes(existing_staffs) : []
+    end
+
+    # 貼り付けで既にいる人を更新する行の、変わる項目(「区分: アルバイト → 派遣」など)。
+    # upsert_from_roster_row! と同じく、空の欄では変えないので出さない
+    def paste_row_changes(existing_staffs)
+      @rows.each_with_index.map do |row, i|
+        staff = existing_staffs[row["employee_number"]]
+        next [] unless @row_statuses[i] == :update && staff
+
+        { "氏名" => [ staff.name, row["name"] ], "所属先" => [ staff.branch_name, row["branch_name"] ], "区分" => [ staff.staff_type, row["staff_type"] ] }
+          .filter_map do |label, (before, after)|
+            after = after.to_s.strip
+            "#{label}: #{before.presence || '（なし）'} → #{after}" if after.present? && after != before.to_s
+          end
+      end
     end
 
     def photo_row_statuses
@@ -327,11 +348,12 @@ class StaffsController < ApplicationController
           if key.empty? then :no_name
           elsif StaffPasteParser::HEADER_ROLES.key?(StaffPasteParser.header_key(row["name"])) then :header_like
           elsif [ row["name"], row["branch_name"] ].any? { |value| value.to_s.length > StaffPasteParser::MAX_LENGTH } then :too_long
+          elsif row["staff_type"].to_s.length > StaffPasteParser::MAX_TYPE_LENGTH then :type_too_long
           elsif number && seen_numbers.include?(number) then :same_number_in_paste
+          elsif seen_names.include?(key) then :same_name_in_paste # 社員番号が違っても、同じ人を2回書いたことが多い
           elsif existing_name then name_key(existing_name) == key ? :update : :number_mismatch
           elsif number then :new
           elsif roster_names.include?(key) then :same_name
-          elsif seen_names.include?(key) then :same_name_in_paste
           else :new
           end
         seen_names << key unless key.empty?
@@ -342,30 +364,46 @@ class StaffsController < ApplicationController
 
     def name_key(name) = name.to_s.gsub(/[[:space:]]/, "")
 
-    # 確認画面でチェックの付いた行を、スタッフ台帳に入れる。[登録した人数, 上限で出勤にできなかった人数]
-    # 貼り付け(paste: true)は社員番号が空の行も新しく登録する。ふりがなは貼り付けのときだけ使う(写真は今までどおり渡さない)
+    # 確認画面でチェックの付いた行を、スタッフ台帳に入れる。[登録した人数, 上限で出勤にできなかった人数, 登録できなかった行]
+    # 貼り付け(paste: true)は社員番号が空の行も新しく登録する。ふりがなは貼り付けのときだけ使う(写真は今までどおり渡さない)。
+    # 貼り付けは、長すぎるなどで登録できない行があっても、その行だけ飛ばしてほかの行は登録する(写真は今までどおり全部やめる)
     def save_roster_rows(paste:)
       rows = params.fetch(:rows, {}).values
       count = 0
       skipped = 0
+      failures = []
 
       ActiveRecord::Base.transaction do
         rows.each do |row|
           next unless row[:include] == "1"
 
-          staff = Staff.upsert_from_roster_row!(
-            employee_number: row[:employee_number],
-            name: row[:name],
-            branch_name: row[:branch_name],
-            name_kana: (row[:name_kana].presence if paste),
-            attend: attend_param?,
-            without_number: paste
-          )
+          staff = save_roster_row(row, paste:, failures:)
           count += 1 if staff
           skipped += 1 if staff&.attendance_skipped
         end
       end
-      [ count, skipped ]
+      [ count, skipped, failures ]
+    end
+
+    # 1行分を登録する。貼り付けで登録できなかった行は failures に「名前: 理由」を足して nil を返す
+    def save_roster_row(row, paste:, failures:)
+      ActiveRecord::Base.transaction(requires_new: true) do
+        Staff.upsert_from_roster_row!(
+          employee_number: row[:employee_number],
+          name: row[:name],
+          branch_name: row[:branch_name],
+          name_kana: (row[:name_kana].presence if paste),
+          attend: attend_param?,
+          without_number: paste,
+          staff_type: (row[:staff_type].to_s.strip.presence if paste),
+          default_staff_type: (params[:default_staff_type].to_s.strip.presence if paste)
+        )
+      end
+    rescue ActiveRecord::RecordInvalid => e
+      raise unless paste
+
+      failures << "#{(row[:name].to_s.strip.presence || row[:employee_number]).to_s.truncate(20)}: #{e.record.errors.full_messages.first}"
+      nil
     end
 
     # 確認画面の「この日の出勤にもする」。チェック欄が無い(古い画面から送られた)ときは出勤にする

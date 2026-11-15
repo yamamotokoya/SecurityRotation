@@ -57,6 +57,8 @@ class Staff < ApplicationRecord
   normalizes :name_kana, with: ->(value) {
     value.to_s.unicode_normalize(:nfkc).tr("ァ-ヶ", "ぁ-ゖ").gsub(/[[:space:]]+/, " ").strip.presence
   }, apply_to_nil: false
+  # 区分(社員・アルバイト・派遣など。会社ごとに自由に書ける)は前後の空白を除き、全角スペースは半角にそろえる
+  normalizes :staff_type, with: ->(value) { value.to_s.tr("　", " ").squish.presence }, apply_to_nil: false
   validates :name_kana, format: { with: /\A[ぁ-ゖー ]+\z/, message: "はひらがなかカタカナで入れてください" }, allow_nil: true
 
   # ★ 追加: 社員番号の重複登録を防止(CSV/写真取込は upsert_from_roster_row! で
@@ -65,6 +67,8 @@ class Staff < ApplicationRecord
   validates :employee_number, uniqueness: { scope: :organization_id }, allow_nil: true
   # 名前・所属先の長さ(貼り付けの読み違いで長い文が入るのを防ぐ)。変えたときだけ見るので、前からの長い名前はそのまま残る
   validates :name, :branch_name, length: { maximum: 50 }, if: -> { will_save_change_to_name? || will_save_change_to_branch_name? }
+  # 区分の長さ。変えたときだけ見るので、前からの値はそのまま残る
+  validates :staff_type, length: { maximum: 20 }, if: :will_save_change_to_staff_type?
   validate { errors.add(:grade_override, "を選んでください") unless grade_override.nil? || GRADES.key?(grade_override) }
 
   # 新しく登録した人は、登録した現場のスタッフにする。備考・評価の手入力の変更もここで保存する
@@ -243,8 +247,11 @@ class Staff < ApplicationRecord
   # employee_numberが空の行は取り込まない。
   # ただしエクセルからの貼り付け(without_number: true)は名前だけの名簿が多いので、
   # 社員番号が空でも名前があれば新しい人として登録する(同じ名前の人がいるかは確認画面で知らせる)。
-  # attend: false なら名簿と現場に入れるだけで、出勤は付けない
-  def self.upsert_from_roster_row!(employee_number:, name: nil, branch_name: nil, name_kana: nil, attend: true, without_number: false)
+  # attend: false なら名簿と現場に入れるだけで、出勤は付けない。
+  # staff_type(区分)を渡すとその区分にする(既にいる人も変える)。渡さなければ、区分が空の人だけ
+  # default_staff_type(それも空ならアルバイト)にする(既にいる人の区分は変えない)
+  def self.upsert_from_roster_row!(employee_number:, name: nil, branch_name: nil, name_kana: nil, attend: true, without_number: false,
+                                   staff_type: nil, default_staff_type: nil)
     if employee_number.blank?
       return nil unless without_number && name.present?
 
@@ -258,7 +265,11 @@ class Staff < ApplicationRecord
     staff.name = name.to_s.strip if name.present?
     staff.branch_name = branch_name.to_s.strip if branch_name.present?
     staff.name_kana = name_kana if name_kana.present?
-    staff.staff_type = "アルバイト" if staff.staff_type.blank?
+    if staff_type.present?
+      staff.staff_type = staff_type
+    elsif staff.staff_type.blank?
+      staff.staff_type = default_staff_type.presence || "アルバイト"
+    end
     staff.save!
     staff.join_current_site!
     return staff unless attend

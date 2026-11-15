@@ -3,8 +3,9 @@ require "test_helper"
 class StaffPasteParserTest < ActiveSupport::TestCase
   def rows(text) = StaffPasteParser.new(text).rows
 
-  def row(name, employee_number: "", branch_name: "", name_kana: "")
-    { "employee_number" => employee_number, "name" => name, "branch_name" => branch_name, "name_kana" => name_kana }
+  def row(name, employee_number: "", branch_name: "", name_kana: "", staff_type: "")
+    { "employee_number" => employee_number, "name" => name, "branch_name" => branch_name, "name_kana" => name_kana,
+      "staff_type" => staff_type }
   end
 
   test "1列だけなら名前として読み、空行・前後の空白は除き、全角スペースは半角にそろえる" do
@@ -190,5 +191,40 @@ class StaffPasteParserTest < ActiveSupport::TestCase
     # 見出しがあるときは推測しない(見出しの言葉が無ければ使わない)
     parser = StaffPasteParser.new("社員番号\t苗\t字\tx\n1001\t山田\t太郎\tA警備\n")
     assert_not_includes parser.columns, "last_name"
+  end
+
+  # ===== 区分・ふりがなの2列 =====
+
+  test "区分の列は、名簿の言い方をそのまま使う(全角スペースは半角にそろえる)" do
+    text = "氏名\t雇用形態\n一\t正社員\n二\t派遣　A\n三\t\n"
+    parser = StaffPasteParser.new(text)
+    assert parser.staff_type_column?
+    assert_equal [ row("一", staff_type: "正社員"), row("二", staff_type: "派遣 A"), row("三") ], parser.rows
+    %w[区分 社員区分 種別 雇用区分].each { |word| assert_equal "staff_type", StaffPasteParser::HEADER_ROLES[StaffPasteParser.header_key(word)] }
+  end
+
+  test "見出しが無くても、どの値も社員・アルバイト・派遣などの列は区分とみなす" do
+    parser = StaffPasteParser.new("鈴木 一郎\t社員\t東京支社\n田中 次郎\t派遣\t大阪支社\n")
+    assert_equal %w[name staff_type branch_name], parser.columns
+    assert_not StaffPasteParser.new("鈴木 一郎\t東京支社\n").staff_type_column?
+  end
+
+  test "「従業員ID」は社員番号の見出し" do
+    assert_equal "employee_number", StaffPasteParser::HEADER_ROLES[StaffPasteParser.header_key("従業員ID")]
+    assert_equal [ row("浜田 一樹", employee_number: "S-301") ], StaffPasteParser.new("従業員ID\tスタッフ名\nS-301\t浜田 一樹").rows
+  end
+
+  test "ふりがなが「セイ」「メイ」の2列なら、空白1つでつなぐ" do
+    text = "No,姓,名,セイ,メイ,派遣会社,電話番号\n1,木村,拓也,キムラ,タクヤ,Aセキュリティ,090-1111-2201\n"
+    parser = StaffPasteParser.new(text)
+    assert_equal %w[skip last_name first_name kana_last kana_first branch_name skip], parser.columns
+    assert_equal [ row("木村 拓也", branch_name: "Aセキュリティ", name_kana: "きむら たくや") ], parser.rows
+    %w[姓カナ フリガナ(名) ふりがな（姓） せい].each { |word| assert_includes %w[kana_last kana_first], StaffPasteParser::HEADER_ROLES[StaffPasteParser.header_key(word)], word }
+  end
+
+  test "見出しが無くても、姓・名のあとのカナ2列はふりがな(姓)・ふりがな(名)とみなす" do
+    parser = StaffPasteParser.new("木村\t拓也\tキムラ\tタクヤ\tA警備\n")
+    assert_equal %w[last_name first_name kana_last kana_first branch_name], parser.columns
+    assert_equal "きむら たくや", parser.rows.first["name_kana"]
   end
 end

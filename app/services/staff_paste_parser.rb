@@ -5,6 +5,8 @@
 # - 会社ごとに名簿の形が違うので、確認画面で「どの列が何か(列の割り当て)」と「1行目は見出しか」を選び直せる。
 #   選んだ割り当て(columns:)・見出しの有無(header:)を渡すと、そのとおりに読む。渡さなければ推測する。
 # - 列の役は ROLES のとおり。「姓」と「名」の列は、間に空白を1つ入れてつないで氏名にする(「氏名」の列があればそちらを使う)。
+#   「ふりがな（姓）」「ふりがな（名）」も同じようにつなぐ。
+#   「区分」は名簿の言い方(社員・アルバイト・派遣など)をそのまま使う(長さは確認画面で確かめる)。
 #   同じ役を2つの列に選んだときは、左の列を使い、warnings で知らせる。
 # - 推測:
 #   - 1行目に見出しの言葉(HEADERS。「社員番号」「氏名」「姓」「名」「派遣元」など)があれば見出しとみなし、その並びで読む。
@@ -34,18 +36,29 @@ class StaffPasteParser
     "employee_number" => "社員番号",
     "branch_name" => "所属先",
     "name_kana" => "ふりがな",
+    "kana_last" => "ふりがな（姓）",
+    "kana_first" => "ふりがな（名）",
+    "staff_type" => "区分",
     "skip" => "使わない"
   }.freeze
 
+  # 区分(Staff#staff_type)の長さ
+  MAX_TYPE_LENGTH = 20
+  # 見出しが無いとき、どの値もこの言い方なら区分の列とみなす(推測にだけ使う。値はそのまま使う)
+  STAFF_TYPE_GUESS_WORDS = %w[社員 正社員 アルバイト バイト パート 派遣 契約社員 嘱託].freeze
+
   # 見出しの言い方(比べるときは header_key でそろえる)
   HEADERS = {
-    "employee_number" => %w[社員番号 社員コード 社員no 社員No 社員NO 社員ID 従業員番号 従業員No 従業員コード
+    "employee_number" => %w[社員番号 社員コード 社員no 社員No 社員NO 社員ID 従業員番号 従業員No 従業員ID 従業員コード
                             スタッフNo スタッフID スタッフ番号 スタッフコード ID コード employee_number],
     "name" => %w[氏名 名前 お名前 スタッフ名 従業員名 社員名 氏名(漢字) 名前(漢字) 漢字氏名 name],
     "last_name" => %w[姓 苗字 名字 氏],
     "first_name" => %w[名],
     "name_kana" => %w[ふりがな フリガナ よみがな ヨミガナ カナ かな フリガナ氏名 氏名カナ 氏名(カナ) 名前(カナ)
                       氏名ふりがな セイメイ name_kana],
+    "kana_last" => %w[セイ せい 姓カナ 姓かな 姓フリガナ 姓ふりがな フリガナ(姓) ふりがな(姓) カナ(姓) フリガナ姓 ふりがな姓],
+    "kana_first" => %w[メイ めい 名カナ 名かな 名フリガナ 名ふりがな フリガナ(名) ふりがな(名) カナ(名) フリガナ名 ふりがな名],
+    "staff_type" => %w[区分 雇用区分 雇用形態 社員区分 種別],
     "branch_name" => %w[所属先 所属 支社名 支社 会社名 派遣元 派遣会社 所属会社 所属支社 所属支店 所属営業所 会社 支店 営業所 branch_name]
   }.freeze
 
@@ -88,6 +101,9 @@ class StaffPasteParser
   # 見出しの言葉をそろえる(空白を除き、全角半角・大文字小文字をそろえる)
   def self.header_key(value) = value.to_s.unicode_normalize(:nfkc).gsub(/[[:space:]]/, "").downcase
 
+  # 区分の列を選んであるか(無ければ、確認画面で「区分の列が無い人は」を入れてもらう)
+  def staff_type_column? = @columns.include?("staff_type")
+
   HEADER_ROLES = HEADERS.flat_map { |role, words| words.map { |word| [ header_key(word), role ] } }.to_h.freeze
 
   private
@@ -122,11 +138,14 @@ class StaffPasteParser
     value = ->(role) { (index = @columns.index(role)) ? cells[index].to_s : "" }
     name = normalize_text(value.("name"))
     name = normalize_text([ value.("last_name"), value.("first_name") ].compact_blank.join(" ")) if name.empty?
+    kana = value.("name_kana")
+    kana = [ value.("kana_last"), value.("kana_first") ].map { |part| normalize_text(part) }.compact_blank.join(" ") if kana.blank?
     row = {
       "employee_number" => normalize_number(value.("employee_number")),
       "name" => name,
       "branch_name" => normalize_text(value.("branch_name")),
-      "name_kana" => normalize_kana(value.("name_kana"))
+      "name_kana" => normalize_kana(kana),
+      "staff_type" => normalize_text(value.("staff_type"))
     }
     row if row["name"].present? || row["employee_number"].present?
   end
@@ -189,10 +208,16 @@ class StaffPasteParser
         !serial?(column) && !small_numbers?(column) && !phone?(column)
     end
     roles[number_index] = "employee_number" if number_index
+    # どの値も「社員」「アルバイト」「派遣」などの列は区分
+    type_index = (0...width).find do |index|
+      index != number_index && values[index].any? &&
+        values[index].all? { |value| STAFF_TYPE_GUESS_WORDS.include?(self.class.header_key(value)) }
+    end
+    roles[type_index] = "staff_type" if type_index
 
     # 名前・所属先は、空でない値があり、数字だけ・電話番号ではない列から選ぶ(連番・年齢・電話の列は使わない)
     rest = (0...width).reject do |index|
-      index == number_index || values[index].empty? ||
+      index == number_index || index == type_index || values[index].empty? ||
         values[index].all? { |value| digits?(value) } || phone?(values[index])
     end
     return roles if rest.empty?
@@ -204,9 +229,15 @@ class StaffPasteParser
     else
       roles[rest.shift] = "name"
     end
-    kana_index = rest.find { |index| values[index].all? { |value| kana?(value) } }
-    roles[kana_index] = "name_kana" if kana_index
-    branch_index = (rest - [ kana_index ]).first
+    kana_indexes = rest.select { |index| values[index].all? { |value| kana?(value) } }.first(2)
+    if roles.include?("last_name") && kana_indexes.size == 2 && kana_indexes[1] == kana_indexes[0] + 1
+      roles[kana_indexes[0]] = "kana_last"
+      roles[kana_indexes[1]] = "kana_first"
+    else
+      kana_indexes = kana_indexes.first(1)
+      roles[kana_indexes[0]] = "name_kana" if kana_indexes.any?
+    end
+    branch_index = (rest - kana_indexes).first
     roles[branch_index] = "branch_name" if branch_index
     roles
   end

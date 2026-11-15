@@ -1,4 +1,14 @@
 module StaffsHelper
+  STAFF_TYPE_SUGGESTIONS = %w[社員 アルバイト].freeze
+
+  # 区分の入力欄の候補(datalist): 社員・アルバイトと、この会社のスタッフに既にある区分
+  # (Staff は今の会社の人だけが見える)
+  def staff_type_datalist(id = "staff-type-options")
+    types = (STAFF_TYPE_SUGGESTIONS + Staff.where.not(staff_type: [ nil, "" ]).distinct.order(:staff_type).pluck(:staff_type)).uniq
+            .select { |type| type.length <= StaffPasteParser::MAX_TYPE_LENGTH }
+    tag.datalist(id:) { safe_join(types.map { |type| tag.option(value: type) }) }
+  end
+
   STAFFS_PER_PAGE = 20
 
   # ★ 追加: スタッフ一覧も配置場所一覧と同様、20人を超えたらページネーション
