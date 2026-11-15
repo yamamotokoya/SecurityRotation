@@ -28,7 +28,7 @@ class GuideArticle
       description: "配置場所と人数が増えるほど、何分で1コマを回せばみんなに休憩が回るかの計算は大変になります。" \
                    "1か所1人の例で1コマの長さと休憩の間隔を表にし、夏場の注意や「誰をどこに置くか」まで、現場の班長向けにまとめました。",
       published_on: Date.new(2026, 11, 15),
-      updated_on: Date.new(2026, 11, 15)
+      updated_on: Date.new(2026, 11, 16)
     )
   ].freeze
 

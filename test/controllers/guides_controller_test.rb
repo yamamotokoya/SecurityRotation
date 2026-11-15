@@ -36,7 +36,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
 
     data = css_select("script[type='application/ld+json']").map { |node| JSON.parse(node.text) }
     article = data.find { |item| item["@type"] == "Article" }
-    assert_equal [ ARTICLE.title, "2026-11-15", "https://app.rotepon.com/guide/break-rotation" ],
+    assert_equal [ ARTICLE.title, ARTICLE.updated_on.iso8601, "https://app.rotepon.com/guide/break-rotation" ],
                  article.values_at("headline", "dateModified", "mainEntityOfPage")
 
     # オレンジのボタンは1つだけ(申し込み)
