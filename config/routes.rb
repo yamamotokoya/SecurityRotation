@@ -33,6 +33,9 @@ Rails.application.routes.draw do
   # 検索エンジン向け(出す・出さないページは SearchEnginesController の先頭)
   get "robots.txt", to: "search_engines#robots", format: false, as: :robots
   get "sitemap.xml", to: "search_engines#sitemap", format: false, as: :sitemap
+  # 現場の手引き(ログイン不要の記事。中身は GuideArticle の先頭)
+  get "guide", to: "guides#index", as: :guides
+  get "guide/:slug", to: "guides#show", as: :guide, constraints: { slug: /[a-z0-9-]+/ }
   # 利用規約・プライバシーポリシー・特定商取引法に基づく表記
   get "terms", to: "pages#terms"
   get "privacy", to: "pages#privacy"

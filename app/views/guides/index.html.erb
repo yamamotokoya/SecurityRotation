@@ -1,0 +1,37 @@
+<% content_for :title, "現場の手引き | ローテポン" %>
+<% content_for :description, "警備など交代制の現場で、配置や休憩回しを組む班長・隊長のための記事です。1日数万人が訪れる施設で20年、現場のリーダーをしてきた作り手が、手動でのやり方と、ローテポンでのやり方をまとめています。" %>
+<% content_for :canonical_path, guides_path %>
+
+<div class="lp-top">
+  <%= render "landing/nav", anchor_base: landing_path %>
+  <div class="lp-wrap lp-guide-head">
+    <h1 class="lp-guide-title">現場の手引き</h1>
+    <p class="lp-guide-lead">配置や休憩回しを組む班長・隊長のための記事です。1日数万人が訪れる施設で20年、現場のリーダーをしてきた作り手が、手動でのやり方と、ローテポンでのやり方をまとめています。</p>
+  </div>
+</div>
+
+<main>
+  <section class="lp-section">
+    <div class="lp-wrap lp-guide-narrow">
+      <ul class="lp-guide-list">
+        <% @articles.each do |article| %>
+          <li class="lp-guide-item">
+            <h2><%= link_to article.title, guide_path(article) %></h2>
+            <p><%= article.description %></p>
+            <p class="lp-guide-date"><time datetime="<%= article.published_on.iso8601 %>"><%= article.published_on.strftime("%Y年%-m月%-d日") %></time></p>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+  </section>
+
+  <section class="lp-section lp-final">
+    <div class="lp-wrap lp-narrow">
+      <h2 class="lp-h2">配置と休憩の時間割を、自動で作る。</h2>
+      <p>ローテポンは、交代制の現場のための配置・休憩の時間割づくりのサービスです。</p>
+      <%= render "landing/cta" %>
+    </div>
+  </section>
+</main>
+
+<%= render "landing/footer" %>

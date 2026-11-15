@@ -1,4 +1,5 @@
-# 紹介ページ(LP)・個人の申し込みの画面(/signup)・法人の申し込みの画面(/apply)を見た人の、
+# 紹介ページ(LP)・個人の申し込みの画面(/signup)・法人の申し込みの画面(/apply)・
+# 現場の手引き(/guide。一覧は page「guide」、記事は「guide/<slug>」。GuideArticle の先頭)を見た人の、
 # 日ごとの集計。LP を直したときに効いたかを、運営者が数字の画面(Funnel)で確かめるために使う。
 #
 # 持つのは「日付・ページ・来た元・utm_source ごとの人数と回数」だけ。1人ずつの記録
@@ -26,7 +27,10 @@
 # - LP をサイト内(ログイン画面・ログアウトのあとなど、このサービスの画面)から開いたときは、
 #   回数だけ数え、人数には入れない。外から新しく来た人ではなく、使っている人や運営者の行き来なので。
 #   その日の「はじめて」も使わない(あとで同じ人が検索などから来たら、そこで1人と数える)。
-#   申し込みの画面・法人の申し込みの画面は、LP から進むのが本来の道なので、サイト内からでも人数に入れる
+#   申し込みの画面・法人の申し込みの画面は、LP から進むのが本来の道なので、サイト内からでも人数に入れる。
+#   現場の手引きも、一覧や LP のフッターから記事へ進むのが本来の道なので、サイト内からでも人数に入れる
+# - 公式アカウント(X・Threads・Instagram)に載せるリンクには ?utm_source=x・threads・instagram を付ける。
+#   数字の画面では SNS_UTM_SOURCES の名前で分けて出す(Funnel#sns_rows)
 #
 # 数えないもの: ロボット(UA に bot・crawler・spider など)、ログインしている人、
 # ブラウザの先読み(prefetch)、GET 以外、200 以外の返事。/up などは数える画面に入れていない。
@@ -59,13 +63,16 @@ class DailyPageVisit < ApplicationRecord
     "chatgpt.com" => /\A([a-z0-9-]+\.)*(chatgpt\.com|openai\.com)\z/,
     "perplexity.ai" => /\A([a-z0-9-]+\.)*perplexity\.ai\z/
   }.freeze
+  # 公式アカウントのリンクに付ける utm_source と、数字の画面での名前
+  SNS_UTM_SOURCES = { "x" => "X", "threads" => "Threads", "instagram" => "Instagram" }.freeze
+
   SOURCE_LABELS = { DIRECT => "直接（ブックマーク・アプリなど）", INTERNAL => "サイト内", OTHER_SITE => "その他のサイト",
-                    OTHER => "その他", SHARE_UTM_SOURCE => "共有リンクから", "google" => "Google", "yahoo" => "Yahoo!", "threads" => "Threads" }.freeze
+                    OTHER => "その他", SHARE_UTM_SOURCE => "共有リンクから", "google" => "Google", "yahoo" => "Yahoo!" }.merge(SNS_UTM_SOURCES).freeze
   BOT_PATTERN = /bot|crawl|spider|slurp|scrap|preview|fetch|monitor|headless|lighthouse|facebookexternalhit|
                  curl|wget|python|ruby|java\/|go-http|okhttp|axios|node-fetch|httpclient|libwww|uptime|pingdom/xi
   OWN_HOSTS = /(\A|\.)rotepon\.com\z/
 
-  validates :page, inclusion: { in: PAGES }
+  validates :page, inclusion: { in: ->(_) { PAGES + GuideArticle.visit_pages } }
 
   scope :between, ->(range) { where(date: range) }
 

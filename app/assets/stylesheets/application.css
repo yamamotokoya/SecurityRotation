@@ -3279,6 +3279,8 @@ input[type="radio"]:focus-visible,
 .funnel-chart-axis { display: flex; justify-content: space-between; font-size: var(--fs-caption); color: var(--muted); margin-top: 4px; }
 .funnel-daily-table { margin: 14px 0 0; }
 .funnel-daily-table summary { cursor: pointer; color: var(--navy-2); font-size: var(--fs-small); font-weight: 600; min-height: var(--tap); display: flex; align-items: center; }
+/* 列の多い表(現場の手引き)は、スマホで横にだけ動かす */
+.funnel-wide-scroll { overflow-x: auto; }
 .funnel-table-scroll { max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .funnel-table td { overflow-wrap: anywhere; }
 .funnel-table td:not(:first-child), .funnel-table th:not(:first-child) { text-align: right; white-space: nowrap; }

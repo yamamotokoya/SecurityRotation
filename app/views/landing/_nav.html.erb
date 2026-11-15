@@ -1,0 +1,16 @@
+<%# 紹介ページ・現場の手引きの上のメニュー(紺の背景の中に置く)。
+    紹介ページの中では「#features」、ほかのページからは「/#features」のように紹介ページの中へ飛ぶ(anchor_base) %>
+<% anchor_base = local_assigns.fetch(:anchor_base, "") %>
+<header class="lp-nav">
+  <div class="lp-wrap lp-nav-inner">
+    <a href="<%= anchor_base.presence || "#" %>" class="lp-logo" aria-label="ローテポン">
+      <%= render "landing/logo", dark: true, size: 32 %>
+      <span>ローテポン</span>
+    </a>
+    <nav class="lp-nav-links" aria-label="<%= anchor_base.present? ? "サイトの案内" : "ページ内の案内" %>">
+      <a href="<%= anchor_base %>#features" class="lp-nav-features">できること</a>
+      <a href="<%= anchor_base %>#price">料金</a>
+      <%= link_to "ログイン", new_session_path, class: "lp-nav-login" %>
+    </nav>
+  </div>
+</header>

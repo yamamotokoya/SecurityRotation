@@ -68,6 +68,27 @@
     <p class="form-help">スタッフ向けの共有リンクの画面のいちばん下「この時間割はローテポンで作成しています」から紹介ページを開いた人です（リンクに <code>?utm_source=share</code> を付けています）。申し込んだ会社には来た元を残していないので、申し込みから先は分けていません。</p>
   </section>
 
+  <%# 現場の手引き(/guide)の一覧と記事ごとの人数(GuideArticle の先頭) %>
+  <section class="card" aria-labelledby="funnel-guide">
+    <h2 id="funnel-guide" class="funnel-card-title">現場の手引き（記事）を見た人</h2>
+    <div class="funnel-wide-scroll">
+      <table class="data-table funnel-table">
+        <thead><tr><th scope="col">ページ</th><th scope="col">人数</th><th scope="col">そのうち検索から</th><th scope="col">回数</th></tr></thead>
+        <tbody>
+          <% @funnel.guide_rows.each do |row| %>
+            <tr>
+              <td><%= link_to row.label, row.path %></td>
+              <td><%= number_with_delimiter(row.visitors) %>人</td>
+              <td><%= number_with_delimiter(row.search_visitors) %>人</td>
+              <td><%= number_with_delimiter(row.views) %>回</td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="form-help">人数の数え方は紹介ページと同じです（1日ごと・ロボットとログインしている人は数えない）。記事は一覧や紹介ページから進むのが本来の道なので、サイト内から開いた分も人数に入れています。「検索から」は Google・Yahoo!・Bing・DuckDuckGo から来た人です。</p>
+  </section>
+
   <% daily = @funnel.daily_landing %>
   <% peak = daily.map(&:last).max.to_i %>
   <section class="card" aria-labelledby="funnel-daily">
@@ -144,4 +165,16 @@
       <% end %>
     </section>
   </div>
+  <section class="card" aria-labelledby="funnel-sns">
+    <h2 id="funnel-sns" class="funnel-card-title">公式アカウントから来た人</h2>
+    <table class="data-table funnel-table">
+      <thead><tr><th scope="col">アカウント</th><th scope="col">紹介ページ</th><th scope="col">現場の手引き</th></tr></thead>
+      <tbody>
+        <% @funnel.sns_rows.each do |row| %>
+          <tr><td><%= row.label %></td><td><%= number_with_delimiter(row.landing) %>人</td><td><%= number_with_delimiter(row.guide) %>人</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+    <p class="form-help">X・Threads・Instagram の投稿に載せるリンクの終わりに <code>?utm_source=x</code>・<code>?utm_source=threads</code>・<code>?utm_source=instagram</code> を付けると、ここで分けて数えます。</p>
+  </section>
 </div>

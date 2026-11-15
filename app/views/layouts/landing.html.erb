@@ -7,17 +7,21 @@
     <meta name="description" content="<%= content_for(:description) %>">
     <meta property="og:title" content="<%= content_for(:title) || "ローテポン" %>">
     <meta property="og:description" content="<%= content_for(:description) %>">
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="https://app.rotepon.com/">
+    <%# canonical_path は紹介ページなら無し(/)、現場の手引きは /guide・/guide/<slug> %>
+    <% canonical_url = SearchEnginesController.canonical_url(content_for(:canonical_path).presence || "/") %>
+    <meta property="og:type" content="<%= content_for(:og_type).presence || "website" %>">
+    <meta property="og:url" content="<%= canonical_url %>">
     <meta property="og:site_name" content="ローテポン">
     <meta property="og:locale" content="ja_JP">
-    <link rel="canonical" href="https://app.rotepon.com/">
+    <link rel="canonical" href="<%= canonical_url %>">
     <%= csp_meta_tag %>
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
     <%# 紹介ページは管理画面の CSS を読まず、LP 用の CSS だけで組む %>
     <%= stylesheet_link_tag "landing" %>
+    <%= organization_json_ld %>
+    <%= yield :head %>
   </head>
 
   <body class="lp">

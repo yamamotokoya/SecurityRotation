@@ -677,6 +677,100 @@
 .lp .lp-footer-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .lp .lp-footer-links a { color: var(--lp-muted); }
 
+/* ---------- 現場の手引き(/guide)。一覧と記事 ---------- */
+.lp .lp-guide-head { padding: 24px 32px 64px; max-width: 784px; }
+.lp .lp-guide-crumb { font-size: 14px; }
+.lp .lp-guide-crumb a { color: var(--lp-on-navy); }
+.lp .lp-guide-title { margin-top: 12px; font-size: 36px; font-weight: 800; line-height: 1.45; color: #FFFFFF; }
+.lp .lp-guide-lead { margin-top: 16px; font-size: 16px; line-height: 1.9; color: var(--lp-on-navy); max-width: 40em; }
+.lp .lp-guide-meta { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; color: var(--lp-on-navy-muted); }
+.lp .lp-guide-narrow { max-width: 784px; }
+.lp .lp-guide-list { display: grid; gap: 0; }
+.lp .lp-guide-item { padding: 32px 0; border-bottom: 1px solid var(--lp-line); }
+.lp .lp-guide-item:first-child { padding-top: 0; }
+.lp .lp-guide-item h2 { font-size: 22px; font-weight: 800; line-height: 1.5; }
+.lp .lp-guide-item h2 a { color: var(--lp-navy); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.lp .lp-guide-item p { margin-top: 10px; font-size: 15px; color: var(--lp-muted); }
+.lp .lp-guide-date { font-size: 13px; }
+.lp .lp-article { padding-top: 64px; }
+.lp .lp-guide-more { padding: 48px 0; text-align: center; }
+
+/* 記事の本文 */
+.lp .lp-prose { font-size: 17px; line-height: 1.95; }
+.lp .lp-prose > p + p, .lp .lp-prose > p + .lp-prose-list, .lp .lp-prose > .lp-prose-list + p { margin-top: 16px; }
+.lp .lp-prose-lead { font-size: 19px; font-weight: 700; color: var(--lp-navy); line-height: 1.8; }
+.lp .lp-prose h2 {
+  margin-top: 64px; padding-top: 28px; border-top: 2px solid var(--lp-navy);
+  font-size: 27px; font-weight: 800; line-height: 1.45; color: var(--lp-navy); scroll-margin-top: 16px;
+}
+.lp .lp-prose h2 + p { margin-top: 20px; }
+.lp .lp-prose h3 { margin-top: 40px; font-size: 20px; font-weight: 800; line-height: 1.5; color: var(--lp-navy); }
+.lp .lp-prose h3 + p, .lp .lp-prose h3 + .lp-table-scroll { margin-top: 12px; }
+.lp .lp-prose strong { font-weight: 800; color: var(--lp-navy); }
+.lp .lp-prose-list { display: grid; gap: 8px; padding-left: 4px; }
+.lp .lp-prose-list li { position: relative; padding-left: 20px; }
+.lp .lp-prose-list li::before {
+  content: ""; position: absolute; left: 2px; top: 0.8em;
+  width: 7px; height: 7px; border-radius: 2px; background: var(--lp-navy-soft);
+}
+.lp .lp-prose-note {
+  margin-top: 32px; padding: 20px 24px; border: 1px solid var(--lp-line); border-radius: 12px;
+  background: var(--lp-bg-alt); font-size: 15px; color: var(--lp-text);
+}
+
+/* 目次 */
+.lp .lp-toc { margin-top: 40px; padding: 20px 24px; border: 1px solid var(--lp-line); border-radius: 12px; background: var(--lp-bg-alt); }
+.lp .lp-toc-title { font-size: 14px; font-weight: 800; color: var(--lp-navy); }
+.lp .lp-toc ol { margin: 8px 0 0; padding-left: 1.6em; font-size: 15px; display: grid; gap: 4px; }
+.lp .lp-toc a { color: #2D4A80; }
+
+/* 表 */
+.lp .lp-table-scroll { margin-top: 20px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.lp .lp-table, .lp .lp-rota-table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.6; }
+.lp .lp-table caption, .lp .lp-rota-table caption {
+  caption-side: top; text-align: left; padding-bottom: 8px; font-size: 14px; font-weight: 700; color: var(--lp-muted);
+}
+.lp .lp-table th, .lp .lp-table td { padding: 10px 12px; border: 1px solid var(--lp-line); text-align: left; vertical-align: top; }
+.lp .lp-table thead th { background: var(--lp-bg-alt); color: var(--lp-navy); font-weight: 700; font-size: 14px; }
+.lp .lp-table .lp-table-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lp .lp-table thead th, .lp .lp-table .lp-table-nowrap { white-space: nowrap; }
+.lp .lp-prose > .lp-table-scroll + p, .lp .lp-prose > .lp-rota + p, .lp .lp-prose > .lp-table-scroll + h3 { margin-top: 16px; }
+
+/* 休憩回しの表(時刻 × 人) */
+.lp .lp-rota { margin: 28px 0 0; padding: 20px; border: 1px solid var(--lp-line); border-radius: 12px; background: #FFFFFF; }
+.lp .lp-rota .lp-table-scroll { margin-top: 0; }
+.lp .lp-rota-table { table-layout: fixed; text-align: center; }
+.lp .lp-rota-table th, .lp .lp-rota-table td { padding: 3px; }
+.lp .lp-rota-table thead th { font-weight: 700; color: var(--lp-navy); font-size: 14px; }
+.lp .lp-rota-table tbody th { font-weight: 500; color: var(--lp-muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lp .lp-rota-cell { display: block; padding: 8px 0; border-radius: 6px; font-size: 14px; font-weight: 700; color: var(--lp-text); }
+.lp .lp-rota-cell.is-rest { color: var(--lp-muted); font-weight: 500; }
+.lp .lp-rota figcaption { margin-top: 12px; font-size: 14px; color: var(--lp-muted); line-height: 1.7; }
+
+/* 計算の式 */
+.lp .lp-formula {
+  margin-top: 20px; padding: 14px 18px; border-left: 3px solid var(--lp-navy);
+  background: var(--lp-bg-alt); font-weight: 700; color: var(--lp-navy); font-size: 16px;
+}
+
+/* ローテポンでの手順(順番があるので番号を付ける) */
+.lp .lp-steps { margin: 24px 0 0; padding: 0; list-style: none; counter-reset: lp-step; display: grid; gap: 0; }
+.lp .lp-steps > li {
+  counter-increment: lp-step; position: relative; padding: 20px 0 20px 52px; border-top: 1px solid var(--lp-line);
+}
+.lp .lp-steps > li:last-child { border-bottom: 1px solid var(--lp-line); }
+.lp .lp-steps > li::before {
+  content: counter(lp-step); position: absolute; left: 0; top: 20px;
+  width: 34px; height: 34px; border-radius: 50%; background: var(--lp-navy); color: #FFFFFF;
+  display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800;
+}
+.lp .lp-prose .lp-steps h3 { margin-top: 2px; font-size: 18px; }
+.lp .lp-steps p { margin-top: 6px; font-size: 16px; }
+
+/* フッターの公式アカウント */
+.lp .lp-footer-social a { text-decoration: none; }
+.lp .lp-footer-social a:hover { text-decoration: underline; }
+
 /* ---------- タブレット幅 ---------- */
 @media (max-width: 960px) {
   .lp .lp-hero-inner { grid-template-columns: minmax(0, 1fr); gap: 40px; }
@@ -796,6 +890,26 @@
   .lp .lp-relay-body { padding: 28px 0; }
   .lp .lp-relay-text h3 { font-size: 19px; }
   .lp .lp-relay-mock { padding: 14px 14px; }
+  .lp .lp-guide-head { padding: 16px 16px 40px; }
+  .lp .lp-guide-title { font-size: 24px; }
+  .lp .lp-guide-lead { font-size: 15px; }
+  .lp .lp-article { padding-top: 40px; }
+  .lp .lp-guide-item h2 { font-size: 19px; }
+  .lp .lp-prose { font-size: 16px; }
+  .lp .lp-prose-lead { font-size: 17px; }
+  .lp .lp-prose h2 { margin-top: 48px; padding-top: 20px; font-size: 22px; }
+  .lp .lp-prose h3 { margin-top: 32px; font-size: 18px; }
+  .lp .lp-toc, .lp .lp-prose-note { padding: 16px; }
+  .lp .lp-table { font-size: 14px; }
+  .lp .lp-table th, .lp .lp-table td { padding: 8px; }
+  .lp .lp-rota { padding: 14px 10px; }
+  .lp .lp-rota-cell { font-size: 12px; padding: 7px 0; }
+  .lp .lp-rota-table thead th { font-size: 13px; }
+  .lp .lp-rota-table tbody th { font-size: 12px; }
+  .lp .lp-steps > li { padding-left: 44px; }
+  .lp .lp-steps > li::before { width: 30px; height: 30px; font-size: 14px; }
+  .lp .lp-steps p { font-size: 15px; }
+  .lp .lp-guide-more .lp-btn { display: flex; width: 100%; }
 }
 
 @media (max-width: 360px) {

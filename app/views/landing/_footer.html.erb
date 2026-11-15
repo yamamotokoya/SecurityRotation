@@ -1,0 +1,20 @@
+<footer class="lp-footer">
+  <div class="lp-wrap lp-footer-inner">
+    <span class="lp-logo lp-logo-footer">
+      <%= render "landing/logo", dark: false, size: 24 %>
+      <span>ローテポン</span>
+    </span>
+    <nav class="lp-footer-links" aria-label="記事・規約など">
+      <%= link_to "現場の手引き（記事）", guides_path %>
+      <%= link_to "利用規約", terms_path %>
+      <%= link_to "プライバシーポリシー", privacy_path %>
+      <%= link_to "特定商取引法に基づく表記", tokushoho_path %>
+    </nav>
+    <nav class="lp-footer-links lp-footer-social" aria-label="公式アカウント">
+      <% LandingHelper::SOCIAL_ACCOUNTS.each do |name, url| %>
+        <%= link_to name, url, target: "_blank", rel: "noopener", aria: { label: "ローテポンの#{name}（新しいタブで開きます）" } %>
+      <% end %>
+    </nav>
+    <p>&copy; RotePon</p>
+  </div>
+</footer>

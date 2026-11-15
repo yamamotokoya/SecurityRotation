@@ -3,7 +3,7 @@ require "minitest/mock"
 
 # 検索エンジン向けの robots.txt・sitemap.xml と、公開ページの canonical(SearchEnginesController の先頭)
 class SearchEnginesControllerTest < ActionDispatch::IntegrationTest
-  PUBLIC_URLS = %w[/ /signup /apply /terms /privacy /tokushoho].map { |path| "https://app.rotepon.com#{path}" }
+  PUBLIC_URLS = %w[/ /signup /apply /terms /privacy /tokushoho /guide /guide/break-rotation].map { |path| "https://app.rotepon.com#{path}" }
 
   test "robots.txt: 公開ページは許可し、共有リンク・管理画面・数字・使い方は止め、sitemap を知らせる" do
     get "/robots.txt"
@@ -20,7 +20,7 @@ class SearchEnginesControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes lines, "Disallow: /s/"
     # 公開ページは、どの Disallow にも前から一致しない(/apply/thanks は /apply を止めない)
     disallowed = lines.grep(/\ADisallow:/).map { |line| line.delete_prefix("Disallow:").strip }
-    %w[/ /signup /apply /terms /privacy /tokushoho].each do |path|
+    %w[/ /signup /apply /terms /privacy /tokushoho /guide /guide/break-rotation].each do |path|
       assert disallowed.none? { |rule| path.start_with?(rule) }, path
     end
   end
@@ -33,7 +33,12 @@ class SearchEnginesControllerTest < ActionDispatch::IntegrationTest
     xml.remove_namespaces!
     locs = xml.xpath("//url/loc").map(&:text)
     assert_equal PUBLIC_URLS, locs
-    assert_equal [ "2026-11-14" ], xml.xpath("//url/lastmod").map(&:text).uniq
+    lastmods = xml.xpath("//url").to_h { |url| [ url.at_xpath("loc").text, url.at_xpath("lastmod").text ] }
+    assert_equal [ "2026-11-14" ], lastmods.except(*PUBLIC_URLS.last(2)).values.uniq
+    # 現場の手引きは記事の更新日(一覧はいちばん新しい記事の更新日)
+    article = GuideArticle.find_by_slug("break-rotation")
+    assert_equal article.updated_on.iso8601, lastmods["https://app.rotepon.com/guide/break-rotation"]
+    assert_equal GuideArticle.last_updated_on.iso8601, lastmods["https://app.rotepon.com/guide"]
     %w[/s/ /numbers /help /login /session /rotation /trouble_reports /apply/thanks].each do |path|
       assert locs.none? { |loc| loc.include?(path) }, path
     end
@@ -52,7 +57,9 @@ class SearchEnginesControllerTest < ActionDispatch::IntegrationTest
     { "/" => "https://app.rotepon.com/", "/terms" => "https://app.rotepon.com/terms",
       "/privacy" => "https://app.rotepon.com/privacy", "/tokushoho" => "https://app.rotepon.com/tokushoho",
       "/signup?utm_source=share" => "https://app.rotepon.com/signup",
-      "/apply?type=corporate" => "https://app.rotepon.com/apply" }.each do |path, canonical|
+      "/apply?type=corporate" => "https://app.rotepon.com/apply",
+      "/guide" => "https://app.rotepon.com/guide",
+      "/guide/break-rotation?utm_source=x" => "https://app.rotepon.com/guide/break-rotation" }.each do |path, canonical|
       get path
       assert_response :success, path
       assert_select "link[rel=canonical][href=?]", canonical, { count: 1 }, path

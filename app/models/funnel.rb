@@ -24,9 +24,19 @@
 # 開いた・法人の申し込みの画面を開いた。LP のボタンが utm_source を引き継ぐので分けて数えられる。
 # 申し込み(会社)そのものには来た元を残していない(データベースに持たない)ので、申し込み以降は分けない
 #
+# 現場の手引き(guide_rows): 一覧と記事ごとの、見た人(人数)・開かれた回数・そのうち検索サイトから来た人。
+# 記事は DailyPageVisit の page「guide/<slug>」、一覧は「guide」(GuideArticle の先頭)
+#
+# 公式アカウントから(sns_rows): utm_source が x・threads・instagram の人数を、紹介ページと現場の手引きで分けて出す
+#
 # 割合(rate)は、1つ前の段階の数に対する割合。1つ前が0なら出さない
 class Funnel
   Step = Struct.new(:key, :label, :count, :rate, :note, keyword_init: true)
+  GuideRow = Struct.new(:label, :path, :visitors, :views, :search_visitors, keyword_init: true)
+  SnsRow = Struct.new(:label, :landing, :guide, keyword_init: true)
+
+  # 「検索から」と数える来た元(DailyPageVisit::KNOWN_SOURCES の名前)
+  SEARCH_SOURCES = %w[google yahoo bing.com duckduckgo.com].freeze
 
   UNPAID_STATUSES = %w[incomplete incomplete_expired].freeze
   SCHEDULE_CREATED_SUMMARY = "%時間割の%作成"
@@ -97,6 +107,32 @@ class Funnel
     landing_visits.where.not(utm_source: "").group(:utm_source)
                      .order(Arel.sql("SUM(visitors) DESC, SUM(views) DESC"))
                      .limit(limit).pluck(:utm_source, Arel.sql("SUM(visitors)"), Arel.sql("SUM(views)"))
+  end
+
+  # 現場の手引きの一覧と記事ごとの数(記事は新しい順。GuideArticle.all の並び)
+  def guide_rows
+    @guide_rows ||= begin
+      pages = GuideArticle.visit_pages
+      scope = DailyPageVisit.between(range).where(page: pages)
+      visitors = scope.group(:page).sum(:visitors)
+      views = scope.group(:page).sum(:views)
+      searched = scope.where(source: SEARCH_SOURCES).group(:page).sum(:visitors)
+      row = ->(label, path, page) {
+        GuideRow.new(label:, path:, visitors: visitors[page].to_i, views: views[page].to_i, search_visitors: searched[page].to_i)
+      }
+      [ row.("記事の一覧", "/guide", GuideArticle::INDEX_VISIT_PAGE),
+        *GuideArticle.all.map { |article| row.(article.title, article.path, article.visit_page) } ]
+    end
+  end
+
+  # 公式アカウント(utm_source が x・threads・instagram)から来た人。紹介ページはサイト内から開いた分を入れない
+  def sns_rows
+    landing = landing_visits.where(utm_source: DailyPageVisit::SNS_UTM_SOURCES.keys).group(:utm_source).sum(:visitors)
+    guide = DailyPageVisit.between(range).where(page: GuideArticle.visit_pages, utm_source: DailyPageVisit::SNS_UTM_SOURCES.keys)
+                          .group(:utm_source).sum(:visitors)
+    DailyPageVisit::SNS_UTM_SOURCES.map do |utm, label|
+      SnsRow.new(label:, landing: landing[utm].to_i, guide: guide[utm].to_i)
+    end
   end
 
   # 今の契約(期間に関係なく、今の時点)。お試し中でも支払いを登録した会社は「支払い登録済み」に入れ、

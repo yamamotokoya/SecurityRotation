@@ -1,0 +1,41 @@
+# 現場の手引き(/guide)の記事。データベースには持たず、ここの一覧(ALL)と記事の本文のファイルで持つ。
+#
+# 記事を足すとき:
+# 1. 下の ALL に1行足す(slug・題名・説明・公開日・更新日)。並びは新しい記事を上に
+# 2. 本文を app/views/guides/articles/_<slug の - を _ にしたもの>.html.erb に書く
+#    (例: break-rotation → _break_rotation.html.erb)。見出しは h2 から
+# 3. 中身を大きく直したら updated_on を直す(sitemap.xml の lastmod と、記事の「更新」の日付に出る)
+#
+# - slug は英小文字・数字・ハイフンだけ(アドレス /guide/<slug> になる。あとから変えない。
+#   消したり変えたりすると、それまでの見た人の数も /numbers の表から消える)
+# - title は検索結果に出る題名。description は検索結果の説明文(120字前後)
+# - 見た人の数は記事ごとに DailyPageVisit の page「guide/<slug>」で数える(一覧は「guide」)
+GuideArticle = Data.define(:slug, :title, :description, :published_on, :updated_on) do
+  def to_param = slug
+  def path = "/guide/#{slug}"
+  def partial = "guides/articles/#{slug.tr('-', '_')}"
+  # 数える画面の名前(DailyPageVisit の page)
+  def visit_page = "guide/#{slug}"
+end
+
+class GuideArticle
+  INDEX_VISIT_PAGE = "guide"
+
+  ALL = [
+    new(
+      slug: "break-rotation",
+      title: "警備の休憩回しの組み方（1コマの長さの決め方と、人数別の例）",
+      description: "配置場所と人数が増えるほど、何分で1コマを回せばみんなに休憩が回るかの計算は大変になります。" \
+                   "1か所1人の例で1コマの長さと休憩の間隔を表にし、夏場の注意や「誰をどこに置くか」まで、現場の班長向けにまとめました。",
+      published_on: Date.new(2026, 11, 15),
+      updated_on: Date.new(2026, 11, 15)
+    )
+  ].freeze
+
+  def self.all = ALL
+  def self.find_by_slug(slug) = ALL.find { |article| article.slug == slug.to_s }
+  # 一覧のページの更新日(いちばん新しい記事の更新日)
+  def self.last_updated_on = ALL.map(&:updated_on).max
+  # 数える画面の名前(一覧と各記事)
+  def self.visit_pages = [ INDEX_VISIT_PAGE, *ALL.map(&:visit_page) ]
+end

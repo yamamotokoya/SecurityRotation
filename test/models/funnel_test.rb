@@ -69,6 +69,21 @@ class FunnelTest < ActiveSupport::TestCase
     refute_includes funnel.top_sources.map(&:first), "internal"
   end
 
+  test "公式アカウント(X・Threads・Instagram)から来た人を、紹介ページと現場の手引きで分けて数える" do
+    day = Date.current - 1
+    DailyPageVisit.create!(date: day, page: "landing", source: "t.co", utm_source: "x", visitors: 7, views: 9)
+    DailyPageVisit.create!(date: day, page: "landing", source: "internal", utm_source: "x", visitors: 50, views: 50) # サイト内は入れない
+    DailyPageVisit.create!(date: day, page: "landing", source: "threads", utm_source: "threads", visitors: 3, views: 3)
+    DailyPageVisit.create!(date: day, page: "guide/break-rotation", source: "instagram.com", utm_source: "instagram", visitors: 2, views: 2)
+    DailyPageVisit.create!(date: day, page: "guide", source: "direct", utm_source: "x", visitors: 1, views: 1)
+
+    rows = Funnel.new(@range).sns_rows
+    assert_equal [ [ "X", 7, 1 ], [ "Threads", 3, 0 ], [ "Instagram", 0, 2 ] ], rows.map { |row| [ row.label, row.landing, row.guide ] }
+    # utm_source の表でも名前で出す
+    assert_equal %w[X Threads Instagram], %w[x threads instagram].map { |utm| DailyPageVisit.source_label(utm) }
+    assert_equal [ [ "x", 7, 9 ], [ "threads", 3, 3 ] ], Funnel.new(@range).top_utm_sources
+  end
+
   test "1つ前が0なら割合を出さない" do
     steps = Funnel.new((Date.current - 100)..(Date.current - 90)).personal_steps
     assert_equal [ 0, 0, 0, 0, 0 ], steps.map(&:count)

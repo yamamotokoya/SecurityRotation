@@ -2,14 +2,15 @@
 #
 # 検索に出すのは、ログインしなくても見られる公開ページだけ(PUBLIC_PAGES):
 # 紹介ページ(/)・個人の申し込み(/signup。受け付けているときだけ)・法人の申し込み(/apply)・
-# 利用規約・プライバシーポリシー・特定商取引法に基づく表記。
+# 利用規約・プライバシーポリシー・特定商取引法に基づく表記。現場の手引き(/guide)の一覧と記事(GuideArticle の一覧から)。
 # 出さないのは、ログインが要る画面すべてと、ログインなしでも検索に出してはいけない画面
 # (スタッフ向けの共有リンク /s/…、申し込みの受付のあと、メールのリンクの先など)。
 #
 # - アドレスは、どのホスト名で開かれても本番の https://app.rotepon.com で書く(rotepon.com・www は app へ 301)
 # - robots.txt は public/ に置かず、ここで返す。public/ のファイルには1年の cache-control が付き、
 #   あとで直しても検索エンジンに古いものが残りうるため(ここでは1日)
-# - sitemap の最終更新日(LAST_MODIFIED)は固定の日付。公開ページの中身を大きく直したら、ここの日付も直す
+# - sitemap の最終更新日(LAST_MODIFIED)は固定の日付。公開ページの中身を大きく直したら、ここの日付も直す。
+#   現場の手引きは、記事ごとの更新日(GuideArticle#updated_on)。一覧はいちばん新しい記事の更新日
 class SearchEnginesController < ApplicationController
   allow_unauthenticated_access
   # 現場も日付も使わない。ログイン中の人が開いてもセッションを読み書きせず、Set-Cookie を付けない
@@ -48,7 +49,6 @@ class SearchEnginesController < ApplicationController
   def sitemap
     expires_in 1.day, public: true
     @pages = sitemap_pages
-    @last_modified = LAST_MODIFIED
     render formats: :xml, content_type: "application/xml", layout: false
   end
 
@@ -56,8 +56,13 @@ class SearchEnginesController < ApplicationController
 
   private
 
+  # [道, 重み, 最終更新日]
   def sitemap_pages
-    PUBLIC_PAGES.reject { |path, _| path == "/signup" && !signup_enabled? }
+    pages = PUBLIC_PAGES.reject { |path, _| path == "/signup" && !signup_enabled? }
+                        .map { |path, priority| [ path, priority, LAST_MODIFIED ] }
+    guides = [ [ "/guide", "0.7", GuideArticle.last_updated_on ],
+               *GuideArticle.all.map { |article| [ article.path, "0.7", article.updated_on ] } ]
+    pages + guides
   end
 
   def modern_browser_required? = false

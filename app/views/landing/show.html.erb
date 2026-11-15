@@ -19,19 +19,7 @@
 
 <%# 1. ファーストビュー(紺の背景。上のメニューもこの中に置く)。機能より先に「責任者の負担が減る」ことを言う %>
 <div class="lp-top">
-  <header class="lp-nav">
-    <div class="lp-wrap lp-nav-inner">
-      <a href="#" class="lp-logo" aria-label="ローテポン">
-        <%= render "landing/logo", dark: true, size: 32 %>
-        <span>ローテポン</span>
-      </a>
-      <nav class="lp-nav-links" aria-label="ページ内の案内">
-        <a href="#features" class="lp-nav-features">できること</a>
-        <a href="#price">料金</a>
-        <%= link_to "ログイン", new_session_path, class: "lp-nav-login" %>
-      </nav>
-    </div>
-  </header>
+  <%= render "landing/nav" %>
 
   <section class="lp-hero">
     <div class="lp-wrap lp-hero-inner">
@@ -636,17 +624,4 @@
   </section>
 </main>
 
-<footer class="lp-footer">
-  <div class="lp-wrap lp-footer-inner">
-    <span class="lp-logo lp-logo-footer">
-      <%= render "landing/logo", dark: false, size: 24 %>
-      <span>ローテポン</span>
-    </span>
-    <nav class="lp-footer-links" aria-label="規約など">
-      <%= link_to "利用規約", terms_path %>
-      <%= link_to "プライバシーポリシー", privacy_path %>
-      <%= link_to "特定商取引法に基づく表記", tokushoho_path %>
-    </nav>
-    <p>&copy; RotePon</p>
-  </div>
-</footer>
+<%= render "landing/footer" %>
