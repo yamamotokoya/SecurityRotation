@@ -1,6 +1,7 @@
 # 紹介ページ(LP)・個人の申し込みの画面(/signup)・法人の申し込みの画面(/apply)・
 # 「会社に頼む」ための1枚(/for-company。page「for_company」)・
-# 現場の手引き(/guide。一覧は page「guide」、記事は「guide/<slug>」。GuideArticle の先頭)を見た人の、
+# 現場の手引き(/guide。一覧は page「guide」、記事は「guide/<slug>」。GuideArticle の先頭)を見た人と、
+# 無料のひな形をダウンロードした人(page「template/<slug>」。FreeTemplate の先頭)の、
 # 日ごとの集計。LP を直したときに効いたかを、運営者が数字の画面(Funnel)で確かめるために使う。
 #
 # 持つのは「日付・ページ・来た元・utm_source ごとの人数と回数」だけ。1人ずつの記録
@@ -29,7 +30,8 @@
 #   回数だけ数え、人数には入れない。外から新しく来た人ではなく、使っている人や運営者の行き来なので。
 #   その日の「はじめて」も使わない(あとで同じ人が検索などから来たら、そこで1人と数える)。
 #   申し込みの画面・法人の申し込みの画面は、LP から進むのが本来の道なので、サイト内からでも人数に入れる。
-#   現場の手引きも、一覧や LP のフッターから記事へ進むのが本来の道なので、サイト内からでも人数に入れる
+#   現場の手引きも、一覧や LP のフッターから記事へ進むのが本来の道なので、サイト内からでも人数に入れる。
+#   ひな形のダウンロードも、記事から押すのが本来の道なので、サイト内からでも人数に入れる
 # - 公式アカウント(X・Threads・Instagram)に載せるリンクには ?utm_source=x・threads・instagram を付ける。
 #   数字の画面では SNS_UTM_SOURCES の名前で分けて出す(Funnel#sns_rows)
 #
@@ -74,7 +76,7 @@ class DailyPageVisit < ApplicationRecord
   OWN_HOSTS = /(\A|\.)rotepon\.com\z/
 
   # 上限の案内を出した回数(page「limit/<場面>」)も、この表に回数だけ入れる(PlanGuide の先頭)
-  validates :page, inclusion: { in: ->(_) { PAGES + GuideArticle.visit_pages + PlanGuide.visit_pages } }
+  validates :page, inclusion: { in: ->(_) { PAGES + GuideArticle.visit_pages + PlanGuide.visit_pages + FreeTemplate.visit_pages } }
 
   scope :between, ->(range) { where(date: range) }
 

@@ -767,6 +767,23 @@
 .lp .lp-prose .lp-steps h3 { margin-top: 2px; font-size: 18px; }
 .lp .lp-steps p { margin-top: 6px; font-size: 16px; }
 
+/* 無料のひな形のダウンロード(記事の中・記事の終わり・一覧)。オレンジは申し込みだけなので、白地に紺の枠 */
+.lp .lp-dl {
+  margin-top: 32px; padding: 20px 24px; border: 1px solid var(--lp-line); border-left: 4px solid var(--lp-navy);
+  border-radius: 12px; background: #FFFFFF;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px;
+}
+.lp .lp-dl-body { flex: 1 1 320px; min-width: 0; }
+.lp .lp-prose .lp-dl-title, .lp .lp-dl-title { margin: 0; padding: 0; border: 0; font-size: 18px; font-weight: 800; line-height: 1.5; color: var(--lp-navy); }
+.lp .lp-dl-text { margin-top: 6px; font-size: 14px; line-height: 1.8; color: var(--lp-muted); }
+.lp .lp-dl-btn { gap: 8px; flex: 0 0 auto; }
+.lp .lp-dl-btn .icon { width: 20px; height: 20px; flex-shrink: 0; }
+.lp .lp-guide-list + .lp-dl { margin-top: 40px; }
+@media (max-width: 640px) {
+  .lp .lp-dl { padding: 18px 16px; }
+  .lp .lp-dl-btn { width: 100%; padding: 0 16px; }
+}
+
 /* フッターの公式アカウント */
 .lp .lp-footer-social a { text-decoration: none; }
 .lp .lp-footer-social a:hover { text-decoration: underline; }

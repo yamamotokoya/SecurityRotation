@@ -1,0 +1,17 @@
+<%#
+  無料のひな形(エクセル)のダウンロードの案内(FreeTemplate の先頭)。記事の中・記事の終わり・/guide の一覧に置く。
+  オレンジのボタンは申し込みの1つだけなので、ここは白地に紺の枠(lp-btn-outline)。
+  画面は返さずファイルを渡すアドレスなので、検索エンジンにたどらせないよう rel="nofollow" を付ける
+  locals: heading(見出しの文言。省略可)・tag(見出しのタグ。省略すると h3)
+%>
+<% template = FreeTemplate.find_by_slug("rotation-sheet") %>
+<% tag_name = local_assigns.fetch(:tag, :h3) %>
+<aside class="lp-dl" aria-label="無料のひな形">
+  <div class="lp-dl-body">
+    <%= content_tag tag_name, local_assigns.fetch(:heading, "この表のひな形（エクセル）を無料でダウンロードできます"), class: "lp-dl-title" %>
+    <p class="lp-dl-text">縦に時刻、横に名前、マスに配置場所を書く形です。記入例・印刷して手書きで使える空の表（A4 横）・ローテーション順と名前を入れると1コマずつずらした表が埋まる「かんたん自動」の3枚入り。登録は要りません。Excel・Google スプレッドシート・Numbers で開けます（スマホで見るときは「記入例」のシートをどうぞ）。</p>
+  </div>
+  <a href="<%= template.path %>" class="lp-btn lp-btn-outline lp-dl-btn" rel="nofollow" download>
+    <%= icon(:download) %><span>ひな形をダウンロード（Excel）</span>
+  </a>
+</aside>

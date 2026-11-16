@@ -48,6 +48,11 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "紹介ページ・現場の手引き（記事）・法人プランのご案内（会社でのご検討用の資料）・申し込みの画面を見た人の数"
   end
 
+  test "プライバシーポリシーの数える対象に、無料のひな形のダウンロードも入れている" do
+    get "/privacy"
+    assert_includes response.body, "無料のひな形（エクセル）をダウンロードした人の数を、日ごとに数えています"
+  end
+
   test "プライバシーポリシーに、上限の案内を出した回数だけを数えることを書いている" do
     get "/privacy"
     assert_includes response.body, "日ごと・案内の種類ごとに何回出したかだけを数えています。ログインしている人の画面でも、数えるのは回数だけで、どの会社・どの人に出したかは残しません"

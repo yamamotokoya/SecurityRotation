@@ -109,6 +109,27 @@
     <p class="form-help">人数の数え方は紹介ページと同じです（1日ごと・ロボットとログインしている人は数えない）。記事は一覧や紹介ページから進むのが本来の道なので、サイト内から開いた分も人数に入れています。「検索から」は Google・Yahoo!・Bing・DuckDuckGo から来た人です。</p>
   </section>
 
+  <%# 無料のひな形(エクセル)のダウンロード(FreeTemplate の先頭) %>
+  <section class="card" aria-labelledby="funnel-template">
+    <h2 id="funnel-template" class="funnel-card-title">無料のひな形のダウンロード</h2>
+    <div class="funnel-wide-scroll">
+      <table class="data-table funnel-table">
+        <thead><tr><th scope="col">ひな形</th><th scope="col">人数</th><th scope="col">そのうち記事などから</th><th scope="col">回数</th></tr></thead>
+        <tbody>
+          <% @funnel.template_rows.each do |row| %>
+            <tr>
+              <td><%= row.label %></td>
+              <td><%= number_with_delimiter(row.visitors) %>人</td>
+              <td><%= number_with_delimiter(row.internal_visitors) %>人</td>
+              <td><%= number_with_delimiter(row.views) %>回</td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="form-help">現場の手引きの記事・一覧の「ひな形をダウンロード」を押した数です。数え方は紹介ページと同じです（1日ごと・ロボットとログインしている人は数えない）。「記事などから」は、このサービスのページから押した人です。ひな形の中のリンクから来た人は、下の「リンクに付けた印」に <code>template</code> として出ます。</p>
+  </section>
+
   <% daily = @funnel.daily_landing %>
   <% peak = daily.map(&:last).max.to_i %>
   <section class="card" aria-labelledby="funnel-daily">

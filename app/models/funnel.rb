@@ -27,6 +27,9 @@
 # 現場の手引き(guide_rows): 一覧と記事ごとの、見た人(人数)・開かれた回数・そのうち検索サイトから来た人。
 # 記事は DailyPageVisit の page「guide/<slug>」、一覧は「guide」(GuideArticle の先頭)
 #
+# 無料のひな形のダウンロード(template_rows): ひな形ごとの、ダウンロードした人(人数)・回数・そのうちサイト内
+# (記事・一覧)から押した人。DailyPageVisit の page「template/<slug>」(FreeTemplate の先頭)
+#
 # 「会社に頼む」ための1枚(for_company_visitors): /for-company を見た人。LP からの一本道ではない
 # (支払いの画面・上限の案内からリンクを送られて開く)ので、段階には入れず、人数だけ出す。
 # ログインしている人(頼む側の現場の責任者)は数えないので、主に渡された上司・事務所の人の数になる
@@ -41,6 +44,7 @@
 class Funnel
   Step = Struct.new(:key, :label, :count, :rate, :note, keyword_init: true)
   GuideRow = Struct.new(:label, :path, :visitors, :views, :search_visitors, keyword_init: true)
+  TemplateRow = Struct.new(:label, :path, :visitors, :views, :internal_visitors, keyword_init: true)
   SnsRow = Struct.new(:label, :landing, :guide, keyword_init: true)
 
   # 「検索から」と数える来た元(DailyPageVisit::KNOWN_SOURCES の名前)
@@ -130,6 +134,21 @@ class Funnel
       }
       [ row.("記事の一覧", "/guide", GuideArticle::INDEX_VISIT_PAGE),
         *GuideArticle.all.map { |article| row.(article.title, article.path, article.visit_page) } ]
+    end
+  end
+
+  # 無料のひな形ごとのダウンロードの数(FreeTemplate.all の並び)
+  def template_rows
+    @template_rows ||= begin
+      scope = DailyPageVisit.between(range).where(page: FreeTemplate.visit_pages)
+      visitors = scope.group(:page).sum(:visitors)
+      views = scope.group(:page).sum(:views)
+      internal = scope.where(source: DailyPageVisit::INTERNAL).group(:page).sum(:visitors)
+      FreeTemplate.all.map do |template|
+        page = template.visit_page
+        TemplateRow.new(label: template.label, path: template.path, visitors: visitors[page].to_i,
+                        views: views[page].to_i, internal_visitors: internal[page].to_i)
+      end
     end
   end
 

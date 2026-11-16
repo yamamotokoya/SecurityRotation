@@ -74,6 +74,8 @@ group :test do
   # Use system testing [https://guides.rubyonrails.org/testing.html#system-testing]
   gem "capybara"
   gem "selenium-webdriver"
+  # 無料のひな形(xlsx)の中身をテストで確かめる。selenium-webdriver が使っている版をそのまま使う
+  gem "rubyzip", require: false
 
   # minitest 6 で Mock/stub が切り出されたため、外部サービス(Claude API)呼び出しの
   # スタブ用に追加
