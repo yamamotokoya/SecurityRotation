@@ -64,6 +64,8 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     assert_equal 3, Staff.where("name LIKE ?", "貼付%").count
     assert_equal 10, Staff.attending_on(Date.current).count
     assert_match "2人は名簿にだけ入れ", flash[:alert]
+    # 全員が出勤になったと読めないように書く
+    assert_equal "3人を登録し、無料プランなので10人まで本日の出勤にしました。", flash[:notice]
   end
 
   test "11人以上出勤している日は、自動配置と時間割作成が止まる" do

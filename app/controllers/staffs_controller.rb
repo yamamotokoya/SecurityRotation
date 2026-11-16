@@ -206,7 +206,16 @@ class StaffsController < ApplicationController
     flash[:alert] = alerts.join(" ") if alerts.any?
 
     if count > 0
-      redirect_to staffs_path, notice: "#{count}人をスタッフに登録しました（#{attend_param? ? "#{helpers.work_day_word}の出勤にもしました" : '出勤にはしていません'}）。"
+      notice =
+        if attend_param? && skipped > 0
+          # 上限で出勤にしなかった人がいるときは、全員が出勤になったと読めないように書く
+          limit = AttendanceLimit.new
+          plan = Current.organization.personal_paid? ? "個人プラン" : "無料プラン"
+          "#{count}人を登録し、#{plan}なので#{limit.limit}人まで#{helpers.work_day_word}の出勤にしました。"
+        else
+          "#{count}人をスタッフに登録しました（#{attend_param? ? "#{helpers.work_day_word}の出勤にもしました" : '出勤にはしていません'}）。"
+        end
+      redirect_to staffs_path, notice:
     elsif failures.any?
       redirect_to staffs_path
     else
