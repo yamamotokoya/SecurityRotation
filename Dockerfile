@@ -44,17 +44,22 @@ COPY Gemfile Gemfile.lock ./
 RUN bundle install && \
     rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git && \
     # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
-    bundle exec bootsnap precompile -j 1 --gemfile
+    bundle exec bootsnap precompile -j 1 --gemfile && \
+    # gem の分の bootsnap の作り置き(約90MB)は、アプリの中身と別の層に分ける(下の Final stage)。
+    # /rails に置いたままだと、アプリを1行直すたびに毎回送り直しになり、デプロイが遅くなる(2026-11-16)
+    mv tmp/cache/bootsnap /bootsnap-gems
 
 # Copy application code
 COPY . .
 
+# Precompiling assets for production without requiring secret RAILS_MASTER_KEY
+# (このとき Rails が起動して gem の分の作り置きをまた作るので、消してから app/ lib/ の分だけ作り直す)
+RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile && \
+    rm -rf tmp/cache/bootsnap
+
 # Precompile bootsnap code for faster boot times.
 # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
 RUN bundle exec bootsnap precompile -j 1 app/ lib/
-
-# Precompiling assets for production without requiring secret RAILS_MASTER_KEY
-RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
 
 
 
@@ -69,6 +74,8 @@ USER 1000:1000
 
 # Copy built artifacts: gems, application
 COPY --chown=rails:rails --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
+# gem の分の bootsnap の作り置き。Gemfile が変わらない限り同じ層なので、デプロイで送り直さない
+COPY --chown=rails:rails --from=build /bootsnap-gems /rails/tmp/cache/bootsnap
 COPY --chown=rails:rails --from=build /rails /rails
 
 # Entrypoint prepares the database.
