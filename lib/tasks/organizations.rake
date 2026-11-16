@@ -1,6 +1,10 @@
 # 法人プランへの切り替え(手作業)。法人プランはメールで申し込みを受け、
 # Stripe から請求書を送ったあとに、運営者がこのタスクで切り替える。
 #   bin/rails "organizations:corporate[会社のID]"
+# 切り替えたあと、個人プランのカードの定期支払い(Stripe)を「期間の終わりに解約」にして、法人の料金と
+# 二重に請求しないようにする(PersonalSubscriptionStopper。止めるのは個人プランの price のものだけ)。
+# Stripe に届かなかったときも法人への切り替えは済ませ、止まっていないものを「注意:」で出す。
+# そのときは Stripe のダッシュボードで解約するか、もう一度このタスクを流す(2回流しても大丈夫)。
 # 解約などで個人プランに戻すときは
 #   bin/rails "organizations:personal[会社のID]"
 # 本番では kamal app exec 'bin/rails "organizations:corporate[3]"' のように実行する。
@@ -34,10 +38,10 @@ namespace :organizations do
     organization.update!(plan: "corporate")
     puts "法人プランに切り替えました。"
     puts OrganizationsTask.describe(organization)
-    # 個人プランのカードの月額はこのタスクでは止まらない。二重に請求しないよう Stripe で解約する
-    if organization.paid?
-      puts "注意: 個人プランのカードの支払い（Stripe）が続いています。Stripe のダッシュボードで個人プランの定期支払いを解約してください。"
-    end
+    # 個人プランのカードの月額を止める(二重に請求しないため)。失敗しても切り替えは済んでいる
+    result = PersonalSubscriptionStopper.call(organization)
+    result.lines.each { |line| puts line }
+    puts "上の「注意:」のものは止まっていません。対応してください。" if result.failed?
   end
 
   desc "会社を個人プランに戻す(現場・ログインできる人が多いときは、上限を超えた分も残る)"

@@ -95,13 +95,6 @@ class BillingTest < ActionDispatch::IntegrationTest
     assert_redirected_to billing_url
   end
 
-  test "法人プランでもカードで払っていれば、お支払いの管理のボタンが残る" do
-    @organization.update!(plan: "corporate", subscription_status: "active", stripe_customer_id: "cus_123")
-    sign_in_as users(:one)
-    get billing_url
-    assert_match "お支払いの管理（カード・領収書・解約）", response.body
-  end
-
   test "お試し中に支払いを登録済みなら、上の帯に「お支払いの登録」を出さない" do
     sign_in_as users(:one)
     get billing_url
@@ -254,5 +247,39 @@ class BillingTest < ActionDispatch::IntegrationTest
     get billing_url
     assert_no_match "解約の手続きが済んでいます", response.body
     assert_select ".account-notice", text: /無料プラン/
+  end
+
+  test "法人: お支払いの管理(Stripe の画面)のボタンと案内を出さず、メールのボタンだけを出す" do
+    @organization.update!(plan: "corporate", subscription_status: "active", stripe_customer_id: "cus_123", stripe_subscription_id: "sub_123")
+    sign_in_as users(:one)
+    get billing_url
+    assert_response :success
+    assert_select "form[action=?]", portal_billing_path, count: 0
+    assert_no_match "Stripe（決済サービス）の画面で行えます", response.body
+    assert_includes response.body, "契約の内容・請求書・解約についてのご連絡は、メールでお願いします。"
+    assert_includes response.body, "カードの変更や領収書が必要なときも、メールでご連絡ください。"
+    assert_select "a[href^='mailto:']", text: "運営者にメールする"
+  end
+
+  test "法人: portal を直接 POST しても Stripe の画面を開かず、支払いの画面へ戻す" do
+    @organization.update!(plan: "corporate", subscription_status: "active", stripe_customer_id: "cus_123")
+    sign_in_as users(:one)
+    opened = false
+    Stripe::BillingPortal::Session.stub(:create, ->(**) { opened = true }) do
+      post portal_billing_url
+    end
+    assert_not opened
+    assert_redirected_to billing_path
+    assert_equal "法人プランの契約・請求書・解約については、メールでご連絡ください。", flash[:notice]
+  end
+
+  test "個人・complimentary は今まで通り portal から Stripe の画面を開ける" do
+    portal = Stripe::BillingPortal::Session.construct_from(url: "https://billing.stripe.test/session")
+    %w[personal complimentary].each do |plan|
+      @organization.update!(plan:, subscription_status: "active", stripe_customer_id: "cus_123")
+      sign_in_as users(:one)
+      Stripe::BillingPortal::Session.stub(:create, portal) { post portal_billing_url }
+      assert_redirected_to "https://billing.stripe.test/session", plan
+    end
   end
 end

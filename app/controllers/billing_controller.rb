@@ -23,7 +23,10 @@ class BillingController < ApplicationController
   end
 
   # Stripe のカスタマーポータル(カードの変更・領収書・解約)
+  # 法人は開かない(契約・請求書・解約はメールで受ける。切り替えのときに止めた個人プランの定期支払いの
+  # 解約を、Stripe の画面から取り消せないようにする。Organization の先頭)
   def portal
+    return redirect_to billing_path, notice: "法人プランの契約・請求書・解約については、メールでご連絡ください。" if @organization.corporate?
     return redirect_to billing_path, alert: "まだお支払いが登録されていません。" if @organization.stripe_customer_id.blank?
 
     session = Stripe::BillingPortal::Session.create(customer: @organization.stripe_customer_id, return_url: billing_url)

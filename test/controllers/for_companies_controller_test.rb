@@ -167,4 +167,14 @@ class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".trouble-plan-guide", count: 0
     assert_select "a[href=?]", for_company_path, count: 0
   end
+
+  test "切り替えのときに、個人プランの月額は運営者が止めると書く(/for-company と /billing)" do
+    visit
+    assert_includes css_select("main").text, "切り替えのときに、個人プランの月額のお支払いは運営者が止めます"
+
+    organizations(:one).update!(plan: "personal", trial_ends_at: 10.days.from_now)
+    sign_in_as users(:one)
+    get billing_path
+    assert_select "#corporate li", text: "切り替えのときに、個人プランの月額のお支払いは運営者が止めます（払い済みの月の日割りの返金はしません）"
+  end
 end

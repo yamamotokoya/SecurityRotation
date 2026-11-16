@@ -19,6 +19,13 @@
 #   カードか請求書で払う。申し込みはメールで受け、運営者が Stripe から請求書を送り、
 #   rake の organizations:corporate で手で切り替える。契約の管理も手作業なので、
 #   subscription_status に関係なく上限なしにする。
+#   切り替えるとき、個人プランのカードの定期支払い(Stripe。個人プランの price のものだけ)を
+#   「期間の終わりに解約」にして、法人の料金と二重に請求しない(PersonalSubscriptionStopper の先頭)。
+#   この会社のものなのに別の price が混ざっているもの・incomplete や paused のものは止めずに注意を出し、
+#   運営者が Stripe で確かめる。
+#   そのあと届く解約予定・解約の Webhook は状態を写すだけで、法人の会社にはお知らせのメールを送らない。
+#   法人の会社には、お支払いの管理(Stripe のカスタマーポータル)を出さず、開かせない(BillingController#portal)。
+#   契約・請求書・解約の連絡はメールで受ける(止めた個人プランの定期支払いの解約を取り消されないため)
 #   個人プランから年払いに切り替えると、初年度は CORPORATE_SWITCH_DISCOUNT_YEN 円引き。
 #   対象は、申し込みに書かれたアカウントの会社が personal で、実際に支払い中
 #   (subscription_status が active か past_due)のときだけ。お試し中・無料プランの人は対象外。
