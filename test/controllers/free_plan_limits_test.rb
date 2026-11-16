@@ -21,7 +21,10 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
 
     post toggle_attendance_staff_url(staffs(:two))
     assert_equal AttendanceLimit.new(organization: @organization).message, flash[:alert]
-    assert_match "月500円の個人プランなら1日20人まで", flash[:alert]
+    assert_match "1日・1現場10人まで", flash[:alert]
+    assert_equal "attendance", flash[:plan_guide]
+    follow_redirect!
+    assert_select ".plan-guide-flash[data-plan-guide=attendance]", text: /月500円の個人プランなら、1日20人まで出勤にできます。/
     assert_not Staff.attending_on(Date.current).exists?(staffs(:two).id)
   end
 
@@ -66,9 +69,12 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
   test "11人以上出勤している日は、自動配置と時間割作成が止まる" do
     attend!(11)
     post rotation_url, params: { policy: "standard" }
-    assert_match "1日10人まで", flash[:alert]
+    assert_match "1日・1現場10人まで", flash[:alert]
+    assert_match "すでにある時間割は、今まで通り見たり手動で直したりできます。", flash[:alert]
+    assert_equal "attendance", flash[:plan_guide]
     post generate_by_code_rotation_groups_url
-    assert_match "1日10人まで", flash[:alert]
+    assert_match "1日・1現場10人まで", flash[:alert]
+    assert_equal "attendance", flash[:plan_guide]
   end
 
   test "11人以上出勤している日は、班ごとの時間割の作成も止まり、時間割は作られない" do
@@ -102,7 +108,8 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
   test "個人プランでは2つ目の現場を作れない" do
     sites(:two).destroy_with_data!
     post organization_sites_url, params: { site: { name: "2つ目" } }
-    assert_match "個人プランで使える現場は1つまで", flash[:alert]
+    assert_match "個人プランで使える現場は1つです。", flash[:alert]
+    assert_equal "site", flash[:plan_guide]
     assert_not Site.exists?(name: "2つ目")
   end
 
@@ -113,8 +120,10 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     assert Staff.attending_on(Date.current).exists?(staffs(:one).id)
 
     post toggle_attendance_staff_url(staffs(:two))
-    assert_match "個人プランで出勤にできるのは1日20人まで", flash[:alert]
-    assert_match "法人プラン（1事業所ごとに月9,800円）", flash[:alert]
+    assert_match "個人プランで出勤にできるのは、1日・1現場20人までです。", flash[:alert]
+    follow_redirect!
+    assert_select ".plan-guide-flash", text: /法人プラン（1事業所ごとに月9,800円）なら、出勤の人数に上限はありません。/
+    assert_select ".plan-guide-flash", text: /月500円の個人プランなら/, count: 0
     assert_not Staff.attending_on(Date.current).exists?(staffs(:two).id)
   end
 
@@ -152,11 +161,11 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     assert_no_difference("User.count") do
       post organization_users_url, params: { user: { email_address: "boss@example.com", password: "secret-pass-1", role: "manager" } }
     end
-    assert_match "個人プランでログインできるのは1人まで", flash[:alert]
-    assert_match "法人プラン", flash[:alert]
+    assert_match "個人プランでログインできるのは1人です。", flash[:alert]
+    assert_equal "user", flash[:plan_guide]
 
     get organization_url
-    assert_match "法人プランを見る", response.body
+    assert_select ".plan-guide[data-plan-guide=user]", text: /法人プランなら、事務所の人や現場の責任者も/
     assert_no_match "追加する", response.body
   end
 

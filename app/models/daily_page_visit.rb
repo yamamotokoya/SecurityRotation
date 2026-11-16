@@ -73,7 +73,8 @@ class DailyPageVisit < ApplicationRecord
                  curl|wget|python|ruby|java\/|go-http|okhttp|axios|node-fetch|httpclient|libwww|uptime|pingdom/xi
   OWN_HOSTS = /(\A|\.)rotepon\.com\z/
 
-  validates :page, inclusion: { in: ->(_) { PAGES + GuideArticle.visit_pages } }
+  # 上限の案内を出した回数(page「limit/<場面>」)も、この表に回数だけ入れる(PlanGuide の先頭)
+  validates :page, inclusion: { in: ->(_) { PAGES + GuideArticle.visit_pages + PlanGuide.visit_pages } }
 
   scope :between, ->(range) { where(date: range) }
 

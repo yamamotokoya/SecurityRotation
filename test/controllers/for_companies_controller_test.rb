@@ -109,7 +109,9 @@ class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
 
     organizations(:one).update!(plan: "personal", trial_ends_at: 10.days.from_now)
     get organization_path
-    assert_select "a[href=?]", for_company_path, count: 2 # 現場の追加・ログインできる人の追加
+    assert_select "a[href=?]", for_company_path, count: 1 # 現場とログインの案内で、ボタンの組は1つ
+    assert_select ".plan-guide[data-plan-guide=site]"
+    assert_select ".plan-guide[data-plan-guide=user]"
     get records_path
     assert_select ".record-export-locked a[href=?]", for_company_path
     get trouble_reports_path

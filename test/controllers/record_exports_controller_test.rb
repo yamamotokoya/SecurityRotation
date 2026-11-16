@@ -185,7 +185,8 @@ class RecordExportsControllerTest < ActionDispatch::IntegrationTest
       %w[schedule attendance].each do |kind|
         export(kind)
         assert_redirected_to records_path, label
-        assert_equal "CSV の書き出しは法人プランで使えます。", flash[:alert], label
+        assert_equal "CSV の書き出しは法人プランで使えます。記録はこの画面で今まで通り見られます。", flash[:alert], label
+        assert_equal "csv", flash[:plan_guide], label
         assert_not_equal "text/csv", response.media_type, label
       end
     end
@@ -248,7 +249,8 @@ class RecordExportsControllerTest < ActionDispatch::IntegrationTest
     get records_path(date: "2026-10-01")
     assert_select "#csv-export button", count: 0
     assert_select "#csv-export", text: /CSV の書き出し（日報用の時間割・出勤の一覧）は法人プランで使えます/
-    assert_select "#csv-export a[href=?]", apply_path
+    assert_select "#csv-export .plan-guide[data-plan-guide=csv]" # ボタンの組は上の「見られない日」の案内に1つだけ
+    assert_select "a[href=?]", apply_path(type: "corporate"), count: 1
   end
 
   test "とても長い日付の文字列を渡しても落ちずに、期間の案内を出す" do

@@ -1,0 +1,20 @@
+<%# 個人プランで上限に当たったときの案内(PlanGuide の先頭)。オレンジのボタンは使わない(その画面の主役を邪魔しない)。
+    文はすべて PlanGuide の決まった文で、利用者の入力は入らない %>
+<%# actions が false のときは文だけ(ボタンの組は1画面に1つ。PlanGuideHelper) %>
+<div class="plan-guide<%= " plan-guide-flash" if in_flash %>" data-plan-guide="<%= guide.kind %>">
+  <% if guide.personal_text %><p class="plan-guide-text"><%= guide.personal_text %></p><% end %>
+  <p class="plan-guide-text"><%= guide.corporate_text %></p>
+  <% if actions %>
+  <div class="plan-guide-actions">
+    <% if guide.billing_link? %>
+      <% if Current.user&.admin? %>
+        <%= link_to "お支払いの画面へ", billing_path, class: "btn btn-outline btn-sm" %>
+      <% else %>
+        <span class="text-muted">お支払いは会社の管理者が登録できます。</span>
+      <% end %>
+    <% end %>
+    <%= link_to "法人プランを申し込む", apply_path(type: "corporate"), class: "btn btn-outline btn-sm" %>
+    <%= link_to "会社に相談するときの資料（そのまま渡せます）", for_company_path, class: "plan-guide-doc" %>
+  </div>
+  <% end %>
+</div>

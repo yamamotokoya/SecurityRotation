@@ -6,7 +6,7 @@ class RecordExportsController < ApplicationController
 
   def show
     unless Current.user.organization.csv_export?
-      return redirect_to records_path, alert: "CSV の書き出しは法人プランで使えます。"
+      return redirect_to records_path, alert: "CSV の書き出しは法人プランで使えます。記録はこの画面で今まで通り見られます。", flash: { plan_guide: "csv" }
     end
 
     kind = params[:kind].to_s

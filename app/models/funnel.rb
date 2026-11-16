@@ -31,6 +31,10 @@
 # (支払いの画面・上限の案内からリンクを送られて開く)ので、段階には入れず、人数だけ出す。
 # ログインしている人(頼む側の現場の責任者)は数えないので、主に渡された上司・事務所の人の数になる
 #
+# 上限の案内(limit_rows): 個人プランの案内(PlanGuide)を出した回数を、場面ごとに。ログインしている人の
+# 画面なので、人数は数えず回数だけ。実際に止められたとき(page「limit/<場面>」)と、画面を開いただけで
+# 出したとき(page「limit_view/<場面>」)を分ける
+#
 # 公式アカウントから(sns_rows): utm_source が x・threads・instagram の人数を、紹介ページと現場の手引きで分けて出す
 #
 # 割合(rate)は、1つ前の段階の数に対する割合。1つ前が0なら出さない
@@ -136,6 +140,17 @@ class Funnel
                           .group(:utm_source).sum(:visitors)
     DailyPageVisit::SNS_UTM_SOURCES.map do |utm, label|
       SnsRow.new(label:, landing: landing[utm].to_i, guide: guide[utm].to_i)
+    end
+  end
+
+  LimitRow = Struct.new(:label, :stopped, :shown, keyword_init: true)
+
+  # 上限の案内を出した回数(場面ごと。PlanGuide::KINDS の順)。stopped は止められたとき、shown は画面を開いただけ
+  def limit_rows
+    views = DailyPageVisit.between(range).where(page: PlanGuide.visit_pages).group(:page).sum(:views)
+    PlanGuide::KINDS.map do |kind|
+      LimitRow.new(label: PlanGuide::LABELS.fetch(kind), stopped: views[PlanGuide.visit_page(kind)].to_i,
+                   shown: views[PlanGuide.visit_page(kind, view: true)].to_i)
     end
   end
 

@@ -55,11 +55,8 @@
         <%= f.submit "＋ 現場を追加", class: "btn btn-outline btn-sm" %>
       <% end %>
     <% else %>
-      <p class="form-help">
-        個人プランで使える現場は<%= Organization::PERSONAL_SITE_LIMIT %>つまでです。複数の現場は、法人プランで使えるようになります。
-        <%= link_to "法人プランを見る", billing_path(anchor: "corporate") %>
-        ・<%= link_to "会社に相談するときの資料（そのまま渡せます）", for_company_path %>
-      </p>
+      <p class="form-help">個人プランで使える現場は<%= Organization::PERSONAL_SITE_LIMIT %>つです。</p>
+      <%= plan_guide("site") %>
     <% end %>
   </div>
 
@@ -115,12 +112,8 @@
         <%= f.submit "追加する", class: "btn btn-primary btn-sm" %>
       <% end %>
     <% else %>
-      <p class="form-help">
-        個人プランでログインできるのは<%= Organization::PERSONAL_USER_LIMIT %>人までです。
-        事務所の人や現場の責任者もログインして使うには、法人プランにしてください。管理者・現場・出勤の人数の上限がなくなります。
-        <%= link_to "法人プランを見る", billing_path(anchor: "corporate") %>
-        ・<%= link_to "会社に相談するときの資料（そのまま渡せます）", for_company_path %>
-      </p>
+      <p class="form-help">個人プランでログインできるのは<%= Organization::PERSONAL_USER_LIMIT %>人です。</p>
+      <%= plan_guide("user") %>
     <% end %>
   </div>
 

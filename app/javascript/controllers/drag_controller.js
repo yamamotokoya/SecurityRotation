@@ -167,7 +167,8 @@ export default class extends Controller {
 
               if (!response.ok) {
                 const data = await response.json().catch(() => ({}))
-                alert(data.message || "班への追加に失敗しました。")
+                // 出勤の上限で止めたとき(plan_guide)は、読み直したあとの上の帯で案内するので alert は出さない
+                if (!data.plan_guide) alert(data.message || "班への追加に失敗しました。")
               }
             } catch (error) {
               console.error("Add staff error:", error)

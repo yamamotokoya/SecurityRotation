@@ -25,7 +25,7 @@ class PostsController < ApplicationController
     @post = Post.new(post_params)
 
     if @post.save
-      PostGroupMembership.sync!(@post)
+      flash_skipped_schedules(PostGroupMembership.sync!(@post))
       redirect_to posts_path, notice: "配置場所「#{@post.name}」を作成しました。"
     else
       build_blank_requirement(@post)
@@ -35,7 +35,7 @@ class PostsController < ApplicationController
 
   def update
     if @post.update(post_params)
-      PostGroupMembership.sync!(@post)
+      flash_skipped_schedules(PostGroupMembership.sync!(@post))
       # return_to があればそこへ、なければデフォルト（例: posts_path）へリダイレクト
       redirect_to url_from(params[:return_to]) || posts_path, notice: "配置場所の情報を更新しました。"
     else
@@ -48,6 +48,8 @@ class PostsController < ApplicationController
     # ★ 追加：所属していたグループを先に控えておく(destroy後は
     # rotation_group_postsが無くなり辿れなくなるため)
     groups = @post.rotation_groups.to_a
+    # 時間割の有無も消す前に控える(消した配置場所のコマだけだった班を「時間割の無い班」と見ないため)
+    had_slots = groups.to_h { |group| [ group.id, group.slots_on(Current.work_date).exists? ] }
 
     @post.destroy
 
@@ -60,6 +62,9 @@ class PostsController < ApplicationController
     disbanded_names = []
     regenerated_names = []
     orphaned_staffs = []
+    # 出勤が上限を超えた日は、メンバーがいて時間割の無い班の時間割を一から作らない(すでにある時間割の作り直しは続ける)
+    limit = AttendanceLimit.new
+    skipped_names = []
 
     groups.each do |group|
       if group.posts.reload.empty?
@@ -71,6 +76,8 @@ class PostsController < ApplicationController
         # 削除完了メッセージではっきり伝える。
         group.staffs_on(Current.work_date).to_a.each { |staff| orphaned_staffs << staff unless orphaned_staffs.include?(staff) }
         group.destroy
+      elsif limit.blocks_new_schedule?(group, had_slots: had_slots[group.id])
+        skipped_names << group.name
       else
         regenerated_names << group.name if RotationScheduleGenerator.new(group, assignments: Current.work_day.assignments).call
       end
@@ -78,6 +85,7 @@ class PostsController < ApplicationController
 
     orphaned_staffs.select! { |staff| !RotationGroupStaff.exists?(staff: staff, work_date: Current.work_date) }
 
+    flash_skipped_schedules(skipped_names)
     redirect_to posts_url, notice: destroy_notice(disbanded_names, regenerated_names, orphaned_staffs)
   end
 
@@ -142,6 +150,14 @@ class PostsController < ApplicationController
 
   # ★ 追加：ポスト削除に伴ってグループが削除された/時間割が作り直された
   # ことを、警告として伝える通知文を組み立てる
+  # 出勤が上限を超えた日に、時間割を作らなかった班があれば、上限の案内を出す
+  def flash_skipped_schedules(names)
+    return if names.blank?
+
+    flash[:alert] = "班「#{names.join('」「')}」の時間割は作っていません。#{AttendanceLimit.new.exceeded_message('作成')}"
+    flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE
+  end
+
   def destroy_notice(disbanded_names, regenerated_names, orphaned_staffs)
     parts = [ "配置場所を削除しました。" ]
 

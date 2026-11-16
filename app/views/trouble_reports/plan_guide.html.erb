@@ -7,9 +7,7 @@
   </div>
   <div class="trouble-plan-guide">
     <p class="trouble-plan-guide-lead">トラブル報告は法人プランで使えます。</p>
-    <p>現場で起きたことを、会社の管理者と現場の責任者が同じページで見て共有できます。</p>
-    <%= link_to "法人プランの申し込み", apply_path, class: "btn btn-outline btn-sm" %>
-    <p class="form-help"><%= link_to "会社に相談するときの資料（そのまま渡せます）", for_company_path %></p>
+    <%= plan_guide("trouble") %>
   </div>
 
   <%# 法人プランのときに書いた報告(会社の管理者だけ)。見ることはできないが、消すことはできる %>

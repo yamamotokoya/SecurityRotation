@@ -72,6 +72,22 @@
     <p class="form-help">スタッフ向けの共有リンクの画面のいちばん下「この時間割はローテポンで作成しています」から紹介ページを開いた人です（リンクに <code>?utm_source=share</code> を付けています）。申し込んだ会社には来た元を残していないので、申し込みから先は分けていません。</p>
   </section>
 
+  <%# 個人プランで上限に当たったときの案内を出した回数(PlanGuide の先頭) %>
+  <section class="card" aria-labelledby="funnel-limit">
+    <h2 id="funnel-limit" class="funnel-card-title">上限の案内を出した回数（個人プラン）</h2>
+    <div class="funnel-wide-scroll">
+      <table class="data-table funnel-table">
+        <thead><tr><th scope="col">場面</th><th scope="col">止められたとき</th><th scope="col">画面で案内</th></tr></thead>
+        <tbody>
+          <% @funnel.limit_rows.each do |row| %>
+            <tr><td><%= row.label %></td><td><%= number_with_delimiter(row.stopped) %>回</td><td><%= number_with_delimiter(row.shown) %>回</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="form-help">「法人プランなら」の案内と「会社に相談するときの資料」のリンクを出した回数です。「止められたとき」は、出勤の人数・現場・ログインできる人の追加・CSV の書き出しなどを実際に止めて、上の帯の下に案内を出した回数です。「画面で案内」は、会社の設定・記録・トラブル報告の画面を開いたときに、画面の中に出した回数です（開くたびに数えます）。ログインしている人の画面なので、人数ではなく回数だけを数えています（会社や人は残しません）。</p>
+  </section>
+
   <%# 現場の手引き(/guide)の一覧と記事ごとの人数(GuideArticle の先頭) %>
   <section class="card" aria-labelledby="funnel-guide">
     <h2 id="funnel-guide" class="funnel-card-title">現場の手引き（記事）を見た人</h2>

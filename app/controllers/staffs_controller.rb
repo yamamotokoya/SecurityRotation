@@ -173,11 +173,14 @@ class StaffsController < ApplicationController
     flash[:alert] = attendance_skipped_message(skipped) if skipped > 0
 
     if count > 0
+      # 保存できて、上限で出勤にしなかった人がいるときだけ、上限の案内を付ける
+      flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE if skipped > 0
       redirect_to staffs_path, notice: "#{count}件の名簿を写真から取り込み、#{attend_param? ? '出勤履歴を更新しました！' : 'スタッフ一覧に入れました（出勤にはしていません）。'}"
     else
       redirect_to staffs_path, alert: "取り込む行がありませんでした（チェックが外れているか、社員番号が空欄です）。"
     end
   rescue StandardError => e
+    flash.delete(:plan_guide)
     redirect_to staffs_path, alert: "保存できませんでした: #{e.message}"
   end
 
@@ -196,7 +199,10 @@ class StaffsController < ApplicationController
     count, skipped, failures = save_roster_rows(paste: true)
     alerts = []
     alerts << "#{failures.size}人は登録できませんでした（#{failures.first(3).join('、')}#{' ほか' if failures.size > 3}）。" if failures.any?
-    alerts << attendance_skipped_message(skipped) if skipped > 0
+    if skipped > 0
+      alerts << attendance_skipped_message(skipped)
+      flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE
+    end
     flash[:alert] = alerts.join(" ") if alerts.any?
 
     if count > 0
@@ -220,7 +226,8 @@ class StaffsController < ApplicationController
     limit = AttendanceLimit.new
     unless limit.allows_adding?(staffs.size)
       left = [ limit.limit - limit.attending_count, 0 ].max
-      return redirect_back fallback_location: staffs_path, alert: "#{staffs.size}人を選びましたが、あと#{left}人までしか出勤にできません。#{limit.message}"
+      return redirect_back fallback_location: staffs_path, alert: "#{staffs.size}人を選びましたが、あと#{left}人までしか出勤にできません。#{limit.message}",
+                           flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
     end
 
     WorkHistory.transaction do
@@ -241,7 +248,7 @@ class StaffsController < ApplicationController
 
     limit = AttendanceLimit.new
     if today_work.nil? && !limit.allows_adding?
-      return redirect_back fallback_location: staffs_path, alert: limit.message
+      return redirect_back fallback_location: staffs_path, alert: limit.message, flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
     end
 
     if today_work

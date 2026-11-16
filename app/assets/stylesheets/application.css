@@ -384,6 +384,19 @@ table { font-family: inherit; }
 .flash-notice { background-color: var(--ok-bg); color: var(--ok-text); border-color: #BFE0CD; }
 .flash-alert { background-color: var(--warn-bg); color: var(--warn-text); border-color: #F3C9A4; }
 
+/* 個人プランで上限に当たったときのプランの案内(shared/_plan_guide。PlanGuide の先頭)。
+   オレンジは使わず、白地・細い線で控えめに。フラッシュの下に出すときは少しあける */
+.plan-guide { margin-top: 10px; font-size: 14px; line-height: 1.7; color: var(--text); }
+.plan-guide-flash {
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.plan-guide-text { margin: 0 0 4px; }
+.plan-guide-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; }
+.plan-guide-doc { font-weight: 700; overflow-wrap: anywhere; }
+
 /* ==================================================================
    ボタン
    主(.btn-primary)= オレンジ・文字は紺。1画面に1つだけ。

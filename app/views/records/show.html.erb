@@ -49,17 +49,7 @@
   <% if !@viewable %>
     <div class="notice-card notice-card-warning">
       <p><strong><%= japanese_date_label(@date) %>の記録は、今のプランでは見られません</strong>（今のプランで見られるのは今日を含めて直近<%= @organization.record_view_days %>日、<%= japanese_date_label(@viewable_since) %>からです。記録は消えずに残っています）。</p>
-      <p>個人プランなら1年分、法人プランなら期間の制限なく見られます。</p>
-      <% if @organization.free_tier? %>
-        <% if Current.user.admin? %>
-          <%= link_to "お支払いの画面へ", billing_path, class: "btn btn-outline btn-sm" %>
-        <% else %>
-          <p>お支払いは会社の管理者が登録できます。</p>
-        <% end %>
-      <% else %>
-        <%= link_to "法人プランの申し込み", apply_path, class: "btn btn-outline btn-sm" %>
-        <p class="form-help"><%= link_to "会社に相談するときの資料（そのまま渡せます）", for_company_path %></p>
-      <% end %>
+      <%= plan_guide("records") %>
     </div>
   <% else %>
     <div class="record-status">
@@ -219,7 +209,10 @@
         <p class="form-help">まだ記録になっていない日（今日など）は、今の時間割の内容で書き出します。</p>
       <% end %>
     <% else %>
-      <p class="record-export-locked text-muted">CSV の書き出し（日報用の時間割・出勤の一覧）は法人プランで使えます。<%= link_to "法人プランについて", apply_path %>・<%= link_to "会社に相談するときの資料（そのまま渡せます）", for_company_path %></p>
+      <div class="record-export-locked">
+        <p class="text-muted">CSV の書き出し（日報用の時間割・出勤の一覧）は法人プランで使えます。</p>
+        <%= plan_guide("csv") %>
+      </div>
     <% end %>
   </section>
 </div>

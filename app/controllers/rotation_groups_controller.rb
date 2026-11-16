@@ -94,6 +94,18 @@ class RotationGroupsController < ApplicationController
       return
     end
 
+    # 出勤が上限を超えた日に、まだ時間割の無い班へ入れると時間割を一から作ることになるので止める。
+    # すでに時間割のある班への出し入れは、時間割の見直しなので止めない(AttendanceLimit の先頭)
+    limit = AttendanceLimit.new
+    if limit.exceeded? && !@rotation_group.slots_on(Current.work_date).exists?
+      message = limit.exceeded_message("作成")
+      flash[:alert] = message
+      flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE
+      # 案内は読み直したあとのフラッシュで1回だけ出す(画面の側は plan_guide があれば alert を出さない)
+      render json: { status: "error", message:, plan_guide: AttendanceLimit::PLAN_GUIDE }, status: :unprocessable_entity
+      return
+    end
+
     @rotation_group.add_staff_on!(Current.work_date, staff)
     RotationScheduleGenerator.new(@rotation_group, assignments: Current.work_day.assignments).call
 
@@ -157,7 +169,7 @@ class RotationGroupsController < ApplicationController
   def generate_schedule
     limit = AttendanceLimit.new
     if limit.exceeded?
-      return redirect_to rotation_path, alert: limit.exceeded_message("作成")
+      return redirect_to rotation_path, alert: limit.exceeded_message("作成"), flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
     end
 
     if params[:rotation_type].present?
@@ -185,7 +197,7 @@ class RotationGroupsController < ApplicationController
   def generate_by_code
     limit = AttendanceLimit.new
     if limit.exceeded?
-      return redirect_to rotation_path, alert: limit.exceeded_message("作成")
+      return redirect_to rotation_path, alert: limit.exceeded_message("作成"), flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
     end
 
     results = RotationScheduleGenerator.call_grouped_by_code(assignments: Current.work_day.assignments,
@@ -410,22 +422,29 @@ class RotationGroupsController < ApplicationController
     @rotation_group.chosen_posts = Post.for_rotation.where(id: Array(params.dig(:rotation_group, :post_ids)).compact_blank).to_a
     members_before = old_name ? Post.where(rotation_type: "multi_post", rotation_group_code: old_name).to_a : []
 
+    skipped = []
     saved = RotationGroup.transaction do
       next false unless @rotation_group.save
 
       (members_before - @rotation_group.chosen_posts).each do |post|
         post.update!(rotation_type: "single_post")
-        PostGroupMembership.sync!(post)
+        skipped |= PostGroupMembership.sync!(post)
       end
       @rotation_group.chosen_posts.each do |post|
         post.update!(rotation_type: "multi_post", rotation_group_code: @rotation_group.name)
-        PostGroupMembership.sync!(post)
+        skipped |= PostGroupMembership.sync!(post)
       end
       true
     end
 
     if saved
-      redirect_to rotation_groups_path, notice: format(notice, @rotation_group.name), alert: (overnight_alert(@rotation_group) unless was_overnight)
+      alerts = [ (overnight_alert(@rotation_group) unless was_overnight) ]
+      # 出勤が上限を超えた日に、時間割を一から作らなかった班(PostGroupMembership の先頭)
+      if skipped.any?
+        alerts << "班「#{skipped.join('」「')}」の時間割は作っていません。#{AttendanceLimit.new.exceeded_message('作成')}"
+        flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE
+      end
+      redirect_to rotation_groups_path, notice: format(notice, @rotation_group.name), alert: alerts.compact.join.presence
     else
       load_cycle_post_choices
       render form, status: :unprocessable_entity

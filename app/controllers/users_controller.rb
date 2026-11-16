@@ -7,7 +7,8 @@ class UsersController < ApplicationController
   def create
     unless Current.user.organization.can_add_user?
       return redirect_to organization_path,
-        alert: "個人プランでログインできるのは#{Organization::PERSONAL_USER_LIMIT}人までです。ほかの人もログインして使うには、法人プラン（「お支払い」の画面から申し込めます）にしてください。"
+        alert: "個人プランでログインできるのは#{Organization::PERSONAL_USER_LIMIT}人です。今のアカウントは今まで通り使えます。",
+        flash: { plan_guide: "user" }
     end
 
     user = Current.user.organization.users.new(user_params)

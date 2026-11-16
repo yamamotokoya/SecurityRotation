@@ -144,7 +144,8 @@
     <% elsif organization&.free_tier? %>
       <div class="account-notice">
         無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）
-        <% if Current.user.admin? %><%= link_to "月#{Organization::MONTHLY_PRICE_YEN}円で#{Organization::PERSONAL_ATTENDANCE_LIMIT}人までにする", billing_path %><% end %>
+        <%# 出勤の上限の案内(フラッシュの下)にお支払いへのボタンがあるときは、ここのリンクを出さない(2つ並べない) %>
+        <% if Current.user.admin? && flash[:plan_guide] != AttendanceLimit::PLAN_GUIDE %><%= link_to "月#{Organization::MONTHLY_PRICE_YEN}円で#{Organization::PERSONAL_ATTENDANCE_LIMIT}人までにする", billing_path %><% end %>
       </div>
     <% end %>
     <% if authenticated? && !Current.user.email_verified? %>
@@ -162,6 +163,8 @@
         <% if alert %>
           <div class="flash flash-alert" role="alert"><%= icon(:alert) %><span><%= alert %></span></div>
         <% end %>
+        <%# 上限に当たったときのプランの案内。flash[:plan_guide] には場面の名前だけが入る(PlanGuide の先頭) %>
+        <%= plan_guide(flash[:plan_guide], in_flash: true) if flash[:plan_guide] %>
       </div>
     <% end %>
 

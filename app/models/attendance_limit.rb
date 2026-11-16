@@ -10,22 +10,24 @@ class AttendanceLimit
     @limit = organization&.attendance_limit
   end
 
-  # 上限に当たったときの案内。プランごとに、次にどのプランにすればよいかを出す
+  # 上限に当たったときの、何が止まったかの一文。次にどのプランにすればよいか(個人プラン・法人プラン)と
+  # 会社に相談するときの資料は、画面の上の案内(PlanGuide の attendance。flash[:plan_guide] = PLAN_GUIDE)で出す
   def message
     if organization&.personal_paid?
-      "個人プランで出勤にできるのは1日#{Organization::PERSONAL_ATTENDANCE_LIMIT}人までです。" \
-        "それより多い現場は、法人プラン（1事業所ごとに月#{yen(Organization::CORPORATE_MONTHLY_PRICE_YEN)}円）で人数の上限がなくなります。"
+      "個人プランで出勤にできるのは、1日・1現場#{Organization::PERSONAL_ATTENDANCE_LIMIT}人までです。"
     else
-      "無料プランで出勤にできるのは1日#{Organization::FREE_ATTENDANCE_LIMIT}人までです。" \
-        "月#{yen(Organization::MONTHLY_PRICE_YEN)}円の個人プランなら1日#{Organization::PERSONAL_ATTENDANCE_LIMIT}人まで、" \
-        "法人プランなら人数の上限なしで使えます。"
+      "無料プランで出勤にできるのは、1日・1現場#{Organization::FREE_ATTENDANCE_LIMIT}人までです。"
     end
   end
 
-  # 上限を超えた日に、自動配置や時間割の作成を止めるときの案内(action は「実行」「作成」など)
+  # 上限を超えた日に、自動配置や時間割の作成を止めるときの案内(action は「実行」「作成」など)。
+  # すでにある時間割の見直し(交代時間の変更・手動での入れ替え)は止めないので、そう添える
   def exceeded_message(action)
-    "#{message}出勤を#{limit}人までにしてから#{action}してください。"
+    "#{message}出勤を#{limit}人までにしてから#{action}してください。すでにある時間割は、今まで通り見たり手動で直したりできます。"
   end
+
+  # フラッシュに入れる、上限の案内の場面の名前(PlanGuide::KINDS)
+  PLAN_GUIDE = "attendance".freeze
 
   def attending_count = Staff.attending_on(date).count
 
@@ -39,7 +41,10 @@ class AttendanceLimit
     limit.present? && attending_count > limit
   end
 
-  private
-
-  def yen(amount) = amount.to_fs(:delimited)
+  # この班の時間割を作ると「一から作る」ことになり、上限で止めるべきか。
+  # その日のメンバーがいて、その日の時間割がまだ無い班だけ(had_slots は作り直す前に控えた時間割の有無)。
+  # メンバーのいない班は作っても何もできないので、止めたことにしない
+  def blocks_new_schedule?(group, had_slots: group.slots_on(date).exists?)
+    !had_slots && group.staffs_on(date).exists? && exceeded?
+  end
 end

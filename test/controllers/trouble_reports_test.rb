@@ -65,7 +65,7 @@ class TroubleReportsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "a.nav-link[href=?]", trouble_reports_path
     assert_match "トラブル報告は法人プランで使えます。", response.body
-    assert_select "a[href=?]", apply_path
+    assert_select ".trouble-plan-guide a[href=?]", apply_path(type: "corporate")
     assert_select ".trouble-list", count: 0
     assert_select ".btn-primary", count: 0
     assert_no_match "東門で口論", response.body

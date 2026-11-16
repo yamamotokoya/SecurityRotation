@@ -64,7 +64,7 @@ class RotationsController < ApplicationController
   def create
     limit = AttendanceLimit.new
     if limit.exceeded?
-      return redirect_to rotation_path, alert: limit.exceeded_message("実行")
+      return redirect_to rotation_path, alert: limit.exceeded_message("実行"), flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
     end
 
     # 何度押しても同じ結果になるよう、登録の順(ID)で渡す(StaffAllocator・RestForecast.balance とも)
