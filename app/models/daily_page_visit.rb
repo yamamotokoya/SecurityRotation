@@ -1,4 +1,5 @@
 # 紹介ページ(LP)・個人の申し込みの画面(/signup)・法人の申し込みの画面(/apply)・
+# 「会社に頼む」ための1枚(/for-company。page「for_company」)・
 # 現場の手引き(/guide。一覧は page「guide」、記事は「guide/<slug>」。GuideArticle の先頭)を見た人の、
 # 日ごとの集計。LP を直したときに効いたかを、運営者が数字の画面(Funnel)で確かめるために使う。
 #
@@ -36,7 +37,7 @@
 # ブラウザの先読み(prefetch)、GET 以外、200 以外の返事。/up などは数える画面に入れていない。
 # 数える処理が失敗しても、画面はそのまま出す(record は例外を外に出さない)
 class DailyPageVisit < ApplicationRecord
-  PAGES = %w[landing signup apply].freeze
+  PAGES = %w[landing signup apply for_company].freeze
   DIRECT = "direct"
   INTERNAL = "internal"
   OTHER = "other"           # utm_source の「その他」

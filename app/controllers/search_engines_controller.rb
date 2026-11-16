@@ -2,6 +2,7 @@
 #
 # 検索に出すのは、ログインしなくても見られる公開ページだけ(PUBLIC_PAGES):
 # 紹介ページ(/)・個人の申し込み(/signup。受け付けているときだけ)・法人の申し込み(/apply)・
+# 「会社に頼む」ための1枚(/for-company)・
 # 利用規約・プライバシーポリシー・特定商取引法に基づく表記。現場の手引き(/guide)の一覧と記事(GuideArticle の一覧から)。
 # 出さないのは、ログインが要る画面すべてと、ログインなしでも検索に出してはいけない画面
 # (スタッフ向けの共有リンク /s/…、申し込みの受付のあと、メールのリンクの先など)。
@@ -20,11 +21,13 @@ class SearchEnginesController < ApplicationController
 
   CANONICAL_HOST = "https://app.rotepon.com".freeze
   LAST_MODIFIED = Date.new(2026, 11, 14)
-  # [道, 検索エンジンへの目安の重み]。/signup は受け付けているときだけ出す(sitemap_pages)
+  # [道, 検索エンジンへの目安の重み, (あれば)そのページだけの最終更新日]。
+  # /signup は受け付けているときだけ出す(sitemap_pages)
   PUBLIC_PAGES = [
     [ "/", "1.0" ],
     [ "/signup", "0.8" ],
     [ "/apply", "0.6" ],
+    [ "/for-company", "0.6", Date.new(2026, 11, 16) ],
     [ "/terms", "0.3" ],
     [ "/privacy", "0.3" ],
     [ "/tokushoho", "0.3" ]
@@ -59,7 +62,7 @@ class SearchEnginesController < ApplicationController
   # [道, 重み, 最終更新日]
   def sitemap_pages
     pages = PUBLIC_PAGES.reject { |path, _| path == "/signup" && !signup_enabled? }
-                        .map { |path, priority| [ path, priority, LAST_MODIFIED ] }
+                        .map { |path, priority, modified| [ path, priority, modified || LAST_MODIFIED ] }
     guides = [ [ "/guide", "0.7", GuideArticle.last_updated_on ],
                *GuideArticle.all.map { |article| [ article.path, "0.7", article.updated_on ] } ]
     pages + guides

@@ -3,7 +3,7 @@ require "minitest/mock"
 
 # 検索エンジン向けの robots.txt・sitemap.xml と、公開ページの canonical(SearchEnginesController の先頭)
 class SearchEnginesControllerTest < ActionDispatch::IntegrationTest
-  PUBLIC_URLS = %w[/ /signup /apply /terms /privacy /tokushoho /guide /guide/break-rotation].map { |path| "https://app.rotepon.com#{path}" }
+  PUBLIC_URLS = %w[/ /signup /apply /for-company /terms /privacy /tokushoho /guide /guide/break-rotation].map { |path| "https://app.rotepon.com#{path}" }
 
   test "robots.txt: 公開ページは許可し、共有リンク・管理画面・数字・使い方は止め、sitemap を知らせる" do
     get "/robots.txt"
@@ -20,7 +20,7 @@ class SearchEnginesControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes lines, "Disallow: /s/"
     # 公開ページは、どの Disallow にも前から一致しない(/apply/thanks は /apply を止めない)
     disallowed = lines.grep(/\ADisallow:/).map { |line| line.delete_prefix("Disallow:").strip }
-    %w[/ /signup /apply /terms /privacy /tokushoho /guide /guide/break-rotation].each do |path|
+    %w[/ /signup /apply /for-company /terms /privacy /tokushoho /guide /guide/break-rotation].each do |path|
       assert disallowed.none? { |rule| path.start_with?(rule) }, path
     end
   end
@@ -34,7 +34,9 @@ class SearchEnginesControllerTest < ActionDispatch::IntegrationTest
     locs = xml.xpath("//url/loc").map(&:text)
     assert_equal PUBLIC_URLS, locs
     lastmods = xml.xpath("//url").to_h { |url| [ url.at_xpath("loc").text, url.at_xpath("lastmod").text ] }
-    assert_equal [ "2026-11-14" ], lastmods.except(*PUBLIC_URLS.last(2)).values.uniq
+    for_company = "https://app.rotepon.com/for-company"
+    assert_equal [ "2026-11-14" ], lastmods.except(for_company, *PUBLIC_URLS.last(2)).values.uniq
+    assert_equal "2026-11-16", lastmods[for_company]
     # 現場の手引きは記事の更新日(一覧はいちばん新しい記事の更新日)
     article = GuideArticle.find_by_slug("break-rotation")
     assert_equal article.updated_on.iso8601, lastmods["https://app.rotepon.com/guide/break-rotation"]
@@ -59,6 +61,7 @@ class SearchEnginesControllerTest < ActionDispatch::IntegrationTest
       "/signup?utm_source=share" => "https://app.rotepon.com/signup",
       "/apply?type=corporate" => "https://app.rotepon.com/apply",
       "/guide" => "https://app.rotepon.com/guide",
+      "/for-company?utm_source=line" => "https://app.rotepon.com/for-company",
       "/guide/break-rotation?utm_source=x" => "https://app.rotepon.com/guide/break-rotation" }.each do |path, canonical|
       get path
       assert_response :success, path

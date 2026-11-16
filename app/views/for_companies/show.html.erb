@@ -1,0 +1,145 @@
+<% content_for :title, "法人プランのご案内（会社でのご検討用） | ローテポン" %>
+<% content_for :description, "交代制の現場の配置と休憩回しの時間割を自動で作るローテポンの、法人プランのご案内です。料金・支払い方（カード・請求書）・法人でできること・データの引き継ぎ・解約のしかた・申し込み方を1枚にまとめています。" %>
+<% content_for :canonical_path, for_company_path %>
+<%# 印刷のボタンの Stimulus だけを読む(管理画面の Turbo・Stimulus 一式・sortablejs は先読みしない) %>
+<% content_for :head do %>
+  <%= javascript_inline_importmap_tag %>
+  <%= javascript_module_preload_tag asset_path("stimulus.min.js"), asset_path("controllers/print_controller.js"), asset_path("print_page.js") %>
+  <%= javascript_import_module_tag "print_page" %>
+<% end %>
+<%
+  monthly = number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN)
+  yearly = number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN)
+  discount = number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN)
+  discounted = number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN)
+  apply_url = SearchEnginesController.canonical_url(apply_path(type: "corporate"))
+%>
+
+<div class="lp-top lp-fc-top">
+  <%= render "landing/nav", anchor_base: landing_path %>
+  <div class="lp-wrap lp-fc-head">
+    <p class="lp-fc-kicker">会社でのご検討用の資料</p>
+    <h1 class="lp-fc-title">ローテポン 法人プランのご案内</h1>
+    <p class="lp-fc-lead">現場の責任者がローテポンを個人で試し、会社での導入を相談するときにお渡しいただく資料です。料金・支払い方・できること・解約のしかたを1枚にまとめました。</p>
+    <button type="button" class="lp-btn lp-btn-outline lp-fc-print" hidden data-controller="print" data-action="print#print">
+      <%= icon(:print) %><span>印刷する / PDF で保存</span>
+    </button>
+  </div>
+</div>
+
+<main class="lp-fc">
+  <div class="lp-wrap lp-fc-body">
+    <section class="lp-fc-block" aria-labelledby="fc-what">
+      <h2 id="fc-what" class="lp-fc-h2">ローテポンとは</h2>
+      <p>警備など、交代制で人を回す現場のための、配置と休憩回しの時間割づくりのサービスです。その日の出勤のスタッフと配置場所を選ぶと、班ごとに配置場所と休憩のローテーション順を割り振り、時間割の表を作ります。できた時間割は、共有リンクでスタッフに配れます。ブラウザで動くので、ソフトのインストールはいりません。</p>
+      <p class="lp-fc-maker">作ったのは、1日数万人が訪れる施設で20年、現場のリーダーをしてきた人です。日ごとに顔ぶれが変わる応援スタッフの配置と休憩回しに苦労した経験から作りました。</p>
+    </section>
+
+    <section class="lp-fc-block" aria-labelledby="fc-ease">
+      <h2 id="fc-ease" class="lp-fc-h2">現場で楽になること</h2>
+      <dl class="lp-fc-ease">
+        <div>
+          <dt>表づくり</dt>
+          <dd>毎朝、出勤の顔ぶれに合わせて配置表と休憩の順番を組み直す作業を、自動の割り振りから始められます。資格が要る配置場所や、一緒に組ませない組み合わせも考えて組みます。結果が合わなければ、手動で入れ替えられます。</dd>
+        </div>
+        <div>
+          <dt>伝える</dt>
+          <dd>時間割の共有リンクを LINE などで送ると、スタッフはログインせずに、スマホでその日の時間割を見られます。紙を配ったり、一人ずつ口頭で伝えたりする手間を減らせます。</dd>
+        </div>
+        <div>
+          <dt>記録</dt>
+          <dd>その日その時間、どの配置場所に誰がいたかが日ごとに残り、あとから見返せます。法人プランでは CSV（Excel で開ける形）で書き出し、日報や出勤簿の材料にできます。</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="lp-fc-block" aria-labelledby="fc-price">
+      <h2 id="fc-price" class="lp-fc-h2">法人プランの料金（税込）</h2>
+      <div class="lp-fc-prices">
+        <div class="lp-fc-price">
+          <p class="lp-fc-price-name">月払い</p>
+          <p class="lp-fc-price-num">月<%= monthly %><small>円</small></p>
+        </div>
+        <div class="lp-fc-price">
+          <p class="lp-fc-price-name">年払い</p>
+          <p class="lp-fc-price-num">年<%= yearly %><small>円</small></p>
+        </div>
+        <div class="lp-fc-price lp-fc-price-switch">
+          <p class="lp-fc-price-name">個人プランから年払いに切り替え</p>
+          <p class="lp-fc-price-num">初年度<%= discounted %><small>円</small></p>
+          <p class="lp-fc-price-note"><%= discount %>円引き</p>
+        </div>
+      </div>
+      <ul class="lp-fc-notes">
+        <li>1事業所（支社・営業所）ごとの契約です。ほかの事業所でも使うときは、事業所ごとに契約が必要です。</li>
+        <li>初年度の値引きは、個人プランをお支払い中のアカウントを年払いに切り替えるときだけです（お試し中・無料プランのアカウントは対象外）。条件は、申し込みのあとに運営者が確かめてご案内します。</li>
+      </ul>
+    </section>
+
+    <section class="lp-fc-block" aria-labelledby="fc-diff">
+      <h2 id="fc-diff" class="lp-fc-h2">個人プランと法人プランのちがい</h2>
+      <div class="lp-table-scroll">
+        <table class="lp-table lp-fc-table">
+          <thead>
+            <tr><th scope="col"></th><th scope="col">個人プラン（お支払い中）</th><th scope="col">法人プラン</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">料金（税込）</th><td>月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円</td><td>月<%= monthly %>円 / 年<%= yearly %>円</td></tr>
+            <tr><th scope="row">現場の数</th><td><%= Organization::PERSONAL_SITE_LIMIT %>つ</td><td>上限なし</td></tr>
+            <tr><th scope="row">1日の出勤人数（1現場）</th><td><%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで</td><td>上限なし</td></tr>
+            <tr><th scope="row">ログインできる人</th><td><%= Organization::PERSONAL_USER_LIMIT %>人</td><td>上限なし（現場の責任者ごとに作れます）</td></tr>
+            <tr><th scope="row">記録を見られる期間</th><td>直近<%= Organization::RECORD_VIEW_DAYS_PERSONAL %>日</td><td>期間の制限なし</td></tr>
+            <tr><th scope="row">CSV の書き出し</th><td>なし</td><td>時間割の記録と出勤の一覧（1回に最長<%= Organization::CSV_EXPORT_MAX_DAYS %>日分）</td></tr>
+            <tr><th scope="row">トラブル報告</th><td>なし</td><td>会社の管理者と現場の責任者が、同じページで共有</td></tr>
+            <tr><th scope="row">支払い方法</th><td>クレジットカード</td><td>クレジットカードか請求書</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lp-fc-table-note">個人プランは、最初の<%= Organization::TRIAL_DAYS %>日間のお試し中は1日の出勤人数の上限がありません。お試しのあとお支払いが無いとき（無料プラン）は、1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで・記録を見られるのは直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日です。</p>
+    </section>
+
+    <section class="lp-fc-block" aria-labelledby="fc-contract">
+      <h2 id="fc-contract" class="lp-fc-h2">支払い・データ・解約</h2>
+      <dl class="lp-fc-list">
+        <div>
+          <dt>支払い方法</dt>
+          <dd>クレジットカードか請求書を選べます。請求書は、運営者が決済サービス Stripe からお送りします。月払い・年払いのどちらでも選べます。</dd>
+        </div>
+        <div>
+          <dt>今のデータ</dt>
+          <dd>個人プランで使っているアカウントを、そのまま法人プランに切り替えます。登録した現場・配置場所・スタッフの名簿・時間割・記録は、入れ直さずにそのまま使えます。申し込みのときに、そのアカウントのメールアドレスを書いてください。</dd>
+        </div>
+        <div>
+          <dt>使い始め</dt>
+          <dd>申し込みを受けて、運営者が法人プランに切り替えた時点から使えます。</dd>
+        </div>
+        <div>
+          <dt>解約</dt>
+          <dd>運営者へメールでご連絡ください。支払い済みの期間の終わりまで使えます。日割りでの返金はしません（<%= link_to "利用規約", terms_path %> 第2条）。</dd>
+        </div>
+        <div>
+          <dt>データの保存と削除</dt>
+          <dd>国内のデータセンターにあるサーバーに保存します。カード番号は決済サービスが受け取り、ローテポンのサーバーには保存しません。運営者にご連絡いただければ、アカウントとデータを削除します（<%= link_to "利用規約", terms_path %> 第7条）。削除したあとも、サーバーのバックアップには、一定の期間残ります。</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="lp-fc-block lp-fc-apply" aria-labelledby="fc-apply">
+      <h2 id="fc-apply" class="lp-fc-h2">申し込み方</h2>
+      <ol class="lp-fc-steps">
+        <li>申し込みの画面で、会社名・事業所名・担当者名・メールアドレス・払い方（月払い・年払い）・支払い方法（カード・請求書）を入れて送ります（電話番号・業種などは任意です）。</li>
+        <li>2営業日以内に運営者からメールでご連絡し、請求書（カード払いのときはお支払いの案内）をお送りします。</li>
+        <li>運営者が法人プランに切り替えます。切り替えた時点から使えます。</li>
+      </ol>
+      <div class="lp-fc-cta">
+        <%= link_to "法人プランを申し込む", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-primary lp-btn-large" %>
+      </div>
+      <p class="lp-fc-print-only">申し込みの画面: <%= apply_url %></p>
+      <p class="lp-fc-contact">ご質問は、メールで受け付けています（<%= mail_to support_email %>）。</p>
+    </section>
+
+    <p class="lp-fc-print-only lp-fc-source">この資料のページ: <%= SearchEnginesController.canonical_url(for_company_path) %>（料金・内容は、このページの最新のものをご確認ください）</p>
+  </div>
+</main>
+
+<%= render "landing/footer" %>

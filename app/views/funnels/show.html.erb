@@ -43,6 +43,10 @@
     <section class="card funnel-card" aria-labelledby="funnel-corporate">
       <h2 id="funnel-corporate" class="funnel-card-title">法人プラン</h2>
       <%= render "steps", steps: @funnel.corporate_steps, units: %>
+      <dl class="funnel-now-list">
+        <div><dt><%= link_to "「会社に頼む」ための1枚", for_company_path %>を見た人</dt><dd><%= number_with_delimiter(@funnel.for_company_visitors) %>人（<%= number_with_delimiter(@funnel.for_company_views) %>回）</dd></div>
+      </dl>
+      <p class="form-help">ログインしている人（頼む側の現場の責任者）は数えないので、主に、リンクや紙を渡された上司・事務所の人の数です。</p>
       <div class="funnel-now">
         <h3 class="funnel-sub-title">今の契約（期間に関係なく）</h3>
         <dl class="funnel-now-list">

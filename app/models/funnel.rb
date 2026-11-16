@@ -27,6 +27,10 @@
 # 現場の手引き(guide_rows): 一覧と記事ごとの、見た人(人数)・開かれた回数・そのうち検索サイトから来た人。
 # 記事は DailyPageVisit の page「guide/<slug>」、一覧は「guide」(GuideArticle の先頭)
 #
+# 「会社に頼む」ための1枚(for_company_visitors): /for-company を見た人。LP からの一本道ではない
+# (支払いの画面・上限の案内からリンクを送られて開く)ので、段階には入れず、人数だけ出す。
+# ログインしている人(頼む側の現場の責任者)は数えないので、主に渡された上司・事務所の人の数になる
+#
 # 公式アカウントから(sns_rows): utm_source が x・threads・instagram の人数を、紹介ページと現場の手引きで分けて出す
 #
 # 割合(rate)は、1つ前の段階の数に対する割合。1つ前が0なら出さない
@@ -134,6 +138,9 @@ class Funnel
       SnsRow.new(label:, landing: landing[utm].to_i, guide: guide[utm].to_i)
     end
   end
+
+  def for_company_visitors = visits("for_company").sum(:visitors)
+  def for_company_views = visits("for_company").sum(:views)
 
   # 今の契約(期間に関係なく、今の時点)。お試し中でも支払いを登録した会社は「支払い登録済み」に入れ、
   # 「お試し中(支払い未登録)」とは重ねない

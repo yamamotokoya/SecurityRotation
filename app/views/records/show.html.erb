@@ -58,6 +58,7 @@
         <% end %>
       <% else %>
         <%= link_to "法人プランの申し込み", apply_path, class: "btn btn-outline btn-sm" %>
+        <p class="form-help"><%= link_to "会社に相談するときの資料（そのまま渡せます）", for_company_path %></p>
       <% end %>
     </div>
   <% else %>
@@ -218,7 +219,7 @@
         <p class="form-help">まだ記録になっていない日（今日など）は、今の時間割の内容で書き出します。</p>
       <% end %>
     <% else %>
-      <p class="record-export-locked text-muted">CSV の書き出し（日報用の時間割・出勤の一覧）は法人プランで使えます。<%= link_to "法人プランについて", apply_path %></p>
+      <p class="record-export-locked text-muted">CSV の書き出し（日報用の時間割・出勤の一覧）は法人プランで使えます。<%= link_to "法人プランについて", apply_path %>・<%= link_to "会社に相談するときの資料（そのまま渡せます）", for_company_path %></p>
     <% end %>
   </section>
 </div>

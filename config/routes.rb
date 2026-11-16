@@ -28,6 +28,8 @@ Rails.application.routes.draw do
   get "apply", to: "corporate_applications#new", as: :apply
   post "apply", to: "corporate_applications#create"
   get "apply/thanks", to: "corporate_applications#thanks", as: :apply_thanks
+  # 「会社に頼む」ための1枚(ログイン不要)。個人で試した人が、上司・事務所に渡す法人プランの案内
+  get "for-company", to: "for_companies#show", as: :for_company
   # 運営者だけが見る数字の画面(LP を見た人から支払いまで)。ほかの人には「見つからない」を返す
   get "numbers", to: "funnels#show", as: :funnel
   # 検索エンジン向け(出す・出さないページは SearchEnginesController の先頭)

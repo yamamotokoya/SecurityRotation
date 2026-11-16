@@ -916,3 +916,116 @@
   .lp .lp-catch { font-size: 21px; }
   .lp .lp-logo span { display: none; }
 }
+
+/* ==================================================================
+   「会社に頼む」ための1枚(/for-company。for_companies/show)。
+   上司・事務所に渡す資料なので、飾りを減らし、白い紙1枚に見出しと表が並ぶ形にする。
+   印刷(@media print)では、メニュー・フッター・ボタンを隠し、紺の地を白にして A4 で1〜2枚に収める
+================================================================== */
+.lp .lp-fc-head { padding: 24px 48px 56px; max-width: 864px; }
+.lp .lp-fc-kicker { font-size: 14px; font-weight: 700; color: var(--lp-on-navy-muted); }
+.lp .lp-fc-title { margin-top: 8px; font-size: 34px; font-weight: 800; line-height: 1.4; color: #FFFFFF; }
+.lp .lp-fc-lead { margin-top: 16px; font-size: 16px; line-height: 1.9; color: var(--lp-on-navy); max-width: 40em; }
+.lp .lp-fc-print { margin-top: 24px; gap: 8px; border-color: #FFFFFF; font-family: inherit; cursor: pointer; }
+.lp .lp-fc-print[hidden] { display: none; }
+.lp .lp-fc-print svg { width: 20px; height: 20px; flex-shrink: 0; }
+
+.lp .lp-fc { background: var(--lp-bg-alt); padding: 48px 0 80px; }
+.lp .lp-fc-body {
+  max-width: 864px; padding: 8px 48px 48px;
+  background: #FFFFFF; border: 1px solid var(--lp-line); border-radius: 12px;
+}
+.lp .lp-fc-block { padding-top: 36px; }
+.lp .lp-fc-block + .lp-fc-block { margin-top: 36px; border-top: 1px solid var(--lp-line); }
+.lp .lp-fc-h2 {
+  padding-left: 12px; border-left: 4px solid var(--lp-navy);
+  font-size: 22px; font-weight: 800; line-height: 1.45; color: var(--lp-navy);
+}
+.lp .lp-fc-h2 + * { margin-top: 16px; }
+.lp .lp-fc-block p + p { margin-top: 12px; }
+.lp .lp-fc-maker { font-size: 15px; color: var(--lp-muted); }
+
+.lp .lp-fc-ease div, .lp .lp-fc-list div {
+  display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 4px 20px;
+  padding: 14px 0; border-top: 1px solid var(--lp-line);
+}
+.lp .lp-fc-ease div:first-child, .lp .lp-fc-list div:first-child { border-top: 0; padding-top: 0; }
+.lp .lp-fc-ease dt, .lp .lp-fc-list dt { font-weight: 800; color: var(--lp-navy); line-height: 1.75; }
+.lp .lp-fc-ease dd, .lp .lp-fc-list dd { font-size: 15px; line-height: 1.8; }
+
+.lp .lp-fc-prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lp .lp-fc-price { padding: 16px 18px; border: 1px solid var(--lp-line); border-radius: 10px; }
+.lp .lp-fc-price-switch { border-color: var(--lp-navy); }
+.lp .lp-fc-price-name { font-size: 14px; font-weight: 700; color: var(--lp-muted); line-height: 1.5; }
+.lp .lp-fc-block .lp-fc-price-num { margin-top: 4px; font-size: 26px; font-weight: 900; color: var(--lp-navy); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.lp .lp-fc-price-num small { margin-left: 2px; font-size: 15px; font-weight: 700; }
+.lp .lp-fc-block .lp-fc-price-note { margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--lp-navy-soft); }
+.lp .lp-fc-notes { margin-top: 14px; font-size: 14px; color: var(--lp-muted); }
+.lp .lp-fc-notes li { position: relative; padding-left: 1em; }
+.lp .lp-fc-notes li::before { content: "・"; position: absolute; left: 0; }
+.lp .lp-fc-notes li + li { margin-top: 4px; }
+
+.lp .lp-fc-table th[scope=row] { width: 11em; color: var(--lp-navy); font-weight: 700; background: #FFFFFF; }
+.lp .lp-fc-table td:last-child { font-weight: 700; color: var(--lp-navy); }
+.lp .lp-fc-block .lp-fc-table-note { margin-top: 10px; font-size: 14px; color: var(--lp-muted); }
+
+.lp .lp-fc-steps { padding-left: 1.6em; }
+.lp .lp-fc-steps li { padding-left: 4px; line-height: 1.8; }
+.lp .lp-fc-steps li + li { margin-top: 8px; }
+.lp .lp-fc-cta { margin-top: 24px; }
+.lp .lp-fc-contact { font-size: 14px; color: var(--lp-muted); }
+.lp .lp-fc-block .lp-fc-contact { margin-top: 16px; }
+.lp .lp-fc-print-only { display: none; }
+
+@media (max-width: 640px) {
+  .lp .lp-fc-head { padding: 16px 16px 40px; }
+  .lp .lp-fc-title { font-size: 24px; }
+  .lp .lp-fc-lead { font-size: 15px; }
+  .lp .lp-fc-print:not([hidden]) { display: flex; width: 100%; }
+  .lp .lp-fc { padding: 0 0 48px; }
+  .lp .lp-fc-body { padding: 0 16px 32px; border: 0; border-radius: 0; }
+  .lp .lp-fc-h2 { font-size: 19px; }
+  .lp .lp-fc-ease div, .lp .lp-fc-list div { grid-template-columns: minmax(0, 1fr); }
+  .lp .lp-fc-prices { grid-template-columns: minmax(0, 1fr); }
+  .lp .lp-fc-table { font-size: 14px; }
+  .lp .lp-fc-table th[scope=row] { width: 7.5em; }
+  .lp .lp-fc-table th, .lp .lp-fc-table td { padding: 8px; }
+  .lp .lp-fc-cta .lp-btn { display: flex; width: 100%; }
+}
+
+@media print {
+  @page { size: A4; margin: 14mm 14mm 12mm; }
+  .lp { font-size: 10.5pt; line-height: 1.6; background: #FFFFFF; overflow: visible; }
+  .lp .lp-nav, .lp .lp-footer, .lp .lp-btn, .lp .lp-fc-cta { display: none !important; }
+  .lp .lp-fc-top { background: #FFFFFF; color: var(--lp-text); }
+  .lp .lp-fc-head { max-width: none; padding: 0 0 10px; border-bottom: 2px solid var(--lp-navy); }
+  .lp .lp-fc-kicker { color: var(--lp-muted); font-size: 9pt; }
+  .lp .lp-fc-title { margin-top: 2px; font-size: 18pt; color: var(--lp-navy); }
+  .lp .lp-fc-lead { margin-top: 6px; font-size: 10pt; line-height: 1.6; color: var(--lp-text); max-width: none; }
+  .lp .lp-fc { padding: 0; background: #FFFFFF; }
+  .lp .lp-wrap.lp-fc-body { max-width: none; padding: 0; border: 0; border-radius: 0; }
+  .lp .lp-fc-block { padding-top: 10px; break-inside: avoid; }
+  .lp .lp-fc-block + .lp-fc-block { margin-top: 10px; }
+  .lp .lp-fc-h2 { font-size: 12.5pt; border-left-width: 3px; padding-left: 8px; }
+  .lp .lp-fc-h2 + * { margin-top: 6px; }
+  .lp .lp-fc-block p + p { margin-top: 4px; }
+  .lp .lp-fc-maker { font-size: 9.5pt; }
+  .lp .lp-fc-ease div, .lp .lp-fc-list div { grid-template-columns: 7.5em minmax(0, 1fr); gap: 2px 12px; padding: 5px 0; }
+  .lp .lp-fc-ease dd, .lp .lp-fc-list dd { font-size: 9.5pt; line-height: 1.6; }
+  .lp .lp-fc-prices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .lp .lp-fc-price { padding: 6px 10px; }
+  .lp .lp-fc-price-name { font-size: 8.5pt; }
+  .lp .lp-fc-block .lp-fc-price-num { font-size: 15pt; }
+  .lp .lp-fc-notes { margin-top: 6px; font-size: 9pt; }
+  .lp .lp-fc-block .lp-fc-table-note { margin-top: 4px; font-size: 9pt; }
+  .lp .lp-table-scroll { margin-top: 6px; overflow: visible; }
+  .lp .lp-fc-table { font-size: 9.5pt; line-height: 1.45; }
+  .lp .lp-fc-table th, .lp .lp-fc-table td { padding: 4px 8px; }
+  .lp .lp-fc-table thead th { background: #FFFFFF; }
+  .lp .lp-fc-steps li { line-height: 1.6; }
+  .lp .lp-fc-steps li + li { margin-top: 2px; }
+  .lp .lp-fc-print-only { display: block; margin-top: 6px; font-weight: 700; color: var(--lp-navy); }
+  .lp .lp-fc-block .lp-fc-contact { margin-top: 4px; font-size: 9.5pt; color: var(--lp-text); }
+  .lp .lp-fc-source { margin-top: 12px; padding-top: 6px; border-top: 1px solid var(--lp-line); font-size: 8.5pt; font-weight: 400; color: var(--lp-muted); }
+  .lp a { color: inherit; text-decoration: none; }
+}

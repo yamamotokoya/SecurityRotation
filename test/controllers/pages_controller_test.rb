@@ -42,4 +42,9 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "トラブル報告（写真・コメントを含む）を見られるのは、同じ会社の管理者と、その現場の責任者だけで、スタッフやほかの会社の人には見えません。"
     assert_includes response.body, "削除したトラブル報告（写真・コメントを含む）も、サーバーのバックアップには、一定の期間残ります。"
   end
+
+  test "プライバシーポリシーの閲覧の数に、法人プランのご案内(/for-company)も入れている" do
+    get "/privacy"
+    assert_includes response.body, "紹介ページ・現場の手引き（記事）・法人プランのご案内（会社でのご検討用の資料）・申し込みの画面を見た人の数"
+  end
 end

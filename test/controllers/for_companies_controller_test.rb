@@ -1,0 +1,170 @@
+require "test_helper"
+
+# 「会社に頼む」ための1枚(/for-company。ForCompaniesController の先頭)と、そこへの導線
+class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
+  BROWSER = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+
+  setup { VisitorMemory.reset! }
+  teardown { VisitorMemory.reset! }
+
+  def visit(ip: "203.0.113.9", referer: nil)
+    headers = { "User-Agent" => BROWSER, "REMOTE_ADDR" => ip }
+    headers["Referer"] = referer if referer
+    get "/for-company", headers:
+  end
+
+  def yen(amount) = ActiveSupport::NumberHelper.number_to_delimited(amount)
+
+  test "ログインなしで開け、見出し・canonical・説明がある" do
+    visit
+    assert_response :success
+    assert_select "body.lp"
+    assert_select "h1", "ローテポン 法人プランのご案内"
+    assert_select "link[rel=canonical][href=?]", "https://app.rotepon.com/for-company", count: 1
+    assert_select "meta[name=description][content]", count: 1
+    %w[ローテポンとは 現場で楽になること 個人プランと法人プランのちがい 申し込み方].each do |heading|
+      assert_select "h2", heading
+    end
+  end
+
+  test "オレンジのボタンは法人の申し込みの1つだけ。印刷のボタンは JavaScript が動くときだけ出す" do
+    visit
+    assert_select ".lp-btn-primary", count: 1
+    assert_select "a.lp-btn-primary[href=?]", apply_path(type: "corporate"), text: "法人プランを申し込む"
+    assert_select "button[data-controller=print][data-action='print#print'][hidden]", text: /印刷する \/ PDF で保存/
+    assert_select "script[type=importmap]", count: 1
+    # 印刷したときに申し込みの画面のアドレスが読めるよう、文字でも書く
+    assert_select ".lp-fc-print-only", text: /#{Regexp.escape("https://app.rotepon.com/apply?type=corporate")}/
+  end
+
+  test "来たときの utm_source を申し込みのボタンへ引き継ぐ" do
+    get "/for-company?utm_source=line", headers: { "User-Agent" => BROWSER }
+    assert_select "a.lp-btn-primary[href=?]", apply_path(type: "corporate", utm_source: "line")
+  end
+
+  test "金額・人数は Organization の定数どおり(税込)" do
+    visit
+    body = css_select("main").text
+    assert_includes body, "法人プランの料金（税込）"
+    assert_includes body, "月#{yen(Organization::CORPORATE_MONTHLY_PRICE_YEN)}円"
+    assert_includes body, "年#{yen(Organization::CORPORATE_YEARLY_PRICE_YEN)}円"
+    assert_includes body, "初年度#{yen(Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN)}円"
+    assert_includes body, "#{yen(Organization::CORPORATE_SWITCH_DISCOUNT_YEN)}円引き"
+    assert_includes body, "月#{Organization::MONTHLY_PRICE_YEN}円"
+    assert_includes body, "#{Organization::PERSONAL_ATTENDANCE_LIMIT}人まで"
+    assert_includes body, "直近#{Organization::RECORD_VIEW_DAYS_PERSONAL}日"
+    assert_includes body, "最長#{Organization::CSV_EXPORT_MAX_DAYS}日分"
+    assert_includes body, "請求書"
+    assert_includes body, "Stripe"
+  end
+
+  test "言い切りの言葉と古い呼び方を使わない" do
+    visit
+    text = css_select("main").text + css_select("h1, .lp-fc-lead").text
+    %w[最適 必ず 公平 隊員 ポスト 循環グループ 巡回順 絶対].each { |word| assert_not_includes text, word, word }
+    assert_no_match(/手で(?!す)/, text)
+  end
+
+  test "見た人を for_company として数える(ログイン中は数えない)" do
+    visit
+    visit referer: "https://line.me/"
+    visit ip: "198.51.100.7", referer: "https://line.me/"
+    assert_equal 2, DailyPageVisit.where(page: "for_company").sum(:visitors)
+    assert_equal 3, DailyPageVisit.where(page: "for_company").sum(:views)
+
+    sign_in_as users(:one)
+    get "/for-company", headers: { "User-Agent" => BROWSER, "REMOTE_ADDR" => "192.0.2.1" }
+    assert_response :success
+    assert_equal 3, DailyPageVisit.where(page: "for_company").sum(:views)
+  end
+
+  test "数字の画面に、見た人の数が出る" do
+    DailyPageVisit.create!(date: Date.current, page: "for_company", source: "direct", utm_source: "", visitors: 4, views: 6)
+    users(:one).update!(operator: true)
+    sign_in_as users(:one)
+    get funnel_path
+    assert_response :success
+    assert_select "a[href=?]", for_company_path, text: "「会社に頼む」ための1枚"
+    assert_includes response.body, "4人（6回）"
+  end
+
+  test "支払いの画面: 個人プランにだけ、この1枚へのリンクを出す" do
+    organization = organizations(:one)
+    organization.update!(plan: "personal", trial_ends_at: 10.days.from_now)
+    sign_in_as users(:one)
+    get billing_path
+    assert_select "#corporate a[href=?]", for_company_path, text: "この1枚"
+
+    organization.update!(plan: "corporate")
+    get billing_path
+    assert_select "a[href=?]", for_company_path, count: 0
+  end
+
+  test "上限の案内(2つ目の現場・管理者の追加・CSV・トラブル報告)から開ける。上限の無い会社には出さない" do
+    sign_in_as users(:one)
+    get organization_path
+    assert_select "a[href=?]", for_company_path, count: 0
+    get records_path
+    assert_select "a[href=?]", for_company_path, count: 0
+
+    organizations(:one).update!(plan: "personal", trial_ends_at: 10.days.from_now)
+    get organization_path
+    assert_select "a[href=?]", for_company_path, count: 2 # 現場の追加・ログインできる人の追加
+    get records_path
+    assert_select ".record-export-locked a[href=?]", for_company_path
+    get trouble_reports_path
+    assert_select ".trouble-plan-guide a[href=?]", for_company_path
+  end
+
+  test "読む JavaScript は印刷のボタンの分だけ(管理画面の Turbo・Stimulus 一式・sortablejs は先読みも読み込みもしない)" do
+    visit
+    preloads = css_select("link[rel=modulepreload]").map { |node| node["href"] }
+    assert_equal 3, preloads.size
+    assert preloads.all? { |href| href.match?(%r{/assets/(stimulus\.min|controllers/print_controller|print_page)-}) }, preloads.inspect
+    %w[turbo sortable application confirm_dialog stimulus-loading].each do |name|
+      assert preloads.none? { |href| href.include?(name) }, name
+    end
+    modules = css_select("script[type=module]").map(&:text)
+    assert_equal [ %(import "print_page") ], modules
+  end
+
+  test "比べる表の下に、お試し中と無料プランの個人プランの中身を定数どおりに書く" do
+    visit
+    note = css_select(".lp-fc-table-note").text
+    assert_includes note, "最初の#{Organization::TRIAL_DAYS}日間のお試し中は1日の出勤人数の上限がありません"
+    assert_includes note, "1日の出勤#{Organization::FREE_ATTENDANCE_LIMIT}人まで"
+    assert_includes note, "直近#{Organization::RECORD_VIEW_DAYS_FREE}日"
+  end
+
+  test "データの削除のあとも、バックアップに一定の期間残ることを書く" do
+    visit
+    assert_includes css_select("main").text, "削除したあとも、サーバーのバックアップには、一定の期間残ります。"
+  end
+
+  test "申し込み方の手順に、申し込みの画面の必須の項目をすべて書く" do
+    get apply_path(type: "corporate")
+    required = css_select("[data-applicant-type-target=corporate] .form-label.required").map { |node| node.text.sub(/（.*）\z/, "").strip }
+    assert_equal %w[会社名 事業所名 担当者名 メールアドレス 払い方 支払い方法], required
+
+    visit
+    step = css_select(".lp-fc-steps li").first.text
+    required.each { |label| assert_includes step, label, label }
+  end
+
+  test "記録の画面で、見られる期間の外の日を開いたとき(支払い中・お試し中)に、この1枚へのリンクを出す" do
+    organizations(:one).update!(plan: "personal", trial_ends_at: 10.days.from_now)
+    sign_in_as users(:one)
+    get records_path(date: (Date.current - Organization::RECORD_VIEW_DAYS_PERSONAL - 5).iso8601)
+    assert_response :success
+    assert_select ".notice-card a[href=?]", for_company_path
+  end
+
+  test "法人プランの会社のトラブル報告には、この1枚へのリンクを出さない" do
+    organizations(:one).update!(plan: "corporate")
+    sign_in_as users(:one)
+    get trouble_reports_path
+    assert_response :success
+    assert_select ".trouble-plan-guide", count: 0
+    assert_select "a[href=?]", for_company_path, count: 0
+  end
+end
