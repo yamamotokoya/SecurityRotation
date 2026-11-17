@@ -5,6 +5,7 @@ require "minitest/mock"
 class GuidesControllerTest < ActionDispatch::IntegrationTest
   BROWSER = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
   ARTICLE = GuideArticle.find_by_slug("break-rotation")
+  PLACEMENT = GuideArticle.find_by_slug("support-staff-placement")
 
   setup { VisitorMemory.reset! }
   teardown { VisitorMemory.reset! }
@@ -46,6 +47,44 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     body = css_select(".lp-prose").text
     %w[最適 必ず 公平 隊員 ポスト 循環グループ 巡回順].each { |word| assert_not_includes body, word, word }
     assert_no_match(/手で(?!す)/, body) # 「手で〜」ではなく「手動で〜」(「作り手です」は除く)
+  end
+
+  test "一覧: 記事は新しい順に並ぶ" do
+    visit "/guide"
+    assert_equal GuideArticle.all.sort_by(&:published_on).reverse.map(&:path),
+                 css_select(".lp-guide-item h2 a").map { |a| a["href"] }
+    assert_equal "/guide/support-staff-placement", css_select(".lp-guide-item h2 a").first["href"]
+  end
+
+  test "記事(応援の配置): 題名・説明・canonical を持ち、言葉の決まりを守り、1本目の記事とつながる" do
+    assert_equal Date.new(2026, 11, 17), PLACEMENT.published_on
+    visit "/guide/support-staff-placement"
+    assert_response :success
+    assert_select "title", "#{PLACEMENT.title} | ローテポン"
+    assert_select "h1", PLACEMENT.title
+    assert_select "meta[name=description][content=?]", PLACEMENT.description
+    assert_select "link[rel=canonical][href=?]", "https://app.rotepon.com/guide/support-staff-placement", count: 1
+    assert_select "a.lp-btn-primary", count: 1
+    # 見出しは h2 から。目次のリンク先の見出しがある
+    assert_select ".lp-prose h1", count: 0
+    css_select(".lp-toc a").each { |a| assert_select ".lp-prose h2#{a['href']}", 1, a["href"] }
+    # 休憩の回し方の記事と、ひな形のダウンロードへ
+    assert_select ".lp-prose a[href=?]", "/guide/break-rotation"
+    assert_select ".lp-prose a.lp-dl-btn[href=?][rel=nofollow]", FreeTemplate.find_by_slug("rotation-sheet").path
+
+    body = css_select(".lp-prose").text
+    %w[最適 必ず 公平 隊員 ポスト 循環グループ 巡回順].each { |word| assert_not_includes body, word, word }
+    assert_no_match(/手で(?!す)/, body)
+    # 実装に無いことを「できる」と書かない(動画は付けられない・近くの配置場所は自動では見ない)
+    assert_includes body, "動画は付けられません"
+    assert_includes body, "どの配置場所とどの配置場所が近いかを知りません"
+    assert_includes body, "時間割のコマごとに経験者がいるかまでは確かめません"
+    # 作り手の指摘: 応援も自社のスタッフ。「次も来てほしい人」の章は置かない
+    %w[自社のスタッフ 次も来てほしい].each { |word| assert_not_includes body, word, word }
+    assert_select ".lp-prose h2#next-time", count: 0
+
+    visit "/guide/break-rotation"
+    assert_select ".lp-prose a[href=?]", "/guide/support-staff-placement"
   end
 
   test "記事: 個人の申し込みを閉じているあいだは、紹介ページと同じく法人の申し込みへ案内する" do
@@ -91,8 +130,8 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     visit "/guide/break-rotation", ip: "198.51.100.8"
 
     rows = Funnel.new(Date.current..Date.current).guide_rows
-    assert_equal [ "記事の一覧", ARTICLE.title ], rows.map(&:label)
-    assert_equal [ [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
+    assert_equal [ "記事の一覧", PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
+    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
 
     users(:one).update!(operator: true)
     sign_in_as users(:one)
