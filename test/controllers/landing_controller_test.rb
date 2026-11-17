@@ -202,7 +202,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select ".lp-compare-row .lp-compare-after", count: 4
     [
       [ "毎朝、スタッフの能力を確認する", "登録した評価をもとに、自動で配置" ],
-      [ "誰をどこに置くか、一人ずつ配置を考える", "条件に沿って、配置を自動で決める" ],
+      [ "誰をどこに配置するか、一人ずつ配置を考える", "条件に沿って、配置を自動で決める" ],
       [ "休憩の時間を手作業で調整する", "休憩の偏りを事前にチェック" ],
       [ "スタッフから「次はどこ？」と何度も聞かれる", "スタッフはリンクから各自で確認" ]
     ].each_with_index do |(before, after), i|
