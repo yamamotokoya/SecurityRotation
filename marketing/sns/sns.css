@@ -92,3 +92,11 @@ body {
 .rota .is-b { background: var(--cell-b); }
 .rota .is-c { background: var(--cell-c); }
 .rota .is-rest { background: var(--cell-rest); color: var(--muted); font-weight: 500; }
+
+/* 応援の配置 4枚目: 名前で呼ばれない／呼ばれる の2つの流れを上下に並べる */
+.chain { display: flex; flex-direction: column; gap: 48px; }
+.chain-block { padding-left: 32px; border-left: 8px solid var(--grid-sub); }
+.chain-block.is-good { border-left-color: var(--navy); }
+.chain-block p { font-size: 44px; font-weight: 700; line-height: 1.6; color: var(--muted); white-space: nowrap; }
+.chain-block.is-good p { color: var(--navy); }
+.chain-block p.chain-head { font-size: 56px; font-weight: 800; color: var(--navy); margin-bottom: 6px; }
