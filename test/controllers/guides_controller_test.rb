@@ -6,6 +6,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
   BROWSER = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
   ARTICLE = GuideArticle.find_by_slug("break-rotation")
   PLACEMENT = GuideArticle.find_by_slug("support-staff-placement")
+  CHART = GuideArticle.find_by_slug("placement-chart")
 
   setup { VisitorMemory.reset! }
   teardown { VisitorMemory.reset! }
@@ -51,9 +52,40 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
 
   test "一覧: 記事は新しい順に並ぶ" do
     visit "/guide"
-    assert_equal GuideArticle.all.sort_by(&:published_on).reverse.map(&:path),
-                 css_select(".lp-guide-item h2 a").map { |a| a["href"] }
-    assert_equal "/guide/support-staff-placement", css_select(".lp-guide-item h2 a").first["href"]
+    assert_equal GuideArticle.all.map(&:path), css_select(".lp-guide-item h2 a").map { |a| a["href"] }
+    # 一覧(ALL)は公開日の新しい順(同じ日なら、あとから足した記事が上)
+    dates = GuideArticle.all.map(&:published_on)
+    assert_equal dates.sort.reverse, dates
+    assert_equal "/guide/placement-chart", css_select(".lp-guide-item h2 a").first["href"]
+  end
+
+  test "記事(配置表の作り方): 題名・説明・canonical を持ち、言葉の決まりを守り、ほかの記事とつながる" do
+    visit "/guide/placement-chart"
+    assert_response :success
+    assert_select "title", "#{CHART.title} | ローテポン"
+    assert_select "h1", CHART.title
+    assert_select "meta[name=description][content=?]", CHART.description
+    assert_select "link[rel=canonical][href=?]", "https://app.rotepon.com/guide/placement-chart", count: 1
+    assert_select "a.lp-btn-primary", count: 1
+    assert_select ".lp-prose h1", count: 0
+    css_select(".lp-toc a").each { |a| assert_select ".lp-prose h2#{a['href']}", 1, a["href"] }
+    # 1本目・2本目の記事と、ひな形のダウンロードへ
+    assert_select ".lp-prose a[href=?]", "/guide/break-rotation"
+    assert_select ".lp-prose a[href=?]", "/guide/support-staff-placement"
+    assert_select ".lp-prose a.lp-dl-btn[href=?][rel=nofollow]", FreeTemplate.find_by_slug("rotation-sheet").path
+    # 横の列は記号(A・B・C)の配置表の例
+    assert_select ".lp-rota-table thead th", text: "A"
+
+    body = css_select(".lp-prose").text
+    %w[最適 必ず 公平 隊員 ポスト 循環グループ 巡回順 置き場所 GPS 動画].each { |word| assert_not_includes body, word, word }
+    assert_no_match(/手で(?!す)/, body)
+    # 人に対して「置く」を使わない(「置き換え」などは使っていないので、「置」の字ごと見る)
+    assert_no_match(/置[^場]/, body.gsub("配置", ""))
+    # 実装に無いことを自動でやると書かない
+    assert_includes body, "初めての人を特定の配置場所に入れない、とまでは自動では決めません"
+
+    visit "/guide/break-rotation"
+    assert_select ".lp-prose a[href=?]", "/guide/placement-chart"
   end
 
   test "記事(応援の配置): 題名・説明・canonical を持ち、言葉の決まりを守り、1本目の記事とつながる" do
@@ -130,8 +162,8 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     visit "/guide/break-rotation", ip: "198.51.100.8"
 
     rows = Funnel.new(Date.current..Date.current).guide_rows
-    assert_equal [ "記事の一覧", PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
-    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
+    assert_equal [ "記事の一覧", CHART.title, PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
+    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
 
     users(:one).update!(operator: true)
     sign_in_as users(:one)

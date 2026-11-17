@@ -41,14 +41,24 @@ class TemplatesControllerTest < ActionDispatch::IntegrationTest
     text = workbook.select { |name, _| name.start_with?("xl/") }.values.join
     assert_includes text, "この表を毎朝、出勤した人に合わせて自動で作るのがローテポン"
     assert_includes text, "https://app.rotepon.com/?utm_source=template"
-    %w[最適 必ず 公平 隊員 ポスト 循環グループ 巡回順].each { |word| assert_not_includes text, word, word }
+    %w[最適 必ず 公平 隊員 ポスト 循環グループ 巡回順 置く 置き場所].each { |word| assert_not_includes text, word, word }
     assert_not_includes workbook.keys.join, "vbaProject", "マクロは入れない"
 
-    # かんたん自動の数式(空のマスで 0 を出さない &""・1つずつずらす MOD・枠を数える COUNTA)と、休憩の色分け
+    # 横の列は記号(A・B・C…)で、表の右に「その日の割り振り」(名前で作ると同じ顔ぶれの日しか使い回せないため)
+    example = CGI.unescapeHTML(workbook.fetch("xl/worksheets/sheet1.xml"))
+    %w[A B C D].each { |symbol| assert_includes example, "<t>#{symbol} ＝</t>" }
+    assert_includes text, "その日の割り振り"
+    assert_includes text, "同じ表を何度も使えます"
+    blank = CGI.unescapeHTML(workbook.fetch("xl/worksheets/sheet2.xml"))
+    %w[A J].each { |symbol| assert_includes blank, "<t>#{symbol} ＝</t>" }
+
+    # かんたん自動の数式(人数の分だけ記号を出す MID・空のマスで 0 を出さない &""・1つずつずらす MOD・
+    # 枠を数える COUNTA)と、休憩の色分け
     sheet = CGI.unescapeHTML(workbook.fetch("xl/worksheets/sheet3.xml"))
-    assert_includes sheet, "MOD(COLUMN()-COLUMN($A$12)-1+ROW()-ROW($A$12)-1,COUNTA($B$9:$M$9))+1"
-    assert_match(/INDEX\(\$B\$9:\$M\$9,1,MATCH\(.+\)&""\)/, sheet)
-    assert_includes sheet, 'LEFT(B13,2)="休憩"'
+    assert_includes sheet, 'MID("ABCDEFGHIJKL",COLUMN()-COLUMN($A$14),1)'
+    assert_includes sheet, "MOD(COLUMN()-COLUMN($A$14)-1+ROW()-ROW($A$14)-1,COUNTA($B$11:$M$11))+1"
+    assert_match(/INDEX\(\$B\$11:\$M\$11,1,MATCH\(.+\)&""\)/, sheet)
+    assert_includes sheet, 'LEFT(B15,2)="休憩"'
     assert_includes text, "表が空のときは、Excel の上の黄色い帯の「編集を有効にする」を押してください"
   end
 
