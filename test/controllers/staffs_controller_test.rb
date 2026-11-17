@@ -42,6 +42,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_redirected_to staff_url(Staff.last)
+    assert_equal "「#{@staff.name}」さんをスタッフに登録しました。", flash[:notice]
   end
 
   test "registering someone already in another site's roster adds them to this site instead of failing" do
@@ -92,6 +93,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   test "should update staff" do
     patch staff_url(@staff), params: { staff: { branch_name: @staff.branch_name, employee_number: @staff.employee_number, name: @staff.name, notes: @staff.notes, grade_override: @staff.grade_override, staff_type: @staff.staff_type } }
     assert_redirected_to staff_url(@staff)
+    assert_equal "「#{@staff.name}」さんの情報を更新しました。", flash[:notice]
   end
 
   test "削除はこの現場から外すだけで、会社の名簿には残す" do

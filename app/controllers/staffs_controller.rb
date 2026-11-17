@@ -60,7 +60,7 @@ class StaffsController < ApplicationController
 
     respond_to do |format|
       if @staff.save
-        format.html { redirect_to @staff, notice: "Staff was successfully created." }
+        format.html { redirect_to @staff, notice: "「#{@staff.name}」さんをスタッフに登録しました。" }
         format.json { render :show, status: :created, location: @staff }
       else
         format.html { render :new, status: :unprocessable_content }
@@ -73,7 +73,7 @@ class StaffsController < ApplicationController
   def update
     respond_to do |format|
       if @staff.update(staff_params)
-        format.html { redirect_to @staff, notice: "Staff was successfully updated.", status: :see_other }
+        format.html { redirect_to @staff, notice: "「#{@staff.name}」さんの情報を更新しました。", status: :see_other }
         format.json { render :show, status: :ok, location: @staff }
       else
         format.html do
