@@ -6,6 +6,8 @@
 # 単独で使うかどうか(solo)は、配置場所ごとに一緒に覚える。
 class DayTemplate < ApplicationRecord
   include SiteScoped
+  include DemoLimited
+  demo_limit 10, "ひな形", "つ"
   has_many :day_template_posts, dependent: :destroy
   has_many :posts, through: :day_template_posts
 

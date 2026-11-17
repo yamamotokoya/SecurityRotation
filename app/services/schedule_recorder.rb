@@ -6,8 +6,9 @@
 #   ScheduleRecorder.preserve!(slots)              # 消す前のコマを先に残す(先取り)
 class ScheduleRecorder
   # 1つの現場で失敗しても、ほかの現場は書き写す。書き写した日数を返す
+  # 見本(DemoSite の先頭)の現場は書き写さない(数時間で消えるので、書き写しても使わない)
   def self.record_all!(now: Time.current)
-    Site.find_each.sum do |site|
+    Site.where(organization_id: Organization.without_demos.select(:id)).find_each.sum do |site|
       Current.set(site:, tenant_required: true) { new(site).record_due!(now:) }
     rescue StandardError => e
       Rails.error.report(e, context: { site_id: site.id })

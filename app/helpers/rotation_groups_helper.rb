@@ -128,42 +128,48 @@ module RotationGroupsHelper
   end
 
   # 班ごとの知らせ(休憩の無い人・夜勤明けの重なり・資格者の不足)。場所ごとの表の班の見出しと、
-  # 人ごとの表の上の「班ごとの知らせ」の両方に出す。[文, CSS のクラス] の並び
-  def group_caution_messages(board, rest_summary)
+  # 人ごとの表の上の「班ごとの知らせ」の両方に出す。[文, CSS のクラス] の並び。
+  # 班の ID でためておき、場所ごとの表と人ごとの表で二度作らない。
+  # shown_group_ids: 人ごとの表のように、いくつかの班の知らせを並べるときの班。ほかの班の配置場所の資格の知らせは、
+  # その配置場所の班も並んでいれば、そちらにだけ出す(同じ知らせを2回並べない)
+  def group_caution_messages(board, rest_summary, shown_group_ids: nil)
     group = board[:rotation_group]
     schedule_slots = board[:schedule_slots]
-    messages = []
+    @group_cautions ||= {}
+    base, qualification = @group_cautions[group.id] ||= begin
+      messages = []
 
-    # 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手動で入れてもらう
-    no_rest = schedule_slots.any? && rest_summary ? rest_summary.resting_none_in(group) : []
-    if no_rest.any? && group.fixed?
-      messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。［直す］を押し、名札の「✎」から「休憩にする」を選んで休憩を入れてください。", "rest-warning" ]
-    elsif no_rest.any?
-      messages << [ "この班は交代がありません。休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。", "rest-warning" ]
+      # 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手動で入れてもらう
+      no_rest = schedule_slots.any? && rest_summary ? rest_summary.resting_none_in(group) : []
+      if no_rest.any? && group.fixed?
+        messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。［直す］を押し、名札の「✎」から「休憩にする」を選んで休憩を入れてください。", "rest-warning" ]
+      elsif no_rest.any?
+        messages << [ "この班は交代がありません。休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。", "rest-warning" ]
+      end
+
+      # 前の日・次の日の時間割と同じ人の時間が重なる(夜勤明けなど)。作るのは止めずに知らせる(CrossDayOverlap)
+      messages.concat(Array(board[:cross_day_warnings]).map { |message| [ message, "rest-warning" ] })
+
+      date = schedule_slots.first&.work_date
+      [ messages, date ? qualification_shortage_entries(group, date) : [] ]
     end
 
-    # 前の日・次の日の時間割と同じ人の時間が重なる(夜勤明けなど)。作るのは止めずに知らせる(CrossDayOverlap)
-    messages.concat(Array(board[:cross_day_warnings]).map { |message| [ message, "rest-warning" ] })
-
-    shortages = qualification_shortages_for(schedule_slots)
-    messages << [ "資格者が足りません: #{shortages.join("、")}", "qual-status qual-status-short" ] if shortages.any?
-    messages
+    if shown_group_ids
+      shown = shown_group_ids.to_set
+      qualification = qualification.reject { |entry| !entry.own && entry.owner_ids.any? { |id| shown.include?(id) } }
+    end
+    base + qualification.map { |entry| [ entry.text, "qual-status qual-status-short" ] }
   end
 
-  # 担当の配置場所に必要な資格を資格ごとに合計し、この時間割のメンバー全体で有資格者が足りているかを見る
-  # (班では時間ごとの厳密な保証まではしないため、メンバー全体の人数で判定する)
-  def qualification_shortages_for(schedule_slots)
-    return [] if schedule_slots.empty?
+  # 資格が要る配置場所に資格者がいない時間の知らせ(文の配列)。数え方は QualificationShortageBook の先頭
+  def qualification_shortages_for(group, date = Current.work_date)
+    qualification_shortage_entries(group, date).map(&:text)
+  end
 
-    staffs = schedule_slots.map(&:staff).compact.uniq
-    book = QualificationBook.new(staffs)
-    QualificationBook.requirements_by_post(schedule_slots.filter_map(&:post_id).uniq).values.flatten
-      .group_by(&:qualification)
-      .filter_map do |qualification, reqs|
-        needed = reqs.sum(&:required_count)
-        have = staffs.count { |s| book.qualified?(s, qualification.id) }
-        "#{qualification.name} #{have}/#{needed}名" if have < needed
-      end
+  # その日の資格の知らせの帳面は、日付ごとに1回だけ作る(班がいくつあっても読み込みは増えない)
+  def qualification_shortage_entries(group, date)
+    @qualification_shortage_books ||= {}
+    (@qualification_shortage_books[date] ||= QualificationShortageBook.new(date)).entries_for(group.id)
   end
 
   # 班の回り方の札。「配置場所は固定」の班だけに出す(班の一覧・時間割・自動配置の見出し)

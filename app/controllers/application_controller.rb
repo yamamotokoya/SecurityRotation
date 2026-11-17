@@ -9,7 +9,33 @@ class ApplicationController < ActionController::Base
   before_action :set_work_date
   before_action :set_site
   before_action :follow_running_night_shift
-  helper_method :signup_enabled?
+  before_action :restrict_demo
+  helper_method :signup_enabled?, :demo_organization
+
+  # 見本(DemoSite の先頭)で使える画面。ここに無い画面は、URL を直接開いても止める(新しい画面は既定で止まる)。
+  # :all はその画面のすべての操作。ログインなしで見られる公開ページ(紹介ページ・規約など)も並べる
+  # 見本でログインしたまま開いたら、見本を終えて(消して)からそのまま画面を出すもの
+  # (本物のアカウントでログインする・メールのリンクを開く・パスワードを設定し直すとき)
+  # (本物のアカウントでログインする・メールのリンクを開く・パスワードを設定し直す・案内メールを止める・
+  # 申し込む・法人の申し込みをするとき)。先読み(prefetch)では消さない
+  DEMO_ENDING_ACTIONS = {
+    "sessions" => %w[new create], "email_verifications" => %w[show], "passwords" => %w[new create edit update],
+    "trial_mail_stops" => %w[show create], "registrations" => %w[new create],
+    "corporate_applications" => %w[new create thanks]
+  }.freeze
+  # 見本で開ける日付は、今日の前後 DEMO_DATE_RANGE_DAYS 日まで(DemoSite の先頭)
+  DEMO_DATE_RANGE_DAYS = 7
+  DEMO_ALLOWED_ACTIONS = {
+    "rotations" => :all, "rotation_groups" => :all, "posts" => :all, "ng_pairs" => :all, "qualifications" => :all,
+    "day_templates" => :all, "schedule_slots" => :all, "work_dates" => :all, "current_sites" => :all,
+    "share_links" => :all, "help" => :all, "demos" => :all, "day_notes" => :all,
+    # 名簿の写真の読み取り(AI。1回ごとに費用がかかる)と CSV の取り込みは止める。エクセルからの貼り付けは使える
+    "staffs" => %w[index show new create edit update destroy paste_confirm paste_save roster join default_sort
+                   grade_settings attend toggle_attendance],
+    "sessions" => %w[destroy],
+    "landing" => :all, "pages" => :all, "guides" => :all, "templates" => :all, "for_companies" => :all,
+    "search_engines" => :all, "shared_schedules" => :all
+  }.freeze
 
   private
 
@@ -98,6 +124,63 @@ class ApplicationController < ActionController::Base
 
   # 個人での申し込みを受け付けるか。本番ではメール・支払いのキーを入れてから SIGNUP_ENABLED を付けて開く
   def signup_enabled? = !Rails.env.production? || ENV["SIGNUP_ENABLED"].present?
+
+  # ログイン中の人の会社が見本(DemoSite の先頭)なら、その会社。そうでなければ nil
+  def demo_organization
+    return @demo_organization if defined?(@demo_organization)
+
+    @demo_organization = (Current.user&.organization if authenticated?)&.then { |organization| organization if organization.demo? }
+  end
+
+  # 見本で使えない画面を止め、自動配置の画面へ戻して「申し込むと使える」と知らせる
+  def restrict_demo
+    return unless demo_organization
+    return end_demo_before(controller_name, action_name) if DEMO_ENDING_ACTIONS[controller_name]&.include?(action_name)
+
+    keep_demo_dates_near_today
+
+    allowed = DEMO_ALLOWED_ACTIONS[controller_name]
+    return if allowed == :all || allowed&.include?(action_name)
+
+    message = "見本では使えません。申し込むと使えます。"
+    if request.format.json?
+      head :forbidden
+    else
+      redirect_to rotation_path, alert: message, status: :see_other
+    end
+  end
+
+  # 見本を終えてから、その画面を出す。先読み(prefetch)では消さずに何も返さない。
+  # 申し込みの画面は、見本から来た印(utm_source=demo・from=demo)を付けた形で開き直す(Funnel の先頭)
+  def end_demo_before(controller, action)
+    return head(:no_content) if DailyPageVisit.prefetch?(request)
+
+    end_demo!
+    if controller == "registrations" && action == "new" && params[:from] != "demo"
+      redirect_to signup_path(utm_source: "demo", from: "demo"), status: :see_other
+    end
+  end
+
+  # 見本では、今日の前後 DEMO_DATE_RANGE_DAYS 日の外の日付を開けない(今日に戻す)。
+  # 日付ごとにできる出勤・時間割・共有リンク・メモが、際限なく増えないように
+  def keep_demo_dates_near_today
+    return if (Current.work_date - Date.current).abs <= DEMO_DATE_RANGE_DAYS
+
+    clear_work_date!
+    Current.work_date = Date.current
+    flash.now[:alert] = "見本では、今日の前後#{DEMO_DATE_RANGE_DAYS}日までの日付を使えます。今日に戻しました。"
+  end
+
+  # 見本を終える(ログインを外し、見本の会社を消す)。このリクエストのあいだも、ログインしていない扱いにする
+  def end_demo!
+    organization = demo_organization
+    terminate_session
+    session.delete(:site_id)
+    Current.session = nil
+    Current.site = nil
+    @demo_organization = nil
+    DemoSite.destroy!(organization)
+  end
 
   # 現場が1つも無くても開ける画面(会社の設定など)は true にする
   def allowed_without_site? = false

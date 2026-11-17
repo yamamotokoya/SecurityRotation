@@ -190,6 +190,7 @@
 .lp .lp-cta { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .lp .lp-cta-note { font-size: 14px; color: var(--lp-on-navy-muted); }
 .lp .lp-cta-note span { display: inline-block; }
+.lp .lp-cta-note a { color: inherit; text-decoration: underline; }
 .lp .lp-btn {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 48px; padding: 0 24px; border-radius: 10px;
@@ -198,6 +199,14 @@
 }
 .lp .lp-btn-primary { background: var(--lp-orange); color: var(--lp-navy); }
 .lp .lp-btn-primary:hover { background: var(--lp-orange-dark); color: var(--lp-navy); }
+/* 紺の背景の上の、2番目のボタン(見本を触ってみる) */
+.lp .lp-btn-ghost { background: transparent; color: #FFFFFF; border: 1.5px solid #FFFFFF; font-family: inherit; cursor: pointer; }
+.lp .lp-btn-ghost:hover { background: #FFFFFF; color: var(--lp-navy); }
+.lp .lp-demo-form { margin: 6px 0 0; }
+.lp .lp-honeypot { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+/* 見本の時間が終わった・混み合っているときのお知らせ(紹介ページのいちばん上) */
+.lp .lp-notice { background: #FFFFFF; color: var(--lp-navy); border-bottom: 1px solid var(--lp-line); }
+.lp .lp-notice p { max-width: 1080px; margin: 0 auto; padding: 12px 16px; font-size: 15px; line-height: 1.6; }
 .lp .lp-btn-outline { background: #FFFFFF; color: var(--lp-navy); border: 1.5px solid var(--lp-navy); }
 .lp .lp-btn-outline:hover { background: var(--lp-navy); color: #FFFFFF; }
 .lp .lp-btn-large { min-height: 56px; padding: 0 32px; border-radius: 12px; font-size: 18px; font-weight: 900; }
@@ -829,6 +838,7 @@
   .lp .lp-br { display: none; }
   .lp .lp-hero .lp-cta { margin-top: 24px; }
   .lp .lp-cta .lp-btn-large { width: 100%; }
+  .lp .lp-demo-form, .lp .lp-demo-form .lp-btn { width: 100%; }
 
   .lp .lp-hero-visual { height: auto; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 0; }
   .lp .lp-hero-visual::before { display: none; }

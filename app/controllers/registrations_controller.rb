@@ -10,7 +10,7 @@ class RegistrationsController < ApplicationController
     with: -> { redirect_to signup_path, alert: "申し込みの回数が多すぎます。しばらくしてから再度お試しください。" }
 
   def new
-    @signup = Signup.new
+    @signup = Signup.new(source: ("demo" if params[:from] == "demo"))
   end
 
   def create
@@ -31,7 +31,7 @@ class RegistrationsController < ApplicationController
   private
 
   def signup_params
-    params.expect(signup: %i[email_address password site_name terms_agreed website])
+    params.expect(signup: %i[email_address password site_name terms_agreed website source])
   end
 
   def require_signup_enabled

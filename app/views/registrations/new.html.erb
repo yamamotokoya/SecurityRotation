@@ -34,6 +34,8 @@
         <%= f.label :password, "パスワード（8文字以上）", class: "form-label" %>
         <%= f.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "form-control" %>
       </div>
+      <%# 見本の帯の「申し込む」から来た印(/numbers の「見本から申し込んだ」) %>
+      <%= f.hidden_field :source if @signup.source == "demo" %>
       <%# ボット避け。人には見えない %>
       <div class="honeypot" aria-hidden="true">
         <%= f.label :website, "ウェブサイト（空のままにしてください）" %>

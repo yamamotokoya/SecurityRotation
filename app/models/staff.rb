@@ -23,6 +23,8 @@
 # site_staffs.score_adjustment は引き継ぎのために残しているだけで、使わない。
 class Staff < ApplicationRecord
   include OrganizationScoped
+  include DemoLimited
+  demo_limit 40, "スタッフ", "人"
   # 勤務履歴とのリレーション。出勤は現場ごと。評価もその現場での出勤だけで決める。
   # 画面から名簿を消すときは destroy_from_roster! を使う(退職なら出勤の記録を控えつきで残す)。
   # dependent: :destroy で消えるのは、サンプルのスタッフを消すときなど destroy を直接呼んだときだけ

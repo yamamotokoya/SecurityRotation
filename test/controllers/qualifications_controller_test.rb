@@ -48,6 +48,7 @@ class QualificationsControllerTest < ActionDispatch::IntegrationTest
     post generate_by_code_rotation_groups_path
     get board_rotation_groups_path
     assert_response :success
-    assert_match "資格者が足りません: 施設警備2級 0/1名", response.body
+    # 時間割の画面では、コマごとに資格者がいない時間と配置場所を出す
+    assert_match "08:00〜17:00 の「資格表示ポスト」（必要な資格: 施設警備2級）に資格者がいません", response.body
   end
 end

@@ -1,5 +1,7 @@
 class RotationGroup < ApplicationRecord
   include SiteScoped
+  include DemoLimited
+  demo_limit 30, "班", "つ"
 
   attribute :start_time, WallClockTime.new
   attribute :end_time, WallClockTime.new

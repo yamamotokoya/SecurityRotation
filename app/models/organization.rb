@@ -32,6 +32,14 @@
 #   判定は CorporateApplication#switch_discount? で、運営者が確かめてから案内する
 # - complimentary: サービスの持ち主など。すべて上限なし・支払いなし
 #
+# 見本(登録なしで触れるお試し。くわしい決まりは DemoSite の先頭):
+# - demo_expires_at が入っている会社(demo?)。紹介ページのボタンから、訪問者ごとに1つ作り、
+#   DEMO_HOURS 時間で消す(DestroyExpiredDemosJob)。プランは personal のまま、trial_ends_at は空にする
+#   (/numbers の申し込みの数・試用中の案内メールは trial_ends_at で選ぶので、見本は入らない)
+# - 出勤の人数の上限は付けない(attendance_limit が nil)。無料プランの扱いにもしない(free_tier? が false)。
+#   現場1つ・ログインできる人1人・CSV なし・トラブル報告なしは個人プランと同じ
+# - 使える画面は ApplicationController の DEMO_ALLOWED_ACTIONS だけ(支払い・会社の設定・メールなどは止める)
+#
 # 時間割の記録(「記録」の画面)を見られる期間(record_view_days。今日を含めて数える):
 # - 無料プラン: 直近 RECORD_VIEW_DAYS_FREE 日(今日と前の6日)
 # - 個人プラン(支払い中)・お試し中: 直近 RECORD_VIEW_DAYS_PERSONAL 日(1年。今日と前の364日)
@@ -75,6 +83,8 @@ class Organization < ApplicationRecord
   RECORD_VIEW_DAYS_FREE = 7
   RECORD_VIEW_DAYS_PERSONAL = 365
   CSV_EXPORT_MAX_DAYS = 366
+  # 見本(demo?)が消えるまでの時間
+  DEMO_HOURS = 6
   # お試し中に支払いを登録したとき、お試しの終わりまで請求を遅らせられるのは、終わりまでこれより長く
   # 残っているときだけ(Stripe は無料期間の終わりを48時間以上先にしか指定できないので、1時間の余裕を足す)。
   # 支払いの画面(BillingController#checkout_params)と、25日目の案内メールの期日で同じ値を使う
@@ -100,6 +110,10 @@ class Organization < ApplicationRecord
 
   enum :plan, { personal: "personal", corporate: "corporate", complimentary: "complimentary" }, validate: true
 
+  # 見本の会社(DemoSite の先頭)
+  scope :demos, -> { where.not(demo_expires_at: nil) }
+  scope :without_demos, -> { where(demo_expires_at: nil) }
+
   validates :name, presence: true
 
   def self.start_personal_trial(name:)
@@ -107,6 +121,10 @@ class Organization < ApplicationRecord
   end
 
   def in_trial? = personal? && trial_ends_at.present? && trial_ends_at.future?
+
+  # 登録なしで触れる見本の会社か(DemoSite の先頭)
+  def demo? = demo_expires_at.present?
+  def demo_expired?(now = Time.current) = demo? && demo_expires_at <= now
   def paid? = PAID_STATUSES.include?(subscription_status)
 
   # 現場・人数・管理者のどれにも上限が無い(法人・complimentary)
@@ -134,12 +152,13 @@ class Organization < ApplicationRecord
   def cancel_effective_at = cancel_at || current_period_end
 
   # 無料プラン(個人のお試しが終わって支払いが無い)
-  def free_tier? = personal? && !in_trial? && !paid?
+  # 見本(demo?)は無料プランにしない(上限の案内・無料プランの帯を出さない)
+  def free_tier? = personal? && !demo? && !in_trial? && !paid?
 
   # 1日・1現場に出勤にできる人数。上限が無ければ nil。
-  # お試し中は、支払いを先に登録していても上限なしのまま
+  # お試し中は、支払いを先に登録していても上限なしのまま。見本(demo?)も上限なし
   def attendance_limit
-    return nil if unlimited? || in_trial?
+    return nil if unlimited? || in_trial? || demo?
 
     paid? ? PERSONAL_ATTENDANCE_LIMIT : FREE_ATTENDANCE_LIMIT
   end

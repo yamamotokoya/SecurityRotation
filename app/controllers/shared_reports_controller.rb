@@ -45,7 +45,8 @@ class SharedReportsController < ApplicationController
       return
     end
     Current.site = @site = @work_day.site
-    render :closed, status: :not_found unless @site.staff_reports_enabled?
+    # 見本(DemoSite の先頭)の現場では受け付けない
+    render :closed, status: :not_found unless @site.staff_reports_enabled? && !@site.organization.demo?
   end
 
   # 本文と名前だけを受け取る。形が違う(staff_report が文字列など)ときは空として扱う

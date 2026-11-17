@@ -40,6 +40,9 @@
 # 数える処理が失敗しても、画面はそのまま出す(record は例外を外に出さない)
 class DailyPageVisit < ApplicationRecord
   PAGES = %w[landing signup apply for_company].freeze
+  # 登録なしで触れる見本(DemoSite の先頭)。「demo」は見本を始めた人、「demo_schedule」は見本で時間割を作った人、
+  # 「demo_busy」は混み合いで断った回数。1回で1人と数える(DemoSite.count!。同じ人を見分けることはしない)
+  DEMO_PAGES = %w[demo demo_schedule demo_busy].freeze
   DIRECT = "direct"
   INTERNAL = "internal"
   OTHER = "other"           # utm_source の「その他」
@@ -76,7 +79,7 @@ class DailyPageVisit < ApplicationRecord
   OWN_HOSTS = /(\A|\.)rotepon\.com\z/
 
   # 上限の案内を出した回数(page「limit/<場面>」)も、この表に回数だけ入れる(PlanGuide の先頭)
-  validates :page, inclusion: { in: ->(_) { PAGES + GuideArticle.visit_pages + PlanGuide.visit_pages + FreeTemplate.visit_pages } }
+  validates :page, inclusion: { in: ->(_) { PAGES + DEMO_PAGES + GuideArticle.visit_pages + PlanGuide.visit_pages + FreeTemplate.visit_pages } }
 
   scope :between, ->(range) { where(date: range) }
 
@@ -104,8 +107,13 @@ class DailyPageVisit < ApplicationRecord
     return false if ua.blank? || ua.match?(BOT_PATTERN)
     return false unless request.get? && !request.head?
 
+    !prefetch?(request)
+  end
+
+  # ブラウザ・Turbo の先読み(prefetch)のリクエストか
+  def self.prefetch?(request)
     purpose = [ request.headers["Sec-Purpose"], request.headers["Purpose"], request.headers["X-Sec-Purpose"], request.headers["X-Moz"] ].join(" ")
-    !purpose.include?("prefetch")
+    purpose.include?("prefetch")
   end
 
   # Referer から来た元の名前を決める(よく知られたサイトだけ名前で。ほかは「その他のサイト」)

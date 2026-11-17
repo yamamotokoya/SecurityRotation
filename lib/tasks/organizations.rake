@@ -16,7 +16,10 @@ module OrganizationsTask
 
   def find_organization(args, task_name)
     id = args[:id].presence || abort("会社のIDを指定してください: bin/rails \"organizations:#{task_name}[1]\"")
-    Organization.find_by(id:) || abort("ID #{id} の会社は見つかりませんでした。")
+    organization = Organization.find_by(id:) || abort("ID #{id} の会社は見つかりませんでした。")
+    # 見本(登録なしのお試し。DemoSite の先頭)は数時間で消えるので、プランを切り替えない
+    abort("ID #{id} は見本（登録なしのお試し）の会社です。切り替えられません。") if organization.demo?
+    organization
   end
 
   def describe(organization)
@@ -27,9 +30,12 @@ module OrganizationsTask
 end
 
 namespace :organizations do
-  desc "会社の一覧(ID・プラン・ログインできる人)を表示する"
+  desc "会社の一覧(ID・プラン・ログインできる人)を表示する。見本は数だけ"
   task list: :environment do
-    Organization.order(:id).each { |organization| puts OrganizationsTask.describe(organization) }
+    Organization.without_demos.order(:id).each { |organization| puts OrganizationsTask.describe(organization) }
+    # 見本(登録なしのお試し。DemoSite の先頭)は数時間で消えるので、一覧に並べず数だけ出す
+    demos = Organization.demos.count
+    puts "ほかに見本（登録なしのお試し）が#{demos}社あります（数時間で消えるので一覧に出しません）。" if demos.positive?
   end
 
   desc "会社を法人プランに切り替える"

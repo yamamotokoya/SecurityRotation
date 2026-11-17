@@ -5,6 +5,9 @@ class RotationGroupsController < ApplicationController
   include ScheduleChangeRecording
   # 時間割の表を、自動配置の画面と同じ順に並べる
   include RotationDisplayOrder
+  # 見本(DemoSite の先頭)で初めて時間割を作ったら、/numbers の「見本で時間割を作った」に1人足す
+  before_action :remember_demo_without_schedule, only: %i[generate_schedule generate_by_code]
+  after_action :count_demo_first_schedule, only: %i[generate_schedule generate_by_code]
   record_schedule_changes(only: :generate_schedule, always: true) { "班「#{@rotation_group.name}」の時間割の作成" }
   record_schedule_changes(only: :generate_by_code, always: true) { "時間割の一括作成" }
   record_schedule_changes(only: :update_settings) { "班「#{@rotation_group.name}」の交代時間・始業・終業の変更" }
@@ -293,6 +296,9 @@ class RotationGroupsController < ApplicationController
     redirect_to redirect_target, alert: "交代時間の変更に失敗しました: #{e.message}"
   end
 
+  # ✎ で選べる、配置場所の無い例外(休憩・待機)
+  OFF_DUTY_OVERRIDES = %w[rest standby].freeze
+
   # ★ 追加：基本は巡回順序通りの時間割だが、特定のスタッフ・特定の時間帯
   # だけ例外の配置場所に固定したい場合に使う。ScheduleOverrideとして
   # 永続化するので、以降このグループの時間割を作り直すたび
@@ -304,11 +310,14 @@ class RotationGroupsController < ApplicationController
     staff_id = params[:staff_id].to_i
     # 夜勤の翌日のコマは「翌02:00」で送られてくる。例外配置には翌日かどうかも残す(ShiftClock の先頭)
     start_time, next_day = ShiftClock.parse(params[:start_time])
-    # post_id パラメータの値は3通り: 空("") = 解除, "rest" = 休憩に固定,
-    # それ以外 = その配置場所IDに固定
+    # post_id パラメータの値は4通り: 空("") = 解除, "rest" = 休憩に固定,
+    # "standby" = 待機に固定(余った人の休憩のコマを待機にするときなど), それ以外 = その配置場所IDに固定
     raw_value = params[:post_id].presence
 
-    if staff_id.zero? || start_time.nil?
+    # 配置場所は今の現場のもの、スタッフは今の会社のものだけを受け付ける(知らない値・ほかの現場や会社の ID は通さない)
+    to_post = raw_value && !OFF_DUTY_OVERRIDES.include?(raw_value)
+    post = Post.find_by(id: raw_value) if to_post && raw_value.match?(/\A\d+\z/)
+    if staff_id.zero? || start_time.nil? || !Staff.exists?(id: staff_id) || (to_post && post.nil?)
       redirect_to redirect_target, alert: "例外配置の指定が正しくありません。"
       return
     end
@@ -318,7 +327,7 @@ class RotationGroupsController < ApplicationController
     if raw_value.nil?
       @rotation_group.schedule_overrides.destroy(existing) if existing
     else
-      attrs = raw_value == "rest" ? { slot_type: :rest, post_id: nil } : { slot_type: :duty, post_id: raw_value.to_i }
+      attrs = OFF_DUTY_OVERRIDES.include?(raw_value) ? { slot_type: raw_value.to_sym, post_id: nil } : { slot_type: :duty, post_id: post.id }
       attrs[:next_day] = next_day
       existing ? existing.update!(attrs) : @rotation_group.schedule_overrides.create!(attrs.merge(staff_id: staff_id, start_time: start_time, work_date: Current.work_date))
     end
@@ -332,12 +341,13 @@ class RotationGroupsController < ApplicationController
         case raw_value
         when nil  then "#{label}の例外配置を解除し、通常のローテーション順に戻しました。"
         when "rest" then "#{label}を例外の休憩に変更しました。"
+        when "standby" then "#{label}を待機に変更しました。"
         else "#{label}を例外の配置場所に変更しました。"
         end
       # ★ 追加：例外配置を差し込んだ結果、その配置場所のその時間帯の人数が
       # 必要人数と過不足していないかをチェックし、あれば別途警告する
-      # (休憩への例外には必要人数の概念が無いのでチェック対象外)。
-      warning = (raw_value.present? && raw_value != "rest") ? staffing_mismatch_message(raw_value.to_i, start_time, next_day) : nil
+      # (休憩・待機への例外には必要人数の概念が無いのでチェック対象外)。
+      warning = (raw_value.present? && !OFF_DUTY_OVERRIDES.include?(raw_value)) ? staffing_mismatch_message(post.id, start_time, next_day) : nil
       redirect_to redirect_target, notice: notice, alert: warning
     end
   rescue ActiveRecord::RecordInvalid => e
@@ -371,6 +381,17 @@ class RotationGroupsController < ApplicationController
   end
 
   private
+
+  # 見本には過去の日の時間割(経験の元)が入っているので、時間割を作ったかは、時間割の作成の記録
+  # (ScheduleChangeLog。Funnel の「使い始めた」と同じ見分け方)で見る。作れたかは、その日のコマで見る
+  def remember_demo_without_schedule
+    @demo_without_schedule = demo_organization.present? &&
+      !ScheduleChangeLog.where("summary LIKE ?", Funnel::SCHEDULE_CREATED_SUMMARY).exists?
+  end
+
+  def count_demo_first_schedule
+    DemoSite.count!("demo_schedule") if @demo_without_schedule && ScheduleSlot.where(work_date: Current.work_date).exists?
+  end
 
   # フォームから送られてくる並び順（<li>内のhidden inputがDOM順のまま
   # 送信される）を、rotation_sequenceに保存するJSON配列の形に変換する。

@@ -1,5 +1,7 @@
 class NgPair < ApplicationRecord
   include SiteScoped
+  include DemoLimited
+  demo_limit 50, "NGペア", "組"
   belongs_to :staff, class_name: "Staff"
   belongs_to :ng_staff, class_name: "Staff"
 

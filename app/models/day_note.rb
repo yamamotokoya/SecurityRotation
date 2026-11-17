@@ -3,6 +3,8 @@
 # 記録として残すので、書いたメモは直したり消したりせず、書き足していく(書いた人と時刻も残す)
 class DayNote < ApplicationRecord
   include SiteScoped
+  include DemoLimited
+  demo_limit 100, "その日のメモ", "件"
 
   BODY_LIMIT = 500
 

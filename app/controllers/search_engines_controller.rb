@@ -39,7 +39,7 @@ class SearchEnginesController < ApplicationController
     /apply/thanks /numbers /help /session /passwords /email_verification /trial_mails
     /billing /stripe/ /organization /share_link /work_date /current_site
     /rotation /posts /staffs /staff_reports /ng_pairs /qualifications /onboarding /day_templates
-    /records /day_notes /schedule_slots /site_rule /trouble_reports /rails/ /letter_opener /up
+    /records /day_notes /schedule_slots /site_rule /trouble_reports /rails/ /letter_opener /up /demo
   ].freeze
 
   def robots

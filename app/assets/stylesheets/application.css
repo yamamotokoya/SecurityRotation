@@ -3638,3 +3638,58 @@ tr.is-now > .time-row-label, tr.is-now > .person-time { box-shadow: inset 3px 0 
 .funnel-feedback-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 6px; font-size: var(--fs-small); color: var(--muted); overflow-wrap: anywhere; }
 .funnel-feedback-body { font-size: var(--fs-body); color: var(--text); overflow-wrap: anywhere; }
 .funnel-feedback-body p { margin: 0 0 4px; }
+
+/* ==================================================================
+   登録なしで触れる見本(DemoSite の先頭)の帯・手順
+   ================================================================== */
+.demo-band { background-color: var(--navy-soft); color: #FFFFFF; }
+.demo-band-inner {
+  max-width: 1040px; margin: 0 auto; padding: 10px 20px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+}
+.demo-band-text { margin: 0; font-size: 14px; line-height: 1.6; }
+.demo-band-text span { display: inline-block; }
+.demo-band-text strong { margin-right: 4px; }
+.demo-band-form { flex: 0 0 auto; }
+.demo-band-btn { background-color: transparent; color: #FFFFFF; border-color: #FFFFFF; }
+.demo-band-btn:hover { background-color: #FFFFFF; color: var(--navy); }
+
+.btn-navy { background-color: var(--navy); color: #FFFFFF; }
+.btn-navy:hover { background-color: var(--navy-2); color: #FFFFFF; }
+
+.demo-guide-wrap { max-width: 1040px; margin: 0 auto; padding: 16px 20px 0; }
+.demo-guide { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0 16px; }
+.demo-guide-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: var(--tap); cursor: pointer; font-weight: 700; color: var(--navy);
+}
+.demo-guide-count { font-size: var(--fs-small); color: var(--muted); font-weight: 400; }
+.demo-guide-list { list-style: none; margin: 0; padding: 0 0 8px; display: grid; gap: 8px; }
+.demo-guide-item { display: flex; align-items: flex-start; gap: 10px; color: var(--muted); }
+.demo-guide-item.is-done { color: var(--ok-text); }
+.demo-guide-item.is-next { color: var(--text); }
+.demo-guide-mark {
+  flex: 0 0 26px; height: 26px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--line-strong); font-size: 13px; font-weight: 700;
+}
+.demo-guide-item.is-done .demo-guide-mark { border-color: var(--ok); background: var(--ok-bg); }
+.demo-guide-item.is-next .demo-guide-mark { border-color: var(--navy); background: var(--navy); color: #FFFFFF; }
+.demo-guide-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 2px; }
+.demo-guide-body small { font-size: var(--fs-small); line-height: 1.6; overflow-wrap: anywhere; }
+.demo-guide-link { font-size: 14px; font-weight: 700; color: var(--navy-2); }
+.demo-guide-note { margin: 0; padding: 8px 0 12px; border-top: 1px solid var(--line); font-size: var(--fs-small); color: var(--muted); }
+.demo-guide-done { padding: 12px 0 16px; border-top: 1px solid var(--line); display: grid; gap: 10px; justify-items: start; }
+.demo-guide-done p { margin: 0; font-size: 14px; line-height: 1.7; }
+
+.demo-shared-note {
+  margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-md);
+  background: var(--group-bg); color: var(--group-text); font-size: 14px; line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .demo-band-inner { padding: 10px 16px; }
+  .demo-band-form, .demo-band-form .btn { width: 100%; }
+  .demo-guide-wrap { padding: 12px 16px 0; }
+  .demo-guide-done, .demo-guide-done form, .demo-guide-done .btn { width: 100%; }
+}

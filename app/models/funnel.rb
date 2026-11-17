@@ -24,6 +24,15 @@
 # 開いた・法人の申し込みの画面を開いた。LP のボタンが utm_source を引き継ぐので分けて数えられる。
 # 申し込み(会社)そのものには来た元を残していない(データベースに持たない)ので、申し込み以降は分けない
 #
+# 登録なしで触れる見本(demo_steps。DemoSite の先頭):
+# 1. 見本を始めた: DailyPageVisit の page「demo」(1回始めるごとに1人)
+# 2. 見本で時間割を作った: page「demo_schedule」(見本ごとに、初めて時間割を作ったときに1人)
+# 3. 見本から申し込みの画面を開いた: page「signup」の utm_source=demo(帯の「申し込む」で付ける)
+# 4. 見本から申し込んだ: 期間に申し込んだ会社(3 の個人の申し込みと同じ)のうち、signup_source が demo の会社。
+#    帯の「申し込む」からその場で申し込んだ人だけ(cookie で覚えないので、あとで戻って申し込んだ人は入らない)
+# 見本の会社は trial_ends_at を持たないので、個人の流れの申し込みには入らない。
+# 混み合いで断った回数(demo_busy_count)は page「demo_busy」の回数
+#
 # 現場の手引き(guide_rows): 一覧と記事ごとの、見た人(人数)・開かれた回数・そのうち検索サイトから来た人。
 # 記事は DailyPageVisit の page「guide/<slug>」、一覧は「guide」(GuideArticle の先頭)
 #
@@ -57,6 +66,7 @@ class Funnel
   SCHEDULE_CREATED_SUMMARY = "%時間割の%作成"
 
   FEEDBACK_LIMIT = 200
+  DEMO_UTM_SOURCE = "demo"
 
   attr_reader :range
 
@@ -81,6 +91,17 @@ class Funnel
       [ :applications, "法人の申し込みが届いた", corporate_applications ]
     )
   end
+
+  def demo_steps
+    @demo_steps ||= build_steps(
+      [ :demo, "見本を始めた", visits("demo").sum(:visitors) ],
+      [ :demo_schedule, "見本で時間割を作った", visits("demo_schedule").sum(:visitors) ],
+      [ :demo_signup_page, "見本から申し込みの画面を開いた", visits("signup").where(utm_source: DEMO_UTM_SOURCE).sum(:visitors) ],
+      [ :demo_signups, "見本から申し込んだ", Organization.where(id: signup_organizations, signup_source: DEMO_UTM_SOURCE).count ]
+    )
+  end
+
+  def demo_busy_count = visits("demo_busy").sum(:views)
 
   # 共有リンク(utm_source=share)から来た人の流れ。申し込みの画面と法人の申し込みの画面は、
   # どちらも LP を見た人に対する割合(rate)を持つ(LP から2つに分かれるので、1つ前は LP)

@@ -30,3 +30,8 @@ production:
     class: SendTrialMailsJob
     queue: default
     schedule: every day at 9am Asia/Tokyo
+  # 登録なしで触れる見本(DemoSite の先頭)のうち、期限(6時間)を過ぎたものを消す。無くなるまで(1回5分まで)、1社ずつ
+  destroy_expired_demos:
+    class: DestroyExpiredDemosJob
+    queue: default
+    schedule: every 15 minutes

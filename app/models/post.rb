@@ -19,6 +19,8 @@
 # 備考(notes)は責任者向けのメモで、スタッフには見せない(共有ページに出さない)。
 class Post < ApplicationRecord
   include SiteScoped
+  include DemoLimited
+  demo_limit 20, "配置場所", "か所"
   belongs_to :rotation_group, optional: true
   # 消す前に、まだ記録になっていない日のコマを記録へ先に残す(ScheduleRecordDay の先頭)。
   # コマを消す dependent より先に動かす

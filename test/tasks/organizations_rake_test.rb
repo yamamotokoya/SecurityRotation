@@ -68,6 +68,17 @@ class OrganizationsRakeTest < ActiveSupport::TestCase
     @organization.update!(subscription_status: "active", stripe_customer_id: "cus_123", stripe_subscription_id: subscription_id)
   end
 
+  test "一覧に見本(登録なしのお試し)は並べず、数だけ出す。見本は切り替えられない" do
+    demo = DemoSite.create!.organization
+    output = run_task("organizations:list")
+    assert_match "会社1", output
+    assert_no_match "ID #{demo.id}「", output
+    assert_match "見本（登録なしのお試し）が1社", output
+
+    assert_raises(SystemExit) { capture_io { Rake::Task["organizations:corporate"].reenable; Rake::Task["organizations:corporate"].invoke(demo.id.to_s) } }
+    assert demo.reload.personal?
+  end
+
   test "法人プランに切り替え、個人プランに戻せる" do
     output = run_task("organizations:corporate", @organization.id.to_s)
     assert @organization.reload.corporate?

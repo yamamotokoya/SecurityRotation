@@ -14,7 +14,13 @@ class SessionsController < ApplicationController
     end
   end
 
+  # 見本(DemoSite の先頭)からログアウトしたときは、見本の会社もその場で消して紹介ページへ
   def destroy
+    if demo_organization
+      end_demo!
+      return redirect_to landing_path, status: :see_other
+    end
+
     terminate_session
     session.delete(:site_id)
     redirect_to new_session_path, status: :see_other

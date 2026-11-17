@@ -1,0 +1,34 @@
+<%# 見本の手順(DemoGuide)。済んだ手順には印が付く。全部済んだら、申し込みへの案内を出す %>
+<% guide = demo_guide %>
+<% next_step = guide.next_step %>
+<details class="demo-guide no-print" id="demo-guide" open>
+  <summary class="demo-guide-summary">
+    <span class="demo-guide-title">見本の手順</span>
+    <span class="demo-guide-count"><%= guide.done_count %>/<%= guide.total %> 済み</span>
+  </summary>
+  <ol class="demo-guide-list">
+    <% guide.steps.each_with_index do |step, i| %>
+      <li class="demo-guide-item<%= ' is-done' if step.done? %><%= ' is-next' if step == next_step %>">
+        <span class="demo-guide-mark" aria-hidden="true"><%= step.done? ? icon(:check, small: true) : i + 1 %></span>
+        <div class="demo-guide-body">
+          <strong><%= step.title %></strong><span class="sr-only"><%= step.done? ? "（済み）" : "（まだ）" %></span>
+          <% if step == next_step %>
+            <small><%= step.description %></small>
+            <%= link_to "ここを開く", public_send(*step.path), class: "demo-guide-link" %>
+          <% end %>
+          <% if step.key == :share && guide.share_token %>
+            <%= link_to "スタッフに届く画面を開く", shared_schedule_path(guide.share_token), class: "demo-guide-link", target: "_blank", rel: "noopener" %>
+          <% end %>
+        </div>
+      </li>
+    <% end %>
+  </ol>
+  <p class="demo-guide-note">評価の目安（A は<%= DemoSite::GRADE_A_DAYS %>日・B は<%= DemoSite::GRADE_B_DAYS %>日）は見本の例です。日数は現場ごとに自由に決められます。</p>
+  <% if guide.complete? %>
+    <div class="demo-guide-done">
+      <p>ひと通り試せました。<% if signup_enabled? %>自分の現場で使うときは、申し込むと<%= Organization::TRIAL_DAYS %>日間、人数の上限なしで無料で使えます。<% end %>見本のデータは引き継がないので、自分の現場の配置場所とスタッフを登録して始めます（エクセルから名簿を貼り付けて登録できます）。</p>
+      <%= button_to demo_signup_label, demo_path, method: :delete, params: { next: "signup" },
+            class: "btn btn-navy", form_class: "inline-form" %>
+    </div>
+  <% end %>
+</details>

@@ -458,12 +458,10 @@ class RotationScheduleGenerator
       # いるため、通常はここで削られることはない想定)
       staffs = staffs.first(role_sequence.size)
     else
-      # 余剰人数を休憩/待機枠として末尾に追加
+      # 余った人数ぶんの休憩を末尾に足す。余りが1人でも休憩にする(班をまたいで共有する班と同じ)。
+      # 待機にしたいコマは、責任者が時間割の名札の ✎ から「待機にする」で変える(ScheduleOverride の standby)
       surplus_count = staffs.size - role_sequence.size
-      surplus_count.times do |i|
-        slot_type = (i == 0) ? :standby : :rest
-        role_sequence << { type: slot_type, post: nil }
-      end
+      surplus_count.times { role_sequence << { type: :rest, post: nil } }
     end
 
     total_roles = role_sequence.size

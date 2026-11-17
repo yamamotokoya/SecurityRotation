@@ -212,7 +212,7 @@
                           <% end %>
 
                           <details class="override-editor edit-only<%= ' override-active' if override %>">
-                            <summary title="この時間だけ例外の配置場所に変更" aria-label="<%= staff_label %>さんの<%= start_time %>の配置を変える">✎</summary>
+                            <summary title="この時間だけ例外の配置場所・休憩・待機に変更" aria-label="<%= staff_label %>さんの<%= start_time %>の配置を変える">✎</summary>
                             <%= form_with url: set_staff_override_rotation_group_path(rotation_group), method: :patch, local: true, class: "override-form" do %>
                               <%= hidden_field_tag :staff_id, slot.staff_id %>
                               <%= hidden_field_tag :start_time, start_time %>
@@ -224,11 +224,11 @@
                                 # 先頭の選択肢は中立な案内にし、例外が入っている
                                 # コマでだけ「通常のローテーション順に戻す」を出す
                                 blank_option_label = override ? "（通常のローテーション順に戻す）" : "（例外配置を選択）"
-                                override_select_value = override&.rest? ? "rest" : override&.post_id
+                                override_select_value = override&.duty? ? override.post_id : override&.slot_type
                               %>
                               <%= select_tag :post_id,
                                     options_for_select(
-                                      [[blank_option_label, ""], ["休憩にする", "rest"]] + override_post_options,
+                                      [[blank_option_label, ""], ["休憩にする", "rest"], ["待機にする", "standby"]] + override_post_options,
                                       override_select_value
                                     ),
                                     onchange: "this.form.requestSubmit()",

@@ -9,7 +9,7 @@
 #   1. これまでの休憩がいちばん少ない人から休ませる(全員の休憩がコマ1つ分の差以内にそろう)
 #   2. 持ち場の人は自分の班の巡回順序どおりに回る
 #   3. 空いた席に、働いている休憩回しの人(と例外配置で席を外された持ち場の人)を入れる
-# 例外配置(ScheduleOverride)で決めた分は先に固定する。
+# 例外配置(ScheduleOverride)で決めた分は先に固定する(休憩・待機にした例外もそのコマは休ませた数に入れる)。
 #
 # 共有するのは、固定配置でなく、コマの刻みが同じ班だけ(shared_groups で選ぶ)。
 # 巡回順序に「休憩」の印がある班も共有する。共有する日は休憩の位置を自動で決めるので、
@@ -419,8 +419,9 @@ class SharedReliefScheduler
       override = @overrides[[ staff.id, time_key ]]
       next unless override
 
-      if override.rest?
-        busy[staff] = [ override.rotation_group, nil, :rest ]
+      # 休憩・待機にした例外(待機は責任者が ✎ の「待機にする」で決める。休憩の数え方は休憩と同じ)
+      if override.rest? || override.standby?
+        busy[staff] = [ override.rotation_group, nil, override.slot_type.to_sym ]
       else
         seat = free_seats(t, filled).find { |s| s.post.id == override.post_id }
         filled[seat] = staff if seat
@@ -639,7 +640,8 @@ class SharedReliefScheduler
   end
 
   def record(staff, group, post, slot_type, start_time, end_time, seat)
-    if slot_type == :rest
+    # 待機も休憩として数える(RestSummary と同じ)
+    if slot_type == :rest || slot_type == :standby
       @rests[staff.id] += 1
       @streak[staff.id] = 0
       @previous_seat.delete(staff.id)

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_090100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -129,14 +129,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_090100) do
     t.boolean "cancel_at_period_end", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "current_period_end"
+    t.datetime "demo_expires_at"
     t.string "name", null: false
     t.string "plan", default: "personal", null: false
     t.boolean "show_share_footer", default: true, null: false
+    t.string "signup_source"
     t.string "stripe_customer_id"
     t.string "stripe_subscription_id"
     t.string "subscription_status"
     t.datetime "trial_ends_at"
     t.datetime "updated_at", null: false
+    t.index ["demo_expires_at"], name: "index_organizations_on_demo_expires_at"
     t.index ["stripe_customer_id"], name: "index_organizations_on_stripe_customer_id", unique: true
     t.index ["stripe_subscription_id"], name: "index_organizations_on_stripe_subscription_id", unique: true
   end

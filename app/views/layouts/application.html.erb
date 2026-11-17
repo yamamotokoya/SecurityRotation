@@ -8,6 +8,8 @@
     <meta name="application-name" content="ローテポン">
     <meta name="mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>
+    <%# 見本(DemoSite の先頭)では Turbo の先読みを切る(ログインの画面などを先読みしただけで見本を終えないように) %>
+    <% if demo_organization %><meta name="turbo-prefetch" content="false"><% end %>
     <%= csp_meta_tag %>
     <%# 検索に出す公開ページ(利用規約・申し込みなど)だけが、説明と正しいアドレス(canonical)を持つ。
         アドレスは SearchEnginesController の本番のホスト名で書く %>
@@ -49,28 +51,39 @@
           <%= nav_link "スタッフ", staffs_path, :staffs %>
           <%= nav_link "配置場所", posts_path, :posts %>
           <%= nav_link "班", rotation_groups_path, :groups %>
+          <%# 見本(DemoSite の先頭)では、使えない画面(記録・トラブル報告・会社の設定・お支払い)を出さない %>
+          <% unless demo_organization %>
           <%= nav_link "記録", records_path, :records %>
           <%# 法人プランだけ。個人プランの人が押すと、法人プランの案内だけが出る(TroubleReport の先頭) %>
           <%= nav_link "トラブル報告", trouble_reports_path, :trouble_reports %>
+          <% end %>
           <span class="nav-spacer" aria-hidden="true"></span>
           <div class="nav-account" id="nav-account">
           <%# 運営者(サービスの持ち主)だけ。LP を見た人から支払いまでの数(FunnelsController) %>
           <% if Current.user&.operator? %>
             <%= nav_link "数字", funnel_path, :funnel %>
           <% end %>
-          <% if Current.user&.admin? %>
+          <% if Current.user&.admin? && !demo_organization %>
             <%= nav_link "会社の設定", organization_path, :organization %>
             <% unless Current.user.organization.complimentary? %>
               <%= nav_link "お支払い", billing_path, :billing %>
             <% end %>
           <% end %>
           <%= nav_link "使い方", help_path, :help %>
-          <%= button_to "ログアウト", session_path, method: :delete, class: "nav-link", form_class: "nav-logout-form" %>
+          <% if demo_organization %>
+            <%= button_to "見本を終える", demo_path, method: :delete, class: "nav-link", form_class: "nav-logout-form" %>
+          <% else %>
+            <%= button_to "ログアウト", session_path, method: :delete, class: "nav-link", form_class: "nav-logout-form" %>
+          <% end %>
           </div>
         </div>
         <% end %>
       </div>
     </nav>
+
+    <% if demo_organization %>
+      <%= render "demos/band", organization: demo_organization %>
+    <% end %>
 
     <% if authenticated? %>
       <%# ★ 追加: 編集中の現場と日付。前日に翌日分を準備するときに取り違えないよう、
@@ -166,6 +179,11 @@
         <%# 上限に当たったときのプランの案内。flash[:plan_guide] には場面の名前だけが入る(PlanGuide の先頭) %>
         <%= plan_guide(flash[:plan_guide], in_flash: true) if flash[:plan_guide] %>
       </div>
+    <% end %>
+
+    <%# 見本の手順(DemoGuide)。現場が決まっている画面だけ %>
+    <% if demo_organization && Current.site %>
+      <div class="demo-guide-wrap"><%= render "demos/guide" %></div>
     <% end %>
 
     <%= yield %>

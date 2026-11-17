@@ -8,6 +8,9 @@ class Signup
   attribute :password, :string
   attribute :site_name, :string
   attribute :terms_agreed, :boolean
+  # 申し込みの来た元。見本(DemoSite の先頭)の帯の「申し込む」から来たときだけ "demo"。
+  # 会社の signup_source に残し、/numbers の「見本から申し込んだ」で数える
+  attribute :source, :string
   # ボット避けの見えない入力欄。人には見えないので、何か入っていたらボットとみなす
   attribute :website, :string
 
@@ -36,6 +39,7 @@ class Signup
 
     ActiveRecord::Base.transaction do
       organization = Organization.start_personal_trial(name: site_name.strip)
+      organization.signup_source = "demo" if source == "demo"
       organization.save!
       organization.sites.create!(name: site_name.strip)
       @user = organization.users.create!(email_address:, password:, role: "admin")

@@ -8,4 +8,14 @@
     <%= link_to "法人プランの申し込み", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-primary lp-btn-large" %>
     <p class="lp-cta-note">個人の申し込みは準備中です</p>
   <% end %>
+  <%# 登録なしで触れる見本(DemoSite の先頭)。オレンジは上の申し込みだけなので、こちらは紺地の白い枠のボタン。
+      POST で始める(ロボットや先読みでは作らない)。申し込みと同じロボット除けの見えない入力欄を付ける %>
+  <%= form_with url: demo_path, method: :post, class: "lp-demo-form" do |f| %>
+    <div class="lp-honeypot" aria-hidden="true">
+      <%= f.label :website, "ウェブサイト（空のままにしてください）", for: nil %>
+      <%= f.text_field :website, tabindex: -1, autocomplete: "off", id: nil %>
+    </div>
+    <%= f.button "登録せずに見本を触ってみる（約3分）", type: "submit", class: "lp-btn lp-btn-ghost" %>
+  <% end %>
+  <p class="lp-cta-note"><span>メールアドレスもパスワードもいりません・</span><span>入れた内容は<%= Organization::DEMO_HOURS %>時間で消えます</span><span>（<%= link_to "利用規約", terms_path %>・<%= link_to "プライバシーポリシー", privacy_path %>）</span></p>
 </div>

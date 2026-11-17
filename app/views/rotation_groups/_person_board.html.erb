@@ -3,7 +3,9 @@
   作り方は PersonBoardHelper の先頭。見るための表なので、入れ替え(ドラッグ・名札を押す)はしない
 %>
 <% board = person_board(boards, Current.work_date) %>
-<% cautions = boards.filter_map { |b| messages = group_caution_messages(b, @rest_summary); [ b[:rotation_group], messages ] if messages.any? } %>
+<%# ほかの班の配置場所の資格の知らせは、その配置場所の班の欄にだけ出す(同じ知らせを2回並べない) %>
+<% shown_group_ids = boards.map { |b| b[:rotation_group].id } %>
+<% cautions = boards.filter_map { |b| messages = group_caution_messages(b, @rest_summary, shown_group_ids:); [ b[:rotation_group], messages ] if messages.any? } %>
 
 <section class="person-board" aria-label="人ごとの時間割">
   <% if cautions.any? || board&.overlaps.present? %>
