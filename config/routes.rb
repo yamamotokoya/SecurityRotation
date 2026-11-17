@@ -115,6 +115,10 @@ Rails.application.routes.draw do
     post :load_sample
     delete :clear_sample
   end
+  # 使っている人の声(個人プランの管理者が、配置・時間割の画面の下の欄から一言を送る。Feedback の先頭)
+  resources :feedbacks, only: :create do
+    collection { post :dismiss }
+  end
   # ★ 追加: 必要な配置場所の組み合わせのひな形と、指定日からのコピー
   resources :day_templates, only: %i[index create update destroy] do
     collection do

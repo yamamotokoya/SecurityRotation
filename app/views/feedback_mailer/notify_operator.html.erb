@@ -1,0 +1,17 @@
+<p>「使ってみてどうですか」に一言が届きました（受付番号 <%= @feedback.id %>）。</p>
+
+<p><strong>一言</strong><br><%= simple_format(h(@feedback.body), {}, wrapper_tag: "span") %></p>
+
+<p><strong>送った人</strong><br>
+会社名: <%= @organization.name %>（ID: <%= @organization.id %>）<br>
+プラン: <%= @feedback.plan_status_label %><br>
+申し込みから: <%= @feedback.days_since_signup ? "#{@feedback.days_since_signup}日目" : "不明" %><br>
+管理者のメールアドレス: <%= @feedback.email_address %><br>
+くわしく聞かせてもらってもよい（メールで連絡してよい）: <%= @feedback.contact_ok? ? "はい" : "いいえ" %></p>
+
+<% if @feedback.contact_ok? %>
+  <p>このメールに返信すると、送った人に届きます。くわしく聞くときは、営業ではなく、使ってみての様子を聞く連絡にしてください。</p>
+<% else %>
+  <p>メールでの連絡は希望されていません。返信しても本人には届きません。</p>
+<% end %>
+<p>これまでの声は、<a href="<%= funnel_url %>">数字の画面</a>の「使っている人の声」で見られます。</p>

@@ -40,6 +40,9 @@
 #
 # 公式アカウントから(sns_rows): utm_source が x・threads・instagram の人数を、紹介ページと現場の手引きで分けて出す
 #
+# 使っている人の声(feedbacks): 期間に届いた一言(Feedback)を新しい順に FEEDBACK_LIMIT 件まで。
+# 会社をまたいで見るので unscoped で読む(運営者だけの画面。お客さまの画面には出さない)
+#
 # 割合(rate)は、1つ前の段階の数に対する割合。1つ前が0なら出さない
 class Funnel
   Step = Struct.new(:key, :label, :count, :rate, :note, keyword_init: true)
@@ -52,6 +55,8 @@ class Funnel
 
   UNPAID_STATUSES = %w[incomplete incomplete_expired].freeze
   SCHEDULE_CREATED_SUMMARY = "%時間割の%作成"
+
+  FEEDBACK_LIMIT = 200
 
   attr_reader :range
 
@@ -184,6 +189,16 @@ class Funnel
   def current_in_trial
     Organization.personal.where(trial_ends_at: Time.current..)
                 .where("subscription_status IS NULL OR subscription_status NOT IN (?)", Organization::PAID_STATUSES).count
+  end
+
+  # 使っている人の声(期間に届いた一言。会社をまたいで見るので unscoped)
+  def feedbacks
+    @feedbacks ||= Feedback.unscoped.includes(:organization).where(created_at: time_range)
+      .order(created_at: :desc, id: :desc).limit(FEEDBACK_LIMIT).to_a
+  end
+
+  def feedback_count
+    @feedback_count ||= Feedback.unscoped.where(created_at: time_range).count
   end
 
   private

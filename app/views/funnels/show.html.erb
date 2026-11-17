@@ -58,6 +58,41 @@
     </section>
   </div>
 
+  <%# 使っている人の声(Feedback の先頭)。期間に届いた一言を新しい順に %>
+  <% feedbacks = @funnel.feedbacks %>
+  <section class="card" aria-labelledby="funnel-feedback">
+    <div class="funnel-card-head">
+      <h2 id="funnel-feedback" class="funnel-card-title">使っている人の声</h2>
+      <p class="funnel-total">この期間に <strong><%= number_with_delimiter(@funnel.feedback_count) %>件</strong></p>
+    </div>
+    <% if feedbacks.empty? %>
+      <p class="form-help">この期間に届いた一言はありません。</p>
+    <% else %>
+      <ul class="funnel-feedback-list">
+        <% feedbacks.each do |feedback| %>
+          <li class="funnel-feedback">
+            <p class="funnel-feedback-meta">
+              <span><%= japanese_date_label(feedback.created_at.to_date) %></span>
+              <span><%= feedback.organization&.name %></span>
+              <span><%= feedback.plan_status_label %><% if feedback.days_since_signup %>・申し込みから<%= feedback.days_since_signup %>日目<% end %></span>
+              <% if feedback.contact_ok? %>
+                <span class="pill pill-ok">連絡してよい</span>
+                <span><%= mail_to feedback.email_address %></span>
+              <% else %>
+                <span class="pill">連絡は希望なし</span>
+              <% end %>
+            </p>
+            <div class="funnel-feedback-body"><%= simple_format(h(feedback.body), {}, wrapper_tag: "p") %></div>
+          </li>
+        <% end %>
+      </ul>
+      <% if @funnel.feedback_count > feedbacks.size %>
+        <p class="form-help">新しいものから<%= feedbacks.size %>件を出しています。前のものは期間を短くして見てください。</p>
+      <% end %>
+    <% end %>
+    <p class="form-help">個人プランの管理者に、申し込みから<%= Feedback::PROMPT_FROM_DAY %>日目から、配置と時間割の画面のいちばん下で「使ってみて、どうですか」と聞いています（1人1回。閉じた人には出しません）。「連絡してよい」の人だけ、メールでくわしく聞けます。紹介ページに載せるときは、本人に別に許可を取ってください。</p>
+  </section>
+
   <%# スタッフ向けの共有リンクの画面の下の1行(?utm_source=share)から来た人。紹介ページのボタンが印を引き継ぐ %>
   <section class="card" aria-labelledby="funnel-share">
     <h2 id="funnel-share" class="funnel-card-title">共有リンクから来た人</h2>

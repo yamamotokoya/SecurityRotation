@@ -57,4 +57,12 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     get "/privacy"
     assert_includes response.body, "日ごと・案内の種類ごとに何回出したかだけを数えています。ログインしている人の画面でも、数えるのは回数だけで、どの会社・どの人に出したかは残しません"
   end
+
+  test "プライバシーポリシーに、使ってみての一言の扱いと、運営者あての知らせを受け取るメール(Gmail)を書いている" do
+    get "/privacy"
+    assert_includes response.body, "送った人のメールアドレス・会社名・送った日時・そのときのプランの状態・申し込みから何日目かとあわせて保存します。ユーザーを削除しても一言は残り（送った人のメールアドレスも残ります）、会社を削除すると消えます"
+    assert_includes response.body, "運営者あての知らせの受け取り: Google LLC（Gmail。法人プランの申し込みと、使ってみての一言の知らせを受け取ります。"
+    assert_includes response.body, "Stripe, Inc.・Resend, Inc.・Google LLC は米国の事業者です。"
+    assert_includes response.body, "改定日: 2026年11月17日"
+  end
 end

@@ -82,11 +82,21 @@ class Organization < ApplicationRecord
   # 支払いが済んでいるとみなす Stripe の状態(past_due は支払いの再試行中の猶予)
   PAID_STATUSES = %w[active trialing past_due].freeze
 
+  # 会社を消すとき:
+  # - 会社ごと・現場ごとのデータは既定で今の会社・現場(Current)に絞られる(OrganizationScoped・SiteScoped)。
+  #   消している間は今の現場を外し、各データの関連(この会社・この現場の ID)だけで探して消す
+  #   (画面から別の会社・現場を開いたまま呼んでも、消し残し・別の会社の行に触れることが無いように)
+  # - スタッフの名簿・資格は、has_many で持たない。has_many に unscope(where: :organization_id) を付けると、
+  #   この会社の分という条件まで外れ、全部の会社の分になってしまうため。会社の ID で探し、1件ずつ destroy して
+  #   出勤の記録・現場への配属・時間割のコマ・資格の付け外しなど、それぞれの dependent も消す
+  # - 順番: スタッフ → 資格 → 現場(スタッフ・資格への参照を先に消してから、現場の配置場所などを消す)
+  around_destroy :destroy_without_tenant_scope
+  before_destroy :destroy_roster
   has_many :sites, dependent: :destroy
   has_many :users, dependent: :destroy
-  has_many :staffs, -> { unscope(where: :organization_id) }, dependent: :destroy
-  has_many :qualifications, -> { unscope(where: :organization_id) }, dependent: :destroy
   has_many :trial_mail_deliveries, dependent: :delete_all
+  # 使っている人の声(Feedback の先頭)。会社の ID で直接消す
+  before_destroy { Feedback.unscoped.where(organization_id: id).delete_all }
 
   enum :plan, { personal: "personal", corporate: "corporate", complimentary: "complimentary" }, validate: true
 
@@ -183,4 +193,15 @@ class Organization < ApplicationRecord
   # ログインできるユーザー(管理者・現場の責任者)の人数
   def user_limit = personal? ? PERSONAL_USER_LIMIT : nil
   def can_add_user? = user_limit.nil? || users.count < user_limit
+
+  private
+
+  def destroy_without_tenant_scope(&)
+    Current.set(site: nil, tenant_required: nil, &)
+  end
+
+  def destroy_roster
+    Staff.unscoped.where(organization_id: id).find_each(&:destroy!)
+    Qualification.unscoped.where(organization_id: id).find_each(&:destroy!)
+  end
 end

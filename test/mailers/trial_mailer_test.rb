@@ -55,6 +55,12 @@ class TrialMailerTest < ActionMailer::TestCase
       assert_includes body, "http://example.com/rotation_groups/board"
       assert_includes body, "http://example.com/site_rule/edit"
       assert_includes body, "http://example.com/staff_reports"
+      assert_includes body, "いちばん下の欄から、一言お送りください" # 同じ日から出る「使ってみて、どうですか」の欄(Feedback)
+    end
+    assert_includes mail.text_part.body.to_s, "配置の画面か時間割の画面のいちばん下の欄から"
+    mail.html_part.body.to_s.then do |html|
+      assert_includes html, "配置の画面</a>か"
+      assert_includes html, "href=\"http://example.com/rotation\""
     end
   end
 

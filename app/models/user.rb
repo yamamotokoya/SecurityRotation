@@ -5,6 +5,8 @@ class User < ApplicationRecord
   # 現場の責任者(manager)が担当する現場。管理者(admin)は会社の全現場を触れるので使わない
   has_many :site_memberships, dependent: :destroy
   has_many :sites, through: :site_memberships
+  # 使っている人の声(Feedback の先頭)。ユーザーを消しても声は残す
+  has_many :feedbacks, dependent: :nullify
 
   # admin: 会社の管理者(全現場・会社の設定)/ manager: 現場の責任者(担当の現場だけ)
   enum :role, { admin: "admin", manager: "manager" }, validate: true
