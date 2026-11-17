@@ -100,3 +100,10 @@ body {
 .chain-block p { font-size: 44px; font-weight: 700; line-height: 1.6; color: var(--muted); white-space: nowrap; }
 .chain-block.is-good p { color: var(--navy); }
 .chain-block p.chain-head { font-size: 56px; font-weight: 800; color: var(--navy); margin-bottom: 6px; }
+
+/* 配置表 3枚目: 記号の表の下に、その日の割り振り(記号→名前)を1行で */
+.assign { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.assign div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 0; text-align: center; }
+.assign b { display: block; font-size: 30px; font-weight: 800; color: var(--navy); }
+.assign span { display: block; font-size: 34px; font-weight: 700; color: var(--text); }
+.assign-cap { font-size: 30px; font-weight: 700; color: var(--muted); margin-bottom: -36px; }
