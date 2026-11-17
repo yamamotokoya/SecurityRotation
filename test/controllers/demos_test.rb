@@ -162,6 +162,16 @@ class DemosTest < ActionDispatch::IntegrationTest
     assert_redirected_to landing_url
   end
 
+  test "古いブラウザ(iOS 16 の Safari)では見本を作らず、OS の更新の案内を出す" do
+    old_safari = "Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1"
+    assert_no_difference -> { Organization.count } do
+      post demo_url, headers: { "User-Agent" => old_safari }
+    end
+    assert_response :not_acceptable
+    assert_includes response.body, "ソフトウェアアップデート"
+    assert_includes response.body, "ブラウザで開く"
+  end
+
   test "アドレスを直接開いた(GET)ときは紹介ページへ" do
     get "/demo"
     assert_redirected_to "/"

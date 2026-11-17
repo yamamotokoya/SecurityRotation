@@ -1,3 +1,5 @@
+require "useragent" # 古いブラウザの判定(BrowserBlocker)が使う。allow_browser の判定より先に呼ぶこともあるので、ここで読み込む
+
 # 登録なしで触れる見本を始める・終える(決まりは DemoSite の先頭)。
 # - 始める(POST /demo): 紹介ページのボタンから。訪問者ごとに見本の会社を作り、ログインさせて自動配置の画面へ
 # - 終える(DELETE /demo): 見本の帯の「申し込む」・上の帯の「見本を終える」から。見本の会社をその場で消し、
@@ -14,6 +16,9 @@ class DemosController < ApplicationController
     return redirect_to rotation_path if authenticated?
     # ロボット(ブラウザの種類・見えない入力欄)には作らない(紹介ページへ戻すだけ)
     return redirect_to landing_path if robot?
+    # 見本の画面(自動配置など)は新しいブラウザが要る(ApplicationController の allow_browser)。
+    # 古いブラウザでは見本を作っても開けないので、作る前に OS の更新の案内を出す
+    return render_unsupported_browser if unsupported_browser?
     return refuse_as_busy unless DemoSite.available?
 
     user = DemoSite.create!
@@ -53,6 +58,14 @@ class DemosController < ApplicationController
 
   # 紹介ページは LINE などのアプリ内ブラウザからも開くので、見本を始めるところも古いブラウザを止めない
   def modern_browser_required? = false
+
+  def unsupported_browser?
+    ActionController::AllowBrowser::BrowserBlocker.new(request, versions: :modern).blocked?
+  end
+
+  def render_unsupported_browser
+    render file: Rails.public_path.join("406-unsupported-browser.html"), status: :not_acceptable, layout: false, content_type: "text/html"
+  end
 
   def allowed_without_site? = true
 end
