@@ -18,6 +18,12 @@ class RestSummary
   # その人のその日の休憩(分)
   def minutes_for(staff) = @minutes.fetch(staff.id, 0)
 
+  # その人の休憩の合計に、ほかの班の表に書かれた休憩・待機のコマが入っているか
+  # (班をまたいで休憩回しを共有する日は、休憩回しの人の休憩はいちばん多く入った班に書かれる)
+  def includes_other_groups?(staff, group)
+    @slots.any? { |slot| slot.staff_id == staff.id && slot.rotation_group_id != group.id && OFF_DUTY_TYPES.include?(slot.slot_type) }
+  end
+
   # その班の時間割に出てくる人のうち、その日に休憩が1コマも無い人
   def resting_none_in(group)
     @slots.select { |slot| slot.rotation_group_id == group.id }.map(&:staff).uniq.select { |staff| minutes_for(staff).zero? }

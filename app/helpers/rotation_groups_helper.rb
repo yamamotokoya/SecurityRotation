@@ -200,6 +200,24 @@ module RotationGroupsHelper
     Array(SharedReliefScheduler.stay_record_for(group, date)&.dig("reliever_ids")).map(&:to_i).to_set
   end
 
+  # 班をまたいで休憩回しを共有している班(Site#shared_relief)の、休憩回しの人(その日の記録 WorkDay#shared_relief から)。
+  # 共有していない班・「配置場所は固定」の班は空
+  def shared_reliever_ids_for(group, date)
+    return Set.new if group.stays_put?
+
+    record = SharedReliefScheduler.saved(group.site_id, date)
+    return Set.new unless Array(record["group_ids"]).map(&:to_i).include?(group.id)
+
+    Array(record["reliever_ids"]).map(&:to_i).to_set
+  end
+
+  # 休憩回しの人の名前を、表の上の一言に並べる(多いときは数人まで＋「ほか◯人」)
+  RELIEVER_NAMES_SHOWN = 3
+  def reliever_names_text(staffs)
+    names = staffs.first(RELIEVER_NAMES_SHOWN).map { |staff| "#{staff.name}さん" }.join("・")
+    staffs.size > RELIEVER_NAMES_SHOWN ? "#{names} ほか#{staffs.size - RELIEVER_NAMES_SHOWN}人" : names
+  end
+
   # 「ローテーション順」のボタンを出すか。「配置場所は固定」の班は持ち場の人が回らず、休憩回しの人が
   # 入る順も休憩の少ない人・入った回数で決まる(ローテーション順は使わない)ので出さない
   def show_sequence_button?(group) = !group.stays_put?

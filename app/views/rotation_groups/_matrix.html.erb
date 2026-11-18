@@ -20,10 +20,13 @@
 
   # この班の人(名前順)
   staff_list = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
-  # 「配置場所は固定」の班は、持ち場の人 → 休憩回しの人の順に並べ、休憩回しの人に札を付ける
-  # (誰が休憩回しかは、時間割を作ったときの記録 WorkDay#shared_relief の "stay" から引く)
-  stay_reliever_ids = rotation_group.stays_put? ? stay_reliever_ids_for(rotation_group, board_date) : Set.new
+  # 「配置場所は固定」の班・班をまたいで休憩回しを共有する班は、持ち場の人 → 休憩回しの人の順に並べ、休憩回しの人に札を付ける
+  # (誰が休憩回しかは、時間割を作ったときの記録 WorkDay#shared_relief から引く)
+  shared_reliever_ids = shared_reliever_ids_for(rotation_group, board_date)
+  stay_reliever_ids = rotation_group.stays_put? ? stay_reliever_ids_for(rotation_group, board_date) : shared_reliever_ids
   staff_list = staff_list.sort_by.with_index { |s, i| [ stay_reliever_ids.include?(s.id) ? 1 : 0, i ] } if stay_reliever_ids.any?
+  # 共有する班の休憩回しの人は、ほかの班の配置場所にも入り、休憩はいちばん多く入った班の表に書かれる。表の上で一言知らせる
+  shared_relievers = staff_list.select { |s| shared_reliever_ids.include?(s.id) }
 
   # 基本はローテーション順通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
   # 固定している場合の一覧（名札の ✎ のフォームの初期値・印に使う）
@@ -95,6 +98,11 @@
         <span class="matrix-people-title">この班の人</span>
         <span class="matrix-people-note edit-only">2人の名前を順に押すと、その2人の1日の担当が丸ごと入れ替わります（ほかの班の人とも）。</span>
       </p>
+      <% if shared_relievers.any? %>
+        <p class="matrix-relief-note">
+          休憩回しの人（<%= reliever_names_text(shared_relievers) %>）は、ほかの班の配置場所にも入ります。休憩は<%= link_to "人ごとの表", board_rotation_groups_path(view: "person") %>で見られます。
+        </p>
+      <% end %>
       <ul class="matrix-people-list"
           data-controller="drag"
           data-drag-group="rotation-people"
@@ -108,10 +116,10 @@
               title="［直す］のとき: 押して、もう1人の名前を押すと、2人の1日の担当を丸ごと入れ替えます">
             <span class="matrix-person-name"><%= staff.name %></span>
             <% if stay_reliever_ids.include?(staff.id) %>
-              <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
+              <span class="staff-relief-tag" title="<%= shared_reliever_ids.include?(staff.id) ? "持ち場の人が休むコマに、ほかの班の配置場所にも入ります" : "持ち場の人が休むコマに、その配置場所へ入ります" %>">休憩回し</span>
             <% end %>
             <% if @rest_summary %>
-              <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかの班の分も含む）">休憩 <%= @rest_summary.minutes_for(staff) %>分</small>
+              <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかの班の分も含む）">休憩 <%= @rest_summary.minutes_for(staff) %>分<% if @rest_summary.includes_other_groups?(staff, rotation_group) %><span class="staff-rest-other">（ほかの班を含む）</span><% end %></small>
             <% end %>
           </li>
         <% end %>
