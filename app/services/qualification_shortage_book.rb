@@ -10,6 +10,11 @@
 # - 時間割を作ったあとに手動で入れ替えたコマ・例外のコマも、今の時間割のとおりに数える
 # - 人が入っていない時間(表の「空き」)は知らせない。資格者が2名要る配置場所に1人しかいないときは、
 #   その1人が資格者なら知らせない(足りない人数は「空き」で分かる)
+# 資格者が足りない理由で、文を分ける:
+# - その配置場所の班(とその時間に人が入っている班)の資格者が休憩・待機中 →「10:00〜10:30 は資格者（田中さん）が休憩中のため、…」
+#   (班の中だけで回す時間割は、資格者が1人でも休憩を回す。RotationScheduleGenerator の先頭)
+# - その日、その班に資格者が1人もいない →「…に資格者がいません（班に資格者がいません）」
+# - それ以外(資格者がほかの配置場所に例外で入っているなど) →「08:30〜09:00 の「正門」（…）に資格者がいません」
 # どの班に出すか:
 # - 班の配置場所(RotationGroupPost)は、その日のその配置場所の全部の時間を、その班に出す
 # - ほかの班の配置場所(例外配置で入った・班に入っていない配置場所)は、この班の人が入った時間だけを出す
@@ -20,16 +25,19 @@ class QualificationShortageBook
   # 知らせに並べる時間の数(多いときは「ほか◯回」にまとめる。スマホで長くなりすぎないように)
   MAX_TIMES = 6
 
-  # 時間の区切り。group_ids はその時間にその配置場所へ人が入っている班
-  Segment = Data.define(:post, :requirement, :from, :to, :have, :group_ids)
+  # 時間の区切り。group_ids はその時間にその配置場所へ人が入っている班。
+  # reason は足りない理由([:off, "休憩中", ["田中"]] / [:absent] / [:other])
+  Segment = Data.define(:post, :requirement, :from, :to, :have, :group_ids, :reason)
 
   def initialize(date)
-    duty = ScheduleSlot.where(work_date: date, slot_type: :duty).where.not(post_id: nil).includes(:staff, :post).to_a
+    all_slots = ScheduleSlot.where(work_date: date).includes(:staff, :post).to_a
+    duty = all_slots.select { |slot| slot.duty? && slot.post_id }
     @requirements = QualificationBook.requirements_by_post(duty.map(&:post_id).uniq)
     duty = duty.select { |slot| @requirements.key?(slot.post_id) }
     @owners = RotationGroupPost.where(post_id: @requirements.keys).pluck(:post_id, :rotation_group_id)
                                .each_with_object(Hash.new { |h, k| h[k] = Set.new }) { |(post_id, group_id), h| h[post_id] << group_id }
-    @book = QualificationBook.new(duty.map(&:staff).compact.uniq)
+    @book = QualificationBook.new(all_slots.map(&:staff).compact.uniq)
+    @slots_by_group = all_slots.group_by(&:rotation_group_id)
     @segments = duty.group_by(&:post_id).flat_map { |post_id, slots| shortage_segments(post_id, slots) }
     @entries = {}
   end
@@ -38,7 +46,8 @@ class QualificationShortageBook
   def entries_for(group_id)
     @entries[group_id] ||= begin
       picked = @segments.select { |segment| own?(segment.post, group_id) || segment.group_ids.include?(group_id) }
-      picked.group_by { |segment| [ segment.post, segment.requirement ] }
+      # 配置場所・資格・理由(休憩中の資格者の顔ぶれ)ごとに1行
+      picked.group_by { |segment| [ segment.post, segment.requirement, segment.reason ] }
             .sort_by { |(post, _), segments| [ segments.map(&:from).min, post.id ] }
             .map { |(post, requirement), segments| Entry.new(text: text(post, requirement, segments), own: own?(post, group_id), owner_ids: @owners[post.id].to_a) }
     end
@@ -59,12 +68,28 @@ class QualificationShortageBook
         have = people.count { |staff| @book.qualified?(staff, req.qualification_id) }
         next if have >= [ req.required_count, people.size ].min
 
-        Segment.new(post: covering.first.post, requirement: req, from:, to:, have:, group_ids: covering.map(&:rotation_group_id).uniq)
+        group_ids = covering.map(&:rotation_group_id).uniq
+        Segment.new(post: covering.first.post, requirement: req, from:, to:, have:, group_ids:,
+                    reason: reason(post_id, req, from, to, group_ids))
       end
     end
   end
 
+  # 足りない理由。その配置場所の班と、その時間に人が入っている班の人のうちの資格者を見る
+  def reason(post_id, req, from, to, group_ids)
+    people_slots = (@owners[post_id].to_a | group_ids).flat_map { |group_id| @slots_by_group.fetch(group_id, []) }
+    holders = people_slots.map(&:staff).compact.uniq.select { |staff| @book.qualified?(staff, req.qualification_id) }
+    return [ :absent ] if holders.empty?
+
+    off = people_slots.select { |slot| !slot.duty? && holders.include?(slot.staff) && slot.start_minute < to && slot.end_minute > from }
+    return [ :other ] if off.empty?
+
+    kinds = off.map { |slot| slot.rest? ? "休憩" : "待機" }.uniq.sort_by { |kind| kind == "休憩" ? 0 : 1 }
+    [ :off, "#{kinds.join("・")}中", off.map { |slot| slot.staff.name }.uniq ]
+  end
+
   # 「08:30〜09:00、09:30〜10:00 の「正門」（必要な資格: 施設警備2級）に資格者がいません」
+  # 「10:00〜10:30 は資格者（田中さん）が休憩中のため、「正門」（必要な資格: 施設警備2級）に資格者がいません」
   def text(post, req, segments)
     ranges = merge(segments.map { |segment| [ segment.from, segment.to ] })
     labels = ranges.first(MAX_TIMES).map { |from, to| "#{ShiftClock.label(from)}〜#{ShiftClock.label(to)}" }
@@ -72,7 +97,13 @@ class QualificationShortageBook
     when_text = labels.join("、") + (rest.positive? ? " ほか#{rest}回" : "")
     need = req.required_count > 1 ? "・#{req.required_count}名" : ""
     state = segments.all? { |segment| segment.have.zero? } ? "資格者がいません" : "資格者が足りません"
-    "#{when_text} の「#{post.name}」（必要な資格: #{req.qualification.name}#{need}）に#{state}"
+    place = "「#{post.name}」（必要な資格: #{req.qualification.name}#{need}）に#{state}"
+    kind, off_label, names = segments.first.reason
+    case kind
+    when :off then "#{when_text} は資格者（#{names.map { |name| "#{name}さん" }.join("・")}）が#{off_label}のため、#{place}"
+    when :absent then "#{when_text} の#{place}（班に資格者がいません）"
+    else "#{when_text} の#{place}"
+    end
   end
 
   # 続いている時間([開始, 終了] の分)を1つにまとめる

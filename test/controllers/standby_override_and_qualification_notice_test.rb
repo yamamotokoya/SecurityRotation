@@ -11,8 +11,8 @@ class StandbyOverrideAndQualificationNoticeTest < ActionDispatch::IntegrationTes
     @group.posts << @post
     license = Qualification.create!(name: "施設警備2級")
     @post.post_qualification_requirements.create!(qualification: license, required_count: 1)
-    @holder = Staff.create!(name: "資格者さん").tap { |s| s.staff_qualifications.create!(qualification: license) }
-    @plain = Staff.create!(name: "無資格さん")
+    @holder = Staff.create!(name: "山田").tap { |s| s.staff_qualifications.create!(qualification: license) }
+    @plain = Staff.create!(name: "鈴木")
     @group.set_staffs_on!(@date, [ @holder.id, @plain.id ])
     RotationScheduleGenerator.new(@group, date: @date).call
   end
@@ -44,7 +44,7 @@ class StandbyOverrideAndQualificationNoticeTest < ActionDispatch::IntegrationTes
   test "資格者がいないコマの知らせは時間割の画面に出て、共有リンクには出ない" do
     sign_in_as users(:one)
     get rotation_group_url(@group)
-    assert_select "#rotation-board-#{@group.id} .qual-status-short", text: "08:30〜09:00 の「資格ゲート」（必要な資格: 施設警備2級）に資格者がいません"
+    assert_select "#rotation-board-#{@group.id} .qual-status-short", text: "08:30〜09:00 は資格者（山田さん）が休憩中のため、「資格ゲート」（必要な資格: 施設警備2級）に資格者がいません"
 
     post share_link_path
     token = WorkDay.find_by!(date: @date).share_token

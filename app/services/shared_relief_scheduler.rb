@@ -9,6 +9,9 @@
 #   1. これまでの休憩がいちばん少ない人から休ませる(全員の休憩がコマ1つ分の差以内にそろう)
 #   2. 持ち場の人は自分の班の巡回順序どおりに回る
 #   3. 空いた席に、働いている休憩回しの人(と例外配置で席を外された持ち場の人)を入れる
+# 資格が要る席に資格者が足りなければ、同じコマの資格者と入れ替える(satisfy_qualifications!)。ただし資格者の休憩は
+# 取り上げない(資格者が1人でも休憩は回し、その休憩のあいだは資格の無い人が入る。時間割の画面で知らせる。
+# 決まりは RotationScheduleGenerator の先頭と同じ。「配置場所は固定」は下の決まり)。
 # 例外配置(ScheduleOverride)で決めた分は先に固定する(休憩・待機にした例外もそのコマは休ませた数に入れる)。
 #
 # 共有するのは、固定配置でなく、コマの刻みが同じ班だけ(shared_groups で選ぶ)。
@@ -483,7 +486,8 @@ class SharedReliefScheduler
   end
 
   # 資格が必要な持ち場に、そのコマで資格者が足りなければ入れ替える。
-  # まず働いている人どうしで席を入れ替え、それでも足りなければ休憩中の資格者と交代する。
+  # まず働いている人どうしで席を入れ替え、それでも足りなければ休憩中の資格者と交代する
+  # (交代するのは、休憩の差が広がらないときだけ。swap_in_qualified!)。
   # 例外配置で決めた人は動かさない。NGペアが同じ持ち場になる入れ替えはしない
   def satisfy_qualifications!(filled, resting, busy)
     @seats_by_group.values.flatten.map(&:post).uniq.each do |post|
@@ -513,8 +517,13 @@ class SharedReliefScheduler
       return true
     end
 
-    stand_in = resting.select { |staff| !busy.key?(staff) && qualified?(staff, req) && !ng_at?(staff, target.post, filled, except: out) }
-      .min_by { |staff| -@rests[staff.id] }
+    # 休憩中の資格者と入れ替えるのは、その資格者のこれまでの休憩が入れ替える相手と同じか多いときだけ
+    # (差はコマ1つまで。次のコマからは休憩の少ない人から休ませるので、資格者の休憩は後で戻る)。
+    # 資格者が1人でも休憩は回し、その休憩のあいだは資格の無い人が入る
+    # (時間割の画面で知らせる。QualificationShortageBook。決まりは RotationScheduleGenerator の先頭と同じ)
+    stand_in = resting.select do |staff|
+      !busy.key?(staff) && qualified?(staff, req) && !ng_at?(staff, target.post, filled, except: out) && @rests[staff.id] >= @rests[out.id]
+    end.min_by { |staff| -@rests[staff.id] }
     return false unless stand_in
 
     resting.delete(stand_in)

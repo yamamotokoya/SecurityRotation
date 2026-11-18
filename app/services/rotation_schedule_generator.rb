@@ -1,3 +1,19 @@
+# 班ごとの時間割(交代・休憩)を作る。班のメンバーが、ローテーション順(巡回順序)どおりに
+# 配置場所と休憩を順番に回る(班をまたいで休憩回しを共有する班・「配置場所は固定」の班は SharedReliefScheduler)。
+#
+# ■ 資格が要る配置場所(班の中だけで回す時間割。place_qualified!)
+# 順番どおりに回すだけだと、交代で資格の無い人が資格の要る配置場所に入る。コマごとに、同じコマの資格者と入れ替える
+# (SharedReliefScheduler#satisfy_qualifications! と同じ考え方)。
+# - まず、資格の要らない配置場所(または資格者が余っている配置場所)で働いている資格者と入れ替える
+# - 次に、休憩中の資格者と入れ替える。ただし、その資格者の1日の休憩が、入れ替える相手より2コマ以上多いときだけ
+#   (入れ替えても休憩の差が広がらない)
+# - 資格者がローテーション順で続いて並ぶと同じコマに休憩へ入るので、資格者は間をあけて並べる(spread_qualified)
+# - 資格者が1人しかいなくても、その人の休憩は回す(休憩0分にしない)。その休憩のあいだは、資格の要る配置場所に
+#   資格の無い人が入ってよい(警備の現場では、資格者が現場にいれば休憩はできる、というユーザーの決め)。
+#   そのコマは時間割の画面で知らせる(QualificationShortageBook。責任者の画面だけ)
+# - 例外配置で決めたコマは動かさない。NGペアが同じ配置場所になる入れ替えはしない。固定配置は入れ替えない
+# 別の業種で「資格者が休憩中でも、資格の要る配置場所を資格の無い人にしない(空けない)」という要望が出たら、
+# 現場ごとの設定を足す(今は足さない)。
 class RotationScheduleGenerator
   # date: 時間割を作る日付。コマ・例外配置・メンバーはこの日付の分だけを
   # 読み書きし、他の日付の時間割には触れない。
@@ -309,6 +325,8 @@ class RotationScheduleGenerator
     # まとまりに重要な配置場所があれば D の人を後回しにする。
     # まとまりに資格が要る配置場所があれば、その資格を持つ人を先にそのまとまりの休憩回しにする
     # (資格ごとに1人。大きいまとまりから。自動配置が待機に残した資格者がここで入る。StaffAllocator の先頭)
+    # 班の中だけで回す班に資格が要る配置場所があれば、その班へ回すときに資格者を先に選ぶ(qualified_stand_in。
+    # 班ごとの人数は変えず、だれを回すかだけ変える)
     def distribute_relievers!(cluster_data, surplus, shared_keys: [], stay_bundles: [])
       relievers = []
       surplus = surplus.dup
@@ -329,6 +347,7 @@ class RotationScheduleGenerator
                    required: bundle_data.sum { |d| d[:required_count] }, important: bundle_data.any? { |d| d[:posts].any?(&:important?) } }
       end
 
+      book = QualificationBook.new(cluster_data.values.flat_map { |data| data[:staffs] } + surplus)
       while surplus.any?
         staff = surplus.shift
         choices = units
@@ -338,9 +357,32 @@ class RotationScheduleGenerator
         target = choices.min_by { |unit| unit[:size].call.to_f / [ unit[:required], 1 ].max }
         break unless target
 
+        # 資格が要る配置場所の班で、資格者が足りなければ、この人の代わりに余った人の中の資格者を回す(人数の振り分けは変えない)
+        if target[:data] && (holder = qualified_stand_in(target, staff, surplus, book))
+          surplus.delete(holder)
+          surplus.unshift(staff)
+          staff = holder
+        end
         target[:data] ? target[:data][:staffs] << staff : (target[:into] || relievers) << staff
       end
       [ relievers, stay_relievers ]
+    end
+
+    # 班の中だけで回す班に資格が要る配置場所があり、その資格の資格者が「席の数 + 1人」(1人が休んでも資格の要る
+    # 配置場所に資格者が残る人数)に足りないとき、次に回す人(staff)が資格者でなければ、余った人の中から代わりの資格者を選ぶ
+    # (重要な配置場所のある班へは D の人を選ばない)。代わりがいなければ nil
+    def qualified_stand_in(unit, staff, surplus, book)
+      requirements = (unit[:requirements] ||= QualificationBook.requirements_by_post(unit[:data][:posts].map(&:id)).values.flatten)
+      return if requirements.empty?
+
+      requirements.group_by(&:qualification_id).each do |qid, reqs|
+        have = unit[:data][:staffs].count { |member| book.qualified?(member, qid) }
+        next if have >= reqs.sum(&:required_count) + 1 || book.qualified?(staff, qid)
+
+        holder = surplus.find { |other| book.qualified?(other, qid) && !(unit[:important] && other.caution?) }
+        return holder if holder
+      end
+      nil
     end
 
     # まとまりの配置場所に要る資格ごとに、その資格を持つ人を余った人(surplus)から1人ずつ取り出す。
@@ -447,6 +489,7 @@ class RotationScheduleGenerator
 
     # 評価が高い順に並べておく（表示・ローテーションの基準化）
     staffs = staffs.sort_by { |s| @score_book.sort_key(s) }
+    staffs = spread_qualified(staffs, posts) unless type == "fixed"
 
     # 役割配列（勤務枠 ＋ 余剰休憩枠）の構築
     role_sequence = build_role_sequence(posts)
@@ -473,29 +516,127 @@ class RotationScheduleGenerator
     # 設定できるようにした今、「ポストA→ポストB→休憩→ポストC」と設定したら
     # 各スタッフが実際にその順番で回ってくる必要がある)。(slot_idx - staff_idx)
     # にすることで、時間が進むほどrole_sequenceを設定した順に前進するようにする。
-    time_slots.each_with_index do |(start_time, end_time), slot_idx|
+    # コマごとの、ローテーション順どおりの役割(例外配置で決めた人は pinned)
+    planned = time_slots.each_with_index.map do |(start_time, _), slot_idx|
+      roles = {}  # スタッフ => このコマの役割
+      pinned = Set.new # 例外配置で決めた人(資格者の入れ替えでも動かさない)
       staffs.each_with_index do |staff, staff_idx|
         override = @overrides[[ staff.id, ShiftClock.slot_minute(start_time) ]]
 
         if override
           # 例外配置：このスタッフ・この時間帯だけは巡回順序を無視して固定
           # (slot_typeがrestなら配置場所を持たない休憩固定になる)
-          assigned_role = { type: override.slot_type.to_sym, post: override.post }
+          roles[staff] = { type: override.slot_type.to_sym, post: override.post }
+          pinned << staff
         else
           role_idx = (type == "fixed") ? staff_idx : (slot_idx - staff_idx) % total_roles
-          assigned_role = role_sequence[role_idx] || { type: :rest, post: nil }
+          roles[staff] = role_sequence[role_idx] || { type: :rest, post: nil }
         end
+      end
+      [ roles, pinned ]
+    end
 
-        create_slot(
-          staff,
-          assigned_role[:post],
-          start_time,
-          end_time,
-          assigned_role[:type]
-        )
+    # 1日の休憩のコマ数の見込み。資格者の入れ替え(place_qualified!)で休憩を移すときに、
+    # 1日の休憩が多い人からだけ移す(資格者の休憩を取り上げない・休憩を偏らせない)
+    day_rests = Hash.new(0)
+    planned.each { |roles, _| roles.each { |staff, role| day_rests[staff.id] += 1 unless role[:type] == :duty } }
+
+    time_slots.each_with_index do |(start_time, end_time), slot_idx|
+      roles, pinned = planned[slot_idx]
+      # 固定配置は交代しないので入れ替えない(人の顔ぶれは自動配置で資格者を入れてある)
+      place_qualified!(roles, pinned, day_rests) unless type == "fixed"
+
+      roles.each { |staff, role| create_slot(staff, role[:post], start_time, end_time, role[:type]) }
+    end
+  end
+
+  # 資格が要る配置場所の資格を持つ人を、ローテーション順の上で間をあけて並べる
+  # (資格者どうしが同じコマに休憩へ入って、資格の要る配置場所に資格者がいなくなるのを減らす)。
+  # 資格が要る配置場所の無い班は、並びを変えない
+  def spread_qualified(staffs, posts)
+    needed = qualification_requirements.values_at(*posts.map(&:id)).compact.flatten.map(&:qualification_id).uniq
+    return staffs if needed.empty?
+
+    holders, others = staffs.partition { |staff| needed.any? { |qid| qualification_book.qualified?(staff, qid) } }
+    return staffs if holders.empty? || others.empty?
+
+    spots = holders.each_index.map { |i| (i * staffs.size) / holders.size }
+    others = others.dup
+    staffs.each_index.map { |i| spots.include?(i) ? holders[spots.index(i)] : others.shift }
+  end
+
+  # 資格が要る配置場所に、このコマで資格者が足りなければ、同じコマのほかの人と入れ替える(決まりはクラスの先頭)。
+  # 1. 資格の要らない配置場所(または資格者が余っている配置場所)で働いている資格者と、持ち場ごと入れ替える
+  # 2. それでも足りなければ、休憩中の資格者と入れ替える。ただし、その資格者の1日の休憩(day_rests)が、
+  #    入れ替える相手より2コマ以上多いときだけ(資格者の休憩を取り上げない。資格者が1人でも休憩は回す)。
+  #    入れ替えたら、1日の休憩の数も移す
+  # 例外配置で決めた人は動かさない。NGペアが同じ配置場所になる入れ替えはしない
+  def place_qualified!(roles, pinned, day_rests)
+    return if qualification_requirements.empty?
+
+    roles.size.times do
+      swap = qualified_swap(roles, pinned, day_rests)
+      break unless swap
+
+      a, b = swap
+      if roles[a][:type] == :duty && roles[b][:type] != :duty
+        day_rests[a.id] += 1
+        day_rests[b.id] -= 1
+      end
+      roles[a], roles[b] = roles[b], roles[a]
+    end
+  end
+
+  def qualified_swap(roles, pinned, rests)
+    shortage = qualification_shortage(roles)
+    return if shortage.zero?
+
+    movable = roles.keys.reject { |staff| pinned.include?(staff) }
+    short_side = movable.select { |staff| (post = roles[staff][:post]) && roles[staff][:type] == :duty && qualification_requirements.key?(post.id) }
+    working = movable.select { |staff| roles[staff][:type] == :duty }
+    # 休憩中の人は、1日の休憩が多い人から
+    resting = (movable - working).sort_by { |staff| -rests[staff.id] }
+
+    [ [ working, false ], [ resting, true ] ].each do |candidates, from_rest|
+      short_side.each do |out|
+        candidates.each do |stand_in|
+          next if stand_in == out || roles[stand_in][:post]&.id == roles[out][:post].id
+          next if from_rest && rests[stand_in.id] <= rests[out.id] + 1
+
+          trial = roles.merge(out => roles[stand_in], stand_in => roles[out])
+          next if qualification_shortage(trial) >= shortage
+          next if ng_on_post?(trial, out) || ng_on_post?(trial, stand_in)
+
+          return [ out, stand_in ]
+        end
+      end
+    end
+    nil
+  end
+
+  # このコマで、資格が要る配置場所に足りない資格者の人数の合計。入っている人より多くは数えない
+  # (空いた席は資格の話ではないので。QualificationShortageBook と同じ数え方)
+  def qualification_shortage(roles)
+    people_by_post = roles.select { |_, role| role[:type] == :duty && role[:post] }.group_by { |_, role| role[:post].id }
+    people_by_post.sum do |post_id, pairs|
+      people = pairs.map(&:first)
+      qualification_requirements.fetch(post_id, []).sum do |req|
+        have = people.count { |staff| qualification_book.qualified?(staff, req.qualification_id) }
+        [ [ req.required_count, people.size ].min - have, 0 ].max
       end
     end
   end
+
+  def ng_on_post?(roles, staff)
+    role = roles[staff]
+    return false unless role[:type] == :duty && role[:post]
+
+    roles.any? { |other, other_role| other != staff && other_role[:type] == :duty && other_role[:post]&.id == role[:post].id && ng_pairs.include?([ staff.id, other.id ]) }
+  end
+
+  def qualification_requirements = @qualification_requirements ||= QualificationBook.requirements_by_post(@posts.map(&:id))
+  def qualification_book = @qualification_book ||= QualificationBook.new(@staffs)
+  def ng_pairs = @ng_pairs ||= NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set
 
   def create_slot(staff, post, start_time, end_time, slot_type)
     return unless staff
