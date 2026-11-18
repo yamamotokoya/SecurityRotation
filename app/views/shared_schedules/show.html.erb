@@ -52,13 +52,13 @@
         <ol class="shared-timeline">
           <% @selected_timeline.each do |item| %>
             <% if item.is_a?(ScheduleSlot) %>
-              <li class="shared-timeline-item <%= item.color_class %>">
+              <li class="shared-timeline-item <%= item.color_class %><%= now_range_class(item.real_range) %>" <%= now_range_attributes(item.real_range) %>>
                 <span class="shared-timeline-time"><%= item.time_range_label %></span>
                 <span class="shared-timeline-place"><%= render "posts/staff_guide", post: (item.post if item.duty?), label: item.display_name.presence || "—" %></span>
               </li>
             <% else %>
               <%# 同じ会社の別の現場(応援)に入っている時間。ログインなしの画面なので行き先は出さない %>
-              <li class="shared-timeline-item shared-timeline-other-site">
+              <li class="shared-timeline-item shared-timeline-other-site<%= now_range_class(item) %>" <%= now_range_attributes(item) %>>
                 <span class="shared-timeline-time"><%= day_time_label(item.begin) %>〜<%= day_time_label(item.end) %></span>
                 <span class="shared-timeline-place">別の現場</span>
               </li>
@@ -94,7 +94,8 @@
               </thead>
               <tbody>
                 <% times.each do |start_time, time_range| %>
-                  <tr>
+                  <%# 今のコマの行に色を付ける(下の小さな JS が1分ごとに置き直す) %>
+                  <tr<% if now_range?(row_ranges[start_time]) %> class="is-now"<% end %> <%= now_range_attributes(row_ranges[start_time]) %>>
                     <td class="sticky-col shared-time"><%= time_range %></td>
                     <% staff_columns.each do |staff| %>
                       <% slot = slot_map[[ staff.id, start_time ]] %>
@@ -141,6 +142,32 @@
 
       <%= tables %>
     <% end %>
+  <% end %>
+
+  <%# 今のコマ(行)に色を付ける。開いたときの今のコマは画面を作るときに印(is-now)を付けてあるので、
+      JS が動かない古いスマホでも開いた時刻のコマには色が付く。動く端末では、開いたままでも
+      1分ごとに次のコマへ移す(このページは Turbo・Stimulus を読まないので、古い端末でも動く書き方で直接書く)。
+      管理画面の now_slot_controller.js と同じ決まり(線ではなく行に色) %>
+  <% unless @groups.empty? %>
+    <script>
+      (function () {
+        var items = document.querySelectorAll("[data-now-from]");
+        if (!items.length) return;
+        function update() {
+          var now = Date.now();
+          for (var i = 0; i < items.length; i++) {
+            var el = items[i];
+            var on = Number(el.getAttribute("data-now-from")) <= now && now < Number(el.getAttribute("data-now-to"));
+            var has = (" " + el.className + " ").indexOf(" is-now ") >= 0;
+            if (on && !has) { el.className = (el.className + " is-now").replace(/^\s+/, ""); el.setAttribute("aria-current", "time"); }
+            if (!on && has) { el.className = (" " + el.className + " ").replace(" is-now ", " ").replace(/^\s+|\s+$/g, ""); el.removeAttribute("aria-current"); }
+          }
+        }
+        update();
+        setInterval(update, 60 * 1000);
+        document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") update(); });
+      })();
+    </script>
   <% end %>
 
   <%# スタッフからの報告の入口(時間割を見終えたあとの、画面の下)。上の「報告する」と同じ画面へ %>

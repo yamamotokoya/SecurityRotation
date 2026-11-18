@@ -61,15 +61,43 @@ module PersonBoardHelper
   # 行の時刻の札(「08:00」「翌02:00」)
   def person_board_time(minute) = ShiftClock.label(minute)
 
-  # 今の時刻の線(now_line_controller.js)に渡す、勤務日の0時の時刻(ミリ秒)。
-  # 今日の時間割と、夜勤が今も続いているかもしれない前の日の時間割のときだけ返す(ほかの日は線を出さない)
-  def now_line_day_start(date)
-    return nil unless date.between?(Date.current - 1, Date.current)
+  # 今のコマに色を付ける仕組み(now_slot_controller.js)に渡す、勤務日の0時の時刻(ミリ秒)。
+  # 今日の時間割と、夜勤が今も続いているかもしれない前の日の時間割のときだけ返す(ほかの日は色を付けない)
+  def now_day_start(date)
+    return nil unless now_slot_date?(date)
 
     ShiftClock.at(date, 0).to_i * 1000
   end
 
+  # 今の時刻を、その勤務日の0時からの分で(夜勤の翌02:00 は 1560)。今日・前の日の時間割のときだけ。
+  # 画面を作るときに今のコマ(行)へ is-now を付けるのに使う(JS が動く前から色が付いているように)
+  def now_minute(date)
+    return nil unless now_slot_date?(date)
+
+    (Time.current - ShiftClock.at(date, 0)) / 60
+  end
+
+  # その行(勤務日の0時からの分で from〜to)が今のコマか
+  def now_slot?(now, from, to) = now.present? && from <= now && now < to
+
+  # 共有リンク(スタッフ向け)の行・1日の流れの項目に付ける、今のコマの印。
+  # range は実際の日時の範囲(ScheduleSlot#real_range など)。日付で絞らなくても、今を含むコマにしか付かない
+  # (夜勤の翌朝のコマも、過去・未来の日のコマもそのまま正しく分かる)
+  def now_range?(range) = range.present? && range.cover?(Time.current)
+
+  def now_range_class(range) = now_range?(range) ? " is-now" : ""
+
+  # ページの中の小さな JS が1分ごとに次のコマへ移すための時刻(ミリ秒)と、今のコマなら aria-current
+  def now_range_attributes(range)
+    return "" if range.blank?
+
+    tag.attributes(data: { now_from: (range.begin.to_r * 1000).to_i, now_to: (range.end.to_r * 1000).to_i },
+                   aria: { current: ("time" if now_range?(range)) })
+  end
+
   private
+
+  def now_slot_date?(date) = date.present? && date.between?(Date.current - 1, Date.current)
 
   def person_board_columns(boards, date)
     seen = Set.new

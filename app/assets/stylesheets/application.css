@@ -48,6 +48,9 @@
   --cell-b: #FCE3C8;
   --cell-c: #D7EFE3;
   --cell-rest: #EEF0F3;
+  /* 時間割の今のコマ(行)。紺を薄く重ね、上下に紺の線。配置場所・休憩の色の上でも文字が読める濃さ */
+  --now-tint: rgba(45, 74, 128, 0.14);
+  --now-edge: var(--navy);
 
   /* 以前の名前(ほかのルールが使っている)。新しい色に寄せる */
   --color-primary: var(--navy-2);
@@ -3448,39 +3451,73 @@ input[type="radio"]:focus-visible,
 .is-viewing .unassigned-pool-list li,
 .unassigned-pool-list-static li { cursor: default; }
 
-/* ---- 今の時刻の線(now_line_controller.js) ---- */
+/* ---- 今のコマ(now_slot_controller.js。共有リンクはページの中の小さな JS) ----
+   今の時刻を含むコマの行に色を付ける(線より見やすいという現場の声)。左の時刻のマスは紺地に白い文字と「いま」の札、
+   行は紺を薄く重ねて上下に紺の線。配置場所・休憩の色はそのまま透けて見える。印刷では付けない(screen だけ) */
 .now-layer { position: relative; width: max-content; }
-.now-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 0;
-  border-top: 2px solid var(--navy-2);
-  z-index: 4;
-  pointer-events: none;
-}
-.now-line[hidden] { display: none; }
-.now-line-label {
-  position: sticky;
-  left: 4px;
-  display: inline-block;
-  transform: translateY(-50%);
-  margin-top: -1px;
-  padding: 0 6px;
-  border-radius: var(--radius-full);
-  background: var(--navy-2);
-  color: #FFFFFF;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.6;
-  font-variant-numeric: tabular-nums;
-}
+.now-band[hidden] { display: none; }
 /* 終わったコマは薄く(色は残して、何をしたかは読める) */
 tr.is-past > td, tr.is-past > th, td.is-past, th.is-past { opacity: 0.42; }
 /* 左に固定した時刻の列は、透かすと下を流れる表が透けて見えるので、文字の色だけ薄くする */
 tr.is-past > .sticky-col, th.person-time.is-past { opacity: 1; color: var(--gray-400); }
 tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color: var(--gray-400); }
-tr.is-now > .time-row-label, tr.is-now > .person-time { box-shadow: inset 3px 0 0 var(--navy-2); color: var(--navy); }
+
+@media screen {
+  /* 管理画面の表: 今の行の高さに合わせた帯を重ねる(人ごとの表は1つのマスが何行にもまたがるため)。
+     帯は左の時刻の列(z-index 2)・見出しの行の下に入る */
+  .now-band {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 1;
+    pointer-events: none;
+    background: var(--now-tint);
+    box-shadow: inset 0 2px 0 var(--now-edge), inset 0 -2px 0 var(--now-edge);
+  }
+
+  /* 左の時刻のマス(場所ごと・人ごと・共有リンク) */
+  tr.is-now > .time-row-label,
+  tr.is-now > .person-time,
+  tr.is-now > .shared-time { background-color: var(--navy) !important; color: #FFFFFF; }
+  tr.is-now > .time-row-label .time-start,
+  tr.is-now > .time-row-label .time-end,
+  tr.is-now > .time-row-label .time-sep,
+  tr.is-now > .person-time .person-time-end { color: var(--on-navy); }
+  tr.is-now > .time-row-label .time-start { color: #FFFFFF; font-weight: 700; }
+  tr.is-now > .time-row-label::before,
+  tr.is-now > .person-time::before,
+  tr.is-now > .shared-time::before,
+  .shared-timeline-item.is-now .shared-timeline-time::before {
+    content: "いま";
+    display: block;
+    width: fit-content;
+    margin: 0 auto 2px;
+    padding: 0 6px;
+    border-radius: var(--radius-full);
+    background: var(--surface);
+    color: var(--navy);
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.6;
+    letter-spacing: 0.04em;
+  }
+
+  /* 共有リンクの表: 行のマスごとに色を重ねる(マスが行をまたがないので帯は要らない) */
+  .shared-matrix-table tr.is-now > td:not(.shared-time) {
+    box-shadow: inset 0 2px 0 var(--now-edge), inset 0 -2px 0 var(--now-edge), inset 0 0 0 999px var(--now-tint);
+  }
+  /* 共有リンクの「○○さんの1日」: 今の項目を紺の枠で囲み、薄く色を重ねる */
+  .shared-timeline-item.is-now {
+    border-color: var(--now-edge);
+    box-shadow: 0 0 0 1px var(--now-edge), inset 0 0 0 999px var(--now-tint);
+  }
+  .shared-timeline-item.is-now .shared-timeline-time::before {
+    margin: 0 0 3px;
+    background: var(--navy);
+    color: #FFFFFF;
+    font-size: 11px;
+  }
+}
 
 /* ---- 人ごとの表 ---- */
 .person-board { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
@@ -3599,7 +3636,7 @@ tr.is-now > .time-row-label, tr.is-now > .person-time { box-shadow: inset 3px 0 
 }
 
 @media print {
-  .now-line, .board-toolbar, .schedule-edit-status { display: none !important; }
+  .now-band, .board-toolbar, .schedule-edit-status { display: none !important; }
   .person-scroll { overflow: visible !important; max-height: none; }
   .person-table thead th, .person-time { position: static; }
   .person-cell, .person-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

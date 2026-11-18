@@ -39,8 +39,9 @@
   experience_book = ScoreBook.new(staff_list, board_date)
   first_time_marked = Set.new
 
-  # 今の時刻の線(今日・夜勤が続く前の日だけ。now_line_controller.js)
-  now_day_start = now_line_day_start(board_date)
+  # 今のコマ(行)に色を付ける(今日・夜勤が続く前の日だけ。now_slot_controller.js)
+  day_start_ms = now_day_start(board_date)
+  now = now_minute(board_date)
 %>
 
 <div class="rotation-show-container matrix-board" id="rotation-board-<%= rotation_group.id %>" data-ng-pairs="<%= @ng_pairs_json %>"
@@ -122,7 +123,7 @@
 
     <div class="matrix-card">
       <div class="matrix-scroll-wrapper" tabindex="0" role="region" aria-label="<%= rotation_group.name %>の時間割（表の中を横にスクロールできます）">
-        <div class="now-layer"<% if now_day_start %> data-controller="now-line" data-now-line-day-start-value="<%= now_day_start %>"<% end %>>
+        <div class="now-layer"<% if day_start_ms %> data-controller="now-slot" data-now-slot-day-start-value="<%= day_start_ms %>"<% end %>>
         <table class="matrix-table place-matrix-table">
           <thead>
             <tr>
@@ -155,7 +156,8 @@
               <% is_custom = custom_starts.include?(start_time) %>
 
               <% row_from = ShiftClock.minutes(start_time) %>
-              <tr data-now-row data-now-from="<%= row_from %>" data-now-to="<%= row_from + duration_min %>" data-now-until="<%= row_from + duration_min %>">
+              <% is_now = now_slot?(now, row_from, row_from + duration_min) %>
+              <tr<% if is_now %> class="is-now" aria-current="time"<% end %> data-now-row data-now-from="<%= row_from %>" data-now-to="<%= row_from + duration_min %>" data-now-until="<%= row_from + duration_min %>">
                 <th scope="row" class="sticky-col time-row-label<%= ' time-header-custom' if is_custom %>">
                   <div class="time-start"><%= start_time %></div>
                   <div class="time-sep">〜</div>

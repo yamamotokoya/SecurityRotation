@@ -34,10 +34,12 @@
   <% end %>
 
   <% if board %>
-    <% now_day_start = now_line_day_start(Current.work_date) %>
+    <%# 今のコマ(行)に色を付ける(今日・夜勤が続く前の日だけ。now_slot_controller.js) %>
+    <% day_start_ms = now_day_start(Current.work_date) %>
+    <% now = now_minute(Current.work_date) %>
     <div class="person-card">
       <div class="person-scroll" tabindex="0" role="region" aria-label="人ごとの時間割（表の中を横にスクロールできます）">
-        <div class="now-layer"<% if now_day_start %> data-controller="now-line" data-now-line-day-start-value="<%= now_day_start %>"<% end %>>
+        <div class="now-layer"<% if day_start_ms %> data-controller="now-slot" data-now-slot-day-start-value="<%= day_start_ms %>"<% end %>>
           <table class="person-table">
             <thead>
               <tr class="person-group-row">
@@ -63,7 +65,7 @@
             </thead>
             <tbody>
               <% board.rows.each_with_index do |(from, to), row| %>
-                <tr data-now-row data-now-from="<%= from %>" data-now-to="<%= to %>" style="height: <%= (to - from).clamp(36, 84) %>px">
+                <tr<% if now_slot?(now, from, to) %> class="is-now" aria-current="time"<% end %> data-now-row data-now-from="<%= from %>" data-now-to="<%= to %>" style="height: <%= (to - from).clamp(36, 84) %>px">
                   <th class="person-time" scope="row" data-now-until="<%= to %>">
                     <span class="person-time-start"><%= person_board_time(from) %></span>
                     <% if row == board.rows.size - 1 %><small class="person-time-end">〜<%= person_board_time(to) %></small><% end %>

@@ -1,24 +1,24 @@
 import { Controller } from "@hotwired/stimulus"
 
-// 時間割の表に、今の時刻の線を引き、終わったコマを薄くする(人ごと・場所ごと・班ごとの表)。
+// 時間割の表で、今の時刻を含むコマ(行)に色を付け、終わったコマを薄くする(人ごと・場所ごと・班ごとの表)。
+// 現場の声: 線より、今のコマの行に色が付いているほうが分かりやすい(今が 8:45 なら 8:30〜9:00 の行)。
 // 時刻はどれも「勤務日の0時からの分」(夜勤の翌02:00 は 1560。決まりは ShiftClock の先頭)。
 //   dayStart … 勤務日の0時の時刻(ミリ秒)。今日と前の日(夜勤が続いているかもしれない)の表にだけ付く
-//   [data-now-row]   … 線を引く行(data-now-from / data-now-to)
+//   [data-now-row]   … 今のコマを探す行(data-now-from / data-now-to)。今の行には is-now を付ける
 //   [data-now-until] … その分を過ぎたら薄くするセル・行
-// 表の始まりから終わりまでの間だけ線を引き、薄くする。ほかの時間・ほかの日は何もしない。
-// 動きは付けず、1分ごとに置き直すだけ(動きを減らす設定でも変わらない)
+// 開いたときの今の行は、画面を作るときにも is-now を付けている(JS が動く前から見える)。ここでは1分ごとに置き直す。
+// 人ごとの表は1つのマスが何行にもまたがる(rowspan)ので、行のセルに色を付けるだけでは帯にならない。
+// そこで今の行の高さに合わせた帯(.now-band)を表の上に重ねる。帯は左の時刻の列・見出しの下に隠れる。
+// 動きは付けず、置き直すだけ(動きを減らす設定でも変わらない)
 export default class extends Controller {
   static values = { dayStart: Number }
 
   connect() {
-    this.line = document.createElement("div")
-    this.line.className = "now-line"
-    this.line.setAttribute("aria-hidden", "true")
-    this.label = document.createElement("span")
-    this.label.className = "now-line-label"
-    this.line.appendChild(this.label)
-    this.line.hidden = true
-    this.element.appendChild(this.line)
+    this.band = document.createElement("div")
+    this.band.className = "now-band"
+    this.band.setAttribute("aria-hidden", "true")
+    this.band.hidden = true
+    this.element.appendChild(this.band)
 
     this.update = this.update.bind(this)
     this.update()
@@ -36,7 +36,7 @@ export default class extends Controller {
     window.clearInterval(this.timer)
     document.removeEventListener("visibilitychange", this.onVisible)
     this.observer?.disconnect()
-    this.line?.remove()
+    this.band?.remove()
   }
 
   update() {
@@ -51,29 +51,24 @@ export default class extends Controller {
     this.element.querySelectorAll("[data-now-until]").forEach((el) => {
       el.classList.toggle("is-past", live && Number(el.dataset.nowUntil) <= now)
     })
-    rows.forEach((row) => row.classList.remove("is-now"))
 
-    const row = live && rows.find((r) => Number(r.dataset.nowFrom) <= now && now < Number(r.dataset.nowTo))
-    if (!row) {
-      this.line.hidden = true
+    const current = live && rows.find((r) => Number(r.dataset.nowFrom) <= now && now < Number(r.dataset.nowTo))
+    rows.forEach((row) => {
+      const isNow = row === current
+      row.classList.toggle("is-now", isNow)
+      if (isNow) row.setAttribute("aria-current", "time")
+      else row.removeAttribute("aria-current")
+    })
+
+    if (!current) {
+      this.band.hidden = true
       return
     }
 
-    row.classList.add("is-now")
-    const from = Number(row.dataset.nowFrom)
-    const to = Number(row.dataset.nowTo)
     const box = this.element.getBoundingClientRect()
-    const rect = row.getBoundingClientRect()
-    const top = rect.top - box.top + rect.height * ((now - from) / (to - from))
-    this.line.style.top = `${Math.round(top)}px`
-    this.label.textContent = `今 ${this.clock(now)}`
-    this.line.hidden = false
-  }
-
-  clock(minutes) {
-    const whole = Math.floor(minutes)
-    const hh = String(Math.floor(whole / 60) % 24).padStart(2, "0")
-    const mm = String(whole % 60).padStart(2, "0")
-    return `${whole >= 24 * 60 ? "翌" : ""}${hh}:${mm}`
+    const rect = current.getBoundingClientRect()
+    this.band.style.top = `${Math.round(rect.top - box.top)}px`
+    this.band.style.height = `${Math.round(rect.height)}px`
+    this.band.hidden = false
   }
 }

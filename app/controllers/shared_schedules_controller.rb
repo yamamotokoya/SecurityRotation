@@ -94,7 +94,8 @@ class SharedSchedulesController < ApplicationController
     end
   end
 
-  # 隊員のスマホは古い機種も多い。このページは HTML と CSS だけで、JavaScript を
-  # 使わないので、Rails 標準のブラウザ制限(Safari 17.2 以上など)をかけない
+  # 隊員のスマホは古い機種も多い。このページは HTML と CSS が中心で、JavaScript は今のコマの色を
+  # 1分ごとに置き直す小さなものだけ(古い端末でも動く書き方。動かなくても開いた時刻のコマには色が付く)。
+  # なので Rails 標準のブラウザ制限(Safari 17.2 以上など)をかけない
   def modern_browser_required? = false
 end

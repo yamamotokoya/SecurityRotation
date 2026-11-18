@@ -139,7 +139,9 @@ class SharedSchedulesControllerTest < ActionDispatch::IntegrationTest
     assert_select "details.post-guide .post-guide-body br"
     assert_select "details.post-guide[id]", false
     assert_no_match "責任者だけのメモ", response.body
-    assert_no_match(/<script\b/, response.body)
+    # 開け閉めは details/summary だけ(JS に頼らない。ページの JS は今のコマの色を置き直すものだけ)
+    assert_select "script", count: 1
+    assert_select "script", text: /post-guide|details/, count: 0
 
     get shared_schedule_path(token, staff_id: @staff.id)
     assert_select ".shared-timeline-item details.post-guide summary", text: "正門"
@@ -320,5 +322,29 @@ class SharedSchedulesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "08:30", label.(0, 8, 30)
     assert_equal "翌06:00", label.(1, 6, 0)
     assert_equal "翌々06:00", label.(2, 6, 0)
+  end
+
+  test "今のコマ: 表の行と「○○さんの1日」の項目に印が付き、1分ごとに移すための時刻も入る。ほかの時間には付かない" do
+    token = issue_link
+    now_row = ShiftClock.at(Date.current, 8 * 60 + 30)...ShiftClock.at(Date.current, 9 * 60)
+
+    travel_to(ShiftClock.at(Date.current, 8 * 60 + 45)) do
+      get shared_schedule_path(token)
+      assert_select ".shared-matrix-table tbody tr.is-now", count: 1
+      assert_select ".shared-matrix-table tbody tr.is-now[aria-current=time][data-now-from='#{now_row.begin.to_i * 1000}'][data-now-to='#{now_row.end.to_i * 1000}'] .shared-time", text: "08:30〜09:00"
+      assert_equal css_select(".shared-matrix-table tbody tr").size, css_select(".shared-matrix-table tbody tr[data-now-from]").size
+      # 古いスマホでも動く書き方の、小さな JS で置き直す
+      assert_select "script", text: /data-now-from/
+
+      get shared_schedule_path(token, staff_id: @staff.id)
+      assert_select ".shared-timeline-item.is-now", count: 1
+      assert_select ".shared-timeline-item.is-now .shared-timeline-time", text: "08:30〜09:00"
+    end
+
+    travel_to(ShiftClock.at(Date.current, 12 * 60)) do
+      get shared_schedule_path(token)
+      assert_select ".is-now", count: 0
+      assert_select "[aria-current]", count: 0
+    end
   end
 end

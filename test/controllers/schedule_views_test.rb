@@ -4,7 +4,7 @@ require "test_helper"
 # - 全部の班の時間割は「人ごと」(初め)と「場所ごと」を切り替えられ、選んだ方を覚える
 # - 人ごとの表: 縦 = 全部の班のコマの境目をまとめた時刻、横 = スタッフ全員。続く同じコマは1つにまとめる
 # - 場所ごと・班ごとの表: 直す道具は edit-only(［直す］を押したときだけ出す。schedule_edit_controller.js)
-# - 今の時刻の線は、今日(と夜勤が続く前の日)の表にだけ付ける
+# - 今の時刻を含むコマ(行)の色は、今日(と夜勤が続く前の日)の表にだけ付ける
 # - 共有リンクのカードの一言は、作る前と後で変わる
 class ScheduleViewsTest < ActionDispatch::IntegrationTest
   setup do
@@ -100,18 +100,54 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     assert_select ".override-editor.edit-only", minimum: 1
   end
 
-  test "今の時刻の線: 今日の表にだけ付き、行には勤務日の0時からの分(夜勤は翌日の分)が入る" do
+  test "今のコマ: 今日の表にだけ仕組みが付き、行には勤務日の0時からの分(夜勤は翌日の分)が入る" do
     get board_rotation_groups_url(view: "person")
-    assert_select ".now-layer[data-controller=now-line][data-now-line-day-start-value='#{ShiftClock.at(@date, 0).to_i * 1000}']"
+    assert_select ".now-layer[data-controller=now-slot][data-now-slot-day-start-value='#{ShiftClock.at(@date, 0).to_i * 1000}']"
     assert_select "tr[data-now-row][data-now-from='#{25 * 60}'][data-now-to='#{26 * 60}']"
 
     get rotation_group_url(@night)
-    assert_select ".now-layer[data-controller=now-line]"
+    assert_select ".now-layer[data-controller=now-slot]"
     assert_select "tr[data-now-row][data-now-from='#{24 * 60}'][data-now-until='#{25 * 60}']"
 
     patch work_date_path, params: { date: (@date - 3).iso8601 }
     get board_rotation_groups_url(view: "person")
-    assert_select "[data-controller=now-line]", count: 0
+    assert_select "[data-controller=now-slot]", count: 0
+  end
+
+  test "今のコマ: 今が 8:40 なら、人ごとの表は 8:30〜8:45 の行、場所ごとの表は 8:30〜9:00 の行に印が付く(1行だけ)" do
+    travel_to(ShiftClock.at(@date, 8 * 60 + 40)) do
+      get board_rotation_groups_url(view: "person")
+      assert_select "tr.is-now", count: 1
+      assert_select "tr.is-now[aria-current=time][data-now-from='#{8 * 60 + 30}'][data-now-to='#{8 * 60 + 45}'] .person-time-start", text: "08:30"
+
+      get rotation_group_url(@day)
+      assert_select "tr.is-now", count: 1
+      assert_select "tr.is-now[data-now-from='#{8 * 60 + 30}'][data-now-to='#{9 * 60}'] .time-start", text: "08:30"
+
+      # 交代の間隔が45分の班は 8:00〜8:45 の行
+      get rotation_group_url(@gate)
+      assert_select "tr.is-now[data-now-from='#{8 * 60}'][data-now-to='#{8 * 60 + 45}']"
+    end
+  end
+
+  test "今のコマ: 夜勤は日をまたいでも前の日の表の翌朝の行に印が付き、表の時間の外・ほかの日の表には付かない" do
+    # 次の日の 01:30 は、前の日(@date)に始まった夜勤の 翌01:00〜翌02:00 のコマ
+    travel_to(ShiftClock.at(@date, 25 * 60 + 30)) do
+      patch work_date_path, params: { date: @date.iso8601 }
+      get rotation_group_url(@night)
+      assert_select "tr.is-now[data-now-from='#{25 * 60}'][data-now-to='#{26 * 60}']", count: 1
+      # 同じ日の昼の表は、もう終わっているので印は付かない
+      get rotation_group_url(@day)
+      assert_select "tr.is-now", count: 0
+    end
+
+    # 3日後に見ても、その日の表ではないので印は付かない
+    travel_to(ShiftClock.at(@date + 3, 8 * 60 + 40)) do
+      patch work_date_path, params: { date: @date.iso8601 }
+      get board_rotation_groups_url(view: "person")
+      assert_select "tr.is-now", count: 0
+      assert_select "[data-controller=now-slot]", count: 0
+    end
   end
 
   test "共有リンクのカード: 作る前は「作り、送りましょう」、作ったあとは「送ってください」と使える間の注意" do
