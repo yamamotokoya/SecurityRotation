@@ -33,6 +33,12 @@ class SharedSchedulesController < ApplicationController
                                       .includes(:post, :rotation_group).group_by(&:staff_id)
                                       .transform_values { |staff_slots| staff_slots.map { |slot| [ slot.real_range, slot ] } }
     @staffs = slots.map(&:staff).uniq.sort_by { |staff| staff.name.to_s }
+    # 全体の休憩回しの人(班をまたいで全部の班を回る人)はどの班にも属さないので、班の表には出さず、
+    # 「全体の休憩回し」の表にまとめる(責任者の画面と同じ考え方。RotationGroupsHelper#shared_reliever_ids_on)
+    record = SharedReliefScheduler.saved(@work_day.site_id, @work_day.date)
+    relief_ids = record["group_ids"].present? ? Array(record["reliever_ids"]).map(&:to_i).to_set : Set.new
+    @relief_slots = slots.select { |slot| relief_ids.include?(slot.staff_id) }
+    @relief_staff_ids = @relief_slots.map(&:staff_id).to_set
     # 同じ会社の別の現場(応援)に入っている時間。行き先は出さず「別の現場」とだけ出す
     other_site_slots = other_site_slots_by_staff(@staffs, @work_day)
     @other_site_ranges_by_staff = other_site_slots.transform_values { |staff_slots| staff_slots.map(&:real_range) }

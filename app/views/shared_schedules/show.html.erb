@@ -73,7 +73,9 @@
       <% tables = capture do %>
       <% @groups.each do |group, group_slots| %>
         <%
-          staff_columns = group_slots.map(&:staff).uniq.sort_by { |s| s.name.to_s }
+          # 全体の休憩回しの人は班に属さないので、班の表には出さない(下の「全体の休憩回し」の表に出す)
+          staff_columns = group_slots.map(&:staff).uniq.sort_by { |s| s.name.to_s }.reject { |s| @relief_staff_ids.include?(s.id) }
+          next if staff_columns.empty?
           # コマは勤務日の中の時刻の順に並んでいる(夜勤の翌日のコマは後ろ)。表には「翌02:00」の形で出す
           times = group_slots.map { |s| [ s.start_label, s.time_range_label ] }.uniq
           slot_map = group_slots.index_by { |s| [ s.staff_id, s.start_label ] }
@@ -118,6 +120,45 @@
                         <% else %>
                           <td></td>
                         <% end %>
+                      <% end %>
+                    <% end %>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% end %>
+      <% if @relief_slots.any? %>
+        <%
+          relief_staffs = @relief_slots.map(&:staff).uniq.sort_by { |s| s.name.to_s }
+          relief_times = @relief_slots.sort_by(&:start_minute).map { |s| [ s.start_label, s.time_range_label ] }.uniq
+          relief_map = @relief_slots.index_by { |s| [ s.staff_id, s.start_label ] }
+          relief_ranges = @relief_slots.uniq(&:start_label).to_h { |s| [ s.start_label, s.real_range ] }
+        %>
+        <section class="shared-group shared-relief-group">
+          <h2>全体の休憩回し</h2>
+          <p class="shared-relief-lead">班に属さず、全部の班を回る人です。配置場所の横に、どの班の配置場所かを書いています。</p>
+          <div class="matrix-scroll-wrapper">
+            <table class="matrix-table shared-matrix-table">
+              <thead>
+                <tr>
+                  <th class="sticky-col">時間</th>
+                  <% relief_staffs.each do |staff| %>
+                    <th><%= staff.name %></th>
+                  <% end %>
+                </tr>
+              </thead>
+              <tbody>
+                <% relief_times.each do |start_time, time_range| %>
+                  <tr<% if now_range?(relief_ranges[start_time]) %> class="is-now"<% end %> <%= now_range_attributes(relief_ranges[start_time]) %>>
+                    <td class="sticky-col shared-time"><%= time_range %></td>
+                    <% relief_staffs.each do |staff| %>
+                      <% slot = relief_map[[ staff.id, start_time ]] %>
+                      <% if slot %>
+                        <td class="<%= slot.color_class %>"><%= render "posts/staff_guide", post: (slot.post if slot.duty?), label: slot.display_name %><% if slot.duty? %><small class="shared-relief-group-name">（<%= slot.rotation_group.name %>）</small><% end %></td>
+                      <% else %>
+                        <td></td>
                       <% end %>
                     <% end %>
                   </tr>

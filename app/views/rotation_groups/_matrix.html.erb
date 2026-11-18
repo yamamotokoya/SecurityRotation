@@ -18,15 +18,17 @@
   # マス = [列, 時刻]。時刻は「22:00」「翌02:00」の形(RotationGroupsController#build_board)。例外配置も同じ形で引く
   slots_by_cell = schedule_slots.group_by { |s| [ place_matrix_column_key(s), s.start_label ] }
 
-  # この班の人(名前順)
-  staff_list = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
-  # 「配置場所は固定」の班・班をまたいで休憩回しを共有する班は、持ち場の人 → 休憩回しの人の順に並べ、休憩回しの人に札を付ける
-  # (誰が休憩回しかは、時間割を作ったときの記録 WorkDay#shared_relief から引く)
-  shared_reliever_ids = shared_reliever_ids_for(rotation_group, board_date)
-  stay_reliever_ids = rotation_group.stays_put? ? stay_reliever_ids_for(rotation_group, board_date) : shared_reliever_ids
+  # この班の表に出てくる人(名前順)
+  slot_staffs = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
+  # 全体の休憩回しの人(班をまたいで全部の班を回る人)は、どの班にも属さないので「この班の人」には出さない。
+  # 班の表とは別に「全体の休憩回し」に出し、この表のマスには印「回」を付ける(RotationGroupsHelper#shared_reliever_ids_on)
+  shared_reliever_ids = shared_reliever_ids_on(rotation_group.site_id, board_date)
+  staff_list = slot_staffs.reject { |s| shared_reliever_ids.include?(s.id) }
+  relief_in_group = slot_staffs.any? { |s| shared_reliever_ids.include?(s.id) }
+  # 「配置場所は固定」の班は、持ち場の人 → 休憩回しの人の順に並べ、休憩回しの人に札を付ける。班の中の休憩回しは、その班に属す
+  # (誰が休憩回しかは、時間割を作ったときの記録 WorkDay#shared_relief の "stay" から引く)
+  stay_reliever_ids = rotation_group.stays_put? ? stay_reliever_ids_for(rotation_group, board_date) : Set.new
   staff_list = staff_list.sort_by.with_index { |s, i| [ stay_reliever_ids.include?(s.id) ? 1 : 0, i ] } if stay_reliever_ids.any?
-  # 共有する班の休憩回しの人は、ほかの班の配置場所にも入り、休憩はいちばん多く入った班の表に書かれる。表の上で一言知らせる
-  shared_relievers = staff_list.select { |s| shared_reliever_ids.include?(s.id) }
 
   # 基本はローテーション順通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
   # 固定している場合の一覧（名札の ✎ のフォームの初期値・印に使う）
@@ -38,7 +40,7 @@
 
   # その日に初めて入る配置場所のコマに「初」を付ける。1日に何コマも同じ配置場所へ入るので、
   # その人がその配置場所に入る最初のコマにだけ付ける
-  experience_book = ScoreBook.new(staff_list, board_date)
+  experience_book = ScoreBook.new(slot_staffs, board_date)
   first_time_marked = Set.new
 
   # 今のコマ(行)に色を付ける(今日・夜勤が続く前の日だけ。now_slot_controller.js)
@@ -98,9 +100,9 @@
         <span class="matrix-people-title">この班の人</span>
         <span class="matrix-people-note edit-only">2人の名前を順に押すと、その2人の1日の担当が丸ごと入れ替わります（ほかの班の人とも）。</span>
       </p>
-      <% if shared_relievers.any? %>
+      <% if relief_in_group %>
         <p class="matrix-relief-note">
-          休憩回しの人（<%= reliever_names_text(shared_relievers) %>）は、ほかの班の配置場所にも入ります。休憩は<%= link_to "人ごとの表", board_rotation_groups_path(view: "person") %>で見られます。
+          <span class="place-relief-mark" aria-hidden="true">回</span>の付いた名札は、全体の休憩回しの人です（班に属さず、全部の班を回ります）。1日の流れは<%= link_to "全体の休憩回し", board_rotation_groups_path(view: "place", anchor: "shared-relievers") %>・<%= link_to "人ごとの表", board_rotation_groups_path(view: "person") %>で見られます。
         </p>
       <% end %>
       <ul class="matrix-people-list"
@@ -116,7 +118,7 @@
               title="［直す］のとき: 押して、もう1人の名前を押すと、2人の1日の担当を丸ごと入れ替えます">
             <span class="matrix-person-name"><%= staff.name %></span>
             <% if stay_reliever_ids.include?(staff.id) %>
-              <span class="staff-relief-tag" title="<%= shared_reliever_ids.include?(staff.id) ? "持ち場の人が休むコマに、ほかの班の配置場所にも入ります" : "持ち場の人が休むコマに、その配置場所へ入ります" %>">休憩回し</span>
+              <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
             <% end %>
             <% if @rest_summary %>
               <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかの班の分も含む）">休憩 <%= @rest_summary.minutes_for(staff) %>分<% if @rest_summary.includes_other_groups?(staff, rotation_group) %><span class="staff-rest-other">（ほかの班を含む）</span><% end %></small>
@@ -211,6 +213,9 @@
                           <strong class="slot-name"><%= staff_label %></strong>
                           <% if slot.duty? && slot.post && experience_book.first_time?(slot.staff, slot.post) && first_time_marked.add?([ slot.staff_id, slot.post_id ]) %>
                             <span class="exp-badge exp-badge-first" title="この配置場所は初めて">初</span>
+                          <% end %>
+                          <% if shared_reliever_ids.include?(slot.staff_id) %>
+                            <span class="place-relief-mark" title="全体の休憩回しの人（班に属さず、全部の班を回ります）">回</span>
                           <% end %>
                           <% if override %>
                             <span class="place-override-mark" title="この時間だけ例外の配置にしています">例外</span>

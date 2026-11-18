@@ -1,7 +1,8 @@
 require "test_helper"
 
-# 班をまたいで休憩回しを共有する班の時間割(場所ごと・班ごと)で、休憩回しの人に札を付け、
-# 「ほかの班の配置場所にも入る・休憩は人ごとの表で見られる」と一言知らせる
+# 班をまたいで休憩回しを共有する日の時間割。全部の班を回る休憩回し(全体の休憩回し)はどの班にも属さないので、
+# 班の表の「この班の人」には出さず、班の表の前の「全体の休憩回し」と、人ごとの表の右端のまとまりに出す。
+# 班の表のマスには印「回」を付ける。班の中の休憩回し(「配置場所は固定」の班)は今のまま班に出す
 class SharedRelieversOnBoardTest < ActionDispatch::IntegrationTest
   setup do
     @date = Date.current
@@ -23,60 +24,96 @@ class SharedRelieversOnBoardTest < ActionDispatch::IntegrationTest
     RotationGroup.find_by!(name: "正門")
   end
 
-  test "共有する班の表では、休憩回しの人に札を付け、表の上に一言と人ごとの表へのリンクを出す" do
+  def relievers(group) = Staff.where(id: SharedReliefScheduler.saved(group.site_id, @date)["reliever_ids"]).to_a
+
+  test "全体の休憩回しの人は「この班の人」に出さず、マスに印「回」を付け、班の表の前の「全体の休憩回し」に1日の流れを出す" do
     group = make_day!(shared: true)
-    relievers = Staff.where(id: SharedReliefScheduler.saved(group.site_id, @date)["reliever_ids"]).to_a
-    in_group = relievers.select { |staff| group.slots_on(@date).exists?(staff:) }
-    assert in_group.any?, "前提: 休憩回しの人がこの班の配置場所にも入る"
+    floaters = relievers(group)
+    in_group = floaters.select { |staff| group.slots_on(@date).exists?(staff:) }
+    assert in_group.any?, "前提: 全体の休憩回しの人がこの班の配置場所にも入る"
 
     sign_in_as users(:one)
     [ rotation_group_path(group), board_rotation_groups_path(view: "place") ].each do |path|
       get path
       assert_response :success
-      assert_select "#rotation-board-#{group.id} .matrix-relief-note", text: /休憩回しの人（.+さん）は、ほかの班の配置場所にも入ります。休憩は人ごとの表で見られます。/
-      assert_select "#rotation-board-#{group.id} .matrix-relief-note a[href=?]", board_rotation_groups_path(view: "person"), text: "人ごとの表"
       in_group.each do |staff|
-        assert_select "#rotation-board-#{group.id} .matrix-person[data-staff-name=?] .staff-relief-tag", staff.name, text: "休憩回し"
+        assert_select "#rotation-board-#{group.id} .matrix-person[data-staff-name=?]", staff.name, count: 0
+        assert_select "#rotation-board-#{group.id} .place-tag[data-staff-id=?] .place-relief-mark", staff.id.to_s, text: "回"
       end
+      assert_select "#rotation-board-#{group.id} .matrix-relief-note", text: /回の付いた名札は、全体の休憩回しの人です/
+      assert_select "#rotation-board-#{group.id} .staff-relief-tag", count: 0
+      # 持ち場の人には印を付けない
+      regulars = group.slots_on(@date).map(&:staff).uniq - floaters
+      regulars.each { |staff| assert_select "#rotation-board-#{group.id} .place-tag[data-staff-id=?] .place-relief-mark", staff.id.to_s, count: 0 }
     end
-    # 休憩がほかの班の表に書かれている人には、その班の表で、休憩の分数の横に見える文字で添える
-    pairs = RotationGroup.where(name: %w[正門 西口 北口]).flat_map do |board_group|
-      relievers.select do |staff|
-        board_group.slots_on(@date).exists?(staff:) &&
-          ScheduleSlot.where(work_date: @date, staff:).where.not(rotation_group: board_group).where.not(slot_type: :duty).exists?
-      end.map { |staff| [ board_group, staff ] }
+
+    # 「全体の休憩回し」は場所ごとの表の班の表の前に1か所だけ。名前・休憩・どの時間にどの班のどの配置場所か
+    get board_rotation_groups_path(view: "place")
+    assert_select "#shared-relievers", count: 1
+    assert_select "#shared-relievers + .board-page, #shared-relievers ~ .matrix-board", minimum: 1
+    floaters.each do |staff|
+      assert_select "#shared-relievers .shared-reliever[data-staff-id=?] .shared-reliever-name", staff.id.to_s, text: staff.name
+      assert_select "#shared-relievers .shared-reliever[data-staff-id=?] .shared-reliever-rest", staff.id.to_s, text: /休憩 \d+分/
     end
-    assert pairs.any?, "前提: 休憩がほかの班に書かれている休憩回しの人がいる"
-    board_group, staff = pairs.first
-    get rotation_group_path(board_group)
-    assert_select "#rotation-board-#{board_group.id} .matrix-person[data-staff-name=?] .staff-rest-other", staff.name, text: "（ほかの班を含む）"
-    # 休憩がその班の表にだけある持ち場の人には添えない
-    home = group.slots_on(@date).where(slot_type: :rest).map(&:staff).find { |person| ScheduleSlot.where(work_date: @date, staff: person).where.not(rotation_group: group).none? }
-    if home
-      get rotation_group_path(group)
-      assert_select "#rotation-board-#{group.id} .matrix-person[data-staff-name=?] .staff-rest-other", home.name, count: 0
-    end
+    duty = ScheduleSlot.where(work_date: @date, staff: in_group.first, slot_type: :duty).includes(:post, :rotation_group).min_by(&:start_minute)
+    assert_select "#shared-relievers .shared-reliever[data-staff-id=?] .shared-reliever-step", in_group.first.id.to_s,
+                  text: /\A\s*#{duty.start_label}〜\d{2}:\d{2}\s*#{duty.post.name}（#{duty.rotation_group.name}）\s*\z/
+    assert_select "#shared-relievers a[href=?]", board_rotation_groups_path(view: "person")
   end
 
-  test "休憩回しの人が多いときは、名前を3人まで出して「ほか◯人」" do
-    view = ActionView::Base.empty.extend(RotationGroupsHelper)
-    staffs = 5.times.map { |i| Staff.new(name: "人#{i}") }
-    assert_equal "人0さん・人1さん・人2さん ほか2人", view.reliever_names_text(staffs)
-    assert_equal "人0さん・人1さん", view.reliever_names_text(staffs.first(2))
+  test "人ごとの表では、全体の休憩回しの人を班の列のまとまりに入れず、右端の「全体の休憩回し」に並べる" do
+    group = make_day!(shared: true)
+    floaters = relievers(group)
+
+    sign_in_as users(:one)
+    get board_rotation_groups_path(view: "person")
+    assert_response :success
+    assert_select ".person-group-row th.person-group", text: "全体の休憩回し", count: 1
+    assert_equal "全体の休憩回し", css_select(".person-group-row th.person-group").last.text.strip
+    staff_ids = css_select(".person-staff-row th.person-staff").map { |th| th["data-staff-id"].to_i }
+    assert_equal floaters.map(&:id).sort, staff_ids.last(floaters.size).sort, "右端に並ぶ"
+    assert_equal staff_ids.uniq, staff_ids, "1人1列"
   end
 
-  test "共有しない班の表には、札も一言も出さない" do
+  test "共有リンクの全員の表でも、全体の休憩回しの人は班の表に出さず「全体の休憩回し」の表に出す" do
+    group = make_day!(shared: true)
+    floaters = relievers(group)
+    sign_in_as users(:one)
+    post share_link_path
+    token = WorkDay.find_by!(date: @date).share_token
+    sign_out
+
+    get shared_schedule_path(token)
+    assert_response :success
+    sections = css_select(".shared-group").to_a
+    relief = sections.find { |section| section.at_css("h2").text == "全体の休憩回し" }
+    assert relief
+    floaters.each do |staff|
+      (sections - [ relief ]).each { |section| assert_not_includes section.css("thead th").map(&:text), staff.name }
+      assert_includes relief.css("thead th").map(&:text), staff.name
+    end
+    # 自分の1日の流れは今のまま
+    get shared_schedule_path(token, staff_id: floaters.first.id)
+    assert_select "h2", text: "#{floaters.first.name} さんの1日"
+  end
+
+  test "共有しない現場は何も変わらない(印・一言・全体の休憩回しが出ない)" do
     group = make_day!(shared: false)
 
     sign_in_as users(:one)
     get rotation_group_path(group)
     assert_response :success
     assert_select "#rotation-board-#{group.id} .matrix-relief-note", count: 0
+    assert_select "#rotation-board-#{group.id} .place-relief-mark", count: 0
     assert_select "#rotation-board-#{group.id} .staff-relief-tag", count: 0
-    assert_select "#rotation-board-#{group.id} .staff-rest-other", count: 0
+    assert_select "#rotation-board-#{group.id} .matrix-person", count: group.slots_on(@date).map(&:staff_id).uniq.size
+    get board_rotation_groups_path(view: "place")
+    assert_select "#shared-relievers", count: 0
+    get board_rotation_groups_path(view: "person")
+    assert_select ".person-group-row th.person-group", text: "全体の休憩回し", count: 0
   end
 
-  test "「配置場所は固定」の班は今のまま(休憩回しの札は付き、共有の一言は出さない)" do
+  test "班の中の休憩回し(「配置場所は固定」の班)は今のまま班に出す(札は付き、全体の休憩回しには出さない)" do
     group = make_day!(shared: false, style: :stay, people: 8)
     reliever_ids = SharedReliefScheduler.stay_record_for(group, @date)&.dig("reliever_ids").to_a
     assert reliever_ids.any?, "前提: 休憩回しの人がいる"
@@ -86,5 +123,8 @@ class SharedRelieversOnBoardTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#rotation-board-#{group.id} .matrix-relief-note", count: 0
     assert_select "#rotation-board-#{group.id} .staff-relief-tag[title=?]", "持ち場の人が休むコマに、その配置場所へ入ります"
+    assert_select "#rotation-board-#{group.id} .place-relief-mark", count: 0
+    get board_rotation_groups_path(view: "place")
+    assert_select "#shared-relievers", count: 0
   end
 end

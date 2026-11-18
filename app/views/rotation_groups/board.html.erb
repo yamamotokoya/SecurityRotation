@@ -132,6 +132,8 @@
 <% elsif person_view %>
   <%= render "person_board", boards: @boards %>
 <% else %>
+  <%# 全体の休憩回し(班に属さない人)を、班の表の前に1か所だけ出す %>
+  <%= render "shared_relievers", boards: @boards %>
   <% @boards.each_with_index do |board, i| %>
     <%= render "matrix", **board, return_to: board_rotation_groups_path %>
     <% unless i == @boards.size - 1 %>

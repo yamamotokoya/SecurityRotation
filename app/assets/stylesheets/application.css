@@ -1827,6 +1827,18 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   font-weight: 700;
   line-height: 1.5;
 }
+/* 全体の休憩回しの人(班に属さず全部の班を回る)の印。班の外から来た人と分かるよう、灰色の小さな札 */
+.place-relief-mark {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: var(--radius-sm, 4px);
+  background: var(--bg);
+  color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+}
 /* 人が足りない時間(配置場所に誰もいない・人数が足りない) */
 /* 名札(白地・実線の枠)と見分けるため、文字は灰色。枠の点線だけ注意の色 */
 .place-gap {
@@ -1889,6 +1901,21 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .matrix-relief-note { margin: 0 0 6px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .matrix-relief-note a { color: var(--navy-2); }
 .matrix-person .staff-rest-other { white-space: nowrap; }
+/* 全体の休憩回し(班に属さない人)。班の表の前に1か所 */
+.shared-relievers { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.shared-relievers-title { margin: 0 0 4px; font-size: var(--fs-small, 14px); font-weight: 700; color: var(--navy); }
+.shared-relievers-lead { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+.shared-relievers-lead a { color: var(--navy-2); }
+.shared-relievers-list { margin: 0; padding: 0; list-style: none; }
+.shared-reliever { padding: 8px 0; border-top: 1px solid var(--line); }
+.shared-reliever:first-child { border-top: 0; padding-top: 0; }
+.shared-reliever-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 4px; }
+.shared-reliever-name { font-weight: 700; color: var(--navy); }
+.shared-reliever-rest { font-size: 12px; color: var(--muted); }
+.shared-reliever-flow { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.shared-reliever-step { padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-full); font-size: 12px; color: var(--text); background: var(--surface); overflow-wrap: anywhere; }
+.shared-reliever-step.is-off { border-style: dashed; color: var(--muted); background: var(--bg); }
+.shared-reliever-step small { color: var(--muted); }
 .is-editing .matrix-person { cursor: pointer; box-shadow: inset 0 0 0 1px currentColor; }
 .matrix-person.drop-target-highlight { outline: 2px solid var(--navy); outline-offset: 2px; }
 
@@ -2335,6 +2362,8 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .shared-staff-picker-row .btn { flex: none; min-height: var(--tap); }
 
 .shared-group { margin-bottom: 24px; }
+.shared-relief-lead { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.shared-relief-group-name { display: block; font-size: 11px; color: var(--muted); }
 .shared-group h2,
 .shared-personal h2 { font-size: 17px; margin: 0 0 8px; }
 

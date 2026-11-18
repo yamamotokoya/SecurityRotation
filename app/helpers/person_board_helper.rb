@@ -9,6 +9,8 @@
 # 班の並び(自動配置の画面と同じ。RotationDisplayOrder)→ 班の中は場所ごとの表と同じ並び
 # (名前順。「配置場所は固定」の班は持ち場の人 → 休憩回しの人)。
 # ほかの班へ休憩回しで入る人は、最初に出てくる班の列に1回だけ出す。
+# 全体の休憩回しの人(班をまたいで全部の班を回る人。どの班にも属さない)は、班の列に入れず、
+# 右端に「全体の休憩回し」のまとまりとして並べる(OVERALL_RELIEF)。
 #
 # ■ セル
 # 左の時刻の列の1行ごとに1マス(rowspan でつなげない)。続けて同じ配置場所・同じ休憩・同じ待機のコマは
@@ -110,19 +112,28 @@ module PersonBoardHelper
 
   def now_slot_date?(date) = date.present? && date.between?(Date.current - 1, Date.current)
 
+  # 全体の休憩回し(班をまたいで全部の班を回る人)の列のまとまり。どの班にも属さないので、班の列とは別に右端へ並べる
+  OVERALL_RELIEF = Struct.new(:id, :name).new(nil, "全体の休憩回し").freeze
+
   def person_board_columns(boards, date)
     seen = Set.new
-    boards.flat_map do |board|
+    site_id = boards.first&.dig(:rotation_group)&.site_id
+    overall_ids = site_id ? shared_reliever_ids_on(site_id, date) : Set.new
+    columns = boards.flat_map do |board|
       group = board[:rotation_group]
       staffs = board[:schedule_slots].map(&:staff).compact.uniq.sort_by { |staff| staff.name.to_s }
       reliever_ids = group.stays_put? ? stay_reliever_ids_for(group, date) : Set.new
       staffs = staffs.sort_by.with_index { |staff, i| [ reliever_ids.include?(staff.id) ? 1 : 0, i ] }
       staffs.filter_map do |staff|
+        next if overall_ids.include?(staff.id)
         next unless seen.add?(staff.id)
 
         Column.new(staff:, group:, reliever: reliever_ids.include?(staff.id))
       end
     end
+    overall = boards.flat_map { |board| board[:schedule_slots].map(&:staff) }.compact.uniq
+                    .select { |staff| overall_ids.include?(staff.id) }.sort_by { |staff| staff.name.to_s }
+    columns + overall.map { |staff| Column.new(staff:, group: OVERALL_RELIEF, reliever: true) }
   end
 
   def person_board_runs(rows, date, staff_slots, other_day_slots)

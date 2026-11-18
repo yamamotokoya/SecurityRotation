@@ -200,22 +200,30 @@ module RotationGroupsHelper
     Array(SharedReliefScheduler.stay_record_for(group, date)&.dig("reliever_ids")).map(&:to_i).to_set
   end
 
-  # 班をまたいで休憩回しを共有している班(Site#shared_relief)の、休憩回しの人(その日の記録 WorkDay#shared_relief から)。
-  # 共有していない班・「配置場所は固定」の班は空
-  def shared_reliever_ids_for(group, date)
-    return Set.new if group.stays_put?
-
-    record = SharedReliefScheduler.saved(group.site_id, date)
-    return Set.new unless Array(record["group_ids"]).map(&:to_i).include?(group.id)
-
-    Array(record["reliever_ids"]).map(&:to_i).to_set
+  # 全体の休憩回しの人(その日の記録 WorkDay#shared_relief の reliever_ids)。班をまたいで休憩回しを共有する日
+  # (Site#shared_relief)に、全部の班を回る人。現場の班長の考え方で、この人たちはどの班にも属さない:
+  # 班の表の「この班の人」には出さず、班の表とは別に「全体の休憩回し」として出す(shared_relievers の部分・人ごとの表)。
+  # 班の中の休憩回し(「配置場所は固定」の班の stay_reliever_ids_for)は、その班に属すとみなして班に出す。
+  # 共有しない日は空
+  def shared_reliever_ids_on(site_id, date)
+    @shared_reliever_ids ||= {}
+    @shared_reliever_ids[[ site_id, date ]] ||= begin
+      record = SharedReliefScheduler.saved(site_id, date)
+      record["group_ids"].present? ? Array(record["reliever_ids"]).map(&:to_i).to_set : Set.new
+    end
   end
 
-  # 休憩回しの人の名前を、表の上の一言に並べる(多いときは数人まで＋「ほか◯人」)
-  RELIEVER_NAMES_SHOWN = 3
-  def reliever_names_text(staffs)
-    names = staffs.first(RELIEVER_NAMES_SHOWN).map { |staff| "#{staff.name}さん" }.join("・")
-    staffs.size > RELIEVER_NAMES_SHOWN ? "#{names} ほか#{staffs.size - RELIEVER_NAMES_SHOWN}人" : names
+  # 全体の休憩回しの人の1日の流れ。続く同じ班・同じ配置場所・同じ休憩はまとめる。
+  # 戻り値: [[開始の分, 終了の分, コマ], ...](勤務日の0時からの分)
+  def shared_relief_flow(slots)
+    slots.sort_by(&:start_minute).each_with_object([]) do |slot, flow|
+      last = flow.last
+      if last && last[1] == slot.start_minute && [ last[2].rotation_group_id, last[2].post_id, last[2].slot_type ] == [ slot.rotation_group_id, slot.post_id, slot.slot_type ]
+        last[1] = slot.end_minute
+      else
+        flow << [ slot.start_minute, slot.end_minute, slot ]
+      end
+    end
   end
 
   # 「ローテーション順」のボタンを出すか。「配置場所は固定」の班は持ち場の人が回らず、休憩回しの人が
