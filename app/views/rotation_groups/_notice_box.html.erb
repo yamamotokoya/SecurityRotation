@@ -1,0 +1,36 @@
+<%#
+  時間割の上の知らせを「お知らせ（◯件）」のボタンにまとめる。押すと開いて一覧が出る(details/summary。JS が無くても開け閉めできる)。
+  知らせが無いときは何も出さない。強い知らせ(本当の不足・休憩0分・時間の重なりなど。NoticeBoxHelper)があると、
+  ボタンの枠と件数の札を紺にして目立たせる。開いた状態は、このタブの中だけ覚える(notice_controller.js。入れ替えで読み込み直しても開いたまま)。
+  印刷には出さない(スタッフに配る紙に、班長向けの知らせは要らない)。
+  locals:
+    sections … [{ title:, id:, items: [Notice, ...] }]。title は見出し(班の名前など。無ければ nil)
+    key      … 開いた状態を覚える名前(画面・班ごと)
+%>
+<%# locals: (sections:, key:) -%>
+<% items = sections.flat_map { |section| section[:items] } %>
+<% if items.any? %>
+  <% strong = items.any?(&:strong?) %>
+  <details class="notice-box<%= ' notice-box-strong' if strong %> no-print" data-controller="notice" data-notice-key-value="<%= key %>" data-action="toggle->notice#remember">
+    <summary class="notice-toggle">
+      <%= icon(strong ? :alert : :info, small: true) %>
+      <span class="notice-toggle-label">お知らせ</span>
+      <span class="notice-count"><%= items.size %>件</span>
+      <% if strong %><span class="notice-toggle-note">気をつけることがあります</span><% end %>
+      <span class="notice-mark"><%= icon(:chevron_right, small: true) %></span>
+    </summary>
+    <div class="notice-body">
+      <% sections.each do |section| %>
+        <% next if section[:items].empty? %>
+        <div class="notice-section"<% if section[:id] %> id="<%= section[:id] %>"<% end %>>
+          <% if section[:title] %><strong class="notice-section-title"><%= section[:title] %></strong><% end %>
+          <ul class="notice-list">
+            <% section[:items].each do |item| %>
+              <li class="notice-item <%= item.css %><%= ' notice-item-strong' if item.strong? %>"><%= item.html %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+    </div>
+  </details>
+<% end %>

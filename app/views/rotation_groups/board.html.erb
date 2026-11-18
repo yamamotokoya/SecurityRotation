@@ -83,15 +83,16 @@
   </details>
   <% end %>
 
+  <%# この日全体の知らせ(休憩のいちばん少ない人・多い人、休憩回しを共有できていない班、「配置場所は固定」の班)。
+      表の上に並べず「お知らせ（◯件）」にまとめる(押すと開く)。人ごとの表では、班ごとの知らせと1つにまとめる %>
+  <% page_notices = [] %>
   <% if (extremes = @rest_summary&.extremes) %>
-    <p class="rest-overview">
-      休憩: いちばん少ない人 <strong><%= extremes.least_minutes %>分</strong>（<%= extremes.least_staffs.first(3).map { |staff| "#{staff.name}さん" }.join("、") %><%= "ほか#{extremes.least_staffs.size - 3}名" if extremes.least_staffs.size > 3 %>）／いちばん多い人 <strong><%= extremes.most_minutes %>分</strong>
-    </p>
+    <% overview = capture do %>休憩: いちばん少ない人 <strong><%= extremes.least_minutes %>分</strong>（<%= extremes.least_staffs.first(3).map { |staff| "#{staff.name}さん" }.join("、") %><%= "ほか#{extremes.least_staffs.size - 3}名" if extremes.least_staffs.size > 3 %>）／いちばん多い人 <strong><%= extremes.most_minutes %>分</strong><% end %>
+    <% page_notices << notice_item(overview, "rest-overview") %>
   <% end %>
-
   <%# 交代間隔や時間がそろわず、休憩回しを共有できていない班を知らせる(そろえると休憩が均等になる) %>
   <% if @unshared_groups.present? %>
-    <div class="rest-warning rest-unshared no-print">
+    <% unshared = capture do %>
       <p>次の班は、交代の間隔（コマごとに変えた分も含む）か始業・終業の時間がほかの班と違うため、休憩回しを共有できていません。休憩が班ごとに偏ることがあります。</p>
       <ul>
         <% @unshared_groups.each do |group| %>
@@ -102,10 +103,13 @@
         <% end %>
       </ul>
       <p>交代の間隔と時間をほかの班にそろえてから、配置の画面で時間割を作り直すと、全員の休憩がそろいます。</p>
-    </div>
+    <% end %>
+    <% page_notices << notice_item(unshared, "rest-warning rest-unshared") %>
   <% end %>
-
-  <%= render "stay_warnings", warnings: @stay_warnings %>
+  <% page_notices.concat(stay_warning_notices(@stay_warnings)) %>
+  <% if @boards.any? && !person_view %>
+    <%= render "notice_box", sections: [ { title: nil, id: nil, items: page_notices } ], key: "board-place" %>
+  <% end %>
 
   <% if @boards.any? %>
     <div class="board-toolbar no-print">
@@ -130,7 +134,7 @@
     </div>
   </div>
 <% elsif person_view %>
-  <%= render "person_board", boards: @boards %>
+  <%= render "person_board", boards: @boards, page_notices: %>
 <% else %>
   <%# 全体の休憩回し(班に属さない人)を、班の表の前に1か所だけ出す %>
   <%= render "shared_relievers", boards: @boards %>

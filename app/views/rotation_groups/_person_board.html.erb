@@ -8,30 +8,18 @@
 <% cautions = boards.filter_map { |b| messages = group_caution_messages(b, @rest_summary, shown_group_ids:); [ b[:rotation_group], messages ] if messages.any? } %>
 
 <section class="person-board" aria-label="人ごとの時間割">
-  <% if cautions.any? || board&.overlaps.present? %>
-    <div class="group-cautions">
-      <h2 class="group-cautions-title">班ごとの知らせ</h2>
-      <% cautions.each do |group, messages| %>
-        <div class="group-caution" id="caution-<%= group.id %>">
-          <strong class="group-caution-name"><%= group.name %></strong>
-          <% messages.each do |message, css| %>
-            <p class="<%= css %>"><%= message %></p>
-          <% end %>
-        </div>
-      <% end %>
-      <% if board&.overlaps.present? %>
-        <div class="group-caution" id="caution-overlaps">
-          <strong class="group-caution-name">時間の重なり</strong>
-          <% board.overlaps.each do |overlap| %>
-            <p class="rest-warning person-overlap-warning">
-              <%= overlap.staff.name %>さんは、<%= person_board_time(overlap.start_minute) %>〜<%= person_board_time(overlap.end_minute) %>に
-              <%= overlap.slots.map { |s| person_board_place(s) }.join("と") %>の<%= overlap.slots.size %>つに入っています。［場所ごと］の表で［直す］を押し、どちらかを入れ替えてください。
-            </p>
-          <% end %>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
+  <%# この日全体の知らせ・班ごとの知らせ・時間の重なりを、表の上に並べず「お知らせ（◯件）」に1つにまとめる(押すと開く) %>
+  <%
+    overlap_notices = Array(board&.overlaps).map do |overlap|
+      notice_item("#{overlap.staff.name}さんは、#{person_board_time(overlap.start_minute)}〜#{person_board_time(overlap.end_minute)}に" \
+             "#{overlap.slots.map { |s| person_board_place(s) }.join("と")}の#{overlap.slots.size}つに入っています。［場所ごと］の表で［直す］を押し、どちらかを入れ替えてください。",
+             "rest-warning person-overlap-warning")
+    end
+    notice_sections = [ { title: nil, id: nil, items: local_assigns.fetch(:page_notices, []) } ] +
+      cautions.map { |group, messages| { title: group.name, id: "caution-#{group.id}", items: caution_notices(messages) } } +
+      [ { title: "時間の重なり", id: "caution-overlaps", items: overlap_notices } ]
+  %>
+  <%= render "notice_box", sections: notice_sections, key: "board-person" %>
 
   <% if board %>
     <%# 今のコマ(行)に色を付ける(今日・夜勤が続く前の日だけ。now_slot_controller.js) %>
