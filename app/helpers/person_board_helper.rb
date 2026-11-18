@@ -11,22 +11,30 @@
 # ほかの班へ休憩回しで入る人は、最初に出てくる班の列に1回だけ出す。
 #
 # ■ セル
-# 続けて同じ配置場所・同じ休憩・同じ待機のコマは、縦に1つにまとめる(rowspan)。
+# 左の時刻の列の1行ごとに1マス(rowspan でつなげない)。続けて同じ配置場所・同じ休憩・同じ待機のコマは
+# 「続き」(run)としてまとめて見て、行ごとに同じ名前をくり返して出す。長さ(「60分」)は続きの最初の行だけ。
+# 現場の声: つながったマスより、1コマずつのほうが今のコマ・自分の行を追いやすい。
 # - 同じ人が同じ時間に2つの班に入っている(手動の入れ替えなどで重なった)ときは、黙って1つだけ出さず、
 #   「重なり」として両方の持ち場を出し、表の上の知らせにも出す(overlaps)
 # - その日の表に無いコマ(前の日の夜勤の続き・次の日の早い時間)は、場所ごとの表と同じく
 #   空きに見えないよう「前の日」「次の日」を添えて薄く出す(:elsewhere)
 module PersonBoardHelper
   Column = Struct.new(:staff, :group, :reliever, keyword_init: true)
-  Cell = Struct.new(:kind, :row, :rowspan, :start_minute, :end_minute, :slot, :label, :slots, keyword_init: true) do
+  # 続き(run): 同じ配置場所・同じ休憩などが続く間。row は最初の行、rows は行の数
+  Run = Struct.new(:kind, :row, :rows, :start_minute, :end_minute, :slot, :label, :slots, keyword_init: true) do
     def minutes = end_minute - start_minute
+  end
+  # マス: 1行に1つ。中身は続き(run)と同じで、時刻はその行の分
+  Cell = Struct.new(:run, :row, :start_minute, :end_minute, keyword_init: true) do
+    delegate :kind, :slot, :label, :slots, to: :run
     def empty? = kind == :none
+    # 続きの最初の行か(長さはここにだけ出す)
+    def first? = row == run.row
   end
   # 重なり: 誰が・いつ(勤務日の0時からの分)・どのコマ
   Overlap = Struct.new(:staff, :start_minute, :end_minute, :slots, keyword_init: true)
   Board = Struct.new(:rows, :columns, :cells, :group_spans, :overlaps, keyword_init: true) do
-    # その行から始まるセル(上の行から続くセルの行では nil)
-    def cell_at(staff_id, row) = (@starts ||= cells.to_h { |id, list| [ id, list.index_by(&:row) ] }).dig(staff_id, row)
+    def cell_at(staff_id, row) = cells.dig(staff_id, row)
   end
 
   def person_board(boards, date)
@@ -40,13 +48,16 @@ module PersonBoardHelper
     # 前の日・次の日のコマ(夜勤は翌朝まで続く)。この日の表の時間と重なる分だけ、空いたセルに薄く出す
     other_day_slots = ScheduleSlot.where(work_date: (date - 1)..(date + 1), staff_id: columns.map { |c| c.staff.id })
                                   .where.not(work_date: date).includes(:post, :rotation_group).group_by(&:staff_id)
-    cells = columns.to_h do |column|
-      [ column.staff.id, person_board_cells(rows, date, slots_by_staff.fetch(column.staff.id, []), other_day_slots.fetch(column.staff.id, [])) ]
+    runs = columns.to_h do |column|
+      [ column.staff.id, person_board_runs(rows, date, slots_by_staff.fetch(column.staff.id, []), other_day_slots.fetch(column.staff.id, [])) ]
+    end
+    cells = runs.transform_values do |list|
+      list.flat_map { |run| (run.row...(run.row + run.rows)).map { |row| Cell.new(run:, row:, start_minute: rows[row][0], end_minute: rows[row][1]) } }
     end
     group_spans = columns.chunk_while { |a, b| a.group == b.group }.map { |chunk| [ chunk.first.group, chunk.size ] }
     overlaps = columns.flat_map do |column|
-      cells[column.staff.id].select { |cell| cell.kind == :overlap }
-                            .map { |cell| Overlap.new(staff: column.staff, start_minute: cell.start_minute, end_minute: cell.end_minute, slots: cell.slots) }
+      runs[column.staff.id].select { |run| run.kind == :overlap }
+                           .map { |run| Overlap.new(staff: column.staff, start_minute: run.start_minute, end_minute: run.end_minute, slots: run.slots) }
     end
 
     Board.new(rows:, columns:, cells:, group_spans:, overlaps:)
@@ -114,8 +125,8 @@ module PersonBoardHelper
     end
   end
 
-  def person_board_cells(rows, date, staff_slots, other_day_slots)
-    cells = []
+  def person_board_runs(rows, date, staff_slots, other_day_slots)
+    runs = []
     rows.each_with_index do |(from, to), row|
       covering = staff_slots.select { |s| s.start_minute <= from && s.end_minute >= to }
       slot = covering.first
@@ -125,16 +136,16 @@ module PersonBoardHelper
         slot = other_day_slots.find { |s| ScheduleSlot.ranges_overlap?(s.real_range, row_range) }
         kind = :elsewhere if slot
       end
-      last = cells.last
+      last = runs.last
       if last && person_board_same?(last, kind, slot, covering)
-        last.rowspan += 1
+        last.rows += 1
         last.end_minute = to
       else
-        cells << Cell.new(kind:, row:, rowspan: 1, start_minute: from, end_minute: to, slot:, slots: covering,
-                          label: slot&.display_name.presence)
+        runs << Run.new(kind:, row:, rows: 1, start_minute: from, end_minute: to, slot:, slots: covering,
+                        label: slot&.display_name.presence)
       end
     end
-    cells
+    runs
   end
 
   def person_board_kind(slot)
@@ -145,17 +156,17 @@ module PersonBoardHelper
     :duty
   end
 
-  def person_board_same?(cell, kind, slot, covering)
-    return false unless cell.kind == kind
+  def person_board_same?(run, kind, slot, covering)
+    return false unless run.kind == kind
 
     case kind
     when :duty
-      cell.slot.post_id == slot.post_id && cell.label == slot.display_name.presence &&
-        cell.slot.rotation_group_id == slot.rotation_group_id
+      run.slot.post_id == slot.post_id && run.label == slot.display_name.presence &&
+        run.slot.rotation_group_id == slot.rotation_group_id
     when :overlap
-      cell.slots.map { |s| [ s.rotation_group_id, s.post_id, s.slot_type ] }.sort == covering.map { |s| [ s.rotation_group_id, s.post_id, s.slot_type ] }.sort
+      run.slots.map { |s| [ s.rotation_group_id, s.post_id, s.slot_type ] }.sort == covering.map { |s| [ s.rotation_group_id, s.post_id, s.slot_type ] }.sort
     when :elsewhere
-      cell.slot.id == slot.id
+      run.slot.id == slot.id
     else
       true
     end
