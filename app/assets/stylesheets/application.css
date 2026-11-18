@@ -3453,7 +3453,7 @@ input[type="radio"]:focus-visible,
 
 /* ---- 今のコマ(now_slot_controller.js。共有リンクはページの中の小さな JS) ----
    今の時刻を含むコマの行に色を付ける(線より見やすいという現場の声)。左の時刻のマスは紺地に白い文字と「いま」の札、
-   行は紺を薄く重ねて上下に紺の線。配置場所・休憩の色はそのまま透けて見える。印刷では付けない(screen だけ) */
+   行は紺を薄く重ねて上下に紺の線(人ごとの表は、今のマスをまるごと色付けして紺の枠)。配置場所・休憩の色はそのまま透けて見える。印刷では付けない(screen だけ) */
 .now-layer { position: relative; width: max-content; }
 .now-band[hidden] { display: none; }
 /* 終わったコマは薄く(色は残して、何をしたかは読める) */
@@ -3463,7 +3463,7 @@ tr.is-past > .sticky-col, th.person-time.is-past { opacity: 1; color: var(--gray
 tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color: var(--gray-400); }
 
 @media screen {
-  /* 管理画面の表: 今の行の高さに合わせた帯を重ねる(人ごとの表は1つのマスが何行にもまたがるため)。
+  /* 場所ごと・班ごとの表: 今の行の高さに合わせた帯を重ねる(1行が1コマ。人ごとの表は帯を使わずマスごと)。
      帯は左の時刻の列(z-index 2)・見出しの行の下に入る */
   .now-band {
     position: absolute;
@@ -3500,6 +3500,12 @@ tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color
     font-weight: 700;
     line-height: 1.6;
     letter-spacing: 0.04em;
+  }
+
+  /* 人ごとの表: 今の時刻を含むマスを、つながったマスまるごと色付けして紺の枠で囲む
+     (横一本の帯にすると、2行以上つながったマスが途中で切れて見えるため) */
+  .person-table td.is-now-cell {
+    box-shadow: inset 0 0 0 2px var(--now-edge), inset 0 0 0 999px var(--now-tint);
   }
 
   /* 共有リンクの表: 行のマスごとに色を重ねる(マスが行をまたがないので帯は要らない) */

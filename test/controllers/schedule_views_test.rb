@@ -119,9 +119,22 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
       get board_rotation_groups_url(view: "person")
       assert_select "tr.is-now", count: 1
       assert_select "tr.is-now[aria-current=time][data-now-from='#{8 * 60 + 30}'][data-now-to='#{8 * 60 + 45}'] .person-time-start", text: "08:30"
+      # 人ごとの表は横一本の帯を使わず、今の時刻を含むマスをまるごと色付けする(2行つながった 8:30〜9:00 のマスも1つのまま)
+      assert_select ".now-layer[data-now-slot-band-value=false]"
+      assert_select "td.is-now-cell[data-now-cell][data-now-from='#{8 * 60 + 30}'][data-now-to='#{9 * 60}'][rowspan='2']", minimum: 1
+      css_select("td.is-now-cell").each do |cell|
+        assert_operator cell["data-now-from"].to_i, :<=, 8 * 60 + 40
+        assert_operator cell["data-now-to"].to_i, :>, 8 * 60 + 40
+      end
+      # 1人に今のマスは1つだけ。空きのマスには付けない
+      assert_operator css_select("td.is-now-cell").size, :<=, css_select(".person-staff").size
+      assert_select "td.person-cell-none.is-now-cell", count: 0
 
       get rotation_group_url(@day)
       assert_select "tr.is-now", count: 1
+      # 場所ごとの表は1行が1コマなので、今の行に帯を重ねる(マスごとの印は使わない)
+      assert_select ".now-layer[data-now-slot-band-value]", count: 0
+      assert_select "td.is-now-cell", count: 0
       assert_select "tr.is-now[data-now-from='#{8 * 60 + 30}'][data-now-to='#{9 * 60}'] .time-start", text: "08:30"
 
       # 交代の間隔が45分の班は 8:00〜8:45 の行
@@ -145,7 +158,7 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     travel_to(ShiftClock.at(@date + 3, 8 * 60 + 40)) do
       patch work_date_path, params: { date: @date.iso8601 }
       get board_rotation_groups_url(view: "person")
-      assert_select "tr.is-now", count: 0
+      assert_select "tr.is-now, td.is-now-cell", count: 0
       assert_select "[data-controller=now-slot]", count: 0
     end
   end

@@ -39,7 +39,7 @@
     <% now = now_minute(Current.work_date) %>
     <div class="person-card">
       <div class="person-scroll" tabindex="0" role="region" aria-label="人ごとの時間割（表の中を横にスクロールできます）">
-        <div class="now-layer"<% if day_start_ms %> data-controller="now-slot" data-now-slot-day-start-value="<%= day_start_ms %>"<% end %>>
+        <div class="now-layer"<% if day_start_ms %> data-controller="now-slot" data-now-slot-day-start-value="<%= day_start_ms %>" data-now-slot-band-value="false"<% end %>>
           <table class="person-table">
             <thead>
               <tr class="person-group-row">
@@ -75,13 +75,14 @@
                     <% next unless cell %>
                     <% group_start = i.zero? || board.columns[i - 1].group != column.group %>
                     <% time_range = "#{person_board_time(cell.start_minute)}〜#{person_board_time(cell.end_minute)}" %>
-                    <% klass = [ "person-cell", ("group-start" if group_start) ] %>
+                    <%# 今の時刻を含むマスは、つながったマスまるごとに色を付けて紺の枠で囲む(空きのマスには付けない。now_slot_controller.js) %>
+                    <% klass = [ "person-cell", ("group-start" if group_start), ("is-now-cell" if cell.kind != :none && now_slot?(now, cell.start_minute, cell.end_minute)) ] %>
                     <% case cell.kind %>
                     <% when :none %>
                       <td class="<%= (klass << 'person-cell-none').compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-until="<%= cell.end_minute %>"></td>
                     <% when :overlap %>
                       <%# 同じ時間に2つの班に入っている。黙って1つにせず、両方を出す %>
-                      <td class="<%= (klass << 'person-cell-overlap').compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-until="<%= cell.end_minute %>"
+                      <td class="<%= (klass << 'person-cell-overlap').compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-cell data-now-from="<%= cell.start_minute %>" data-now-to="<%= cell.end_minute %>" data-now-until="<%= cell.end_minute %>"
                           title="<%= column.staff.name %>さん <%= time_range %> 重なり: <%= cell.slots.map { |s| person_board_place(s) }.join('・') %>">
                         <span class="person-overlap-mark">重なり</span>
                         <% cell.slots.each do |s| %>
@@ -91,20 +92,20 @@
                     <% when :elsewhere %>
                       <%# その日の表に無いコマ(前の日の夜勤の続きなど)。空きに見えないよう薄く出す %>
                       <% other_day = person_board_other_day(cell.slot, Current.work_date) %>
-                      <td class="<%= (klass << 'person-cell-elsewhere').compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-until="<%= cell.end_minute %>"
+                      <td class="<%= (klass << 'person-cell-elsewhere').compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-cell data-now-from="<%= cell.start_minute %>" data-now-to="<%= cell.end_minute %>" data-now-until="<%= cell.end_minute %>"
                           title="<%= column.staff.name %>さん <%= other_day %>の時間割: <%= person_board_place(cell.slot) %>">
                         <span class="person-cell-label"><%= cell.label || "（名前なし）" %></span>
                         <small class="person-cell-group"><%= other_day %></small>
                       </td>
                     <% when :rest, :standby %>
-                      <td class="<%= (klass << "person-cell-off" << cell.slot.color_class).compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-until="<%= cell.end_minute %>"
+                      <td class="<%= (klass << "person-cell-off" << cell.slot.color_class).compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-cell data-now-from="<%= cell.start_minute %>" data-now-to="<%= cell.end_minute %>" data-now-until="<%= cell.end_minute %>"
                           title="<%= column.staff.name %>さん <%= time_range %> <%= cell.label %>">
                         <span class="person-cell-label"><%= cell.label %></span>
                         <small class="person-cell-minutes"><%= cell.minutes %>分</small>
                       </td>
                     <% else %>
                       <% other_group = cell.slot.rotation_group_id != column.group.id %>
-                      <td class="<%= (klass << cell.slot.color_class).compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-until="<%= cell.end_minute %>"
+                      <td class="<%= (klass << cell.slot.color_class).compact.join(' ') %>" rowspan="<%= cell.rowspan %>" data-now-cell data-now-from="<%= cell.start_minute %>" data-now-to="<%= cell.end_minute %>" data-now-until="<%= cell.end_minute %>"
                           title="<%= column.staff.name %>さん <%= time_range %> <%= cell.label %>">
                         <span class="person-cell-label"><%= cell.label || "（名前なし）" %></span>
                         <% if other_group %>
