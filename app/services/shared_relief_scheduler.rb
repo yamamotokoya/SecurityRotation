@@ -665,6 +665,7 @@ class SharedReliefScheduler
   # 休憩のコマは、持ち場の人は自分の班に、休憩回しの人はその日いちばん多く入った班に書く
   def write_memberships
     members = Hash.new { |h, k| h[k] = [] }
+    rows = []
     @slots_written.each do |staff_id, slots|
       staff = @people.find { |person| person.id == staff_id }
       busiest = slots.filter_map { |slot| slot[:group] }.tally.max_by(&:last)&.first
@@ -672,11 +673,13 @@ class SharedReliefScheduler
 
       slots.each do |slot|
         group = slot[:group] || rest_group
-        group.schedule_slots.create!(work_date: @date, staff:, post: slot[:post], start_time: slot[:start_time],
-                                     end_time: slot[:end_time], next_day: ShiftClock.next_day?(slot[:start_time]), slot_type: slot[:slot_type])
+        rows << { rotation_group: group, work_date: @date, staff:, post: slot[:post], start_time: slot[:start_time],
+                  end_time: slot[:end_time], next_day: ShiftClock.next_day?(slot[:start_time]), slot_type: slot[:slot_type] }
         members[group] << staff.id
       end
     end
+    # コマはまとめて書く(ScheduleSlot.insert_built!)
+    ScheduleSlot.insert_built!(rows)
     @groups.each { |group| group.set_staffs_on!(@date, members[group].uniq) }
   end
 end

@@ -552,13 +552,16 @@ class RotationScheduleGenerator
     day_rests = Hash.new(0)
     planned.each { |roles, _| roles.each { |staff, role| day_rests[staff.id] += 1 unless role[:type] == :duty } }
 
+    rows = []
     time_slots.each_with_index do |(start_time, end_time), slot_idx|
       roles, pinned = planned[slot_idx]
       # 固定配置は交代しないので入れ替えない(人の顔ぶれは自動配置で資格者を入れてある)
       place_qualified!(roles, pinned, day_rests) unless type == "fixed"
 
-      roles.each { |staff, role| create_slot(staff, role[:post], start_time, end_time, role[:type]) }
+      roles.each { |staff, role| rows << slot_attributes(staff, role[:post], start_time, end_time, role[:type]) }
     end
+    # コマはまとめて書く(ScheduleSlot.insert_built!)
+    ScheduleSlot.insert_built!(rows.compact)
   end
 
   # 資格が要る配置場所の資格を持つ人を、ローテーション順の上で間をあけて並べる
@@ -583,19 +586,20 @@ class RotationScheduleGenerator
     rest = others.dup
     order = staffs.each_index.map { |i| spots.include?(i) ? holders[spots.index(i)] : rest.shift }
 
+    # 並びの位置ごとに、どのコマで働くか(ローテーション順で決まる)を最初に1回だけ数えておき、
+    # 並びの良さ(働いている資格者が席より少ないコマの数)は、資格者のいる位置の表を足して出す
     working = role_sequence.map { |role| role[:type] == :duty }
+    on_duty_at = staffs.each_index.map { |i| Array.new(slot_count) { |t| working[(t - i) % working.size] ? 1 : 0 } }
+    need = seats.to_h { |qid, count| [ qid, [ count, holders.count { |staff| holds[staff].include?(qid) } ].min ] }
     gap = lambda do |list|
-      slot_count.times.sum do |t|
-        seats.sum do |qid, count|
-          holder_count = list.count { |staff| holds[staff].include?(qid) }
-          on_duty = list.each_with_index.count { |staff, i| working[(t - i) % working.size] && holds[staff].include?(qid) }
-          [ [ count, holder_count ].min - on_duty, 0 ].max
-        end
+      need.sum do |qid, count|
+        spots_q = list.each_index.select { |i| holds[list[i]].include?(qid) }
+        slot_count.times.sum { |t| [ count - spots_q.sum { |i| on_duty_at[i][t] }, 0 ].max }
       end
     end
 
     best = gap.(order)
-    staffs.size.times do
+    SPREAD_ROUNDS.times do
       improved = false
       order.each_index do |i|
         next unless holds[order[i]].any?
@@ -615,6 +619,9 @@ class RotationScheduleGenerator
     end
     order
   end
+
+  # 資格者の並べ方を探し直す回数の上限(1回で資格者の位置を全部試す。人の多い班でも時間割を作る時間がのびないように)
+  SPREAD_ROUNDS = 3
 
   # 資格が要る配置場所に、このコマで資格者が足りなければ、同じコマのほかの人と入れ替える(決まりはクラスの先頭)。
   # 1. 資格の要らない配置場所(または資格者が余っている配置場所)で働いている資格者と、持ち場ごと入れ替える
@@ -690,10 +697,11 @@ class RotationScheduleGenerator
   def qualification_book = @qualification_book ||= QualificationBook.new(@staffs)
   def ng_pairs = @ng_pairs ||= NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set
 
-  def create_slot(staff, post, start_time, end_time, slot_type)
+  def slot_attributes(staff, post, start_time, end_time, slot_type)
     return unless staff
 
-    @group.schedule_slots.create!(
+    {
+      rotation_group: @group,
       work_date: @date,
       staff: staff,
       post: post,
@@ -701,7 +709,7 @@ class RotationScheduleGenerator
       end_time: end_time,
       next_day: ShiftClock.next_day?(start_time),
       slot_type: slot_type
-    )
+    }
   end
 
   # この班のコマの刻み。始業から終業まで、基本の交代時間(そのコマだけ交代時間を変えた分は

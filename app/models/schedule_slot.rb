@@ -55,4 +55,22 @@ class ScheduleSlot < ApplicationRecord
   def real_range = ShiftClock.at(work_date, start_minute)...ShiftClock.at(work_date, end_minute)
 
   def self.ranges_overlap?(a, b) = a.begin < b.end && b.begin < a.end
+
+  # 時間割を作るときに、コマをまとめて書く(1件ずつ create! すると、人の多い班・交代の短い班で遅いので)。
+  # 1件ずつ作るときと同じ値になるよう、モデルで値をそろえて(時刻の型・既定値)検証してから書く。
+  # コールバックは無い。作った時刻・直した時刻は、まとめて同じ時刻を入れる。
+  # 今の現場の班・今の会社のスタッフでなければ書かない(会社・現場をまたいで書かない)
+  def self.insert_built!(attribute_list)
+    return if attribute_list.empty?
+
+    slots = attribute_list.map { |attrs| new(attrs).tap(&:validate!) }
+    group_ids = slots.map(&:rotation_group_id).uniq
+    staff_ids = slots.map(&:staff_id).uniq
+    if RotationGroup.where(id: group_ids).count != group_ids.size || Staff.where(id: staff_ids).count != staff_ids.size
+      raise ActiveRecord::RecordNotFound, "今の現場・会社の班とスタッフにだけコマを書けます"
+    end
+
+    now = Time.current
+    insert_all!(slots.map { |slot| slot.attributes.except("id").merge("created_at" => now, "updated_at" => now) }, record_timestamps: false)
+  end
 end
