@@ -80,4 +80,18 @@ class StandbyOverrideAndQualificationNoticeTest < ActionDispatch::IntegrationTes
     assert_equal "例外配置の指定が正しくありません。", flash[:alert]
     assert_empty ScheduleOverride.unscoped.where(staff: other_staff)
   end
+
+  test "経験者の知らせは時間割の画面に出て、共有リンクには出ない" do
+    @post.update!(min_a_count: 1)
+    sign_in_as users(:one)
+    get rotation_group_url(@group)
+    assert_select "#rotation-board-#{@group.id} .qual-status-resting", text: /「資格ゲート」（A以上 1名必要）に A以上の人がいません/
+
+    post share_link_path
+    token = WorkDay.find_by!(date: @date).share_token
+    sign_out
+    get shared_schedule_path(token)
+    assert_response :success
+    assert_no_match "A以上の人がいません", response.body
+  end
 end

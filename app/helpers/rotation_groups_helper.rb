@@ -127,7 +127,7 @@ module RotationGroupsHelper
     "standby:standby"
   end
 
-  # 班ごとの知らせ(休憩の無い人・夜勤明けの重なり・資格者の不足)。場所ごとの表の班の見出しと、
+  # 班ごとの知らせ(休憩の無い人・夜勤明けの重なり・資格者の不足・経験者がいるか)。場所ごとの表の班の見出しと、
   # 人ごとの表の上の「班ごとの知らせ」の両方に出す。[文, CSS のクラス] の並び。
   # 班の ID でためておき、場所ごとの表と人ごとの表で二度作らない。
   # shown_group_ids: 人ごとの表のように、いくつかの班の知らせを並べるときの班。ほかの班の配置場所の資格の知らせは、
@@ -136,7 +136,7 @@ module RotationGroupsHelper
     group = board[:rotation_group]
     schedule_slots = board[:schedule_slots]
     @group_cautions ||= {}
-    base, qualification = @group_cautions[group.id] ||= begin
+    base, qualification, experience = @group_cautions[group.id] ||= begin
       messages = []
 
       # 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手動で入れてもらう
@@ -151,15 +151,30 @@ module RotationGroupsHelper
       messages.concat(Array(board[:cross_day_warnings]).map { |message| [ message, "rest-warning" ] })
 
       date = schedule_slots.first&.work_date
-      [ messages, date ? qualification_shortage_entries(group, date) : [] ]
+      [ messages, date ? qualification_shortage_entries(group, date) : [], date ? experience_shortage_entries(group, date) : [] ]
     end
 
     if shown_group_ids
       shown = shown_group_ids.to_set
-      qualification = qualification.reject { |entry| !entry.own && entry.owner_ids.any? { |id| shown.include?(id) } }
+      foreign = ->(entry) { !entry.own && entry.owner_ids.any? { |id| shown.include?(id) } }
+      qualification = qualification.reject(&foreign)
+      experience = experience.reject(&foreign)
     end
-    # 資格者が休憩・待機中のための知らせは、班長の決めどおりの状態なので、本当の不足より弱い見た目にする
-    base + qualification.map { |entry| [ entry.text, entry.resting ? "qual-status qual-status-resting" : "qual-status qual-status-short" ] }
+    # 資格者が休憩・待機中のための知らせは、班長の決めどおりの状態なので、本当の不足より弱い見た目にする。
+    # 経験者の知らせ(ExperienceShortageBook)も、交代で毎日のように出るので、同じく弱い見た目にする
+    base + qualification.map { |entry| [ entry.text, entry.resting ? "qual-status qual-status-resting" : "qual-status qual-status-short" ] } +
+      experience.map { |entry| [ entry.text, "qual-status qual-status-resting" ] }
+  end
+
+  # 経験者がいるかの知らせ(文の配列)。条件は ExperienceShortageBook の先頭
+  def experience_shortages_for(group, date = Current.work_date)
+    experience_shortage_entries(group, date).map(&:text)
+  end
+
+  # その日の経験者の知らせの帳面も、日付ごとに1回だけ作る
+  def experience_shortage_entries(group, date)
+    @experience_shortage_books ||= {}
+    (@experience_shortage_books[date] ||= ExperienceShortageBook.new(date)).entries_for(group.id)
   end
 
   # 資格が要る配置場所に資格者がいない時間の知らせ(文の配列)。数え方は QualificationShortageBook の先頭
