@@ -2,7 +2,7 @@
 # (自動配置や画面表示で、1人ずつ資格を問い合わせないため)
 class QualificationBook
   def initialize(staffs)
-    @by_staff = StaffQualification
+    @by_staff = staffs.empty? ? {} : StaffQualification
       .where(staff_id: staffs.map(&:id))
       .includes(:qualification)
       .group_by(&:staff_id)

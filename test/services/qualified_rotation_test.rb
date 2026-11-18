@@ -176,4 +176,97 @@ class QualifiedRotationTest < ActiveSupport::TestCase
     assert_match(/\A.+ は資格者（資格者さん）が休憩中のため、「防災センター」（必要な資格: 防災センター要員）に資格者がいません\z/,
                  view.qualification_shortages_for(group, @date).first)
   end
+  # 2人以上が同時に休んで、資格の要る配置場所に資格者がいないコマ(資格ごと)
+  def uncovered_times(post, qualification = @license)
+    slots.select { |slot| slot.duty? && slot.post == post && !slot.staff.staff_qualifications.exists?(qualification:) }.map(&:start_label)
+  end
+
+  test "休憩が多い班で資格者が2人いれば、2人が同時に休むコマを減らし、休憩の差は1コマまで" do
+    gate = needs_license(active_post("防災センター", "multi_post", code: "検証班"))
+    lot = active_post("駐車場", "multi_post", code: "検証班")
+    staff("資格者1", qualified: true)
+    staff("資格者2", qualified: true)
+    4.times { |i| staff("無資格#{i + 1}") }
+    run_day!([ gate, lot ])
+
+    assert_operator rests.values.max - rests.values.min, :<=, 1, "休憩の差は1コマまで: #{rests}"
+    # 6人で2席なので、1コマに4人・1日に72コマぶん休む。差を1コマまでにすると資格者も12コマずつ休むので、
+    # 18コマのうち少なくとも6コマは2人とも休む。それより多くならない(同じコマに続けて休む並びにしない)
+    assert_operator uncovered_times(gate).size, :<=, 6, "2人とも休むコマ: #{uncovered_times(gate)} #{rests}"
+    assert_empty avoidable_gaps(gate)
+  end
+
+  test "2人以上の配置場所でも、資格者がいるコマは資格者が入る" do
+    gate = needs_license(active_post("防災センター", "multi_post", code: "検証班", required: 2))
+    lot = active_post("駐車場", "multi_post", code: "検証班")
+    staff("資格者1", qualified: true)
+    staff("資格者2", qualified: true)
+    3.times { |i| staff("無資格#{i + 1}") }
+    baseline = rest_gap_without_license(gate)
+    run_day!([ gate, lot ])
+
+    slots.select { |slot| slot.duty? && slot.post == gate }.group_by(&:start_time).each do |time, list|
+      resting_holders = slots.count { |slot| slot.start_time == time && !slot.duty? && qualified?(slot.staff) }
+      assert(list.any? { |slot| qualified?(slot.staff) } || resting_holders == 2, "#{time.strftime('%H:%M')} は資格者が入るか、資格者が2人とも休憩中")
+    end
+    assert_operator rests.values.max - rests.values.min, :<=, baseline, "休憩: #{rests}"
+  end
+
+  test "資格が複数・資格の要る配置場所が複数でも、資格ごとに資格者が入り、資格の種類ごとに間をあけて並べる" do
+    traffic = Qualification.create!(name: "交通誘導")
+    center = needs_license(active_post("防災センター", "multi_post", code: "検証班"))
+    gate = active_post("搬入口", "multi_post", code: "検証班").tap { |post| post.post_qualification_requirements.create!(qualification: traffic, required_count: 1) }
+    lot = active_post("駐車場", "multi_post", code: "検証班")
+    2.times { |i| staff("防災#{i + 1}", qualified: true) }
+    2.times { |i| Staff.create!(name: "交通#{i + 1}").tap { |s| s.work_histories.create!(work_date: @date); s.staff_qualifications.create!(qualification: traffic) } }
+    2.times { |i| staff("無資格#{i + 1}") }
+    run_day!([ center, gate, lot ])
+
+    assert_empty uncovered_times(center), "防災センターはいつも防災の資格者: #{rests}"
+    assert_empty uncovered_times(gate, traffic), "搬入口はいつも交通誘導の資格者: #{rests}"
+    assert_operator rests.values.max - rests.values.min, :<=, 1, "休憩: #{rests}"
+  end
+
+  test "夜勤の班でも、資格者が休憩中のコマのほかは資格者が入る" do
+    group = RotationGroup.create!(name: "夜勤班", rotation_type: "multi_post", start_time: Time.zone.parse("22:00"),
+                                  end_time: Time.zone.parse("06:00"), slot_duration_minutes: 60)
+    gate = needs_license(Post.create!(name: "夜間防災センター", required_count: 1, rotation_type: "multi_post", rotation_group_code: "夜勤班"))
+    lot = Post.create!(name: "夜間巡回", required_count: 1, rotation_type: "multi_post", rotation_group_code: "夜勤班")
+    group.posts << [ gate, lot ]
+    people = [ staff("夜の資格者", qualified: true), staff("夜の無資格1"), staff("夜の無資格2") ]
+    group.set_staffs_on!(@date, people.map(&:id))
+    RotationScheduleGenerator.new(group, date: @date).call
+
+    holder_rests = slots.select { |slot| slot.staff == people.first && !slot.duty? }.map(&:start_label)
+    assert holder_rests.any?, "資格者も休む"
+    assert_equal holder_rests.sort, uncovered_times(gate).sort, "資格の無い人が入るのは資格者の休憩中だけ"
+    assert slots.any? { |slot| slot.start_label.start_with?("翌") && slot.post == gate && qualified?(slot.staff) }, "翌日のコマも入れ替わる"
+  end
+
+  test "固定配置の班は、資格の要る配置場所でも入れ替えない" do
+    gate = needs_license(active_post("防災センター", "fixed"))
+    lot = active_post("駐車場", "fixed")
+    holder = staff("資格者", qualified: true)
+    plain = staff("無資格")
+    # 手動で、資格者を駐車場、資格の無い人を防災センターにした形
+    RotationScheduleGenerator.call_grouped_by_code(date: @date, assignments: { gate.id.to_s => [ plain.id ], lot.id.to_s => [ holder.id ] })
+
+    assert slots.select { |slot| slot.post == gate }.all? { |slot| slot.staff == plain }, "固定配置は交代しないので、そのまま"
+    assert slots.select { |slot| slot.post == lot }.all? { |slot| slot.staff == holder }
+  end
+
+  test "余った人の資格者を回すとき、重要な配置場所のある班へは D の資格者を回さない" do
+    gate = needs_license(active_post("防災センター", "single_post")).tap { |post| post.update!(important: true) }
+    lot = active_post("駐車場", "single_post")
+    seat = staff("ゲートの人")
+    lot_staff = staff("駐車場の人")
+    plain = staff("余りの無資格")
+    careful = staff("余りの資格者D", qualified: true).tap { |s| s.update!(grade_override: "D") }
+    cluster_data = RotationScheduleGenerator.build_cluster_data([ gate, lot ], [ seat, lot_staff, plain, careful ],
+                                                                { gate.id.to_s => [ seat.id ], lot.id.to_s => [ lot_staff.id ] }, date: @date)
+    staffs_of = ->(post) { cluster_data.values.find { |data| data[:posts].include?(post) }[:staffs] }
+
+    assert_not_includes staffs_of.(gate), careful
+    assert_includes staffs_of.(lot), careful
+  end
 end

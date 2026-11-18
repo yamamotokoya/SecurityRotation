@@ -19,8 +19,9 @@
 # - 班の配置場所(RotationGroupPost)は、その日のその配置場所の全部の時間を、その班に出す
 # - ほかの班の配置場所(例外配置で入った・班に入っていない配置場所)は、この班の人が入った時間だけを出す
 class QualificationShortageBook
-  # 知らせ1行。owner_ids はその配置場所が入っている班(人ごとの表で、同じ知らせを2回並べないのに使う)
-  Entry = Data.define(:text, :own, :owner_ids)
+  # 知らせ1行。owner_ids はその配置場所が入っている班(人ごとの表で、同じ知らせを2回並べないのに使う)。
+  # resting は「資格者が休憩・待機中のため」の知らせ(班長の決めどおりの状態なので、画面では不足より弱く出す)
+  Entry = Data.define(:text, :own, :owner_ids, :resting)
 
   # 知らせに並べる時間の数(多いときは「ほか◯回」にまとめる。スマホで長くなりすぎないように)
   MAX_TIMES = 6
@@ -38,6 +39,10 @@ class QualificationShortageBook
                                .each_with_object(Hash.new { |h, k| h[k] = Set.new }) { |(post_id, group_id), h| h[post_id] << group_id }
     @book = QualificationBook.new(all_slots.map(&:staff).compact.uniq)
     @slots_by_group = all_slots.group_by(&:rotation_group_id)
+    # 休憩回しの人の休憩のコマは、その人がいちばん多く入った班に書かれる(SharedReliefScheduler#write_memberships)ので、
+    # 休憩中かどうかは班を問わずその日のコマから探す
+    @slots_by_staff = all_slots.group_by(&:staff_id)
+    @relievers_by_group = relievers_by_group(date)
     @segments = duty.group_by(&:post_id).flat_map { |post_id, slots| shortage_segments(post_id, slots) }
     @entries = {}
   end
@@ -49,7 +54,8 @@ class QualificationShortageBook
       # 配置場所・資格・理由(休憩中の資格者の顔ぶれ)ごとに1行
       picked.group_by { |segment| [ segment.post, segment.requirement, segment.reason ] }
             .sort_by { |(post, _), segments| [ segments.map(&:from).min, post.id ] }
-            .map { |(post, requirement), segments| Entry.new(text: text(post, requirement, segments), own: own?(post, group_id), owner_ids: @owners[post.id].to_a) }
+            .map { |(post, requirement), segments| Entry.new(text: text(post, requirement, segments), own: own?(post, group_id), owner_ids: @owners[post.id].to_a,
+                                                       resting: segments.first.reason.first == :off) }
     end
   end
 
@@ -75,17 +81,32 @@ class QualificationShortageBook
     end
   end
 
-  # 足りない理由。その配置場所の班と、その時間に人が入っている班の人のうちの資格者を見る
+  # 足りない理由。その配置場所の班と、その時間に人が入っている班の人(その班と休憩回しを共有している休憩回しの人も)の
+  # うちの資格者を見る。休憩・待機のコマは班を問わず探す
   def reason(post_id, req, from, to, group_ids)
-    people_slots = (@owners[post_id].to_a | group_ids).flat_map { |group_id| @slots_by_group.fetch(group_id, []) }
-    holders = people_slots.map(&:staff).compact.uniq.select { |staff| @book.qualified?(staff, req.qualification_id) }
+    groups = @owners[post_id].to_a | group_ids
+    people = groups.flat_map { |group_id| @slots_by_group.fetch(group_id, []).map(&:staff) }
+    people += groups.flat_map { |group_id| @relievers_by_group.fetch(group_id, []) }.filter_map { |staff_id| @slots_by_staff[staff_id]&.first&.staff }
+    holders = people.compact.uniq.select { |staff| @book.qualified?(staff, req.qualification_id) }
     return [ :absent ] if holders.empty?
 
-    off = people_slots.select { |slot| !slot.duty? && holders.include?(slot.staff) && slot.start_minute < to && slot.end_minute > from }
+    off = holders.flat_map { |staff| @slots_by_staff.fetch(staff.id, []) }
+                 .select { |slot| !slot.duty? && slot.start_minute < to && slot.end_minute > from }
     return [ :other ] if off.empty?
 
     kinds = off.map { |slot| slot.rest? ? "休憩" : "待機" }.uniq.sort_by { |kind| kind == "休憩" ? 0 : 1 }
     [ :off, "#{kinds.join("・")}中", off.map { |slot| slot.staff.name }.uniq ]
+  end
+
+  # その日に休憩回しを共有している班ごとの休憩回しの人({ 班ID => [スタッフID, ...] })。共有の班・「配置場所は固定」の班の記録から
+  def relievers_by_group(date)
+    return {} unless Current.site
+
+    record = SharedReliefScheduler.saved(Current.site.id, date)
+    records = [ record, *Array(record["stay"]) ].select { |r| r["group_ids"].present? }
+    records.each_with_object(Hash.new { |h, k| h[k] = [] }) do |r, result|
+      Array(r["group_ids"]).each { |group_id| result[group_id.to_i].concat(Array(r["reliever_ids"]).map(&:to_i)) }
+    end
   end
 
   # 「08:30〜09:00、09:30〜10:00 の「正門」（必要な資格: 施設警備2級）に資格者がいません」

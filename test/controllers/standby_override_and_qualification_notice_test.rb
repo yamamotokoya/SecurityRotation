@@ -44,7 +44,9 @@ class StandbyOverrideAndQualificationNoticeTest < ActionDispatch::IntegrationTes
   test "資格者がいないコマの知らせは時間割の画面に出て、共有リンクには出ない" do
     sign_in_as users(:one)
     get rotation_group_url(@group)
-    assert_select "#rotation-board-#{@group.id} .qual-status-short", text: "08:30〜09:00 は資格者（山田さん）が休憩中のため、「資格ゲート」（必要な資格: 施設警備2級）に資格者がいません"
+    # 資格者の休憩中のための知らせは、本当の不足(qual-status-short)より弱い見た目
+    assert_select "#rotation-board-#{@group.id} .qual-status-resting", text: "08:30〜09:00 は資格者（山田さん）が休憩中のため、「資格ゲート」（必要な資格: 施設警備2級）に資格者がいません"
+    assert_select "#rotation-board-#{@group.id} .qual-status-short", count: 0
 
     post share_link_path
     token = WorkDay.find_by!(date: @date).share_token

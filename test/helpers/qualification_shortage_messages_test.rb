@@ -248,4 +248,37 @@ class QualificationShortageMessagesTest < ActionView::TestCase
 
     assert_equal [ "12:00〜12:30 は資格者（田中さん）が待機中のため、「資格ゲート」（必要な資格: 施設警備2級）に資格者がいません" ], messages_for(gate)
   end
+  test "共有の班の休憩回しの資格者の休憩がほかの班に書かれていても、「休憩中のため」と出す" do
+    gate_group, gate = group_with_post("ゲートの班")
+    needs_license(gate)
+    lot_group, lot = group_with_post("駐車場の班")
+    plain = staff("無資格")
+    reliever = staff("休憩回しの資格者", qualified: true)
+    at = ->(time) { [ Time.zone.parse(time), Time.zone.parse(time) + 30.minutes ] }
+    from, to = at.("08:00")
+    gate_group.schedule_slots.create!(work_date: @date, staff: plain, post: gate, start_time: from, end_time: to, slot_type: :duty)
+    # 休憩回しの人の休憩は、その人がいちばん多く入った班(ここでは駐車場の班)に書かれる
+    lot_group.schedule_slots.create!(work_date: @date, staff: reliever, post: nil, start_time: from, end_time: to, slot_type: :rest)
+    lot_group.schedule_slots.create!(work_date: @date, staff: reliever, post: lot, start_time: to, end_time: to + 30.minutes, slot_type: :duty)
+    SharedReliefScheduler.save!(Current.site.id, @date, { "group_ids" => [ gate_group.id, lot_group.id ], "reliever_ids" => [ reliever.id ],
+                                                          "regulars" => { gate_group.id.to_s => [ plain.id ], lot_group.id.to_s => [] } })
+
+    assert_equal [ "08:00〜08:30 は資格者（休憩回しの資格者さん）が休憩中のため、「ゲートの班の持ち場」（必要な資格: 施設警備2級）に資格者がいません" ],
+                 shortages(gate_group)
+  end
+
+  test "資格者が休憩中のための知らせは弱い見た目、班に資格者がいない知らせは今の強さ" do
+    gate = active_post("資格ゲート", "single_post").tap { |post| needs_license(post) }
+    staff("資格者", qualified: true)
+    staff("無資格")
+    run_day!([ gate ])
+    group = ScheduleSlot.where(work_date: @date, post: gate).first.rotation_group
+    board = { rotation_group: group, schedule_slots: group.slots_on(@date).to_a }
+    assert_equal [ "qual-status qual-status-resting" ], group_caution_messages(board, nil).map(&:last)
+
+    StaffQualification.where(qualification: @license).destroy_all
+    @group_cautions = nil
+    @qualification_shortage_books = nil
+    assert_equal [ "qual-status qual-status-short" ], group_caution_messages(board, nil).map(&:last)
+  end
 end

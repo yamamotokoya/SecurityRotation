@@ -158,7 +158,8 @@ module RotationGroupsHelper
       shown = shown_group_ids.to_set
       qualification = qualification.reject { |entry| !entry.own && entry.owner_ids.any? { |id| shown.include?(id) } }
     end
-    base + qualification.map { |entry| [ entry.text, "qual-status qual-status-short" ] }
+    # 資格者が休憩・待機中のための知らせは、班長の決めどおりの状態なので、本当の不足より弱い見た目にする
+    base + qualification.map { |entry| [ entry.text, entry.resting ? "qual-status qual-status-resting" : "qual-status qual-status-short" ] }
   end
 
   # 資格が要る配置場所に資格者がいない時間の知らせ(文の配列)。数え方は QualificationShortageBook の先頭

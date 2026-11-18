@@ -263,4 +263,40 @@ class RestForecastTest < ActiveSupport::TestCase
     assert_equal [ 50, 50 ], [ after.for_post(stay_posts.first).rate, after.for_post(patrol).rate ]
     assert_nil after.suggestion
   end
+
+  # 提案を探すときに何度も振り分けを試しても、資格の読み込みは1回ずつ
+  def qualification_queries
+    counts = Hash.new(0)
+    counter = lambda do |*, payload|
+      next if payload[:name] == "SCHEMA" || payload[:cached]
+
+      counts[:staff_qualifications] += 1 if payload[:sql].include?(%("staff_qualifications"))
+      counts[:post_qualification_requirements] += 1 if payload[:sql].include?(%(FROM "post_qualification_requirements"))
+    end
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { yield }
+    counts
+  end
+
+  def uneven_assignments
+    s = @staffs.map(&:id)
+    { @a.id.to_s => [ s[0] ], @b.id.to_s => s[1..3], @cycle[0].id.to_s => s[4..5], @cycle[1].id.to_s => [ s[6] ], @cycle[2].id.to_s => [ s[7] ] }
+  end
+
+  test "資格の要る配置場所が無い現場では、提案を探しても資格者の読み込みをしない" do
+    counts = qualification_queries { assert forecast(uneven_assignments).suggestion }
+
+    assert_equal 0, counts[:staff_qualifications]
+    assert_equal 1, counts[:post_qualification_requirements]
+  end
+
+  test "資格の要る配置場所がある現場でも、提案を探すあいだの資格の読み込みは1回ずつ" do
+    license = Qualification.create!(name: "見込みの資格")
+    @b.post_qualification_requirements.create!(qualification: license, required_count: 1)
+    @staffs.first(2).each { |staff| staff.staff_qualifications.create!(qualification: license) }
+
+    counts = qualification_queries { forecast(uneven_assignments).suggestion }
+
+    assert_equal 1, counts[:staff_qualifications], counts.inspect
+    assert_equal 1, counts[:post_qualification_requirements], counts.inspect
+  end
 end

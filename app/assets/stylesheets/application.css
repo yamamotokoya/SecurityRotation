@@ -1454,6 +1454,8 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 }
 .qual-status { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 .qual-status-short { color: var(--warn-text); font-weight: 700; }
+/* 資格者が休憩・待機中のため資格の無い人が入る時間(班長の決めどおり)。本当の不足より一段弱く、灰色の地に細い線 */
+.qual-status-resting { color: var(--muted); font-weight: 400; padding-left: 8px; border-left: 2px solid var(--line-strong); }
 
 /* NG(一緒にできない組み合わせ)の知らせ */
 .ng-alert-banner {

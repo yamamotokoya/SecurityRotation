@@ -181,7 +181,7 @@ class RestForecast
     surplus_ids = surplus.map(&:id)
     stay_bundles = @stay_bundles.map { |keys| keys & cluster_data.keys }
     relievers, stay_relievers = RotationScheduleGenerator.distribute_relievers!(cluster_data, surplus, shared_keys: @shared_keys & cluster_data.keys,
-                                                                                stay_bundles:)
+                                                                                stay_bundles:, qualifications: qualification_context)
     [ cluster_data, surplus_ids, relievers, stay_relievers ]
   end
 
@@ -394,6 +394,9 @@ class RestForecast
     @posts.any? { |post| keys.include?(@key_by_post[post.id]) && post.important? }
   end
 
+  # 余った人の振り分けで使う資格の決まりと帳面。提案のために何度も試すので、1回だけ作る
+  def qualification_context = (@qualification_context ||= RotationScheduleGenerator.qualification_context(@posts, @staffs))
+
   def ng_pairs = (@ng_pairs ||= NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set)
 
   def ng_with?(staff_id, others) = others.any? { |other| ng_pairs.include?([ staff_id, other.id ]) }
@@ -401,19 +404,19 @@ class RestForecast
   # 見込みごと・資格ごとに、資格者が何人いるか({ [Unit のキー, 資格ID] => 人数 })。
   # 要る人数(資格の要る席の数。「配置場所は固定」のまとまりは休憩回しの資格者1人を足す)で頭打ちにする
   def coverage(cluster_data, relievers, stay_relievers)
-    @requirements ||= QualificationBook.requirements_by_post(@posts.map(&:id))
-    @qualification_book ||= QualificationBook.new(@staffs)
+    requirements = qualification_context.requirements
+    book = qualification_context.book
     people = Hash.new { |h, k| h[k] = [] }
     cluster_data.each { |key, data| people[unit_key(key)].concat(data[:staffs]) }
     people[:shared].concat(relievers)
     stay_relievers.each_with_index { |list, i| people[[ :stay, i ]].concat(list) }
     needed = Hash.new(0)
     @posts.each do |post|
-      @requirements.fetch(post.id, []).each { |req| needed[[ unit_key(@key_by_post[post.id]), req.qualification_id ]] += req.required_count }
+      requirements.fetch(post.id, []).each { |req| needed[[ unit_key(@key_by_post[post.id]), req.qualification_id ]] += req.required_count }
     end
     needed.to_h do |(unit, qid), count|
       count += 1 if pool_unit?(unit) && unit != :shared
-      [ [ unit, qid ], [ people[unit].count { |staff| @qualification_book.qualified?(staff, qid) }, count ].min ]
+      [ [ unit, qid ], [ people[unit].count { |staff| book.qualified?(staff, qid) }, count ].min ]
     end
   end
 
