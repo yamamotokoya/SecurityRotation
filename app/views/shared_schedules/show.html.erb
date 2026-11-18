@@ -128,9 +128,10 @@
         </section>
       <% end %>
       <% end %>
-      <%# 色の見本。色が分からなくても文字で分かるよう、表のコマと同じ書き方で並べる %>
+      <%# 表の見かた。色は少なく(持ち場は白、休憩は灰色、待機は点線、今は紺)、どれも文字でも分かるように表のコマと同じ書き方で並べる %>
       <ul class="shared-legend" aria-label="表の見かた">
-        <li><span class="shared-legend-swatch cell-palette-0">持ち場</span>色は配置場所ごと</li>
+        <li><span class="shared-legend-swatch shared-legend-now">いま</span>今の時間</li>
+        <li><span class="shared-legend-swatch cell-duty">持ち場</span></li>
         <li><span class="shared-legend-swatch cell-rest">休憩</span></li>
         <li><span class="shared-legend-swatch cell-standby">待機</span></li>
         <li><span class="shared-legend-swatch shared-elsewhere">ほかの持ち場</span>別の班・配置場所にいる時間</li>

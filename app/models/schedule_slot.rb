@@ -21,15 +21,14 @@ class ScheduleSlot < ApplicationRecord
     post&.name || ""
   end
 
+  # 時間割のマスの見た目。配置場所ごとの色分けはしない(色が多いと読みにくいという現場の声)。
+  # 持ち場は白地に紺の文字、休憩は薄い灰色、待機は点線の枠で分ける(application.css の .cell-*)
   def color_class
     return "cell-rest" if rest?
     return "cell-standby" if standby?
+    return "cell-empty" if display_name.blank?
 
-    name = display_name
-    return "cell-empty" if name.blank?
-
-    color_index = name.bytes.sum % 8
-    "cell-palette-#{color_index}"
+    "cell-duty"
   end
 
   validates :start_time, presence: true

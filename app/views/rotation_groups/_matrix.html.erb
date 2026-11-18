@@ -3,7 +3,7 @@
     横 = 配置場所(登録した順)。右端に「休憩」「待機」
     縦 = 時刻(コマごとに交代の間隔を変える欄つき。夜勤の翌日は「翌02:00」)
     マス = その時間にその配置場所へ入る人の名札(2人以上の配置場所は名札を並べる)
-  名札は人ごとの色にして、誰がどこへ動いたかを追えるようにする(色は表の上の「この班の人」の色と同じ)。
+  色は少なく: マスと名札は白地に紺の文字、休憩の列は薄い灰色、待機の列は白地に点線の名札。今の行は紺の帯。
   ほかの班に入っている時間はこの表には出さない(人ごとの表で見る)。
   入れ替えは［直す］のときだけ: 名札を押して相手の名札を押す／長押しで相手の名札に重ねる(コマどうしの入れ替え)。
   「この班の人」の名前どうしで、2人の1日の担当を丸ごと入れ替える
@@ -18,13 +18,12 @@
   # マス = [列, 時刻]。時刻は「22:00」「翌02:00」の形(RotationGroupsController#build_board)。例外配置も同じ形で引く
   slots_by_cell = schedule_slots.group_by { |s| [ place_matrix_column_key(s), s.start_label ] }
 
-  # この班の人(名前順)。名札の色はこの並びで決める
+  # この班の人(名前順)
   staff_list = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
   # 「配置場所は固定」の班は、持ち場の人 → 休憩回しの人の順に並べ、休憩回しの人に札を付ける
   # (誰が休憩回しかは、時間割を作ったときの記録 WorkDay#shared_relief の "stay" から引く)
   stay_reliever_ids = rotation_group.stays_put? ? stay_reliever_ids_for(rotation_group, board_date) : Set.new
   staff_list = staff_list.sort_by.with_index { |s, i| [ stay_reliever_ids.include?(s.id) ? 1 : 0, i ] } if stay_reliever_ids.any?
-  color_by_staff = staff_list.each_with_index.to_h { |s, i| [ s.id, staff_column_color(i) ] }
 
   # 基本はローテーション順通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
   # 固定している場合の一覧（名札の ✎ のフォームの初期値・印に使う）
@@ -90,7 +89,7 @@
       <p><%= link_to "配置の画面", rotation_path %>で「この配置で時間割を作る」を押すと作られます。</p>
     </div>
   <% else %>
-    <%# この班の人。名札の色の見本・休憩の合計・「2人の1日を丸ごと入れ替える」を兼ねる %>
+    <%# この班の人。休憩の合計・「2人の1日を丸ごと入れ替える」を兼ねる %>
     <section class="matrix-people" aria-label="<%= rotation_group.name %>の人と休憩の合計">
       <p class="matrix-people-lead">
         <span class="matrix-people-title">この班の人</span>
@@ -102,13 +101,11 @@
           data-rotation-group-id="<%= rotation_group.id %>"
           data-drag-mode-value="swap_staff">
         <% staff_list.each do |staff| %>
-          <% color = color_by_staff[staff.id] %>
           <li class="matrix-person"
               data-staff-id="<%= staff.id %>"
               data-staff-name="<%= staff.name %>"
               data-action="click->tap-swap#pickStaff"
-              title="［直す］のとき: 押して、もう1人の名前を押すと、2人の1日の担当を丸ごと入れ替えます"
-              style="--tag-bg: <%= color[:bg] %>; --tag-text: <%= color[:text] %>;">
+              title="［直す］のとき: 押して、もう1人の名前を押すと、2人の1日の担当を丸ごと入れ替えます">
             <span class="matrix-person-name"><%= staff.name %></span>
             <% if stay_reliever_ids.include?(staff.id) %>
               <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
@@ -130,7 +127,7 @@
               <th class="sticky-col header-staff place-corner" scope="col">時間</th>
               <% columns.each_with_index do |column, i| %>
                 <% off_start = column.off? && (i.zero? || !columns[i - 1].off?) %>
-                <th class="place-col-head<%= ' place-col-off' if column.off? %><%= ' place-off-start' if off_start %>" scope="col" data-column-key="<%= column.key %>">
+                <th class="place-col-head<%= " place-col-off place-col-#{column.kind}" if column.off? %><%= ' place-off-start' if off_start %>" scope="col" data-column-key="<%= column.key %>">
                   <span class="place-col-name" title="<%= column.label %>"><%= column.label %></span>
                   <% if column.post && column.post.required_count.to_i > 1 %>
                     <small class="place-col-count"><%= column.post.required_count %>人</small>
@@ -148,7 +145,7 @@
                   <td class="sticky-col place-repeat-corner"></td>
                   <% columns.each_with_index do |column, i| %>
                     <% off_start = column.off? && (i.zero? || !columns[i - 1].off?) %>
-                    <td class="place-repeat-name<%= ' place-col-off' if column.off? %><%= ' place-off-start' if off_start %>"><%= column.label %></td>
+                    <td class="place-repeat-name<%= " place-col-off place-col-#{column.kind}" if column.off? %><%= ' place-off-start' if off_start %>"><%= column.label %></td>
                   <% end %>
                 </tr>
               <% end %>
@@ -183,7 +180,7 @@
                   <%# 名札が2枚以上並ぶマス(休憩・待機・2人以上の配置場所)は、指を離したところの名札と入れ替える %>
                   <% hover_swap = column.off? || needed > 1 || cell_slots.size > 1 %>
 
-                  <td class="slot-cell place-slot-cell<%= ' slot-cell-custom' if is_custom %><%= ' place-col-off' if column.off? %><%= ' place-off-start' if off_start %>" data-post-card>
+                  <td class="slot-cell place-slot-cell<%= ' slot-cell-custom' if is_custom %><%= " place-col-off place-col-#{column.kind}" if column.off? %><%= ' place-off-start' if off_start %>" data-post-card>
                     <div class="ng-alert-banner">
                       NG: <span class="ng-reason-details"></span>
                     </div>
@@ -196,15 +193,13 @@
                         <% if hover_swap %>data-drag-swap="hover"<% end %>
                         data-drag-mode-value="schedule_slot">
                       <% cell_slots.each do |slot| %>
-                        <% color = color_by_staff[slot.staff_id] || staff_column_color(0) %>
                         <% override = overrides_by_staff_time[[slot.staff_id, start_time]] %>
                         <% staff_label = slot.staff&.name.presence || "（名前なし）" %>
                         <li class="slot-item place-tag<%= ' place-tag-override' if override %><%= ' place-tag-reliever' if stay_reliever_ids.include?(slot.staff_id) %>"
                             data-staff-id="<%= slot.staff_id %>"
                             data-slot-id="<%= slot.id %>"
                             data-action="click->tap-swap#pickSlot"
-                            title="<%= staff_label %>（<%= start_time %>〜<%= end_time %> <%= slot.custom_title.presence || column.label %>）"
-                            style="--tag-bg: <%= color[:bg] %>; --tag-text: <%= color[:text] %>;">
+                            title="<%= staff_label %>（<%= start_time %>〜<%= end_time %> <%= slot.custom_title.presence || column.label %>）">
                           <strong class="slot-name"><%= staff_label %></strong>
                           <% if slot.duty? && slot.post && experience_book.first_time?(slot.staff, slot.post) && first_time_marked.add?([ slot.staff_id, slot.post_id ]) %>
                             <span class="exp-badge exp-badge-first" title="この配置場所は初めて">初</span>

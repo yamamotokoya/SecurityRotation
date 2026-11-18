@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案B いま・つぎ</title>
+<style>
+:root {
+  --navy: #14213D; --navy-2: #2D4A80; --navy-soft: #3B4F78; --on-navy: #C7D2E6;
+  --accent: #F28C28; --bg: #F6F7F9; --surface: #FFFFFF; --line: #E3E7EE; --line-strong: #C9D3E6;
+  --text: #1C2433; --muted: #5B6577; --past: #9AA2B1; --rest: #EEF0F3; --now-tint: #E6ECF7;
+  --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.5; }
+a { color: var(--navy-2); }
+.mockbar { background: #fff; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); padding: 6px 16px; display: flex; gap: 12px; flex-wrap: wrap; }
+.mockbar b { color: var(--navy); }
+.mockbar a[aria-current] { color: var(--navy); font-weight: 700; text-decoration: none; }
+
+.nav { background: var(--navy); color: #fff; display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 52px; }
+.nav .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; }
+.nav .links { display: flex; gap: 4px; margin-left: 20px; font-size: 14px; }
+.nav .links span { padding: 6px 10px; border-radius: 6px; color: var(--on-navy); }
+.nav .links span.on { background: rgba(255,255,255,.12); color: #fff; font-weight: 700; }
+@media (max-width: 720px) { .nav .links { display: none; } }
+
+main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 48px; }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+h1 { font-size: 22px; margin: 0; color: var(--navy); }
+.tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; padding: 3px; }
+.seg a { padding: 6px 14px; border-radius: 6px; font-size: 14px; font-weight: 700; color: var(--navy); text-decoration: none; }
+.seg a.on { background: var(--navy); color: #fff; }
+.btn-main { background: var(--accent); color: var(--navy); border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 800; font-size: 14px; font-family: inherit; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 20px; overflow: hidden; }
+.card h2 { font-size: 16px; margin: 0; padding: 12px 16px; color: var(--navy); display: flex; gap: 10px; align-items: baseline; }
+.card h2 small { font-size: 13px; color: var(--muted); font-weight: 400; }
+.scroll { overflow-x: auto; }
+
+/* いま・つぎ のまとめ */
+.nownext { border: 2px solid var(--navy); }
+.nn-head { display: grid; grid-template-columns: var(--label, 9.5em) 1fr 1fr; background: #fff; }
+.nn-head > div { padding: 10px 14px; }
+.nn-head .lab { color: var(--muted); font-size: 13px; align-self: end; }
+.nn-head .now { background: var(--navy); color: #fff; }
+.nn-head .next { border-bottom: 1px solid var(--line); }
+.nn-head b { display: block; font-size: 18px; line-height: 1.2; }
+.nn-head span { font-size: 13px; }
+.nn-head .now span { color: var(--on-navy); }
+.nn-head .next span { color: var(--muted); }
+.nn-group { padding: 8px 14px; font-size: 13px; font-weight: 700; color: var(--muted); background: var(--bg); border-top: 1px solid var(--line); }
+.nn-row { display: grid; grid-template-columns: var(--label, 9.5em) 1fr 1fr; border-top: 1px solid var(--line); min-height: 50px; }
+.nn-row > div { padding: 10px 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px; }
+.nn-row .lab { font-weight: 700; color: var(--navy); font-size: 15px; }
+.nn-row .now { background: var(--now-tint); font-size: 19px; font-weight: 800; color: var(--navy); }
+.nn-row .next { font-size: 17px; font-weight: 700; color: var(--navy); }
+.nn-row.rest .lab, .nn-row.rest .now, .nn-row.rest .next { color: var(--muted); font-weight: 500; font-size: 15px; }
+.nn-row .sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+.nn-foot { border-top: 1px solid var(--line); padding: 10px 14px; font-size: 14px; color: var(--navy); }
+.nn-foot b { font-size: 16px; }
+
+/* 1日の表(控えめ) */
+h3.section { font-size: 15px; color: var(--navy); margin: 28px 0 10px; display: flex; gap: 10px; align-items: baseline; }
+h3.section small { font-weight: 400; color: var(--muted); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-family: inherit; }
+th, td { border-top: 1px solid var(--line); text-align: center; padding: 0 6px; height: 40px; font-size: 14px; white-space: nowrap; }
+thead th { height: 36px; font-size: 13px; color: var(--muted); font-weight: 700; }
+thead th.col { color: var(--navy); }
+.time { text-align: left; padding-left: 14px; width: 64px; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--navy); position: sticky; left: 0; background: #fff; z-index: 1; }
+td { color: var(--navy); font-weight: 600; }
+td.place { min-width: 92px; }
+td.rest, th.rest { background: var(--rest); color: var(--muted); font-weight: 400; }
+td.rest .names { display: inline-flex; gap: 8px; }
+tr.past td, tr.past .time { color: var(--past); font-weight: 400; }
+tr.now td, tr.now .time { background: var(--now-tint); border-top: 2px solid var(--navy); border-bottom: 2px solid var(--navy); font-weight: 800; }
+tr.now .time { box-shadow: inset 4px 0 0 var(--navy); }
+th.me, td.me { box-shadow: inset 2px 0 0 var(--navy), inset -2px 0 0 var(--navy); }
+
+/* 共有リンク */
+.share-top { background: var(--navy); color: #fff; padding: 12px 16px; }
+.share-top .inner { max-width: 720px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.share-top .site { font-size: 12px; color: var(--on-navy); }
+.share-top h1 { color: #fff; font-size: 18px; }
+.share main { max-width: 720px; }
+.me-card { background: #fff; border: 2px solid var(--navy); border-radius: 12px; overflow: hidden; margin-bottom: 20px; }
+.me-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.me-top .who { font-size: 20px; font-weight: 800; color: var(--navy); }
+select { font: inherit; font-size: 15px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; color: var(--navy); }
+.me-now { background: var(--navy); color: #fff; padding: 16px; }
+.me-now .lab { font-size: 14px; color: var(--on-navy); }
+.me-now .place { font-size: 34px; font-weight: 800; line-height: 1.25; margin: 2px 0 4px; letter-spacing: .02em; }
+.me-now .left { font-size: 15px; }
+.me-now .left b { font-size: 18px; }
+.me-list { display: grid; grid-template-columns: auto 1fr; }
+.me-list > div { padding: 12px 16px; border-top: 1px solid var(--line); }
+.me-list > div:nth-child(-n+2) { border-top: 0; }
+.me-list .lab { font-size: 14px; color: var(--muted); }
+.me-list .lab b { display: block; color: var(--navy); font-size: 15px; }
+.me-list .val { font-size: 22px; font-weight: 800; color: var(--navy); align-self: center; }
+.me-list .val.rest { color: var(--muted); }
+.day { display: flex; gap: 0; overflow-x: auto; border-top: 1px solid var(--line); }
+.day div { flex: 1 0 auto; min-width: 74px; padding: 8px 6px; text-align: center; border-left: 1px solid var(--line); font-size: 13px; }
+.day div:first-child { border-left: 0; }
+.day small { display: block; color: var(--muted); font-variant-numeric: tabular-nums; }
+.day .p { font-weight: 700; color: var(--navy); white-space: nowrap; }
+.day .past { opacity: .5; }
+.day .rest { background: var(--rest); }
+.day .rest .p { color: var(--muted); font-weight: 400; }
+.day .cur { background: var(--navy); color: #fff; }
+.day .cur small, .day .cur .p { color: #fff; }
+@media (max-width: 480px) {
+  .nownext { --label: 6.5em; }
+  .nn-row > div, .nn-head > div { padding-left: 10px; padding-right: 8px; }
+  .nn-row .now { font-size: 17px; }
+  .nn-row .next { font-size: 15px; }
+  .nn-row .lab { font-size: 14px; }
+}
+</style>
+</head>
+<body>
+<div class="mockbar" id="mockbar"></div>
+<div id="app"></div>
+<script src="../data.js"></script>
+<script>
+const R = ROTA;
+const N = R.nowIndex;
+const rowClass = (t) => (t < N ? "past" : t === N ? "now" : "");
+const timeCell = (t) => `<th class="time" scope="row">${R.slots[t]}</th>`;
+
+function nnHead(label) {
+  return `<div class="nn-head"><div class="lab">${label}</div>
+    <div class="now"><b>いま</b><span>${R.slotText(N)}</span></div>
+    <div class="next"><b>つぎ</b><span>${R.slots[N + 1]}から</span></div></div>`;
+}
+
+// 班長: 配置場所ごとに、いま・つぎ に誰がいるか
+function placeSummary() {
+  let h = `<div class="card nownext">${nnHead("配置場所")}`;
+  R.groups.forEach((g) => {
+    h += `<div class="nn-group">${g.name}</div>`;
+    g.posts.forEach((p) => {
+      h += `<div class="nn-row"><div class="lab">${p}</div><div class="now">${R.whoAt(g, p, N).join("・")}</div><div class="next">${R.whoAt(g, p, N + 1).join("・")}</div></div>`;
+    });
+    h += `<div class="nn-row rest"><div class="lab">休憩</div><div class="now">${R.resting(g, N).join("　")}</div><div class="next">${R.resting(g, N + 1).join("　")}</div></div>`;
+  });
+  return h + `<div class="nn-foot">つぎの交代 <b>${R.slots[N + 1]}</b>（あと${R.minutesLeft}分）</div></div>`;
+}
+
+// 班長: 人ごとに、いま・つぎ・次の休憩
+function personSummary() {
+  let h = `<div class="card nownext">${nnHead("スタッフ")}`;
+  R.groups.forEach((g) => {
+    h += `<div class="nn-group">${g.name}</div>`;
+    g.staff.forEach((s, i) => {
+      const a = g.grid[i][N], b = g.grid[i][N + 1];
+      const r = R.nextRest(g, i, N + 1);
+      const restNote = a && b ? `<span class="sub">休憩 ${r >= 0 ? R.slots[r] + "から" : "なし"}</span>` : "";
+      h += `<div class="nn-row"><div class="lab">${s}</div>
+        <div class="now"${a ? "" : ' style="color:var(--muted);font-weight:500"'}>${a || "休憩"}</div>
+        <div class="next"${b ? "" : ' style="color:var(--muted);font-weight:500"'}>${b || "休憩"}${restNote}</div></div>`;
+    });
+  });
+  return h + `<div class="nn-foot">つぎの交代 <b>${R.slots[N + 1]}</b>（あと${R.minutesLeft}分）</div></div>`;
+}
+
+function placeTable(g) {
+  let h = `<div class="card"><h2>${g.name}<small>30分交代</small></h2><div class="scroll"><table><thead><tr><th class="time">時刻</th>`;
+  g.posts.forEach((p) => (h += `<th class="col">${p}</th>`));
+  h += `<th class="rest">休憩</th></tr></thead><tbody>`;
+  for (let t = 0; t < R.count; t++) {
+    h += `<tr class="${rowClass(t)}">${timeCell(t)}`;
+    g.posts.forEach((p) => (h += `<td>${R.whoAt(g, p, t).join("・")}</td>`));
+    h += `<td class="rest"><span class="names">${R.resting(g, t).map((n) => `<span>${n}</span>`).join("")}</span></td></tr>`;
+  }
+  return h + "</tbody></table></div></div>";
+}
+
+function personTable(g, me) {
+  // 共有リンクでは、選んだ人の列をいちばん左に出す
+  const order = g.staff.map((_, i) => i);
+  const mi = g.staff.indexOf(me);
+  if (mi > 0) { order.splice(mi, 1); order.unshift(mi); }
+  let h = `<div class="card"><h2>${g.name}<small>30分交代</small></h2><div class="scroll"><table><thead><tr><th class="time">時刻</th>`;
+  order.forEach((i) => { const s = g.staff[i]; h += `<th class="col${s === me ? " me" : ""}">${s}</th>`; });
+  h += `</tr></thead><tbody>`;
+  for (let t = 0; t < R.count; t++) {
+    h += `<tr class="${rowClass(t)}">${timeCell(t)}`;
+    order.forEach((i) => {
+      const s = g.staff[i];
+      const p = g.grid[i][t], me2 = s === me ? " me" : "";
+      h += p ? `<td class="place${me2}">${p}</td>` : `<td class="rest${me2}">休憩</td>`;
+    });
+    h += "</tr>";
+  }
+  return h + "</tbody></table></div></div>";
+}
+
+function adminPage(view) {
+  const nav = `<header class="nav"><span class="brand">${R.logo(26)}ローテポン</span>
+    <nav class="links"><span>自動配置</span><span class="on">時間割</span><span>スタッフ</span><span>配置場所</span><span>班</span><span>記録</span></nav></header>`;
+  const head = `<div class="head"><h1>${R.date}の時間割</h1>
+    <div class="tools"><span class="seg"><a href="#place" class="${view === "place" ? "on" : ""}">場所ごと</a><a href="#person" class="${view === "person" ? "on" : ""}">人ごと</a></span>
+    <button class="btn-main">共有リンクをコピー</button></div></div>`;
+  const summary = view === "place" ? placeSummary() : personSummary();
+  const tables = R.groups.map((g) => (view === "place" ? placeTable(g) : personTable(g))).join("");
+  return `${nav}<main>${head}${summary}<h3 class="section">1日の表<small>30分ごと・8:00〜12:00</small></h3>${tables}</main>`;
+}
+
+function sharePage() {
+  const me = R.shareName();
+  const f = R.find(me);
+  const opts = R.allStaff().map((n) => `<option ${n === me ? "selected" : ""}>${n}</option>`).join("");
+  let card = "";
+  if (f) {
+    const row = f.g.grid[f.i];
+    const a = row[N], b = row[N + 1], r = R.nextRest(f.g, f.i, N + 1);
+    card = `<div class="me-card">
+      <div class="me-top"><span class="who">${me}さん</span>
+        <select aria-label="名前を選ぶ" onchange="location.hash='share&name='+encodeURIComponent(this.value)">${opts}</select></div>
+      <div class="me-now"><div class="lab">いま（${R.slotText(N)}）</div>
+        <div class="place">${a || "休憩"}</div>
+        <div class="left"><b>${R.slots[N + 1]}</b> に交代（あと${R.minutesLeft}分）</div></div>
+      <div class="me-list">
+        <div class="lab"><b>つぎ</b>${R.slots[N + 1]}から</div><div class="val${b ? "" : " rest"}">${b || "休憩"}</div>
+        <div class="lab"><b>次の休憩</b>&nbsp;</div><div class="val">${r >= 0 ? R.slotText(r) : "なし"}</div>
+      </div>
+      <div class="day">${row.map((p, t) => `<div class="${t < N ? "past " : ""}${t === N ? "cur " : ""}${p ? "" : "rest"}"><small>${R.slots[t]}</small><span class="p">${p || "休憩"}</span></div>`).join("")}</div>
+    </div>`;
+  }
+  return `<div class="share"><div class="share-top"><div class="inner"><div><div class="site">第1会場</div><h1>${R.date}の時間割</h1></div></div></div>
+  <main>${card}
+    <h3 class="section">全員の表<small>${me}さんの列を左に出して囲んでいます</small></h3>
+    ${R.groups.map((g) => personTable(g, me)).join("")}
+  </main></div>`;
+}
+
+function render() {
+  const s = R.screen();
+  const tabs = [["place", "班長・場所ごと"], ["person", "班長・人ごと"], ["share", "スタッフ・共有リンク"]];
+  document.getElementById("mockbar").innerHTML = `<b>見本 案B「いま・つぎ を先頭に」</b>` +
+    tabs.map(([k, l]) => `<a href="#${k}" ${k === s ? 'aria-current="page"' : ""}>${l}</a>`).join("") + `<a href="../index.html">3案の一覧</a>`;
+  document.getElementById("app").innerHTML = s === "share" ? sharePage() : adminPage(s);
+}
+addEventListener("hashchange", render);
+render();
+</script>
+</body>
+</html>

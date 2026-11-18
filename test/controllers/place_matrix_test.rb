@@ -70,14 +70,15 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     assert_select ".staff-header, .staff-slot-elsewhere", 0
   end
 
-  test "名札は人ごとの色で、「この班の人」の色と同じ。休憩の合計は「この班の人」に出る" do
+  test "名札は色分けせず(白地に紺の文字)、休憩・待機の列は列の印で分ける。休憩の合計は「この班の人」に出る" do
     three_people_two_posts
     get rotation_group_url(@group)
 
     assert_equal %w[伊藤 鈴木 高橋], css_select(".matrix-person .matrix-person-name").map { |el| el.text.strip }
-    chip_style = css_select(".matrix-person[data-staff-id='#{@ito.id}']").first["style"]
-    css_select("li.place-tag[data-staff-id='#{@ito.id}']").each { |tag| assert_equal chip_style, tag["style"] }
-    assert_not_equal chip_style, css_select(".matrix-person[data-staff-id='#{@suzuki.id}']").first["style"]
+    # 人ごとの色(style の --tag-bg)は付けない
+    assert_select ".matrix-person[style], li.place-tag[style]", 0
+    assert_select "th.place-col-head.place-col-rest", text: /休憩/
+    assert_select "th.place-col-head.place-col-standby", text: /待機/
     # 高橋さんは 08:00 の1コマ(60分)休憩。鈴木さんは 09:00 の待機(60分)
     assert_select ".matrix-person[data-staff-id='#{@takahashi.id}'] .staff-rest-minutes", text: "休憩 60分"
     assert_select ".matrix-person[data-staff-id='#{@suzuki.id}'] .staff-rest-minutes", text: "休憩 60分"

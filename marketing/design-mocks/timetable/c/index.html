@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案C 紙の配置表</title>
+<style>
+:root {
+  --navy: #14213D; --navy-2: #2D4A80; --on-navy: #C7D2E6;
+  --accent: #F28C28; --bg: #F6F7F9; --surface: #FFFFFF; --line: #E3E7EE; --line-strong: #C9D3E6;
+  --text: #1C2433; --muted: #5B6577; --rule: #8E99AE; --rest: #EEF0F3; --now-tint: #E6ECF7;
+  --font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.5; }
+a { color: var(--navy-2); }
+.mockbar { background: #fff; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); padding: 6px 16px; display: flex; gap: 12px; flex-wrap: wrap; }
+.mockbar b { color: var(--navy); }
+.mockbar a[aria-current] { color: var(--navy); font-weight: 700; text-decoration: none; }
+
+.nav { background: var(--navy); color: #fff; display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 52px; }
+.nav .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; }
+.nav .links { display: flex; gap: 4px; margin-left: 20px; font-size: 14px; }
+.nav .links span { padding: 6px 10px; border-radius: 6px; color: var(--on-navy); }
+.nav .links span.on { background: rgba(255,255,255,.12); color: #fff; font-weight: 700; }
+@media (max-width: 720px) { .nav .links { display: none; } }
+
+main { max-width: 980px; margin: 0 auto; padding: 20px 16px 48px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+h1 { font-size: 22px; margin: 0; color: var(--navy); }
+.tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; padding: 3px; }
+.seg a { padding: 6px 14px; border-radius: 6px; font-size: 14px; font-weight: 700; color: var(--navy); text-decoration: none; }
+.seg a.on { background: var(--navy); color: #fff; }
+.btn { background: #fff; color: var(--navy); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 14px; font-weight: 700; font-size: 14px; font-family: inherit; }
+.btn-main { background: var(--accent); color: var(--navy); border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 800; font-size: 14px; font-family: inherit; }
+
+/* 1班 = 1枚の紙 */
+.sheet { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 16px; margin-bottom: 22px; }
+.sheet-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.sheet-head .title { font-size: 20px; font-weight: 800; color: var(--navy); letter-spacing: .08em; }
+.fields { display: flex; border: 1px solid var(--navy); font-size: 13px; }
+.fields div { padding: 3px 10px; border-left: 1px solid var(--navy); white-space: nowrap; }
+.fields div:first-child { border-left: 0; }
+.fields span { color: var(--muted); margin-right: 6px; }
+.fields b { color: var(--navy); }
+
+table.paper { border-collapse: collapse; width: 100%; table-layout: fixed; border: 2px solid var(--navy); font-family: inherit; }
+.paper th, .paper td { border-left: 1px solid var(--rule); text-align: center; padding: 0 2px; height: 42px; white-space: nowrap; overflow: hidden; }
+.paper thead th { border-bottom: 2px solid var(--navy); height: 40px; font-size: 15px; color: var(--navy); font-weight: 800; }
+.paper th.t { width: 64px; border-left: 0; font-variant-numeric: tabular-nums; font-size: 15px; color: var(--navy); font-weight: 700; position: relative; }
+.paper thead th.t { font-size: 12px; color: var(--muted); font-weight: 400; }
+.paper tbody tr { border-top: 1px dashed var(--rule); }
+.paper tbody tr.hour { border-top: 1.5px solid var(--navy); }
+.paper td { font-size: 17px; font-weight: 700; color: var(--navy); }
+.paper td.rest, .paper th.rest { background: var(--rest); }
+.paper td.rest { color: var(--muted); font-weight: 400; font-size: 15px; }
+.paper td.names { font-size: 15px; }
+.paper tr.now td, .paper tr.now th { background: var(--now-tint); }
+.paper tr.now td.rest { background: #D9E0EC; }
+.paper tr.now th.t { background: var(--navy); color: #fff; }
+.nowlab { display: block; font-size: 10px; line-height: 1; color: var(--on-navy); }
+.paper .me { outline: 3px solid var(--navy); outline-offset: -2px; }
+.paper thead th.me { background: var(--navy); color: #fff; outline: 0; }
+.key { margin-top: 10px; font-size: 12px; color: var(--muted); display: flex; gap: 4px 14px; flex-wrap: wrap; }
+.key b { color: var(--navy); }
+.place-head { font-size: 14px !important; line-height: 1.25; white-space: normal !important; }
+
+/* 共有リンク */
+.share-top { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 16px; }
+.share-top .inner { max-width: 980px; margin: 0 auto; }
+.share-top .site { font-size: 12px; color: var(--muted); }
+.pick { margin-bottom: 14px; }
+.pick p { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--navy); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips a { border: 1px solid var(--line-strong); background: #fff; border-radius: 6px; padding: 5px 11px; font-weight: 700; color: var(--navy); text-decoration: none; font-size: 15px; }
+.chips a.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.strip { border: 2px solid var(--navy); border-radius: 6px; background: #fff; padding: 10px 14px; margin-bottom: 18px; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 15px; }
+.strip .k { color: var(--muted); font-size: 13px; align-self: center; }
+.strip .v { font-weight: 800; color: var(--navy); font-size: 17px; }
+.strip .who { grid-column: 1 / -1; font-size: 16px; font-weight: 800; color: var(--navy); border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-bottom: 2px; }
+
+@media (max-width: 480px) {
+  .sheet { padding: 10px 8px; border-radius: 4px; }
+  .paper th.t { width: 50px; font-size: 13px; }
+  .paper td { font-size: 16px; }
+  .paper td.names { font-size: 13px; }
+  .paper thead th { font-size: 14px; }
+  .place-head { font-size: 12px !important; }
+  .fields { font-size: 12px; }
+  .fields div { padding: 2px 6px; }
+}
+@media print {
+  .mockbar, .nav, .head .tools, .pick { display: none; }
+  body { background: #fff; }
+  .sheet { border: 0; padding: 0; break-inside: avoid; }
+  .paper tr.now td, .paper tr.now th { background: none; }
+}
+</style>
+</head>
+<body>
+<div class="mockbar" id="mockbar"></div>
+<div id="app"></div>
+<script src="../data.js"></script>
+<script>
+const R = ROTA;
+const N = R.nowIndex;
+const S = (p) => R.short[p];
+const rowAttr = (t) => `class="${R.slots[t].endsWith(":00") ? "hour" : ""} ${t === N ? "now" : ""}"`;
+
+function sheetHead(g, title) {
+  return `<div class="sheet-head"><div class="title">${title}</div>
+    <div class="fields"><div><span>日付</span><b>${R.date}</b></div><div><span>班</span><b>${g.name}</b></div><div><span>交代</span><b>30分</b></div></div></div>`;
+}
+const keyLine = (g) => `<div class="key">${g.posts.map((p) => `<span><b>${S(p)}</b> ${p}</span>`).join("")}<span><b>休</b> 休憩</span></div>`;
+
+// 縦に時刻・横に人・マスに配置場所(紙の配置表の形)
+function personSheet(g, me) {
+  let h = `<div class="sheet">${sheetHead(g, "配置表")}<table class="paper"><thead><tr><th class="t">時刻</th>`;
+  g.staff.forEach((s) => (h += `<th class="${s === me ? "me" : ""}">${s}</th>`));
+  h += `</tr></thead><tbody>`;
+  for (let t = 0; t < R.count; t++) {
+    h += `<tr ${rowAttr(t)}><th class="t">${t === N ? `<span class="nowlab">いま</span>` : ""}${R.slots[t]}</th>`;
+    g.staff.forEach((s, i) => {
+      const p = g.grid[i][t], m = s === me ? " me" : "";
+      h += p ? `<td class="${m}">${S(p)}</td>` : `<td class="rest${m}">休</td>`;
+    });
+    h += "</tr>";
+  }
+  return h + `</tbody></table>${keyLine(g)}</div>`;
+}
+
+// 縦に時刻・横に配置場所・マスに人
+function placeSheet(g) {
+  let h = `<div class="sheet">${sheetHead(g, "配置表（場所ごと）")}<table class="paper"><thead><tr><th class="t">時刻</th>`;
+  g.posts.forEach((p) => (h += `<th class="place-head">${p}</th>`));
+  h += `<th class="rest" style="width:22%">休憩</th></tr></thead><tbody>`;
+  for (let t = 0; t < R.count; t++) {
+    h += `<tr ${rowAttr(t)}><th class="t">${t === N ? `<span class="nowlab">いま</span>` : ""}${R.slots[t]}</th>`;
+    g.posts.forEach((p) => (h += `<td>${R.whoAt(g, p, t).join("・")}</td>`));
+    h += `<td class="rest names">${R.resting(g, t).join("・")}</td></tr>`;
+  }
+  return h + `</tbody></table></div>`;
+}
+
+function adminPage(view) {
+  const nav = `<header class="nav"><span class="brand">${R.logo(26)}ローテポン</span>
+    <nav class="links"><span>自動配置</span><span class="on">時間割</span><span>スタッフ</span><span>配置場所</span><span>班</span><span>記録</span></nav></header>`;
+  const head = `<div class="head"><h1>${R.date}の時間割</h1>
+    <div class="tools"><span class="seg"><a href="#place" class="${view === "place" ? "on" : ""}">場所ごと</a><a href="#person" class="${view === "person" ? "on" : ""}">人ごと</a></span>
+    <button class="btn">共有リンクをコピー</button><button class="btn-main">印刷する</button></div></div>`;
+  const body = R.groups.map((g) => (view === "place" ? placeSheet(g) : personSheet(g))).join("");
+  return `${nav}<main>${head}${body}</main>`;
+}
+
+function sharePage() {
+  const me = R.shareName();
+  const f = R.find(me);
+  const chips = R.allStaff().map((n) => `<a href="#share&name=${encodeURIComponent(n)}" class="${n === me ? "on" : ""}">${n}</a>`).join("");
+  let strip = "";
+  if (f) {
+    const row = f.g.grid[f.i], r = R.nextRest(f.g, f.i, N + 1);
+    strip = `<div class="strip"><div class="who">${me}さん（${f.g.name}）</div>
+      <span class="k">いま</span><span class="v">${row[N] || "休憩"}</span>
+      <span class="k">${R.slots[N + 1]}から</span><span class="v">${row[N + 1] || "休憩"}</span>
+      <span class="k">次の休憩</span><span class="v">${r >= 0 ? R.slotText(r) : "なし"}</span></div>`;
+  }
+  const sheets = f ? [f.g, ...R.groups.filter((g) => g !== f.g)] : R.groups;
+  return `<div class="share-top"><div class="inner"><div class="site">第1会場</div><h1>${R.date}の配置表</h1></div></div>
+  <main><div class="pick"><p>自分の名前を押すと、自分の列を囲みます</p><div class="chips">${chips}</div></div>
+  ${strip}${sheets.map((g) => personSheet(g, me)).join("")}</main>`;
+}
+
+function render() {
+  const s = R.screen();
+  const tabs = [["place", "班長・場所ごと"], ["person", "班長・人ごと"], ["share", "スタッフ・共有リンク"]];
+  document.getElementById("mockbar").innerHTML = `<b>見本 案C「紙の配置表」</b>` +
+    tabs.map(([k, l]) => `<a href="#${k}" ${k === s ? 'aria-current="page"' : ""}>${l}</a>`).join("") + `<a href="../index.html">3案の一覧</a>`;
+  document.getElementById("app").innerHTML = s === "share" ? sharePage() : adminPage(s);
+}
+addEventListener("hashchange", render);
+render();
+</script>
+</body>
+</html>

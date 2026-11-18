@@ -7,36 +7,23 @@ import { Controller } from "@hotwired/stimulus"
 //   [data-now-row]   … 今のコマを探す行(data-now-from / data-now-to)。今の行には is-now を付ける
 //   [data-now-until] … その分を過ぎたら薄くするセル・行
 // 開いたときの今の行は、画面を作るときにも is-now を付けている(JS が動く前から見える)。ここでは1分ごとに置き直す。
-// 今の行の高さに合わせた帯(.now-band)を表の上に重ねる。帯は左の時刻の列・見出しの下に隠れる。
-// どの表も1行に1マス(人ごとの表もマスを縦につなげない)なので、帯でマスが途中で切れることはない。
+// 今の行は、行のマスそのものを紺の帯にする(application.css の tr.is-now)。どの表も1行に1マスなので、
+// 帯でマスが途中で切れることはない。
 // 動きは付けず、置き直すだけ(動きを減らす設定でも変わらない)
 export default class extends Controller {
   static values = { dayStart: Number }
 
   connect() {
-    this.band = document.createElement("div")
-    this.band.className = "now-band"
-    this.band.setAttribute("aria-hidden", "true")
-    this.band.hidden = true
-    this.element.appendChild(this.band)
-
     this.update = this.update.bind(this)
     this.update()
     this.timer = window.setInterval(this.update, 60 * 1000)
     this.onVisible = () => { if (document.visibilityState === "visible") this.update() }
     document.addEventListener("visibilitychange", this.onVisible)
-    // 「直す」に切り替えると行の高さが変わるので、表の大きさが変わったら置き直す
-    if (window.ResizeObserver) {
-      this.observer = new ResizeObserver(() => this.update())
-      this.observer.observe(this.element)
-    }
   }
 
   disconnect() {
     window.clearInterval(this.timer)
     document.removeEventListener("visibilitychange", this.onVisible)
-    this.observer?.disconnect()
-    this.band?.remove()
   }
 
   update() {
@@ -59,16 +46,5 @@ export default class extends Controller {
       if (isNow) row.setAttribute("aria-current", "time")
       else row.removeAttribute("aria-current")
     })
-
-    if (!current) {
-      this.band.hidden = true
-      return
-    }
-
-    const box = this.element.getBoundingClientRect()
-    const rect = current.getBoundingClientRect()
-    this.band.style.top = `${Math.round(rect.top - box.top)}px`
-    this.band.style.height = `${Math.round(rect.height)}px`
-    this.band.hidden = false
   }
 }

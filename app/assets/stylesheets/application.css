@@ -43,14 +43,11 @@
   --solo-bg: #EEF0F3;
   --solo-text: #4A5468;
 
-  /* 時間割のセル(明るさも変えて、色の見分けが苦手な人にも区別できるように) */
-  --cell-a: #DCE5F5;
-  --cell-b: #FCE3C8;
-  --cell-c: #D7EFE3;
+  /* 時間割のセル。配置場所ごとの色分けはしない: 持ち場は白地に紺の文字、休憩だけ薄い灰色 */
   --cell-rest: #EEF0F3;
-  /* 時間割の今のコマ(行)。紺を薄く重ね、上下に紺の線。配置場所・休憩の色の上でも文字が読める濃さ */
-  --now-tint: rgba(45, 74, 128, 0.14);
-  --now-edge: var(--navy);
+  /* 時間割の今のコマ(行)は紺の帯。休憩・待機のマスは少し明るい紺にして、帯の中でも見分ける */
+  --now-bg: var(--navy);
+  --now-off-bg: var(--navy-soft);
 
   /* 以前の名前(ほかのルールが使っている)。新しい色に寄せる */
   --color-primary: var(--navy-2);
@@ -1735,25 +1732,17 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 
 .standby-row td { background-color: var(--bg); }
 
-/* 時間割のセルの色。仕組みは今までと同じ(配置場所の名前から8色のどれかを決める)で、色だけ寄せる。
-   1〜3番目は指定の3色、休憩は灰色。残りも明るさを変えて見分けやすくする */
-.cell-rest { background-color: var(--cell-rest); color: var(--muted); border-color: var(--cell-rest); }
-.cell-standby { background-color: var(--bg); color: var(--muted); border-color: var(--line-strong); }
-.cell-palette-0 { background-color: var(--cell-a); color: #24365F; border-color: var(--cell-a); }
-.cell-palette-1 { background-color: var(--cell-b); color: #8F420A; border-color: var(--cell-b); }
-.cell-palette-2 { background-color: var(--cell-c); color: #1F6E49; border-color: var(--cell-c); }
-.cell-palette-3 { background-color: #E7DFF2; color: #4B2E6B; border-color: #E7DFF2; }
-.cell-palette-4 { background-color: #F7D9DE; color: #7A2335; border-color: #F7D9DE; }
-.cell-palette-5 { background-color: #D3EAF0; color: #155763; border-color: #D3EAF0; }
-.cell-palette-6 { background-color: #F2E9C2; color: #5E4A0B; border-color: #F2E9C2; }
-.cell-palette-7 { background-color: #BFCCE6; color: #14213D; border-color: #BFCCE6; }
+/* 時間割のセル(ScheduleSlot#color_class)。配置場所ごとの色分けはしない(色が多いと読みにくい)。
+   持ち場は白地に紺の文字、休憩は薄い灰色、待機は白地に点線の枠。色が分からなくても文字で分かる */
+.cell-duty { background-color: var(--surface); color: var(--navy); font-weight: 700; }
+.cell-rest { background-color: var(--cell-rest); color: var(--muted); border-color: var(--cell-rest); font-weight: 500; }
+.cell-standby { background-color: var(--surface); color: var(--muted); border-color: var(--line-strong); font-weight: 500; outline: 1px dashed var(--line-strong); outline-offset: -4px; }
 
 .slot-empty { color: var(--gray-300); }
 .slot-cell.is-ng { background-color: var(--danger-bg); box-shadow: inset 0 0 0 2px var(--danger); }
 
-/* 基本の交代時間と違うコマ(このコマだけ時間を変えている) */
+/* 基本の交代時間と違うコマ(このコマだけ時間を変えている)。印は左の時刻のマスだけ(表のマスは白のまま) */
 .time-header-custom { background-color: var(--warn-bg) !important; }
-.slot-cell-custom { background-color: var(--warn-bg); }
 
 
 .time-row-label {
@@ -1775,31 +1764,32 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 }
 
 /* ---- 場所ごとの時間割(_matrix): 横 = 配置場所、縦 = 時刻、マス = そこに入る人の名札 ----
-   壁に貼る配置表の形。見出しの行は紺、休憩・待機の列は地の色にして「持ち場にいない人」と分ける。
-   名札は人ごとの色(--tag-bg / --tag-text。表の上の「この班の人」と同じ色)で、誰がどこへ動いたかを追う */
+   壁に貼る配置表の形。色は少なく: 見出しとマスは白地に紺の文字、休憩の列だけ薄い灰色、待機の列は点線の名札。
+   紺は今の行の帯だけに使い、どこを見ればいいかを1つにする */
 .place-matrix-table thead th {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: var(--navy);
-  color: #FFFFFF;
-  border-color: var(--navy-soft);
-  font-size: 13px;
+  background: var(--surface);
+  color: var(--navy);
+  border-color: var(--line);
+  border-bottom: 2px solid var(--line-strong);
+  font-size: 14px;
   font-weight: 700;
   width: 104px;
   min-width: 104px;
   padding: 8px 4px;
   line-height: 1.35;
 }
-.place-matrix-table thead th.place-corner { z-index: 6; background: var(--navy) !important; color: var(--on-navy); font-weight: 500; font-size: 12px; }
-.place-matrix-table thead th.place-col-off { background: var(--solo-bg); color: var(--solo-text); border-color: var(--line); }
+.place-matrix-table thead th.place-corner { z-index: 6; background: var(--surface) !important; color: var(--muted); font-weight: 500; font-size: 12px; }
+.place-matrix-table thead th.place-col-off { color: var(--muted); }
+.place-matrix-table thead th.place-col-rest { background: var(--cell-rest); }
 .place-col-name { display: block; overflow-wrap: anywhere; }
-.place-col-count { display: block; margin-top: 1px; font-size: 10.5px; font-weight: 500; color: var(--on-navy); }
+.place-col-count { display: block; margin-top: 1px; font-size: 10.5px; font-weight: 500; color: var(--muted); }
 
 .place-slot-cell { width: 104px; min-width: 104px; max-width: 104px; }
-.place-slot-cell.place-col-off { background-color: var(--bg); }
+.place-slot-cell.place-col-rest { background-color: var(--cell-rest); }
 .place-matrix-table .place-off-start { border-left: 2px solid var(--line-strong); }
-.place-matrix-table thead .place-off-start { border-left-color: var(--navy-soft); }
 .place-slot-list { min-height: 32px; gap: 4px; }
 
 .place-tag {
@@ -1811,17 +1801,20 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   gap: 2px 4px;
   min-height: 32px;
   padding: 4px 6px;
-  border: 1px solid transparent;
-  background: var(--tag-bg, var(--surface));
-  color: var(--tag-text, var(--text));
-  font-size: 12.5px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--navy);
+  font-size: 14px;
   text-align: center;
 }
 .place-tag .slot-name { font-weight: 700; }
 .place-tag .exp-badge { font-size: 10px; padding: 0 6px; line-height: 1.5; }
-.place-col-off .place-tag { border-color: var(--line-strong); border-style: dashed; }
+/* 休憩・待機の名札は点線。休憩は灰色の列に溶け込ませて控えめに、待機は白い名札のまま */
+.place-col-off .place-tag { border-style: dashed; color: var(--muted); }
+.place-col-off .place-tag .slot-name { font-weight: 500; }
+.place-col-rest .place-tag { background: transparent; }
 /* 「配置場所は固定」の休憩回しの人は、持ち場の人と見分けられるよう下に線 */
-.place-tag-reliever { box-shadow: inset 0 -2px 0 var(--tag-text, var(--navy)); }
+.place-tag-reliever { box-shadow: inset 0 -2px 0 var(--navy); }
 .place-override-mark {
   padding: 0 5px;
   border-radius: var(--radius-full);
@@ -1833,7 +1826,7 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   line-height: 1.5;
 }
 /* 人が足りない時間(配置場所に誰もいない・人数が足りない) */
-/* 名札(人ごとの色。橙もある)と見分けるため、文字は灰色・塗りなし。枠の点線だけ注意の色 */
+/* 名札(白地・実線の枠)と見分けるため、文字は灰色。枠の点線だけ注意の色 */
 .place-gap {
   display: block;
   margin-top: 4px;
@@ -1865,7 +1858,7 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .place-tag .override-form select { background: var(--surface); color: var(--text); }
 .is-editing .place-tag:has(.override-editor) { padding-right: 20px; }
 
-/* この班の人(名札の色の見本・休憩の合計・2人の1日を丸ごと入れ替える) */
+/* この班の人(休憩の合計・2人の1日を丸ごと入れ替える) */
 .matrix-people { margin: 0 0 10px; }
 .matrix-people-lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 6px; }
 .matrix-people-title { font-size: var(--fs-small); font-weight: 700; color: var(--navy); }
@@ -1879,15 +1872,16 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   min-height: 32px;
   align-content: center;
   padding: 3px 12px;
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-full);
-  background: var(--tag-bg);
-  color: var(--tag-text);
+  background: var(--surface);
+  color: var(--navy);
   font-size: 13px;
   user-select: none;
   -webkit-user-select: none;
 }
 .matrix-person-name { font-weight: 700; }
-.matrix-person .staff-rest-minutes { display: inline; font-size: 11.5px; }
+.matrix-person .staff-rest-minutes { display: inline; font-size: 11.5px; color: var(--muted); }
 .matrix-person .staff-relief-tag { display: inline-block; margin: 0; }
 .is-editing .matrix-person { cursor: pointer; box-shadow: inset 0 0 0 1px currentColor; }
 .matrix-person.drop-target-highlight { outline: 2px solid var(--navy); outline-offset: 2px; }
@@ -1898,14 +1892,15 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .place-repeat-head { display: none; }
 .place-repeat-head td {
   padding: 3px 4px;
-  background: var(--group-bg);
+  background: var(--bg);
   color: var(--navy);
   font-size: 11px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-.place-repeat-head td.place-col-off { background: var(--solo-bg); color: var(--solo-text); }
-.place-repeat-head td.sticky-col { background: var(--group-bg); }
+.place-repeat-head td.place-col-off { color: var(--muted); }
+.place-repeat-head td.place-col-rest { background: var(--cell-rest); }
+.place-repeat-head td.sticky-col { background: var(--bg); }
 
 /* 名札を押して選んだ状態(tap_swap_controller.js) */
 .tap-swap-selected { outline: 3px solid var(--navy); outline-offset: 2px; box-shadow: 0 0 0 6px rgba(45, 74, 128, 0.28); }
@@ -2338,7 +2333,8 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .shared-personal h2 { font-size: 17px; margin: 0 0 8px; }
 
 .shared-matrix-table td,
-.shared-matrix-table th { white-space: nowrap; font-size: 13px; padding: 6px 8px; }
+.shared-matrix-table th { white-space: nowrap; font-size: 14px; padding: 8px 10px; }
+.shared-matrix-table thead th { background: var(--surface); color: var(--navy); font-size: 14px; font-weight: 700; border-bottom: 2px solid var(--line-strong); }
 
 .shared-time { font-variant-numeric: tabular-nums; }
 
@@ -2346,6 +2342,8 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .shared-legend { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; color: var(--muted); }
 .shared-legend li { display: flex; align-items: center; gap: 6px; }
 .shared-legend-swatch { display: inline-block; padding: 2px 8px; border-width: 1px; border-style: solid; border-radius: 4px; font-size: 12px; line-height: 1.6; }
+.shared-legend-swatch.cell-duty { border-color: var(--line-strong); }
+.shared-legend-now { background: var(--now-bg); border-color: var(--now-bg); color: #FFFFFF; font-weight: 700; }
 /* ほかの表(別の班・別の配置場所)に入っている時間。空きと見分けられるよう、点線の枠と薄い文字 */
 .shared-elsewhere { color: var(--muted); border: 1px dashed var(--line-strong); border-radius: 4px; background: var(--surface); }
 .shared-matrix-table td.shared-elsewhere-cell { padding: 3px 4px; }
@@ -2363,7 +2361,14 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   background: var(--surface);
   font-size: 16px;
 }
-.shared-timeline-time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 7.5em; margin-right: 12px; }
+.shared-timeline-time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 7.5em; margin-right: 12px; color: var(--navy); }
+.shared-timeline-item.cell-duty .shared-timeline-place { font-size: 17px; }
+.shared-timeline-item.cell-rest,
+.shared-timeline-item.cell-standby { font-weight: 500; color: var(--muted); }
+.shared-timeline-item.cell-rest { background: var(--cell-rest); border-color: var(--cell-rest); }
+.shared-timeline-item.cell-standby { border-style: dashed; border-color: var(--line-strong); outline: 0; }
+.shared-timeline-item.cell-rest .shared-timeline-time,
+.shared-timeline-item.cell-standby .shared-timeline-time { color: var(--muted); }
 
 /* 配置場所の「スタッフ向けの説明」。名前を押すとその場で開く(details/summary だけで、JS は使わない) */
 .post-guide { display: inline-block; max-width: 100%; vertical-align: top; text-align: left; }
@@ -3452,33 +3457,51 @@ input[type="radio"]:focus-visible,
 .unassigned-pool-list-static li { cursor: default; }
 
 /* ---- 今のコマ(now_slot_controller.js。共有リンクはページの中の小さな JS) ----
-   今の時刻を含むコマの行に色を付ける(線より見やすいという現場の声)。左の時刻のマスは紺地に白い文字と「いま」の札、
-   行は紺を薄く重ねて上下に紺の線。配置場所・休憩の色はそのまま透けて見える。印刷では付けない(screen だけ) */
+   今の時刻を含むコマの行を紺の帯にする(線より見やすいという現場の声)。行のマスは紺地に白い文字、
+   休憩・待機のマスは少し明るい紺。場所ごとの表の名札は白いまま帯の上に並ぶ。左の時刻のマスには「いま」の札。
+   印刷では付けない(screen だけ) */
 .now-layer { position: relative; width: max-content; }
-.now-band[hidden] { display: none; }
-/* 終わったコマは薄く(色は残して、何をしたかは読める) */
+/* 終わったコマは薄く(何をしたかは読める) */
 tr.is-past > td, tr.is-past > th, td.is-past, th.is-past { opacity: 0.42; }
 /* 左に固定した時刻の列は、透かすと下を流れる表が透けて見えるので、文字の色だけ薄くする */
 tr.is-past > .sticky-col, th.person-time.is-past { opacity: 1; color: var(--gray-400); }
 tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color: var(--gray-400); }
 
 @media screen {
-  /* 管理画面の表: 今の行の高さに合わせた帯を重ねる(どの表も1行に1マス。人ごとの表もマスを縦につなげない)。
-     帯は左の時刻の列(z-index 2)・見出しの行の下に入る */
-  .now-band {
-    position: absolute;
-    left: 0;
-    right: 0;
-    z-index: 1;
-    pointer-events: none;
-    background: var(--now-tint);
-    box-shadow: inset 0 2px 0 var(--now-edge), inset 0 -2px 0 var(--now-edge);
+  /* 行のマス(場所ごと・人ごと・共有リンク) */
+  .matrix-table tr.is-now > td,
+  .person-table tr.is-now > td {
+    background-color: var(--now-bg);
+    color: #FFFFFF;
+    border-color: var(--now-bg);
   }
+  .matrix-table tr.is-now > td.place-col-rest,
+  .matrix-table tr.is-now > td.cell-rest,
+  .matrix-table tr.is-now > td.cell-standby,
+  .matrix-table tr.is-now > td.shared-elsewhere-cell,
+  .person-table tr.is-now > td.cell-rest,
+  .person-table tr.is-now > td.cell-standby,
+  .person-table tr.is-now > td.person-cell-none,
+  .person-table tr.is-now > td.person-cell-elsewhere {
+    background: var(--now-off-bg);
+    color: var(--on-navy);
+    box-shadow: none;
+  }
+  .matrix-table tr.is-now > td.cell-standby,
+  .person-table tr.is-now > td.cell-standby { outline-color: var(--on-navy); }
+  /* 重なり・NG は直すべきことなので、帯の中でも注意の色のまま */
+  .person-table tr.is-now > td.person-cell-overlap { background: var(--warn-bg); color: var(--warn-text); }
+  .matrix-table tr.is-now > td.slot-cell.is-ng { background: var(--danger-bg); color: var(--text); }
+  /* 場所ごとの表: 休憩の名札は帯の上で白い文字・白い点線 */
+  .matrix-table tr.is-now .place-col-rest .place-tag { color: #FFFFFF; border-color: var(--on-navy); }
+  /* 配置場所の説明(押すと開く)の印も帯の上では白く */
+  tr.is-now .post-guide-mark { color: inherit; }
+  .shared-matrix-table tr.is-now .shared-elsewhere { background: transparent; color: var(--on-navy); border-color: var(--on-navy); }
 
   /* 左の時刻のマス(場所ごと・人ごと・共有リンク) */
   tr.is-now > .time-row-label,
   tr.is-now > .person-time,
-  tr.is-now > .shared-time { background-color: var(--navy) !important; color: #FFFFFF; }
+  tr.is-now > .shared-time { background-color: var(--now-bg) !important; color: #FFFFFF; }
   tr.is-now > .time-row-label .time-start,
   tr.is-now > .time-row-label .time-end,
   tr.is-now > .time-row-label .time-sep,
@@ -3502,21 +3525,17 @@ tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color
     letter-spacing: 0.04em;
   }
 
-  /* 共有リンクの表: 行のマスごとに色を重ねる(マスが行をまたがないので帯は要らない) */
-  .shared-matrix-table tr.is-now > td:not(.shared-time) {
-    box-shadow: inset 0 2px 0 var(--now-edge), inset 0 -2px 0 var(--now-edge), inset 0 0 0 999px var(--now-tint);
-  }
-  /* 共有リンクの「○○さんの1日」: 今の項目を紺の枠で囲み、薄く色を重ねる */
+  /* 共有リンクの「○○さんの1日」: 今の項目を紺の帯に */
   .shared-timeline-item.is-now {
-    border-color: var(--now-edge);
-    box-shadow: 0 0 0 1px var(--now-edge), inset 0 0 0 999px var(--now-tint);
-  }
-  .shared-timeline-item.is-now .shared-timeline-time::before {
-    margin: 0 0 3px;
-    background: var(--navy);
+    background: var(--now-bg);
+    border-color: var(--now-bg);
     color: #FFFFFF;
-    font-size: 11px;
   }
+  .shared-timeline-item.is-now.cell-rest,
+  .shared-timeline-item.is-now.cell-standby,
+  .shared-timeline-item.is-now.shared-timeline-other-site { background: var(--now-off-bg); border-color: var(--now-off-bg); color: var(--on-navy); }
+  .shared-timeline-item.is-now .shared-timeline-time { color: inherit; }
+  .shared-timeline-item.is-now .shared-timeline-time::before { margin: 0 0 3px; }
 }
 
 /* ---- 人ごとの表 ---- */
@@ -3603,7 +3622,7 @@ tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color
 .person-time-start { display: block; font-size: 12.5px; }
 .person-time-end { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
 
-.person-cell { line-height: 1.3; }
+.person-cell { line-height: 1.3; font-size: 13px; }
 .person-cell-label {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -3636,7 +3655,7 @@ tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color
 }
 
 @media print {
-  .now-band, .board-toolbar, .schedule-edit-status { display: none !important; }
+  .board-toolbar, .schedule-edit-status { display: none !important; }
   .person-scroll { overflow: visible !important; max-height: none; }
   .person-table thead th, .person-time { position: static; }
   .person-cell, .person-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
