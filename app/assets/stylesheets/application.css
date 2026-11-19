@@ -1904,8 +1904,9 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .is-editing .matrix-person { cursor: pointer; box-shadow: inset 0 0 0 1px currentColor; }
 .matrix-person.drop-target-highlight { outline: 2px solid var(--navy); outline-offset: 2px; }
 
-/* 表は枠の中で縦にも動かし、配置場所の名前の行を上に残す(時刻の列は左に残る)。スマホは下の狭い画面の決まり */
-.matrix-board .matrix-scroll-wrapper { max-height: 78vh; overflow: auto; }
+/* 時間割は1枚で全部の行を出し、縦は画面のスクロールだけにする(表の中と外で2回スクロールしない。班長の声)。
+   横に入りきらないときだけ表の中を横に動かす(時刻の列は左に残る)。見出しの行は画面の上に貼り付ける(sticky_head_controller.js) */
+.matrix-board .matrix-scroll-wrapper { max-height: none; overflow-x: auto; overflow-y: hidden; }
 /* スマホ幅だけ、8コマごとに配置場所の名前の行をはさむ */
 .place-repeat-head { display: none; }
 .place-repeat-head td {
@@ -3212,7 +3213,7 @@ input[type="radio"]:focus-visible,
   .matrix-board .matrix-scroll-wrapper { max-height: none; overflow-x: auto; overflow-y: hidden; }
   .place-matrix-table thead th { position: static; }
   .place-matrix-table thead th.sticky-col { position: sticky; }
-  .place-repeat-head { display: table-row; }
+  /* 見出しの行は画面の上に貼り付く(sticky_head_controller.js)ので、8コマごとの名前の行は出さない */
   /* ✎ は名札の右の帯全体を押せるようにする(押し外して入れ替えの選択が始まらないように) */
   .place-tag .override-editor summary { width: 30px; min-height: 0; top: 0; bottom: 0; height: auto; font-size: 13px; }
   .is-editing .place-tag:has(.override-editor) { padding-right: 28px; }
@@ -3631,6 +3632,21 @@ tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color
 .person-time-panel-forms .person-time-group { font-size: 12px; color: var(--navy); font-weight: 700; }
 tr.is-now > .person-time .person-time-group { color: var(--on-navy); }
 
+/* ---- 見出しの行の写し(sticky_head_controller.js・共有リンクの画面の中の JS) ----
+   表の見出しが画面の上に隠れたら、紺の帯の下に写しを重ねる。横の位置は表に合わせて JS が動かす */
+.sticky-head-bar {
+  position: fixed;
+  z-index: 15;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: 0 2px 0 var(--line-strong), 0 4px 8px rgba(20, 33, 61, 0.08);
+}
+.sticky-head-bar[hidden] { display: none; }
+.sticky-head-bar table { table-layout: fixed; margin: 0; }
+.sticky-head-bar th { position: static !important; background-clip: padding-box; }
+.sticky-head-bar .person-corner, .sticky-head-bar .place-corner, .sticky-head-bar .sticky-col { position: relative !important; z-index: 2; }
+@media print { .sticky-head-bar { display: none !important; } }
+
 /* ---- 配置場所の時間割(_post_board。人ごとの表で配置場所の名前を押したとき) ---- */
 .post-board-title { margin: 0 0 4px; font-size: var(--fs-section); color: var(--navy); }
 .post-board-lead { margin: 0 0 12px; font-size: var(--fs-small); color: var(--muted); }
@@ -3721,7 +3737,8 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   overflow: hidden;
 }
 /* 表の中だけ縦・横にスクロール。見出しと時刻の列は動かさない */
-.person-scroll { overflow: auto; max-width: 100%; max-height: 78vh; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+/* 表は1枚で全部の行を出す(縦は画面のスクロールだけ)。横に入りきらないときだけ表の中を横に動かす */
+.person-scroll { overflow-x: auto; overflow-y: hidden; max-width: 100%; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .person-scroll:focus-visible { outline: 3px solid rgba(45, 74, 128, 0.45); outline-offset: -3px; }
 
 .person-table { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: max-content; font-size: 12.5px; }
@@ -3816,7 +3833,6 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   .person-staff { width: 80px; min-width: 80px; max-width: 80px; font-size: 12.5px; }
   .person-corner, .person-time { width: 58px; min-width: 58px; }
   .person-group span { left: 66px; }
-  .person-scroll { max-height: 72vh; }
 }
 
 @media print {

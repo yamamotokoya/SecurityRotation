@@ -42,7 +42,7 @@
       <h3>この日、この配置場所に入る人はいません</h3>
     </div>
   <% else %>
-    <div class="person-card post-board-card">
+    <div class="person-card post-board-card" data-controller="sticky-head">
       <div class="now-layer"<% if day_start_ms %> data-controller="now-slot" data-now-slot-day-start-value="<%= day_start_ms %>"<% end %>>
         <table class="person-table post-board-table">
           <thead>

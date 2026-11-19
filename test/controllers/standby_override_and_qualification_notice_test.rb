@@ -101,11 +101,11 @@ class StandbyOverrideAndQualificationNoticeTest < ActionDispatch::IntegrationTes
 
     patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "rest", fill_original: "0" }
     assert_equal false, override.().fill_original
-    assert_match "元の配置場所は空けたままにします。", flash[:notice]
+    assert_match "元の配置場所には、この時間は誰も配置につきません。", flash[:notice]
 
     patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "rest", fill_original: "1" }
     assert_equal true, override.().fill_original
-    assert_match "元の配置場所は、入れる人がいればほかの人で埋めます。", flash[:notice]
+    assert_match "元の配置場所には、誰かが代わりに配置につきます（入れる人がいるとき）。", flash[:notice]
 
     patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "rest" }
     assert_equal true, override.().fill_original, "送られなければ、前に決めた値を残す"

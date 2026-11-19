@@ -135,7 +135,7 @@
     </section>
 
     <div class="matrix-card">
-      <div class="matrix-scroll-wrapper" tabindex="0" role="region" aria-label="<%= rotation_group.name %>の時間割（表の中を横にスクロールできます）">
+      <div class="matrix-scroll-wrapper" data-controller="sticky-head" tabindex="0" role="region" aria-label="<%= rotation_group.name %>の時間割（表の中を横にスクロールできます）">
         <div class="now-layer"<% if day_start_ms %> data-controller="now-slot" data-now-slot-day-start-value="<%= day_start_ms %>"<% end %>>
         <table class="matrix-table place-matrix-table">
           <thead>

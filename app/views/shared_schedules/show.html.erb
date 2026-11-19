@@ -209,6 +209,63 @@
         setInterval(update, 60 * 1000);
         document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") update(); });
       })();
+
+      // 表の見出しの行(スタッフの名前)を、画面を下へ動かしても上に貼り付けて見せる。表は1枚で全部の行を出し、
+      // 縦は画面のスクロールだけ。人が多い表は横だけ表の中で動かすので、CSS の sticky ではなく見出しの写しを重ねる
+      // (管理画面の sticky_head_controller.js と同じ考え方。古い端末でも動く書き方で直接書く)
+      (function () {
+        if (!document.querySelector || !window.addEventListener) return;
+        var wrappers = document.querySelectorAll(".shared-group .matrix-scroll-wrapper");
+        var heads = [];
+        for (var i = 0; i < wrappers.length; i++) {
+          var table = wrappers[i].querySelector("table");
+          if (!table || !table.tHead) continue;
+          var bar = document.createElement("div");
+          bar.className = "sticky-head-bar";
+          bar.setAttribute("aria-hidden", "true");
+          bar.style.display = "none";
+          var clone = document.createElement("table");
+          clone.className = table.className;
+          bar.appendChild(clone);
+          document.body.appendChild(bar);
+          heads.push({ wrapper: wrappers[i], table: table, bar: bar, clone: clone });
+        }
+        if (!heads.length) return;
+        function rebuild() {
+          for (var i = 0; i < heads.length; i++) {
+            var h = heads[i];
+            var row = h.table.tBodies[0] && h.table.tBodies[0].rows[0];
+            var html = "<colgroup>";
+            for (var c = 0; row && c < row.cells.length; c++) html += '<col style="width:' + row.cells[c].getBoundingClientRect().width + 'px">';
+            html += "</colgroup>";
+            h.clone.innerHTML = html + "<thead>" + h.table.tHead.innerHTML + "</thead>";
+            h.clone.style.width = h.table.getBoundingClientRect().width + "px";
+          }
+          update();
+        }
+        function update() {
+          for (var i = 0; i < heads.length; i++) {
+            var h = heads[i];
+            var rect = h.table.getBoundingClientRect();
+            var headHeight = h.table.tHead.getBoundingClientRect().height;
+            var show = rect.top < 0 && rect.bottom - headHeight > 0;
+            h.bar.style.display = show ? "block" : "none";
+            if (!show) continue;
+            var box = h.wrapper.getBoundingClientRect();
+            h.bar.style.top = "0px";
+            h.bar.style.left = box.left + "px";
+            h.bar.style.width = h.wrapper.clientWidth + "px";
+            var x = h.wrapper.scrollLeft;
+            h.clone.style.transform = "translateX(" + (-x) + "px)";
+            var corners = h.clone.querySelectorAll(".sticky-col");
+            for (var c = 0; c < corners.length; c++) corners[c].style.transform = "translateX(" + x + "px)";
+          }
+        }
+        for (var j = 0; j < heads.length; j++) heads[j].wrapper.addEventListener("scroll", update);
+        window.addEventListener("scroll", update);
+        window.addEventListener("resize", rebuild);
+        rebuild();
+      })();
     </script>
   <% end %>
 

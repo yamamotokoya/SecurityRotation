@@ -43,7 +43,7 @@
     <% day_start_ms = now_day_start(Current.work_date) %>
     <% now = now_minute(Current.work_date) %>
     <div class="person-card">
-      <div class="person-scroll" tabindex="0" role="region" aria-label="人ごとの時間割（表の中を横にスクロールできます）">
+      <div class="person-scroll" tabindex="0" role="region" aria-label="人ごとの時間割（表の中を横にスクロールできます）" data-controller="sticky-head">
         <div class="now-layer"<% if day_start_ms %> data-controller="now-slot" data-now-slot-day-start-value="<%= day_start_ms %>"<% end %>>
           <table class="person-table">
             <thead>
@@ -187,7 +187,7 @@
         <div data-person-edit-target="fill">
           <%= render "fill_original_field" %>
         </div>
-        <label class="person-edit-select-label">この時間だけ
+        <label class="person-edit-select-label">この時間だけ別の配置場所を選択
           <%= select_tag :post_id,
                 options_for_select([ [ "（選んでください）", "" ], [ "休憩にする", "rest" ], [ "待機にする", "standby" ] ] + Post.order(:name).map { |p| [ p.name, p.id ] }),
                 id: nil, class: "form-control", data: { person_edit_target: "select", action: "change->person-edit#changed" } %>

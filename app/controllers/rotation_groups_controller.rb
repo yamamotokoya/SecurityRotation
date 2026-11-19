@@ -351,7 +351,7 @@ class RotationGroupsController < ApplicationController
         when "standby" then "#{label}を待機に変更しました。"
         else "#{label}を例外の配置場所に変更しました。"
         end
-      notice += { true => "元の配置場所は、入れる人がいればほかの人で埋めます。", false => "元の配置場所は空けたままにします。" }.fetch(fill_original, "") if raw_value
+      notice += { true => "元の配置場所には、誰かが代わりに配置につきます（入れる人がいるとき）。", false => "元の配置場所には、この時間は誰も配置につきません。" }.fetch(fill_original, "") if raw_value
       # ★ 追加：例外配置を差し込んだ結果、その配置場所のその時間帯の人数が
       # 必要人数と過不足していないかをチェックし、あれば別途警告する
       # (休憩・待機への例外には必要人数の概念が無いのでチェック対象外)。

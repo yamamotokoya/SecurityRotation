@@ -3,7 +3,7 @@ import { showEditHint } from "controllers/tap_swap_controller"
 
 // 人ごとの表の［編集する］(rotation_groups/_person_board・PersonEditHelper)。
 // - マスを押すと選び、下に選ぶ欄を出す: このコマだけ、ほかの配置場所・休憩・待機・通常に戻す(場所ごとの表の ✎ と同じ送り先)。
-//   元の役割が持ち場なら、元の配置場所を「だれかで埋める／空けたままにする」も選べる(fill_original)
+//   元の役割が持ち場なら、元の配置場所を「誰かが代わりに配置につく／この時間は誰も配置につかない」も選べる(fill_original)
 // - 選んだまま、同じ時刻のほかの人のマスを押すと、2人の担当を入れ替える(場所ごとの表と同じ PATCH /schedule_slots/:id/swap)。
 //   違う時刻のマスは入れ替えの相手にしない(案内を出す)
 // - 同じマスをもう一度押すか［やめる］で、選ぶのをやめる。［編集を終える］でも選びと欄を消す(schedule_edit_controller.js)

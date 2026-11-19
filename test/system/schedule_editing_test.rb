@@ -42,7 +42,7 @@ class ScheduleEditingTest < ApplicationSystemTestCase
 
   # ---- 人ごとの表(時間割の画面の基本) ----
 
-  test "人ごとの表で、マスを押してそのコマだけ休憩にでき、元の配置場所をだれかで埋めるか選べる" do
+  test "人ごとの表で、マスを押してそのコマだけ休憩にでき、元の配置場所に誰かが代わりに配置につくか選べる" do
     gate8 = slot_at("08:00", post: @gate)
     visit board_rotation_groups_path
     start_editing
@@ -51,7 +51,7 @@ class ScheduleEditingTest < ApplicationSystemTestCase
     within ".person-edit-panel" do
       assert_text "#{gate8.staff.name}さん 08:00〜09:00 正面ゲート"
       assert_text "元の配置場所（正面ゲート）は"
-      choose "だれかで埋める"
+      choose "誰かが代わりに配置につく"
       find("select[name=post_id]").select("休憩にする")
       click_button "このコマを変える"
     end
@@ -201,7 +201,7 @@ class ScheduleEditingTest < ApplicationSystemTestCase
 
     within tag(gate8) do
       find(".override-editor summary").click
-      choose "この時間は空けたままにする"
+      choose "この時間は誰も配置につかない"
       find("select[name=post_id]").select("休憩にする")
     end
 

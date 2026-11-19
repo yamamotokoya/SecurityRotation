@@ -63,6 +63,8 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".schedule-page[data-controller~=schedule-edit]"
     assert_select "button[data-action='schedule-edit#toggle']", 1
+    # 表は1枚で出し、見出しの行は画面の上に貼り付ける(sticky_head_controller.js)
+    assert_select ".person-scroll[data-controller=sticky-head] table thead"
     assert_select ".person-board[data-controller~=person-edit]" do
       # 2人 × 2コマ。休憩のマスも押せる
       assert_select "td.person-cell-editable[data-action='click->person-edit#pick']", 4
@@ -132,6 +134,7 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
     assert_select ".post-board .place-gap", count: 0
     # 見るだけ: ［編集する］・人ごとの表・場所ごとの表は出さない。戻るリンク
     assert_select ".schedule-edit-toggle", count: 0
+    assert_select ".post-board-card[data-controller=sticky-head] table thead"
     assert_select ".person-board, .matrix-board", count: 0
     assert_select ".board-toolbar a.back-link[href=?]", board_rotation_groups_path, text: /人ごとの表へ戻る/
   end
