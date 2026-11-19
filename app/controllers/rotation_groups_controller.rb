@@ -65,13 +65,14 @@ class RotationGroupsController < ApplicationController
   # ありません」という空のカードが並んでしまう。本日必要なポストを
   # 1つも含まないグループはこの画面には出さない
   # (rotation_groups#index の方はグループ管理用なので引き続き全件出す)。
-  # 表の見せ方は「人ごと」(1人の1日を縦に読む。初めはこちら)と「場所ごと」(班ごとの表。入れ替えはこちら)。
-  # 選んだ方をログイン中は覚えておく(?view= で切り替え)
+  # 表の見せ方は「人ごと」が基本(1人の1日を縦に読む。編集もこちら)。人ごとの表で配置場所の名前を押すと、
+  # その配置場所だけの時間割(?post_id=。縦に時刻・その配置場所に入る人。見るだけ)を出す。
+  # 班ごとの「場所ごと」の表は ?view=place で開ける(画面に切り替えのボタンは出さない。班長の声:「場所ごとの表は要らないかも」)
   BOARD_VIEWS = %w[person place].freeze
 
   def board
-    @view = BOARD_VIEWS.include?(params[:view]) ? params[:view] : (session[:board_view].presence_in(BOARD_VIEWS) || "person")
-    session[:board_view] = @view
+    @view = params[:view] == "place" ? "place" : "person"
+    @post = Post.find_by(id: params[:post_id]) if @view == "person" && params[:post_id].present?
     active_post_ids = Post.active_on(Current.work_date).ids
     active_group_ids = RotationGroupPost.where(post_id: active_post_ids).distinct.pluck(:rotation_group_id)
     # ★ 追加: 過去の日付では「必要」設定が変わっていても、その日に実際に
@@ -314,10 +315,13 @@ class RotationGroupsController < ApplicationController
     # "standby" = 待機に固定(余った人の休憩のコマを待機にするときなど), それ以外 = その配置場所IDに固定
     raw_value = params[:post_id].presence
 
+    # 抜けた元の配置場所を埋めるか(fill_original: "1" = 埋める、"0" = 空けたまま、無し = 今までどおり。ScheduleOverride の先頭)
+    fill_original = { nil => nil, "1" => true, "0" => false }.fetch(params[:fill_original].presence, :invalid)
+
     # 配置場所は今の現場のもの、スタッフは今の会社のものだけを受け付ける(知らない値・ほかの現場や会社の ID は通さない)
     to_post = raw_value && !OFF_DUTY_OVERRIDES.include?(raw_value)
     post = Post.find_by(id: raw_value) if to_post && raw_value.match?(/\A\d+\z/)
-    if staff_id.zero? || start_time.nil? || !Staff.exists?(id: staff_id) || (to_post && post.nil?)
+    if staff_id.zero? || start_time.nil? || !Staff.exists?(id: staff_id) || (to_post && post.nil?) || fill_original == :invalid
       redirect_to redirect_target, alert: "例外配置の指定が正しくありません。"
       return
     end
@@ -329,6 +333,7 @@ class RotationGroupsController < ApplicationController
     else
       attrs = OFF_DUTY_OVERRIDES.include?(raw_value) ? { slot_type: raw_value.to_sym, post_id: nil } : { slot_type: :duty, post_id: post.id }
       attrs[:next_day] = next_day
+      attrs[:fill_original] = fill_original
       existing ? existing.update!(attrs) : @rotation_group.schedule_overrides.create!(attrs.merge(staff_id: staff_id, start_time: start_time, work_date: Current.work_date))
     end
 
@@ -344,6 +349,7 @@ class RotationGroupsController < ApplicationController
         when "standby" then "#{label}を待機に変更しました。"
         else "#{label}を例外の配置場所に変更しました。"
         end
+      notice += { true => "元の配置場所は、入れる人がいればほかの人で埋めます。", false => "元の配置場所は空けたままにします。" }.fetch(fill_original, "") if raw_value
       # ★ 追加：例外配置を差し込んだ結果、その配置場所のその時間帯の人数が
       # 必要人数と過不足していないかをチェックし、あれば別途警告する
       # (休憩・待機への例外には必要人数の概念が無いのでチェック対象外)。

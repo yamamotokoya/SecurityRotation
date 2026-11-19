@@ -12,7 +12,9 @@
 # 資格が要る席に資格者が足りなければ、同じコマの資格者と入れ替える(satisfy_qualifications!)。ただし資格者の休憩は
 # 取り上げない(資格者が1人でも休憩は回し、その休憩のあいだは資格の無い人が入る。時間割の画面で知らせる。
 # 決まりは RotationScheduleGenerator の先頭と同じ。「配置場所は固定」は下の決まり)。
-# 例外配置(ScheduleOverride)で決めた分は先に固定する(休憩・待機にした例外もそのコマは休ませた数に入れる)。
+# 例外配置(ScheduleOverride)で決めた分は先に固定する(休憩・待機にした例外も、そのコマは休ませた数に入れる)。
+# 例外で抜けた持ち場の人の席は休憩回しの人で埋めるが、「空けたまま」の例外(ScheduleOverride#keep_open?)の席は
+# 埋めない(そのコマはその席が要らない。休ませる人がその分増える)。
 #
 # 共有するのは、固定配置でなく、コマの刻みが同じ班だけ(shared_groups で選ぶ)。
 # 巡回順序に「休憩」の印がある班も共有する。共有する日は休憩の位置を自動で決めるので、
@@ -188,8 +190,13 @@ class SharedReliefScheduler
         times = group.slots_on(date).distinct.pluck(:start_time, :next_day)
         next if times.empty?
 
+        # 「空けたまま」の例外で、そのコマは要らないと決めた席は、足りない人数に数えない
+        homes = Array(stay_record_for(group, date)&.dig("homes")).to_h { |staff_id, post_id| [ staff_id.to_i, post_id.to_i ] }
+        closed = group.overrides_on(date).select(&:keep_open?).filter_map { |o| [ homes[o.staff_id], o.start_time, o.next_day ] if homes[o.staff_id] && homes[o.staff_id] != o.post_id }.tally
         group.posts.each do |post|
-          short = times.select { |time, next_day| duty.fetch([ post.id, time, next_day ], 0) < (post.required_count.presence || 1) }
+          short = times.select do |time, next_day|
+            duty.fetch([ post.id, time, next_day ], 0) + closed.fetch([ post.id, time, next_day ], 0) < (post.required_count.presence || 1)
+          end
           next if short.empty?
 
           labels = short.map { |time, next_day| ShiftClock.with_next_day(time, next_day) }.sort.map { |minute| ShiftClock.label(minute) }
@@ -417,10 +424,16 @@ class SharedReliefScheduler
     filled = {} # seat => staff
     busy = {}   # staff => [group, post, slot_type]
 
-    # 1. 例外配置で決めた分を先に入れる
+    # 1. 例外配置で決めた分を先に入れる。
+    # 「空けたまま」の例外(ScheduleOverride#keep_open?)で抜けた持ち場の人の席は、このコマは要らないので埋めない
+    @closed_seats = Set.new
     @people.each do |staff|
       override = @overrides[[ staff.id, time_key ]]
       next unless override
+
+      if override.keep_open? && (seat = home_seat(staff, t)) && seat.post.id != override.post_id
+        @closed_seats << seat
+      end
 
       # 休憩・待機にした例外(待機は責任者が ✎ の「待機にする」で決める。休憩の数え方は休憩と同じ)
       if override.rest? || override.standby?
@@ -540,7 +553,8 @@ class SharedReliefScheduler
     filled.any? { |seat, other| seat.post.id == post.id && other != except && @ng_pairs.include?([ staff.id, other.id ]) }
   end
 
-  def free_seats(_t, filled) = @seats_by_group.values.flatten.reject { |seat| filled.key?(seat) }
+  # 空いている席(「空けたまま」の例外で、このコマは要らない席は数えない)
+  def free_seats(_t, filled) = @seats_by_group.values.flatten.reject { |seat| filled.key?(seat) || @closed_seats&.include?(seat) }
 
   # 「配置場所は固定」: 休ませる人を、休憩の少ない順(order)に選ぶ。持ち場の人は、その席に入れる
   # 休憩回しの人が残るときだけ休ませる(入れる人がいなければ、その人は持ち場に残り、次の人を見る)

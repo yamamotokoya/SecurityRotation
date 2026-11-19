@@ -1,8 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
-// 時間割の「見る」と「直す」の切り替え。
+// 時間割の「見る」と「編集する」の切り替え。
 // ふだんは「見る」状態(.is-viewing)で、コマの分数の入力・✎・名札の入れ替え(押す・ドラッグ)を止めて隠す。
-// ［直す］を押すと出し、［直すのを終える］で隠す。
+// ［編集する］を押すと出し、［編集を終える］で隠す。画面の上と各班の見出しの横のボタンは、どれを押しても同じ。
 // 入れ替えのあとは画面を読み込み直すので、直している途中はこのタブの中だけ覚えておく
 // (sessionStorage。新しく開いた画面は「見る」から始まる)。
 // JS が動かないときはこのコントローラーが付かず、今までどおり全部出る
@@ -26,10 +26,10 @@ export default class extends Controller {
     this.element.classList.toggle("is-viewing", !editing)
     this.element.classList.toggle("is-editing", editing)
     this.toggleTargets.forEach((button) => button.setAttribute("aria-pressed", String(editing)))
-    this.labelTargets.forEach((label) => { label.textContent = editing ? "直すのを終える" : "直す" })
+    this.labelTargets.forEach((label) => { label.textContent = editing ? "編集を終える" : "編集する" })
     this.statusTargets.forEach((status) => {
       status.hidden = !editing
-      status.textContent = editing ? "直しています。名札を押すか長押しで動かして入れ替え、時間の下の分数でコマの長さを変えられます。" : ""
+      status.textContent = editing ? "編集しています。名札やマスを押して入れ替え・配置の変更ができます。終わったら［編集を終える］を押してください。" : ""
     })
     // 選びかけの名札があれば外す(tap_swap_controller.js)
     if (!editing) document.querySelectorAll(".tap-swap-guide").forEach((el) => el.remove())

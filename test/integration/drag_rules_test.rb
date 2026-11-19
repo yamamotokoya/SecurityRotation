@@ -2,7 +2,7 @@ require "test_helper"
 
 # 名札のドラッグ(drag_controller.js)の決まりのうち、壊すと現場で気づきにくいもの。JS はテストで動かせないので、
 # 書き方が残っているかを見る(本番で起きたこと: 待機の欄から動かすと名前が縦書きで画面の左に寄る／
-# 時間割の［直す］で名札を入れ替えられない)
+# 時間割の［編集する］で名札を入れ替えられない)
 class DragRulesTest < ActiveSupport::TestCase
   JS = Rails.root.join("app/javascript/controllers/drag_controller.js").read
   CSS = Rails.root.join("app/assets/stylesheets/application.css").read

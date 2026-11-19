@@ -22,7 +22,7 @@ class DemoGuide
         description: "「自動で配置する」を押すと、評価・資格・NGペアを見て配置します。配置場所のカードで、その人を選んだ理由も見られます",
         done: assigned?, path: [ :rotation_path, { anchor: "step3" } ]),
       Step.new(key: :schedule, title: "時間割を作る",
-        description: "「この配置で時間割を作る」を押すと、班ごとの交代と休憩の時間割ができます",
+        description: "「この配置で時間割を作る」を押すと、交代と休憩の時間割ができます。1人ずつの1日の流れが並び、［編集する］で手直しもできます",
         done: schedule_exists?, path: [ :rotation_path, { anchor: "step4" } ]),
       Step.new(key: :share, title: "スタッフのスマホで見る",
         description: "時間割の画面で「共有リンクを作る」を押し、スタッフに届く画面を開いてみます",

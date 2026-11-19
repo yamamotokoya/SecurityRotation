@@ -1,13 +1,13 @@
 require "test_helper"
 
-# 時間割の［直す］の道具が画面にそろっているか(JS がつかむ data 属性・フォームの行き先)。
+# 時間割の［編集する］の道具が画面にそろっているか(JS がつかむ data 属性・フォームの行き先)。
 # 見た目を変えたときに、操作が黙って届かなくなるのを防ぐ。実際にブラウザで押す確かめは test/system/schedule_editing_test.rb
 class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as users(:one)
     @date = Date.current
     ScheduleSlot.delete_all
-    gate = Post.create!(name: "正面ゲート", rotation_type: "single_post", required_count: 1).tap { |p| p.post_activations.create!(active_date: @date) }
+    @gate = gate = Post.create!(name: "正面ゲート", rotation_type: "single_post", required_count: 1).tap { |p| p.post_activations.create!(active_date: @date) }
     @group = RotationGroup.create!(name: "正面", rotation_type: "single_post", start_time: Time.zone.parse("08:00"),
                                    end_time: Time.zone.parse("10:00"), slot_duration_minutes: 60).tap { |g| g.posts << gate }
     ito, suzuki = %w[伊藤 鈴木].map { |n| Staff.create!(name: n) }
@@ -19,9 +19,10 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
   end
 
   def assert_edit_controls(group)
-    # 見る/直すの切り替え
+    # 見る/編集するの切り替え(画面の上と、班の見出しの横。どれを押しても同じ)
     assert_select ".schedule-page[data-controller~=schedule-edit]"
-    assert_select "button[data-action='schedule-edit#toggle'][data-schedule-edit-target=toggle]", 1
+    assert_select "button[data-action='schedule-edit#toggle'][data-schedule-edit-target=toggle]", 2
+    assert_select "#rotation-board-#{group.id} .matrix-title-row button[data-action='schedule-edit#toggle']", 1
     # 名札を押しての入れ替え・ドラッグ
     assert_select "#rotation-board-#{group.id}[data-controller~=tap-swap]"
     assert_select "ul[data-controller=drag][data-drag-mode-value=schedule_slot][data-rotation-group-id='#{group.id}']", minimum: 1
@@ -34,6 +35,15 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
       assert_select "input[name=staff_id]"
       assert_select "input[name=start_time]"
     end
+    # 持ち場の名札の ✎ では、元の配置場所を埋めるか空けたままにするかも選べる(どちらも選ばなければ送らず、今までどおり)
+    assert_select "li.place-tag .override-editor form", 4 do |forms|
+      duty = forms.select { |form| form.at_css("input[name=fill_original]") }
+      assert_equal 2, duty.size
+      duty.each do |form|
+        assert_equal %w[1 0], form.css("input[type=radio][name=fill_original]").map { |r| r["value"] }
+        assert_nil form.at_css("input[name=fill_original][checked]")
+      end
+    end
     # 時刻のマスの分数(交代時間)の変更
     assert_select "form.time-slot-edit-form[action='#{update_time_slot_rotation_group_path(group)}']", 2 do
       assert_select "input[name=slot_duration_minutes]"
@@ -45,6 +55,65 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
     get rotation_group_url(@group)
     assert_response :success
     assert_edit_controls(@group)
+  end
+
+  test "人ごとの表に、編集するための道具(マスを押す・選ぶ欄)がそろっている" do
+    get board_rotation_groups_url(view: "person")
+    assert_response :success
+    assert_select ".schedule-page[data-controller~=schedule-edit]"
+    assert_select "button[data-action='schedule-edit#toggle']", 1
+    assert_select ".person-board[data-controller~=person-edit]" do
+      # 2人 × 2コマ。休憩のマスも押せる
+      assert_select "td.person-cell-editable[data-action='click->person-edit#pick']", 4
+      slot = @group.schedule_slots.find_by(start_time: Time.zone.parse("08:00"), slot_type: :duty)
+      assert_select "td[data-edit-slot-id='#{slot.id}'][data-edit-staff-id='#{slot.staff_id}'][data-edit-start='08:00'][data-edit-duty='1']" \
+                    "[data-edit-url='#{set_staff_override_rotation_group_path(@group)}']"
+      assert_select ".person-edit-panel.edit-only[hidden]" do
+        assert_select "form.person-edit-form" do
+          assert_select "input[name=_method][value=patch]", 1
+          assert_select "input[name=staff_id]"
+          assert_select "input[name=start_time]"
+          assert_select "input[name=return_to][value=?]", board_rotation_groups_path(view: "person")
+          assert_select "input[type=radio][name=fill_original]", 2
+          assert_select "select[name=post_id] option[value=rest]", text: "休憩にする"
+          assert_select "select[name=post_id] option[value=standby]", text: "待機にする"
+          assert_select "button[type=submit]", text: "このコマを変える"
+        end
+      end
+    end
+  end
+
+  test "人ごとの表で、例外配置のコマには「例外」の印と、今の例外の値が付く" do
+    slot = @group.schedule_slots.find_by!(start_time: Time.zone.parse("08:00"), slot_type: :rest)
+    @group.schedule_overrides.create!(staff: slot.staff, work_date: @date, start_time: Time.zone.parse("08:00"), slot_type: :rest, fill_original: false)
+
+    get board_rotation_groups_url(view: "person")
+    assert_select "td[data-edit-slot-id='#{slot.id}'][data-edit-current=rest][data-edit-fill='0']" do
+      assert_select ".person-cell-override", text: "例外"
+    end
+  end
+
+  test "人ごとの表で配置場所の名前を押すと、その配置場所の時間割(縦に時刻・入る人)が出る。見るだけで、人ごとの表へ戻れる" do
+    get board_rotation_groups_url
+    assert_select "td.person-cell-editable a.person-cell-place[href=?]", board_rotation_groups_path(post_id: @gate.id, anchor: "post-board-title"), minimum: 2
+
+    get board_rotation_groups_url(post_id: @gate.id)
+    assert_response :success
+    assert_select ".post-board .post-board-title", text: "正面ゲートの時間割"
+    rows = css_select(".post-board-table tbody tr")
+    assert_equal [ [ "08:00", "伊藤" ], [ "09:00", "鈴木" ] ],
+                 rows.map { |tr| [ tr.at_css(".person-time-start").text.strip, tr.css(".post-board-name").map { |e| e.text.strip }.join("・") ] }
+    assert_select ".post-board .place-gap", count: 0
+    # 見るだけ: ［編集する］・人ごとの表・場所ごとの表は出さない。戻るリンク
+    assert_select ".schedule-edit-toggle", count: 0
+    assert_select ".person-board, .matrix-board", count: 0
+    assert_select ".board-toolbar a.back-link[href=?]", board_rotation_groups_path, text: /人ごとの表へ戻る/
+  end
+
+  test "配置場所の時間割で、人が足りない時間は「空き」" do
+    @gate.update!(required_count: 2)
+    get board_rotation_groups_url(post_id: @gate.id)
+    assert_select ".post-board .place-gap", text: "空き", count: 2
   end
 
   test "すべての班の時間割［場所ごと］に、直すための道具がそろっている" do

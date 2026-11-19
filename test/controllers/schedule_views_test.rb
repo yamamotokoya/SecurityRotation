@@ -3,7 +3,7 @@ require "test_helper"
 # 時間割の画面の見せ方。
 # - 全部の班の時間割は「人ごと」(初め)と「場所ごと」を切り替えられ、選んだ方を覚える
 # - 人ごとの表: 縦 = 全部の班のコマの境目をまとめた時刻、横 = スタッフ全員。1行に1マス(続く同じコマも縦につなげない)
-# - 場所ごと・班ごとの表: 直す道具は edit-only(［直す］を押したときだけ出す。schedule_edit_controller.js)
+# - 場所ごと・班ごとの表: 直す道具は edit-only(［編集する］を押したときだけ出す。schedule_edit_controller.js)
 # - 今の時刻を含むコマ(行)の色は、今日(と夜勤が続く前の日)の表にだけ付ける
 # - 共有リンクのカードの一言は、作る前と後で変わる
 class ScheduleViewsTest < ActionDispatch::IntegrationTest
@@ -28,24 +28,27 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     group
   end
 
-  test "初めは「人ごと」。［場所ごと］を選ぶと場所ごとの表になり、次に開いても場所ごとのまま" do
+  test "時間割は「人ごと」が基本。切り替えのボタンは出さず、場所ごとの表は ?view=place のときだけ" do
     get board_rotation_groups_url
     assert_response :success
-    assert_select ".view-switch a[aria-current=page]", text: "人ごと"
+    assert_select ".view-switch", count: 0
     assert_select ".person-table"
     assert_select ".matrix-board", count: 0
-    # 人ごとの表では入れ替えない。どこで直すかを一言添える
-    assert_select ".board-toolbar-note", text: /入れ替えは［場所ごと］の表で［直す］を押して行います/
-    assert_select ".schedule-edit-toggle", count: 0
-    assert_select ".person-table [data-controller~=drag], .person-table [data-action*=tap-swap]", count: 0
+    # 人ごとの表も［編集する］で編集できる(マスを押して配置を変える・2人のマスで入れ替える。ドラッグはしない)
+    assert_select ".schedule-page[data-controller='schedule-edit']"
+    assert_select "button.schedule-edit-toggle[hidden][aria-pressed=false]", count: 1, text: "編集する"
+    assert_select ".person-board[data-controller~=person-edit][data-controller~=tap-swap]"
+    assert_select ".person-table td.person-cell-editable[data-action='click->person-edit#pick'][data-edit-slot-id]", minimum: 1
+    assert_select ".person-table [data-controller~=drag]", count: 0
 
     get board_rotation_groups_url(view: "place")
-    assert_select ".view-switch a[aria-current=page]", text: "場所ごと"
     assert_select ".matrix-board", count: 3
+    assert_select ".board-toolbar a.back-link[href=?]", board_rotation_groups_path, text: /人ごとの表へ戻る/
 
+    # 選んだ見せ方は覚えない(次に開くと人ごと)
     get board_rotation_groups_url
-    assert_select ".view-switch a[aria-current=page]", text: "場所ごと"
-    assert_select ".person-table", count: 0
+    assert_select ".person-table"
+    assert_select ".matrix-board", count: 0
   end
 
   test "人ごと: 交代の間隔が違う班と夜勤が混ざっても、時刻の行は全部の班の境目をまとめて順に並ぶ" do
@@ -60,7 +63,7 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     place_groups = css_select(".matrix-board .header-main h2").map { |e| e.text.strip }
 
     get board_rotation_groups_url(view: "person")
-    assert_equal place_groups, css_select(".person-group").map { |e| e.text.strip }
+    assert_equal place_groups, css_select(".person-group .person-group-name").map { |e| e.text.strip }
     assert_select ".person-group[colspan='2']", count: 3
     names = css_select(".person-staff-name").map { |e| e.text.strip }
     expected = place_groups.flat_map { |name| RotationGroup.find_by!(name:).staffs_on(@date).map(&:name).sort }
@@ -92,10 +95,13 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     assert_equal [ "60分", nil, nil ], cells.map { |cell| cell.at_css(".person-cell-minutes")&.text&.strip }
   end
 
-  test "場所ごと・班ごと: 交代時間の入力・✎・設定のボタンは「直す」ときだけ出す印(edit-only)が付き、［直す］は1つ" do
+  test "場所ごと・班ごと: 交代時間の入力・✎・設定のボタンは編集するときだけ出す印(edit-only)が付き、［編集する］は画面の上と各班の見出しの横" do
     get board_rotation_groups_url(view: "place")
     assert_select ".schedule-page[data-controller='schedule-edit']"
-    assert_select "button.schedule-edit-toggle[hidden][aria-pressed=false]", count: 1, text: "直す"
+    groups = css_select(".matrix-board").size
+    assert_select "button.schedule-edit-toggle.btn-navy[hidden][aria-pressed=false]", count: groups + 1, text: "編集する"
+    assert_select ".matrix-board .matrix-title-row button.schedule-edit-toggle", count: groups
+    assert_select ".schedule-edit-status", count: 1
     assert_select ".time-slot-edit-form:not(.edit-only)", count: 0
     assert_select ".override-editor:not(.edit-only)", count: 0
     assert_select ".matrix-board .header-actions:not(.edit-only)", count: 0
@@ -103,7 +109,7 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
 
     get rotation_group_url(@day)
     assert_select ".schedule-page[data-controller='schedule-edit']"
-    assert_select "button.schedule-edit-toggle", count: 1
+    assert_select "button.schedule-edit-toggle", count: 2
     assert_select ".time-slot-edit-form.edit-only", minimum: 1
     assert_select ".override-editor.edit-only", minimum: 1
   end

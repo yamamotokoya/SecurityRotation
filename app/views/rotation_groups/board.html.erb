@@ -1,18 +1,20 @@
 <% content_for :title, "#{japanese_date_label(Current.work_date)}の時間割" %>
 
 <% person_view = @view == "person" %>
-<%# 場所ごとの表は、ふだんは「見る」状態。［直す］を押したときだけ入れ替え・時間の変更の道具を出す
+<%# 場所ごと・人ごとの表とも、ふだんは「見る」状態。［編集する］を押したときだけ入れ替え・配置の変更の道具を出す
     (schedule_edit_controller.js。JS が動かないときは全部出る) %>
-<div class="schedule-page"<% unless person_view %> data-controller="schedule-edit"<% end %>>
+<div class="schedule-page" data-controller="schedule-edit">
 <div class="board-page">
   <div class="page-header">
     <div>
       <h1 class="page-title"><%= japanese_date_label(Current.work_date) %>の時間割</h1>
       <p class="page-subtitle">
-        <% if person_view %>
-          スタッフ1人ずつの1日の流れです。
+        <% if @post %>
+          「<%= @post.name %>」に入る人を、時刻の順に並べた表です。
+        <% elsif person_view %>
+          スタッフ1人ずつの1日の流れです。配置場所の名前を押すと、その配置場所の時間割が出ます。［編集する］を押すと、マスを押してそのコマの配置を変えたり、2人のマスを押して入れ替えたりできます。
         <% else %>
-          班ごとに、横が配置場所・縦が時間の表です。入れ替えや時間の変更は［直す］を押してから行います。
+          班ごとに、横が配置場所・縦が時間の表です。入れ替えや時間の変更は［編集する］を押してから行います。
         <% end %>
       </p>
     </div>
@@ -71,6 +73,17 @@
     <% end %>
   </div>
 
+  <% if person_view && !@post %>
+  <details class="hint-banner no-print edit-only">
+    <summary><strong>編集のしかた</strong></summary>
+    <ul>
+      <li>マスを押すと、そのコマだけ、ほかの配置場所・休憩・待機にできます。持ち場から抜けるときは、元の配置場所をだれかで埋めるか、空けたままにするかも選べます。例外にしたコマは「例外」の印が付き、「通常のローテーション順に戻す」で1つずつ元に戻せます。</li>
+      <li>マスを1つ押して選んだまま、ほかの人のマスを押すと、2人の担当が入れ替わります。同じマスをもう一度押すか［やめる］で、選ぶのをやめます。</li>
+      <li>表の上の名前を2人押すと、2人のその日の担当が丸ごと入れ替わります。</li>
+      <li>時刻の下の分数を変えると、そのコマだけ交代の間隔を変えられます。あとのコマの時間は自動でずれます。</li>
+    </ul>
+  </details>
+  <% end %>
   <% unless person_view %>
   <details class="hint-banner no-print edit-only">
     <summary><strong>入れ替えのしかた</strong></summary>
@@ -112,16 +125,12 @@
   <% end %>
 
   <% if @boards.any? %>
+    <%# 表の見せ方は人ごとが基本(「場所ごと」の切り替えボタンは出さない)。配置場所の時間割は見るだけなので［編集する］を出さない %>
     <div class="board-toolbar no-print">
-      <nav class="view-switch" aria-label="表の見せ方">
-        <%= link_to "人ごと", board_rotation_groups_path(view: "person"), class: "view-switch-item", aria: { current: (person_view ? "page" : nil) } %>
-        <%= link_to "場所ごと", board_rotation_groups_path(view: "place"), class: "view-switch-item", aria: { current: (person_view ? nil : "page") } %>
-      </nav>
-      <% if person_view %>
-        <p class="board-toolbar-note">入れ替えは<%= link_to "［場所ごと］の表", board_rotation_groups_path(view: "place") %>で［直す］を押して行います。</p>
-      <% else %>
-        <%= render "edit_toggle" %>
+      <% if @post || !person_view %>
+        <%= link_to board_rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>人ごとの表へ戻る<% end %>
       <% end %>
+      <%= render "edit_toggle" unless @post %>
     </div>
   <% end %>
 </div>
@@ -133,11 +142,11 @@
       <p><%= link_to "配置の画面", rotation_path %>で配置を決めて「この配置で時間割を作る」を押すと、ここに出ます。</p>
     </div>
   </div>
+<% elsif @post %>
+  <%= render "post_board", post: @post, boards: @boards %>
 <% elsif person_view %>
   <%= render "person_board", boards: @boards, page_notices: %>
 <% else %>
-  <%# 全体の休憩回し(班に属さない人)を、班の表の前に1か所だけ出す %>
-  <%= render "shared_relievers", boards: @boards %>
   <% @boards.each_with_index do |board, i| %>
     <%= render "matrix", **board, return_to: board_rotation_groups_path %>
     <% unless i == @boards.size - 1 %>

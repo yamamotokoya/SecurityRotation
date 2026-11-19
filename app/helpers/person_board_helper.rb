@@ -26,8 +26,10 @@ module PersonBoardHelper
   Run = Struct.new(:kind, :row, :rows, :start_minute, :end_minute, :slot, :label, :slots, keyword_init: true) do
     def minutes = end_minute - start_minute
   end
-  # マス: 1行に1つ。中身は続き(run)と同じで、時刻はその行の分
-  Cell = Struct.new(:run, :row, :start_minute, :end_minute, keyword_init: true) do
+  # マス: 1行に1つ。中身は続き(run)と同じで、時刻はその行の分。
+  # own_slot は、その行の時間を受け持つその人のコマ(続きの中でも行ごとに違うことがある)。
+  # 人ごとの表の［編集する］で、押したマスのコマだけを変える・入れ替えるのに使う(休憩・待機・持ち場のマスだけ)
+  Cell = Struct.new(:run, :row, :start_minute, :end_minute, :own_slot, keyword_init: true) do
     delegate :kind, :slot, :label, :slots, to: :run
     def empty? = kind == :none
     # 続きの最初の行か(長さはここにだけ出す)
@@ -53,8 +55,15 @@ module PersonBoardHelper
     runs = columns.to_h do |column|
       [ column.staff.id, person_board_runs(rows, date, slots_by_staff.fetch(column.staff.id, []), other_day_slots.fetch(column.staff.id, [])) ]
     end
-    cells = runs.transform_values do |list|
-      list.flat_map { |run| (run.row...(run.row + run.rows)).map { |row| Cell.new(run:, row:, start_minute: rows[row][0], end_minute: rows[row][1]) } }
+    cells = runs.to_h do |staff_id, list|
+      staff_slots = slots_by_staff.fetch(staff_id, [])
+      [ staff_id, list.flat_map do |run|
+        (run.row...(run.row + run.rows)).map do |row|
+          from, to = rows[row]
+          own_slot = staff_slots.find { |s| s.start_minute <= from && s.end_minute >= to } if %i[duty rest standby].include?(run.kind)
+          Cell.new(run:, row:, start_minute: from, end_minute: to, own_slot:)
+        end
+      end ]
     end
     group_spans = columns.chunk_while { |a, b| a.group == b.group }.map { |chunk| [ chunk.first.group, chunk.size ] }
     overlaps = columns.flat_map do |column|

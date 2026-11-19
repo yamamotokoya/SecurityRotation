@@ -552,8 +552,11 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".post-guide-list", false
 
     @post.update!(staff_guide: "入館証を確認")
-    get board_rotation_groups_url
+    get board_rotation_groups_url(view: "place")
     assert_select ".post-guide-list.no-print details.post-guide summary", text: "検証用ポスト"
     assert_select ".post-guide-list .post-guide-body", text: "入館証を確認"
+    # 人ごとの表で配置場所の名前を押したときの、その配置場所の時間割にも出す
+    get board_rotation_groups_url(post_id: @post.id)
+    assert_select ".post-board .post-board-guide", text: /入館証を確認/
   end
 end

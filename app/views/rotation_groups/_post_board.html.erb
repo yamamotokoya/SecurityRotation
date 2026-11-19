@@ -1,0 +1,69 @@
+<%#
+  配置場所の時間割(人ごとの表で配置場所の名前を押したとき。?post_id=)。縦 = 時刻、マス = その時間にその配置場所に入る人
+  (2人以上の配置場所は人数分)。足りない時間は「空き」。見るだけ(編集は人ごとの表で。班長の声:「編集は基本的には人ごと」)。
+  今のコマは紺の帯、終わったコマは薄く(now_slot_controller.js)。いくつかの班で同じ配置場所を使っているときは、班の名前も添える。
+  locals: post, boards(その日の班の表)
+%>
+<%
+  date = Current.work_date
+  post_slots = boards.flat_map { |board| board[:schedule_slots] }.select { |slot| slot.duty? && slot.post_id == post.id }
+  rows = post_slots.group_by { |slot| [ slot.start_minute, slot.end_minute ] }.sort_by { |(from, to), _| [ from, to ] }
+  many_groups = post_slots.map(&:rotation_group_id).uniq.size > 1
+  needed = [ post.required_count.to_i, 1 ].max
+  day_start_ms = now_day_start(date)
+  now = now_minute(date)
+%>
+<section class="board-page post-board" aria-labelledby="post-board-title">
+  <h2 class="post-board-title" id="post-board-title"><%= post.name %>の時間割</h2>
+  <p class="post-board-lead">
+    <%= needed > 1 ? "#{needed}人で入る配置場所です。" : "" %>配置を変えるときは、人ごとの表で［編集する］を押します。
+  </p>
+  <%# スタッフ向けの説明(配置場所の登録で書いたもの。共有リンクでも、配置場所の名前を押すと読める) %>
+  <% if post.staff_guide.present? %>
+    <div class="post-board-guide">
+      <strong class="post-board-guide-title">配置場所の説明</strong>
+      <%= simple_format(h(post.staff_guide), class: "post-guide-text") %>
+    </div>
+  <% end %>
+  <% if rows.empty? %>
+    <div class="empty-state">
+      <h3>この日、この配置場所に入る人はいません</h3>
+    </div>
+  <% else %>
+    <div class="person-card post-board-card">
+      <div class="now-layer"<% if day_start_ms %> data-controller="now-slot" data-now-slot-day-start-value="<%= day_start_ms %>"<% end %>>
+        <table class="person-table post-board-table">
+          <thead>
+            <tr>
+              <th class="person-corner" scope="col">時刻</th>
+              <th class="post-board-head" scope="col">入る人</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% rows.each do |(from, to), slots| %>
+              <tr<% if now_slot?(now, from, to) %> class="is-now" aria-current="time"<% end %> data-now-row data-now-from="<%= from %>" data-now-to="<%= to %>">
+                <th class="person-time" scope="row" data-now-until="<%= to %>">
+                  <span class="person-time-start"><%= person_board_time(from) %></span>
+                  <small class="person-time-end">〜<%= person_board_time(to) %></small>
+                </th>
+                <td class="person-cell cell-duty post-board-cell" data-now-until="<%= to %>">
+                  <ul class="post-board-names">
+                    <% slots.sort_by { |slot| slot.staff&.name.to_s }.each do |slot| %>
+                      <li>
+                        <span class="post-board-name"><%= slot.staff&.name.presence || "（名前なし）" %></span>
+                        <% if many_groups %><small class="person-cell-group"><%= slot.rotation_group.name %></small><% end %>
+                      </li>
+                    <% end %>
+                    <% if slots.size < needed %>
+                      <li><span class="place-gap" title="この時間、<%= post.name %>に入る人が<%= needed - slots.size %>人足りません">空き</span></li>
+                    <% end %>
+                  </ul>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  <% end %>
+</section>

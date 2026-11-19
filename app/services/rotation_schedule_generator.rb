@@ -13,6 +13,9 @@
 #   資格の無い人が入ってよい(警備の現場では、資格者が現場にいれば休憩はできる、というユーザーの決め)。
 #   そのコマは時間割の画面で知らせる(QualificationShortageBook。責任者の画面だけ)
 # - 例外配置で決めたコマは動かさない。NGペアが同じ配置場所になる入れ替えはしない。固定配置は入れ替えない
+# ■ 例外配置で人が抜けた元の配置場所(ScheduleOverride の先頭の fill_original)
+# 「埋める」と決めた例外だけ、同じコマで休憩中の人を1人入れる(fill_vacated!)。既定・「空けたまま」は今までどおり空く。
+#
 # 別の業種で「資格者が休憩中でも、資格の要る配置場所を資格の無い人にしない(空けない)」という要望が出たら、
 # 現場ごとの設定を足す(今は足さない)。
 class RotationScheduleGenerator
@@ -531,20 +534,25 @@ class RotationScheduleGenerator
     planned = time_slots.each_with_index.map do |(start_time, _), slot_idx|
       roles = {}  # スタッフ => このコマの役割
       pinned = Set.new # 例外配置で決めた人(資格者の入れ替えでも動かさない)
+      vacated = [] # 例外配置で人が抜け、「埋める」と決めた元の配置場所の役割(fill_vacated!)
       staffs.each_with_index do |staff, staff_idx|
         override = @overrides[[ staff.id, ShiftClock.slot_minute(start_time) ]]
+        role_idx = (type == "fixed") ? staff_idx : (slot_idx - staff_idx) % total_roles
+        base_role = role_sequence[role_idx] || { type: :rest, post: nil }
 
         if override
           # 例外配置：このスタッフ・この時間帯だけは巡回順序を無視して固定
           # (slot_typeがrestなら配置場所を持たない休憩固定になる)
           roles[staff] = { type: override.slot_type.to_sym, post: override.post }
           pinned << staff
+          if override.fill_original? && base_role[:type] == :duty && base_role[:post]&.id != override.post_id
+            vacated << base_role
+          end
         else
-          role_idx = (type == "fixed") ? staff_idx : (slot_idx - staff_idx) % total_roles
-          roles[staff] = role_sequence[role_idx] || { type: :rest, post: nil }
+          roles[staff] = base_role
         end
       end
-      [ roles, pinned ]
+      [ roles, pinned, vacated ]
     end
 
     # 1日の休憩のコマ数の見込み。資格者の入れ替え(place_qualified!)で休憩を移すときに、
@@ -554,7 +562,8 @@ class RotationScheduleGenerator
 
     rows = []
     time_slots.each_with_index do |(start_time, end_time), slot_idx|
-      roles, pinned = planned[slot_idx]
+      roles, pinned, vacated = planned[slot_idx]
+      fill_vacated!(roles, pinned, vacated, day_rests)
       # 固定配置は交代しないので入れ替えない(人の顔ぶれは自動配置で資格者を入れてある)
       place_qualified!(roles, pinned, day_rests) unless type == "fixed"
 
@@ -562,6 +571,28 @@ class RotationScheduleGenerator
     end
     # コマはまとめて書く(ScheduleSlot.insert_built!)
     ScheduleSlot.insert_built!(rows.compact)
+  end
+
+  # 例外配置で人が抜け、「埋める」と決めた(ScheduleOverride#fill_original?)元の配置場所へ、同じコマで休憩中の人を1人入れる。
+  # 選び方: 例外配置で決めた人は動かさない。その配置場所にいる人と NGペアの人は入れない。
+  # 資格が要る配置場所なら資格者を先に、同じなら1日の休憩が多い人から(休憩を偏らせない)。入れたら1日の休憩の数も1つ減らす。
+  # 入れる人がいなければ空いたまま。「埋める」と決めていない例外(nil・空けたまま)では何もしない(今までどおり空く)
+  def fill_vacated!(roles, pinned, vacated, day_rests)
+    vacated.each do |role|
+      post = role[:post]
+      others = roles.select { |_, other| other[:type] == :duty && other[:post]&.id == post.id }.keys
+      candidates = roles.keys.select do |staff|
+        !pinned.include?(staff) && roles[staff][:type] != :duty && others.none? { |other| ng_pairs.include?([ staff.id, other.id ]) }
+      end
+      reqs = qualification_requirements.fetch(post.id, [])
+      filler = candidates.min_by do |staff|
+        [ reqs.all? { |req| qualification_book.qualified?(staff, req.qualification_id) } ? 0 : 1, -day_rests[staff.id], staff.id ]
+      end
+      next unless filler
+
+      roles[filler] = role
+      day_rests[filler.id] -= 1
+    end
   end
 
   # 資格が要る配置場所の資格を持つ人を、ローテーション順の上で間をあけて並べる

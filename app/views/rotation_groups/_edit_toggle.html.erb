@@ -1,8 +1,13 @@
-<%# 時間割の「見る」「直す」の切り替え(1画面に1つ)。JS が動くときだけ出す(動かないときは、直す道具が初めから全部出ている) %>
-<button type="button" class="btn btn-outline btn-sm schedule-edit-toggle" hidden
+<%# 時間割の「見る」「編集する」の切り替え。画面の上と各班の見出しの横に置き、どれを押しても同じ切り替え(schedule_edit_controller.js)。
+    見つけやすいよう紺地に白い文字。JS が動くときだけ出す(動かないときは、編集の道具が初めから全部出ている)。
+    locals: status … 「編集しています」の一言も出すか(画面の上の1つだけ) %>
+<%# locals: (status: true) -%>
+<button type="button" class="btn btn-navy btn-sm schedule-edit-toggle no-print" hidden
         aria-pressed="false"
         data-schedule-edit-target="toggle"
         data-action="schedule-edit#toggle">
-  <%= icon(:pencil, small: true) %><span data-schedule-edit-target="label">直す</span>
+  <%= icon(:pencil, small: true) %><span data-schedule-edit-target="label">編集する</span>
 </button>
-<p class="schedule-edit-status" data-schedule-edit-target="status" role="status" hidden></p>
+<% if status %>
+  <p class="schedule-edit-status" data-schedule-edit-target="status" role="status" hidden></p>
+<% end %>

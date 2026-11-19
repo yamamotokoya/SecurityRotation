@@ -1,0 +1,12 @@
+<%# ✎(例外配置)で、その人が抜けたあとの元の配置場所をどうするか(ScheduleOverride の先頭)。
+    fill_original: "1" = だれかで埋める、"0" = この時間は空けたままにする。どちらも選ばなければ送らず、今までどおり
+    (休憩回しを共有する班・「配置場所は固定」の班は休憩回しの人で埋め、班の中だけで回す班は空く)。
+    場所ごとの表の ✎ と、人ごとの表のマスを押したときの選ぶ欄の両方で使う。
+    locals: place_name … 元の配置場所の名前(人ごとの表では JS が入れ替える)
+            value      … いま入っている例外の値(true / false / nil)。その選択肢を選んだ状態にする %>
+<%# locals: (place_name: "", value: nil) -%>
+<fieldset class="fill-original">
+  <legend>元の配置場所（<span class="fill-original-place" data-person-edit-target="origin"><%= place_name %></span>）は</legend>
+  <label class="fill-original-choice"><%= radio_button_tag :fill_original, "1", value == true, id: nil %>だれかで埋める</label>
+  <label class="fill-original-choice"><%= radio_button_tag :fill_original, "0", value == false, id: nil %>この時間は空けたままにする</label>
+</fieldset>

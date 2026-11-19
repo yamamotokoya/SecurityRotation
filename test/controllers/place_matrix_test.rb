@@ -100,7 +100,7 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     # ドラッグの相手は、指(マウス)の下の名札を drag_controller.js の pointerSwapSelector で探す
     assert_select "ul[data-drag-mode-value='schedule_slot'] > li[data-slot-id]", count: 6
     assert_select "ul[data-drag-mode-value='swap_staff'] > li.matrix-person", count: 3
-    # 直す道具は［直す］のときだけ
+    # 直す道具は［編集する］のときだけ
     assert_select ".matrix-people-note.edit-only", text: /2人の名前を順に押すと/
     assert_select "li.place-tag .override-editor.edit-only", count: 6
   end
@@ -144,7 +144,7 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     assert_equal %w[伊藤], names_in("08:00", @gate.id.to_s)
   end
 
-  test "どの班にも入っていない出勤の人は、［直す］で時間割のマスへドラッグして班に入れられる" do
+  test "どの班にも入っていない出勤の人は、［編集する］で時間割のマスへドラッグして班に入れられる" do
     gate = post_named("正面ゲート")
     group = group_named("正面", [ gate ], minutes: 30)
     first = Staff.create!(name: "最初の人")

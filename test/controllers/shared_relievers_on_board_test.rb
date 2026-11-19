@@ -47,18 +47,11 @@ class SharedRelieversOnBoardTest < ActionDispatch::IntegrationTest
       regulars.each { |staff| assert_select "#rotation-board-#{group.id} .place-tag[data-staff-id=?] .place-relief-mark", staff.id.to_s, count: 0 }
     end
 
-    # 「全体の休憩回し」は場所ごとの表の班の表の前に1か所だけ。名前・休憩・どの時間にどの班のどの配置場所か
+    # 場所ごとの表の上の「全体の休憩回し」のまとまり(1日の流れの札の並び)は出さない(細かい文字が並んで読みにくいという声)。
+    # 1日の流れは、お知らせの中の「回」の説明から人ごとの表へ
     get board_rotation_groups_path(view: "place")
-    assert_select "#shared-relievers", count: 1
-    assert_select "#shared-relievers + .board-page, #shared-relievers ~ .matrix-board", minimum: 1
-    floaters.each do |staff|
-      assert_select "#shared-relievers .shared-reliever[data-staff-id=?] .shared-reliever-name", staff.id.to_s, text: staff.name
-      assert_select "#shared-relievers .shared-reliever[data-staff-id=?] .shared-reliever-rest", staff.id.to_s, text: /休憩 \d+分/
-    end
-    duty = ScheduleSlot.where(work_date: @date, staff: in_group.first, slot_type: :duty).includes(:post, :rotation_group).min_by(&:start_minute)
-    assert_select "#shared-relievers .shared-reliever[data-staff-id=?] .shared-reliever-step", in_group.first.id.to_s,
-                  text: /\A\s*#{duty.start_label}〜\d{2}:\d{2}\s*#{duty.post.name}（#{duty.rotation_group.name}）\s*\z/
-    assert_select "#shared-relievers a[href=?]", board_rotation_groups_path(view: "person")
+    assert_select "#shared-relievers", count: 0
+    assert_select "#rotation-board-#{group.id} .matrix-relief-note a[href=?]", board_rotation_groups_path(view: "person")
   end
 
   test "人ごとの表では、全体の休憩回しの人を班の列のまとまりに入れず、右端の「全体の休憩回し」に並べる" do

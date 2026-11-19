@@ -94,4 +94,37 @@ class StandbyOverrideAndQualificationNoticeTest < ActionDispatch::IntegrationTes
     assert_response :success
     assert_no_match "A以上の人がいません", response.body
   end
+
+  test "✎ の fill_original: \"1\" は埋める、\"0\" は空けたまま、無しは今までどおり(nil)で残し、ほかの値は受け付けない" do
+    sign_in_as users(:one)
+    override = -> { @group.overrides_on(@date).find_by(staff: @holder) }
+
+    patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "rest", fill_original: "0" }
+    assert_equal false, override.().fill_original
+    assert_match "元の配置場所は空けたままにします。", flash[:notice]
+
+    patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "rest", fill_original: "1" }
+    assert_equal true, override.().fill_original
+    assert_match "元の配置場所は、入れる人がいればほかの人で埋めます。", flash[:notice]
+
+    patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "rest" }
+    assert_nil override.().fill_original, "無しは今までどおり"
+
+    patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "rest", fill_original: "2" }
+    assert_equal "例外配置の指定が正しくありません。", flash[:alert]
+    assert_nil override.().fill_original, "知らない値では変えない"
+
+    # ほかの現場の配置場所・ほかの会社のスタッフは、fill_original があっても受け付けない
+    other_post = Current.set(site: sites(:two)) { Post.create!(name: "現場2の門", rotation_type: "single_post") }
+    other_staff = Current.set(site: sites(:other)) { Staff.create!(name: "別会社の人") }
+    patch set_staff_override_rotation_group_url(@group), params: { staff_id: @plain.id, start_time: "08:00", post_id: other_post.id, fill_original: "0" }
+    assert_equal "例外配置の指定が正しくありません。", flash[:alert]
+    patch set_staff_override_rotation_group_url(@group), params: { staff_id: other_staff.id, start_time: "08:00", post_id: "rest", fill_original: "1" }
+    assert_equal "例外配置の指定が正しくありません。", flash[:alert]
+    assert_empty ScheduleOverride.unscoped.where(staff: [ @plain, other_staff ])
+
+    # 通常に戻す(例外を消す)
+    patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "" }
+    assert_nil override.()
+  end
 end

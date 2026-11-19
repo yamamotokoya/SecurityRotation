@@ -5,7 +5,7 @@
     マス = その時間にその配置場所へ入る人の名札(2人以上の配置場所は名札を並べる)
   色は少なく: マスと名札は白地に紺の文字、休憩の列は薄い灰色、待機の列は白地に点線の名札。今の行は紺の帯。
   ほかの班に入っている時間はこの表には出さない(人ごとの表で見る)。
-  入れ替えは［直す］のときだけ: 名札を押して相手の名札を押す／長押しで相手の名札に重ねる(コマどうしの入れ替え)。
+  入れ替えは［編集する］のときだけ: 名札を押して相手の名札を押す／長押しで相手の名札に重ねる(コマどうしの入れ替え)。
   「この班の人」の名前どうしで、2人の1日の担当を丸ごと入れ替える
 %>
 <%
@@ -53,7 +53,11 @@
   <!-- ヘッダー情報 ＆ 操作ボタン -->
   <div class="header-card">
     <div class="header-main">
-      <h2><%= rotation_group.name %></h2>
+      <div class="matrix-title-row">
+        <h2><%= rotation_group.name %></h2>
+        <%# 班の見出しの横にも［編集する］(画面の上のボタンと同じ切り替え。表を見ながら押せるように) %>
+        <%= render "edit_toggle", status: false %>
+      </div>
       <div class="meta-badges">
         <%= rotation_style_pill(rotation_group) %>
         <span class="badge badge-secondary">基本: <%= rotation_group.slot_duration_minutes %>分交代</span>
@@ -67,7 +71,7 @@
         (押すと開く。人ごとの表の「お知らせ」にも同じものを出す) %>
     <% group_notices = caution_notices(group_caution_messages(local_assigns, @rest_summary)) %>
     <% if relief_in_group %>
-      <% relief_note = capture do %><span class="place-relief-mark" aria-hidden="true">回</span>の付いた名札は、全体の休憩回しの人です（班に属さず、全部の班を回ります）。1日の流れは<%= link_to "全体の休憩回し", board_rotation_groups_path(view: "place", anchor: "shared-relievers") %>・<%= link_to "人ごとの表", board_rotation_groups_path(view: "person") %>で見られます。<% end %>
+      <% relief_note = capture do %><span class="place-relief-mark" aria-hidden="true">回</span>の付いた名札は、全体の休憩回しの人です（班に属さず、全部の班を回ります）。1日の流れは<%= link_to "人ごとの表", board_rotation_groups_path(view: "person") %>で見られます。<% end %>
       <% group_notices << notice_item(relief_note, "matrix-relief-note") %>
     <% end %>
     <%= render "notice_box", sections: [ { title: nil, id: nil, items: group_notices } ], key: "group-#{rotation_group.id}" %>
@@ -114,7 +118,7 @@
               data-staff-id="<%= staff.id %>"
               data-staff-name="<%= staff.name %>"
               data-action="click->tap-swap#pickStaff"
-              title="［直す］のとき: 押して、もう1人の名前を押すと、2人の1日の担当を丸ごと入れ替えます">
+              title="［編集する］のとき: 押して、もう1人の名前を押すと、2人の1日の担当を丸ごと入れ替えます">
             <span class="matrix-person-name"><%= staff.name %></span>
             <% if stay_reliever_ids.include?(staff.id) %>
               <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
@@ -235,6 +239,10 @@
                                 blank_option_label = override ? "（通常のローテーション順に戻す）" : "（例外配置を選択）"
                                 override_select_value = override&.duty? ? override.post_id : override&.slot_type
                               %>
+                              <%# 持ち場から抜けるときは、元の配置場所を埋めるか空けたままにするかを先に選ぶ(選ぶ欄を変えるとすぐ送る) %>
+                              <% if slot.duty? %>
+                                <%= render "fill_original_field", place_name: column.label, value: override&.fill_original %>
+                              <% end %>
                               <%= select_tag :post_id,
                                     options_for_select(
                                       [[blank_option_label, ""], ["休憩にする", "rest"], ["待機にする", "standby"]] + override_post_options,

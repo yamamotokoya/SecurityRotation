@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_19_090000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -254,6 +254,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_120000) do
 
   create_table "schedule_overrides", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.boolean "fill_original"
     t.boolean "next_day", default: false, null: false
     t.integer "post_id"
     t.integer "rotation_group_id", null: false

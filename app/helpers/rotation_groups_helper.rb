@@ -142,7 +142,7 @@ module RotationGroupsHelper
       # 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手動で入れてもらう
       no_rest = schedule_slots.any? && rest_summary ? rest_summary.resting_none_in(group) : []
       if no_rest.any? && group.fixed?
-        messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。［直す］を押し、名札の「✎」から「休憩にする」を選んで休憩を入れてください。", "rest-warning" ]
+        messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。［編集する］を押し、名札の「✎」から「休憩にする」を選んで休憩を入れてください。", "rest-warning" ]
       elsif no_rest.any?
         messages << [ "この班は交代がありません。休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。", "rest-warning" ]
       end
@@ -210,19 +210,6 @@ module RotationGroupsHelper
     @shared_reliever_ids[[ site_id, date ]] ||= begin
       record = SharedReliefScheduler.saved(site_id, date)
       record["group_ids"].present? ? Array(record["reliever_ids"]).map(&:to_i).to_set : Set.new
-    end
-  end
-
-  # 全体の休憩回しの人の1日の流れ。続く同じ班・同じ配置場所・同じ休憩はまとめる。
-  # 戻り値: [[開始の分, 終了の分, コマ], ...](勤務日の0時からの分)
-  def shared_relief_flow(slots)
-    slots.sort_by(&:start_minute).each_with_object([]) do |slot, flow|
-      last = flow.last
-      if last && last[1] == slot.start_minute && [ last[2].rotation_group_id, last[2].post_id, last[2].slot_type ] == [ slot.rotation_group_id, slot.post_id, slot.slot_type ]
-        last[1] = slot.end_minute
-      else
-        flow << [ slot.start_minute, slot.end_minute, slot ]
-      end
     end
   end
 

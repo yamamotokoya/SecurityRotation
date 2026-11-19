@@ -1901,21 +1901,6 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .matrix-relief-note { margin: 0 0 6px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .matrix-relief-note a { color: var(--navy-2); }
 .matrix-person .staff-rest-other { white-space: nowrap; }
-/* 全体の休憩回し(班に属さない人)。班の表の前に1か所 */
-.shared-relievers { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.shared-relievers-title { margin: 0 0 4px; font-size: var(--fs-small, 14px); font-weight: 700; color: var(--navy); }
-.shared-relievers-lead { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
-.shared-relievers-lead a { color: var(--navy-2); }
-.shared-relievers-list { margin: 0; padding: 0; list-style: none; }
-.shared-reliever { padding: 8px 0; border-top: 1px solid var(--line); }
-.shared-reliever:first-child { border-top: 0; padding-top: 0; }
-.shared-reliever-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 4px; }
-.shared-reliever-name { font-weight: 700; color: var(--navy); }
-.shared-reliever-rest { font-size: 12px; color: var(--muted); }
-.shared-reliever-flow { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.shared-reliever-step { padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-full); font-size: 12px; color: var(--text); background: var(--surface); overflow-wrap: anywhere; }
-.shared-reliever-step.is-off { border-style: dashed; color: var(--muted); background: var(--bg); }
-.shared-reliever-step small { color: var(--muted); }
 .is-editing .matrix-person { cursor: pointer; box-shadow: inset 0 0 0 1px currentColor; }
 .matrix-person.drop-target-highlight { outline: 2px solid var(--navy); outline-offset: 2px; }
 
@@ -3232,7 +3217,7 @@ input[type="radio"]:focus-visible,
   .place-tag .override-editor summary { width: 30px; min-height: 0; top: 0; bottom: 0; height: auto; font-size: 13px; }
   .is-editing .place-tag:has(.override-editor) { padding-right: 28px; }
   .place-tag .override-editor[open] summary { bottom: auto; height: 32px; }
-  /* ✎ の帯のぶん、［直す］のときだけマスを広げて名前が切れないようにする */
+  /* ✎ の帯のぶん、［編集する］のときだけマスを広げて名前が切れないようにする */
   .is-editing .place-matrix-table thead th:not(.sticky-col),
   .is-editing .place-slot-cell { width: 116px; min-width: 116px; max-width: 116px; }
 }
@@ -3469,11 +3454,16 @@ input[type="radio"]:focus-visible,
 .view-switch-item:hover { background: var(--group-bg); text-decoration: none; }
 .view-switch-item[aria-current="page"] { background: var(--navy); color: #FFFFFF; }
 
-/* ［直す］。押している間は紺で塗り、表の枠も紺にして「直している」ことが分かるように */
-.schedule-edit-toggle { gap: 6px; }
+/* ［編集する］。見つけやすいよう紺地に白い文字(オレンジは共有リンクのボタンに使うので使わない)。
+   編集している間は［編集を終える］になり、白地に紺の枠へ変えて、表の枠も紺にする */
+.schedule-edit-toggle { gap: 6px; border: 2px solid var(--navy); }
 /* JS が動かないときは出さない(.btn の display より強く) */
 .schedule-edit-toggle[hidden], .schedule-edit-status[hidden] { display: none; }
-.schedule-edit-toggle[aria-pressed="true"] { background: var(--navy); color: #FFFFFF; border-color: var(--navy); }
+.schedule-edit-toggle[aria-pressed="true"] { background: var(--surface); color: var(--navy); border-color: var(--navy); }
+.schedule-edit-toggle[aria-pressed="true"]:hover { background: var(--group-bg); color: var(--navy); }
+/* 班の見出しの横の［編集する］ */
+.matrix-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 4px; }
+.matrix-board .matrix-title-row h2 { margin: 0; }
 .schedule-edit-status {
   flex-basis: 100%;
   margin: 0;
@@ -3572,6 +3562,87 @@ tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color
   .shared-timeline-item.is-now .shared-timeline-time { color: inherit; }
   .shared-timeline-item.is-now .shared-timeline-time::before { margin: 0 0 3px; }
 }
+
+/* ---- ✎ の「元の配置場所は」(場所ごとの表の ✎・人ごとの表の選ぶ欄) ---- */
+.fill-original { margin: 4px 0 6px; padding: 0; border: 0; min-width: 0; text-align: left; }
+.fill-original legend { padding: 0; margin: 0 0 2px; font-size: 12px; font-weight: 700; color: var(--navy); overflow-wrap: anywhere; }
+.fill-original-choice { display: flex; align-items: center; gap: 6px; min-height: 30px; font-size: 13px; font-weight: 400; color: var(--text); cursor: pointer; }
+.fill-original-choice input { flex: none; width: 18px; height: 18px; margin: 0; }
+.place-tag .override-form { flex-basis: 100%; }
+
+/* ---- 人ごとの表の［編集する］(person_edit_controller.js) ---- */
+.is-editing .person-cell-editable { cursor: pointer; }
+.is-editing .person-cell-editable:hover { box-shadow: inset 0 0 0 2px var(--navy-2); }
+.person-table td.tap-swap-selected { outline: 3px solid var(--navy); outline-offset: -3px; box-shadow: none; }
+.person-cell-override {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--navy-2);
+  box-shadow: inset 0 0 0 1px var(--navy-2);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.is-editing .person-card { box-shadow: 0 0 0 2px var(--navy-2); }
+/* マスを押したときの選ぶ欄。画面の下に出す(スマホで指が届くところ) */
+.person-edit-panel {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: min(480px, calc(100vw - 24px));
+  max-height: 70vh;
+  overflow: auto;
+  padding: 14px 16px;
+  border: 2px solid var(--navy);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+.person-edit-panel[hidden] { display: none; }
+.person-edit-title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--navy); overflow-wrap: anywhere; }
+.person-edit-hint { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+.person-edit-form { display: grid; gap: 6px; }
+.person-edit-select-label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--navy); }
+.person-edit-select-label .form-control { width: 100%; }
+.person-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.person-edit-actions .btn { flex: 1 1 auto; min-height: var(--tap); justify-content: center; }
+
+/* 配置場所の名前(その配置場所の時間割へ)。ふだんの文字の見た目のまま、点線の下線だけ */
+.person-cell-place { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.person-cell-place:hover { text-decoration-style: solid; }
+.is-editing .person-cell-place { text-decoration: none; }
+/* 列の見出しの名前(2人の1日の入れ替え) */
+.is-editing .person-staff-swappable { cursor: pointer; }
+.person-table th.tap-swap-selected { outline: 3px solid var(--navy); outline-offset: -3px; box-shadow: none; }
+/* 班の見出しの「ローテーション順」「時間割の設定」(編集するときだけ) */
+.person-group-actions { display: inline-flex; gap: 10px; margin-left: 10px; font-weight: 700; }
+.person-group-actions a { color: var(--navy-2); }
+/* 時刻のマスの分数(コマの長さ)。編集するときは時刻の列を広げる */
+.person-time-edit .time-slot-edit-form { margin-top: 4px; }
+.person-time-edit .time-slot-edit-form .time-slot-row { justify-content: flex-start; }
+.person-time-group { display: block; margin-top: 2px; font-size: 10px; font-weight: 500; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
+.is-editing .person-corner, .is-editing .person-time { width: 104px; min-width: 104px; }
+.is-editing .person-group span { left: 112px; }
+tr.is-now > .person-time .person-time-group { color: var(--on-navy); }
+
+/* ---- 配置場所の時間割(_post_board。人ごとの表で配置場所の名前を押したとき) ---- */
+.post-board-title { margin: 0 0 4px; font-size: var(--fs-section); color: var(--navy); }
+.post-board-lead { margin: 0 0 12px; font-size: var(--fs-small); color: var(--muted); }
+.person-card.post-board-card { width: 100%; max-width: 560px; }
+.post-board-card .now-layer { width: 100%; }
+.person-table.post-board-table { width: 100%; }
+.post-board-head { text-align: left !important; color: var(--navy); font-size: 13px; }
+.post-board-cell { text-align: left !important; }
+.post-board-names { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; }
+.post-board-name { font-size: 15px; font-weight: 700; }
+.post-board-guide { max-width: 560px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); font-size: 13px; }
+.post-board-guide-title { display: block; margin-bottom: 2px; font-size: 12px; color: var(--navy); }
+.post-board-names .place-gap { margin: 0; display: inline-block; padding: 1px 10px; }
 
 /* ---- 人ごとの表 ---- */
 .person-board { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
