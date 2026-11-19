@@ -6,8 +6,20 @@
 %>
 <%
   date = Current.work_date
-  post_slots = boards.flat_map { |board| board[:schedule_slots] }.select { |slot| slot.duty? && slot.post_id == post.id }
-  rows = post_slots.group_by { |slot| [ slot.start_minute, slot.end_minute ] }.sort_by { |(from, to), _| [ from, to ] }
+  all_slots = boards.flat_map { |board| board[:schedule_slots] }
+  post_slots = all_slots.select { |slot| slot.duty? && slot.post_id == post.id }
+  # 行は、この配置場所を持つ班のコマとこの配置場所のコマの境目をまとめて並べる(交代の間隔が違う班が同じ配置場所を使っても、
+  # 行が重ならない。人ごとの表と同じ)。だれもいない時間も行に出す(「空き」「この時間は不要」)
+  post_group_ids = RotationGroupPost.where(post_id: post.id).pluck(:rotation_group_id)
+  grid_slots = all_slots.select { |slot| post_group_ids.include?(slot.rotation_group_id) } | post_slots
+  bounds = grid_slots.flat_map { |slot| [ slot.start_minute, slot.end_minute ] }.uniq.sort
+  rows = bounds.each_cons(2).map { |from, to| [ [ from, to ], post_slots.select { |slot| slot.start_minute <= from && slot.end_minute >= to } ] }
+  # 「空けたまま」の例外(ScheduleOverride#keep_open?)で人が抜けた時間。その時間はこの配置場所が要らないという班長の判断なので、
+  # 「空き」ではなく「この時間は不要」と出す(この配置場所を持つ班の例外で、抜けた人のコマの時間)
+  closed_ranges = ScheduleOverride.where(rotation_group_id: post_group_ids, work_date: date).select(&:keep_open?).filter_map do |o|
+    moved = all_slots.find { |slot| slot.staff_id == o.staff_id && slot.start_minute == o.start_minute }
+    o.start_minute...(moved&.end_minute || o.start_minute + 1)
+  end
   many_groups = post_slots.map(&:rotation_group_id).uniq.size > 1
   needed = [ post.required_count.to_i, 1 ].max
   day_start_ms = now_day_start(date)
@@ -55,7 +67,11 @@
                       </li>
                     <% end %>
                     <% if slots.size < needed %>
-                      <li><span class="place-gap" title="この時間、<%= post.name %>に入る人が<%= needed - slots.size %>人足りません">空き</span></li>
+                      <% if closed_ranges.any? { |range| range.cover?(from) } %>
+                        <li><span class="post-board-closed" title="この時間は、例外で「空けたまま」にしています">（この時間は不要）</span></li>
+                      <% else %>
+                        <li><span class="place-gap" title="この時間、<%= post.name %>に入る人が<%= needed - slots.size %>人足りません">空き</span></li>
+                      <% end %>
                     <% end %>
                   </ul>
                 </td>

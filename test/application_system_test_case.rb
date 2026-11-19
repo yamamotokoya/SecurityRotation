@@ -4,6 +4,13 @@ require "test_helper"
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
 
+  # 本番と同じく CSRF の確かめを入れて流す(画面のフォーム・JS がトークンを正しく送っているかも確かめる)
+  setup do
+    @allow_forgery_protection = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
+  end
+  teardown { ActionController::Base.allow_forgery_protection = @allow_forgery_protection }
+
   # ログインの画面から入る(パスワードは fixture の "password")。ログインした人の会社の現場1で使う
   def log_in_as(user)
     visit new_session_path

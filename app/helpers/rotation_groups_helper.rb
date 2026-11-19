@@ -142,7 +142,7 @@ module RotationGroupsHelper
       # 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手動で入れてもらう
       no_rest = schedule_slots.any? && rest_summary ? rest_summary.resting_none_in(group) : []
       if no_rest.any? && group.fixed?
-        messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。［編集する］を押し、名札の「✎」から「休憩にする」を選んで休憩を入れてください。", "rest-warning" ]
+        messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。時間割の［編集する］を押し、その人のマスを押して「休憩にする」を選んで休憩を入れてください。", "rest-warning" ]
       elsif no_rest.any?
         messages << [ "この班は交代がありません。休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。", "rest-warning" ]
       end

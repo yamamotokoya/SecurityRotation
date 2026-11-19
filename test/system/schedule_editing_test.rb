@@ -97,7 +97,10 @@ class ScheduleEditingTest < ApplicationSystemTestCase
     start_editing
     assert_no_selector ".person-time-start", text: "08:30"
 
-    within find(".person-table tbody tr", match: :first) do
+    # 時刻のマスを押すと、その時刻から始まるコマの長さの欄が下に出る
+    find("th.person-time-editable[data-edit-time='08:00']").click
+    within ".person-time-panel" do
+      assert_text "08:00 から始まるコマの長さ"
       find("input[name=slot_duration_minutes]").fill_in(with: "30")
       find(".time-slot-edit-form button[type=submit]").click
     end
@@ -112,7 +115,7 @@ class ScheduleEditingTest < ApplicationSystemTestCase
 
     cell(gate8).find(".person-cell-minutes, .person-cell-label", match: :first)
     page.execute_script("arguments[0].click()", cell(gate8).native) # マスの名前の外を押す
-    assert_selector ".edit-hint-toast", text: "入れ替えるには［編集する］を押してください"
+    assert_selector ".edit-hint-toast", text: "配置を変えたり入れ替えたりするには［編集する］を押してください"
     assert_no_selector ".person-edit-panel:not([hidden])"
 
     cell(gate8).click_link("正面ゲート")
@@ -121,6 +124,58 @@ class ScheduleEditingTest < ApplicationSystemTestCase
     assert_no_selector ".schedule-edit-toggle"
     click_link "人ごとの表へ戻る"
     assert_selector ".person-table"
+  end
+
+  test "人ごとの表で、違う時刻のマスは入れ替えの相手にならず、［編集を終える］で選びと欄が消える" do
+    gate8 = slot_at("08:00", post: @gate)
+    other9 = @group.slots_on(@date).where(start_time: Time.zone.parse("09:00")).where.not(staff_id: gate8.staff_id).first
+    visit board_rotation_groups_path
+    start_editing
+
+    cell(gate8).click
+    cell(other9).click
+    assert_selector ".edit-hint-toast", text: "入れ替えられるのは、同じ時刻（08:00）のマスどうしです"
+    assert_selector "td.tap-swap-selected[data-edit-slot-id='#{gate8.id}']"
+
+    click_button "編集を終える", match: :first
+    click_button "編集する", match: :first
+    assert_no_selector ".tap-swap-selected"
+    assert_no_selector ".person-edit-panel:not([hidden])"
+    # 前の選びが残っていないので、次に押したマスは入れ替えではなく選ぶだけ
+    cell(other9).click
+    assert_selector ".person-edit-panel:not([hidden])"
+    assert_equal gate8.staff_id, gate8.reload.staff_id
+  end
+
+  test "夜勤の翌日のマスでも、例外配置と入れ替えができる" do
+    night_post = post_named("夜間ゲート")
+    night = RotationGroup.create!(name: "夜勤", rotation_type: "single_post", start_time: Time.zone.parse("22:00"),
+                                  end_time: Time.zone.parse("02:00"), slot_duration_minutes: 60)
+    night.post_ids = [ night_post.id ]
+    sleepers = %w[夜勤一郎 夜勤二郎].map { |n| Staff.create!(name: n) }
+    night.set_staffs_on!(@date, sleepers.map(&:id))
+    RotationScheduleGenerator.new(night, date: @date).call
+    late = night.slots_on(@date).select { |s| s.start_label == "翌00:00" }
+    duty = late.find(&:duty?)
+    rest = late.find(&:rest?)
+
+    visit board_rotation_groups_path
+    start_editing
+    cell(duty).click
+    cell(rest).click
+    assert_selector "td[data-edit-slot-id='#{duty.id}'][data-edit-staff-id='#{rest.staff_id}']"
+    assert_equal rest.staff_id, duty.reload.staff_id
+
+    cell(duty.reload).click
+    within ".person-edit-panel" do
+      assert_text "翌00:00〜翌01:00"
+      find("select[name=post_id]").select("休憩にする")
+      click_button "このコマを変える"
+    end
+    assert_selector "td .person-cell-override", text: "例外"
+    override = night.overrides_on(@date).find_by!(staff_id: rest.staff_id)
+    assert override.rest?
+    assert override.next_day
   end
 
   # ---- 班ごとの画面(場所ごとの表)。こちらの編集も残す ----

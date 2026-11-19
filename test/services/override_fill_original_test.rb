@@ -179,4 +179,51 @@ class OverrideFillOriginalTest < ActiveSupport::TestCase
     texts = QualificationShortageBook.new(@date).entries_for(@group.id).map(&:text) + ExperienceShortageBook.new(@date).entries_for(@group.id).map(&:text)
     assert texts.none? { |text| text.match?(/(\A|、)09:00〜09:30[ 、]/) }, "09:00 のコマは知らせない: #{texts}"
   end
+
+  test "「埋める」ときも、1日でただ1回の休憩は取り上げない(入れる人がいなければ空けたまま)" do
+    a = active_post("入口", "検証班")
+    out, once, twice = %w[抜ける人 休憩1回 休憩2回].map { |name| staff(name) }
+    group = RotationGroup.create!(name: "検証班", rotation_type: "multi_post")
+    group.posts << a
+    group.set_staffs_on!(@date, [ out, once, twice ].map(&:id))
+    generator = RotationScheduleGenerator.new(group, date: @date)
+    seat = { type: :duty, post: a }
+    rest = { type: :rest, post: nil }
+
+    roles = { out => rest, once => rest, twice => rest }
+    generator.send(:fill_vacated!, roles, Set[out], [ seat ], { once.id => 1, twice.id => 2 })
+    assert_equal seat, roles[twice], "休憩が2回ある人は入れる"
+    assert_equal rest, roles[once]
+
+    roles = { out => rest, once => rest }
+    generator.send(:fill_vacated!, roles, Set[out], [ seat ], { once.id => 1 })
+    assert_equal rest, roles[once], "ただ1回の休憩の人しかいなければ、入れずに空けたまま"
+  end
+
+  test "2人の1日を入れ替えると、例外の「埋める」も相手に写り、相手の元の役割が休憩なら効かない" do
+    setup_rotate
+    out = on_post(@a).first.staff
+    on_b = on_post(@b).first.staff
+    resting = at_nine.find(&:rest?).staff
+    @group.schedule_overrides.create!(staff: out, start_time: @nine, work_date: @date, slot_type: :rest, fill_original: true)
+    RotationScheduleGenerator.new(@group, date: @date).call
+
+    # 受付にいる人と入れ替える: 例外は相手(受付の人)に写り、受付が抜けるので、休憩中の人で埋める
+    StaffDaySwap.new(date: @date, staff_a_id: out.id, group_a: @group, staff_b_id: on_b.id, group_b: @group).call
+    moved = @group.overrides_on(@date).sole
+    assert_equal [ on_b.id, true ], [ moved.staff_id, moved.fill_original ]
+    RotationScheduleGenerator.new(@group, date: @date).call
+    assert at_nine.find { |slot| slot.staff == on_b }.rest?
+    assert_equal 1, on_post(@b).size, "受付は休憩中の人で埋まる"
+    assert_equal [ out ], on_post(@a).map(&:staff), "入口には元の人が戻る"
+
+    # 休憩中の人と入れ替える: 例外は休憩中の人に写るが、その時間の元の役割が休憩なので、抜ける配置場所が無く効かない
+    StaffDaySwap.new(date: @date, staff_a_id: on_b.id, group_a: @group, staff_b_id: resting.id, group_b: @group).call
+    moved = @group.overrides_on(@date).sole
+    assert_equal [ resting.id, true ], [ moved.staff_id, moved.fill_original ]
+    RotationScheduleGenerator.new(@group, date: @date).call
+    assert at_nine.find { |slot| slot.staff == resting }.rest?
+    assert_equal [ 1, 1 ], [ on_post(@a).size, on_post(@b).size ], "ローテーション順どおりに入り、だれも余計に入れない"
+    assert_equal 1, at_nine.count(&:rest?)
+  end
 end

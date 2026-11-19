@@ -34,6 +34,8 @@ export default class extends Controller {
     // 選びかけの名札があれば外す(tap_swap_controller.js)
     if (!editing) document.querySelectorAll(".tap-swap-guide").forEach((el) => el.remove())
     if (!editing) document.querySelectorAll(".tap-swap-selected").forEach((el) => el.classList.remove("tap-swap-selected"))
+    // 人ごとの表の選ぶ欄も閉じる(person_edit_controller.js。次に［編集する］を押したとき、前の選びが残らないように)
+    if (!editing) this.element.querySelectorAll(".person-edit-panel").forEach((panel) => { panel.hidden = true })
   }
 
   restore() {

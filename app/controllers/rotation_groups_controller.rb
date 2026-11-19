@@ -315,7 +315,8 @@ class RotationGroupsController < ApplicationController
     # "standby" = 待機に固定(余った人の休憩のコマを待機にするときなど), それ以外 = その配置場所IDに固定
     raw_value = params[:post_id].presence
 
-    # 抜けた元の配置場所を埋めるか(fill_original: "1" = 埋める、"0" = 空けたまま、無し = 今までどおり。ScheduleOverride の先頭)
+    # 抜けた元の配置場所を埋めるか(fill_original: "1" = 埋める、"0" = 空けたまま。ScheduleOverride の先頭)。
+    # 無いときは、すでにある例外の値を残す(新しい例外なら今までどおり = nil)
     fill_original = { nil => nil, "1" => true, "0" => false }.fetch(params[:fill_original].presence, :invalid)
 
     # 配置場所は今の現場のもの、スタッフは今の会社のものだけを受け付ける(知らない値・ほかの現場や会社の ID は通さない)
@@ -333,7 +334,8 @@ class RotationGroupsController < ApplicationController
     else
       attrs = OFF_DUTY_OVERRIDES.include?(raw_value) ? { slot_type: raw_value.to_sym, post_id: nil } : { slot_type: :duty, post_id: post.id }
       attrs[:next_day] = next_day
-      attrs[:fill_original] = fill_original
+      # 埋めるか空けたままかは、"1"・"0" が送られたときだけ変える(送られなければ、前に決めた値をそのまま残す)
+      attrs[:fill_original] = fill_original if params[:fill_original].present?
       existing ? existing.update!(attrs) : @rotation_group.schedule_overrides.create!(attrs.merge(staff_id: staff_id, start_time: start_time, work_date: Current.work_date))
     end
 

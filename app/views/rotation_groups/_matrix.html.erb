@@ -32,7 +32,10 @@
 
   # 基本はローテーション順通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
   # 固定している場合の一覧（名札の ✎ のフォームの初期値・印に使う）
-  overrides_by_staff_time = rotation_group.overrides_on(Current.work_date).each_with_object({}) { |o, h| h[[o.staff_id, ShiftClock.label(o.start_minute)]] = o }
+  # 休憩回しを共有する班では、例外の記録は人の班にあり、移した先のコマはほかの班の表に入ることがあるので、その日の全部の班の例外を引く
+  # (送り先も例外のある班にして、選び直しで例外を2つ作らない)
+  overrides_by_staff_time = @overrides_by_staff_time ||= ScheduleOverride.where(rotation_group_id: RotationGroup.select(:id), work_date: Current.work_date)
+                                                                         .index_by { |o| [ o.staff_id, ShiftClock.label(o.start_minute) ] }
 
   # 例外配置の選択肢は、この班の担当の配置場所に限らずシステム全体の
   # 配置場所から選べるようにする（他エリアへの臨時応援なども想定するため）
@@ -226,7 +229,7 @@
 
                           <details class="override-editor edit-only<%= ' override-active' if override %>">
                             <summary title="この時間だけ例外の配置場所・休憩・待機に変更" aria-label="<%= staff_label %>さんの<%= start_time %>の配置を変える">✎</summary>
-                            <%= form_with url: set_staff_override_rotation_group_path(rotation_group), method: :patch, local: true, class: "override-form" do %>
+                            <%= form_with url: set_staff_override_rotation_group_path(override&.rotation_group_id || rotation_group), method: :patch, local: true, class: "override-form" do %>
                               <%= hidden_field_tag :staff_id, slot.staff_id %>
                               <%= hidden_field_tag :start_time, start_time %>
                               <% if local_assigns[:return_to] %>
@@ -240,8 +243,10 @@
                                 override_select_value = override&.duty? ? override.post_id : override&.slot_type
                               %>
                               <%# 持ち場から抜けるときは、元の配置場所を埋めるか空けたままにするかを先に選ぶ(選ぶ欄を変えるとすぐ送る) %>
-                              <% if slot.duty? %>
-                                <%= render "fill_original_field", place_name: column.label, value: override&.fill_original %>
+                              <%# 元の役割が持ち場のとき(例外が入っていれば常に。休憩・待機に移したあと選び直しても選べるように)。
+                                  例外が入っているマスは今の列が移し先なので、元の配置場所の名前は出さない。全体の休憩回しの人は埋め方が効かないので出さない %>
+                              <% if (slot.duty? || override) && !shared_reliever_ids.include?(slot.staff_id) %>
+                                <%= render "fill_original_field", place_name: (override ? "" : column.label), value: override&.fill_original %>
                               <% end %>
                               <%= select_tag :post_id,
                                     options_for_select(

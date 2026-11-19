@@ -192,6 +192,8 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     end
     assert_select "#caution-overlaps .person-overlap-warning",
                   text: /#{staff.name}さんは、08:00〜08:30に.*（荷物検査）.*2つに入っています/
+    # 直し方の行き先(場所ごとの表)へのリンク
+    assert_select "#caution-overlaps .person-overlap-warning a[href=?]", board_rotation_groups_path(view: "place")
   end
 
   test "人ごと: 前の日の夜勤の続き(その日の表に無いコマ)は、空きにせず「前の日」と添えて薄く出す" do

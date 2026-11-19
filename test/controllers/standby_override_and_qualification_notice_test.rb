@@ -108,11 +108,11 @@ class StandbyOverrideAndQualificationNoticeTest < ActionDispatch::IntegrationTes
     assert_match "元の配置場所は、入れる人がいればほかの人で埋めます。", flash[:notice]
 
     patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "rest" }
-    assert_nil override.().fill_original, "無しは今までどおり"
+    assert_equal true, override.().fill_original, "送られなければ、前に決めた値を残す"
 
     patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "rest", fill_original: "2" }
     assert_equal "例外配置の指定が正しくありません。", flash[:alert]
-    assert_nil override.().fill_original, "知らない値では変えない"
+    assert_equal true, override.().fill_original, "知らない値では変えない"
 
     # ほかの現場の配置場所・ほかの会社のスタッフは、fill_original があっても受け付けない
     other_post = Current.set(site: sites(:two)) { Post.create!(name: "現場2の門", rotation_type: "single_post") }
@@ -126,5 +126,20 @@ class StandbyOverrideAndQualificationNoticeTest < ActionDispatch::IntegrationTes
     # 通常に戻す(例外を消す)
     patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "" }
     assert_nil override.()
+  end
+
+  test "休憩の例外を「空けたまま」で入れ、パラメータ無しで待機に選び直しても、空けたままが残る" do
+    sign_in_as users(:one)
+    patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "rest", fill_original: "0" }
+    patch set_staff_override_rotation_group_url(@group), params: { staff_id: @holder.id, start_time: "08:00", post_id: "standby" }
+
+    override = @group.overrides_on(@date).find_by!(staff: @holder)
+    assert override.standby?
+    assert_equal false, override.fill_original
+    assert_equal "08:00〜のコマを待機に変更しました。", flash[:notice], "送られなかったときは、埋めるかどうかの一言を付けない"
+
+    # 新しい例外は、送られなければ今までどおり(nil)
+    patch set_staff_override_rotation_group_url(@group), params: { staff_id: @plain.id, start_time: "08:30", post_id: "rest" }
+    assert_nil @group.overrides_on(@date).find_by!(staff: @plain).fill_original
   end
 end

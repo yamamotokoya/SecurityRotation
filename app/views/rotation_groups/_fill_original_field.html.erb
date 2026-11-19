@@ -6,7 +6,8 @@
             value      … いま入っている例外の値(true / false / nil)。その選択肢を選んだ状態にする %>
 <%# locals: (place_name: "", value: nil) -%>
 <fieldset class="fill-original">
-  <legend>元の配置場所（<span class="fill-original-place" data-person-edit-target="origin"><%= place_name %></span>）は</legend>
+  <%# 元の配置場所が分からない(例外で移したあと)ときは「元の配置場所は」とだけ %>
+  <legend>元の配置場所<span class="fill-original-place" data-person-edit-target="origin"><%= "（#{place_name}）" if place_name.present? %></span>は</legend>
   <label class="fill-original-choice"><%= radio_button_tag :fill_original, "1", value == true, id: nil %>だれかで埋める</label>
   <label class="fill-original-choice"><%= radio_button_tag :fill_original, "0", value == false, id: nil %>この時間は空けたままにする</label>
 </fieldset>

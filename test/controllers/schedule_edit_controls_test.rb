@@ -40,6 +40,7 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
       duty = forms.select { |form| form.at_css("input[name=fill_original]") }
       assert_equal 2, duty.size
       duty.each do |form|
+        assert_match "元の配置場所（正面ゲート）は", form.at_css("legend").text
         assert_equal %w[1 0], form.css("input[type=radio][name=fill_original]").map { |r| r["value"] }
         assert_nil form.at_css("input[name=fill_original][checked]")
       end
@@ -66,9 +67,15 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
       # 2人 × 2コマ。休憩のマスも押せる
       assert_select "td.person-cell-editable[data-action='click->person-edit#pick']", 4
       slot = @group.schedule_slots.find_by(start_time: Time.zone.parse("08:00"), slot_type: :duty)
-      assert_select "td[data-edit-slot-id='#{slot.id}'][data-edit-staff-id='#{slot.staff_id}'][data-edit-start='08:00'][data-edit-duty='1']" \
-                    "[data-edit-url='#{set_staff_override_rotation_group_path(@group)}']"
-      assert_select ".person-edit-panel.edit-only[hidden]" do
+      assert_select "td[data-edit-slot-id='#{slot.id}'][data-edit-staff-id='#{slot.staff_id}'][data-edit-start='08:00'][data-edit-fill='1']" \
+                    "[data-edit-origin='正面ゲート'][data-edit-url='#{set_staff_override_rotation_group_path(@group)}']"
+      # 休憩のマス(例外なし)では、埋めるか空けたままかは出さない
+      rest = @group.schedule_slots.find_by(start_time: Time.zone.parse("08:00"), slot_type: :rest)
+      assert_select "td[data-edit-slot-id='#{rest.id}'][data-edit-fill='0']"
+      # 時刻のマスを押すと、その時刻から始まるコマの長さの欄(中身は template。マスの中には出さない)
+      assert_select "th.person-time-editable[data-action='click->person-edit#pickTime'][data-edit-time='08:00'] template.person-time-forms", 1
+      assert_select ".person-time-panel.edit-only[hidden][data-person-edit-target=timePanel]"
+      assert_select ".person-edit-panel.edit-only[hidden][data-person-edit-target=panel]" do
         assert_select "form.person-edit-form" do
           assert_select "input[name=_method][value=patch]", 1
           assert_select "input[name=staff_id]"
@@ -83,14 +90,33 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "人ごとの表で、例外配置のコマには「例外」の印と、今の例外の値が付く" do
+  test "人ごとの表で、例外配置のコマには「例外」の印と今の例外の値が付き、休憩に移したあとも埋めるか空けたままかを選び直せる" do
     slot = @group.schedule_slots.find_by!(start_time: Time.zone.parse("08:00"), slot_type: :rest)
     @group.schedule_overrides.create!(staff: slot.staff, work_date: @date, start_time: Time.zone.parse("08:00"), slot_type: :rest, fill_original: false)
 
     get board_rotation_groups_url(view: "person")
-    assert_select "td[data-edit-slot-id='#{slot.id}'][data-edit-current=rest][data-edit-fill='0']" do
+    # 例外で移したマスは、元の配置場所の名前を出さない(今の配置は移し先なので)
+    assert_select "td[data-edit-slot-id='#{slot.id}'][data-edit-current=rest][data-edit-fill='1'][data-edit-fill-value='0'][data-edit-origin='']" do
       assert_select ".person-cell-override", text: "例外"
     end
+  end
+
+  test "休憩回しを共有する班で、ほかの班の表に入った例外のコマにも印が付き、送り先は例外のある班" do
+    other_post = Post.create!(name: "東門", rotation_type: "single_post", required_count: 1).tap { |p| p.post_activations.create!(active_date: @date) }
+    other = RotationGroup.create!(name: "東", rotation_type: "single_post", start_time: Time.zone.parse("08:00"),
+                                  end_time: Time.zone.parse("10:00"), slot_duration_minutes: 60).tap { |g| g.posts << other_post }
+    moved = @group.schedule_slots.find_by!(start_time: Time.zone.parse("08:00"), slot_type: :rest)
+    # 正面の班の例外で東門へ移した人のコマは、東の班の表に入っている
+    @group.schedule_overrides.create!(staff: moved.staff, work_date: @date, start_time: Time.zone.parse("08:00"), slot_type: :duty, post: other_post)
+    moved.update!(rotation_group: other, post: other_post, slot_type: :duty)
+
+    get board_rotation_groups_url(view: "person")
+    assert_select "td[data-edit-slot-id='#{moved.id}'][data-edit-current='#{other_post.id}'][data-edit-url='#{set_staff_override_rotation_group_path(@group)}']" do
+      assert_select ".person-cell-override", text: "例外"
+    end
+
+    get board_rotation_groups_url(view: "place")
+    assert_select "#rotation-board-#{other.id} li.place-tag-override[data-slot-id='#{moved.id}'] form[action='#{set_staff_override_rotation_group_path(@group)}']"
   end
 
   test "人ごとの表で配置場所の名前を押すと、その配置場所の時間割(縦に時刻・入る人)が出る。見るだけで、人ごとの表へ戻れる" do
@@ -110,10 +136,31 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
     assert_select ".board-toolbar a.back-link[href=?]", board_rotation_groups_path, text: /人ごとの表へ戻る/
   end
 
-  test "配置場所の時間割で、人が足りない時間は「空き」" do
+  test "配置場所の時間割で、人が足りない時間は「空き」、「空けたまま」の例外で抜けた時間は「この時間は不要」" do
     @gate.update!(required_count: 2)
     get board_rotation_groups_url(post_id: @gate.id)
     assert_select ".post-board .place-gap", text: "空き", count: 2
+
+    on8 = @group.schedule_slots.find_by!(start_time: Time.zone.parse("08:00"), slot_type: :duty)
+    @group.schedule_overrides.create!(staff: on8.staff, work_date: @date, start_time: Time.zone.parse("08:00"), slot_type: :rest, fill_original: false)
+    on8.update!(slot_type: :rest, post: nil)
+    get board_rotation_groups_url(post_id: @gate.id)
+    rows = css_select(".post-board-table tbody tr")
+    assert_equal "08:00", rows.first.at_css(".person-time-start").text.strip
+    assert_select rows.first, ".post-board-closed", text: "（この時間は不要）"
+    assert_select rows.first, ".place-gap", count: 0
+    assert_select rows.last, ".place-gap", text: "空き"
+  end
+
+  test "班ごとの画面の ✎: 休憩に移したあとも埋めるか空けたままかを選び直せ、元の配置場所の名前は出さない" do
+    rest = @group.schedule_slots.find_by!(start_time: Time.zone.parse("08:00"), slot_type: :rest)
+    @group.schedule_overrides.create!(staff: rest.staff, work_date: @date, start_time: Time.zone.parse("08:00"), slot_type: :rest, fill_original: true)
+
+    get rotation_group_url(@group)
+    assert_select "li.place-tag[data-slot-id='#{rest.id}'] .override-form" do
+      assert_select "legend", text: "元の配置場所は"
+      assert_select "input[name=fill_original][value='1'][checked]"
+    end
   end
 
   test "すべての班の時間割［場所ごと］に、直すための道具がそろっている" do

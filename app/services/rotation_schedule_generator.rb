@@ -575,14 +575,17 @@ class RotationScheduleGenerator
 
   # 例外配置で人が抜け、「埋める」と決めた(ScheduleOverride#fill_original?)元の配置場所へ、同じコマで休憩中の人を1人入れる。
   # 選び方: 例外配置で決めた人は動かさない。その配置場所にいる人と NGペアの人は入れない。
+  # 1日の休憩が1コマしかない人は入れない(ただ1回の休憩を取り上げない)。
   # 資格が要る配置場所なら資格者を先に、同じなら1日の休憩が多い人から(休憩を偏らせない)。入れたら1日の休憩の数も1つ減らす。
-  # 入れる人がいなければ空いたまま。「埋める」と決めていない例外(nil・空けたまま)では何もしない(今までどおり空く)
+  # 入れる人がいなければ空いたまま(時間割の表では「空き」と出る)。「埋める」と決めていない例外(nil・空けたまま)では何もしない(今までどおり空く)
   def fill_vacated!(roles, pinned, vacated, day_rests)
     vacated.each do |role|
       post = role[:post]
       others = roles.select { |_, other| other[:type] == :duty && other[:post]&.id == post.id }.keys
+      # 1日でただ1回の休憩は取り上げない(1日の休憩が2コマ以上の人だけ。place_qualified! の休憩の差を広げない決まりとそろえる)
       candidates = roles.keys.select do |staff|
-        !pinned.include?(staff) && roles[staff][:type] != :duty && others.none? { |other| ng_pairs.include?([ staff.id, other.id ]) }
+        !pinned.include?(staff) && roles[staff][:type] != :duty && day_rests[staff.id] >= 2 &&
+          others.none? { |other| ng_pairs.include?([ staff.id, other.id ]) }
       end
       reqs = qualification_requirements.fetch(post.id, [])
       filler = candidates.min_by do |staff|
