@@ -110,6 +110,8 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     # 日をまたいだ埋め合わせ・負担度で休憩の長さを変えることは、自動ではしないと書く
     assert_includes body, "ローテポンが休憩をそろえるのは、その日の中だけです"
     assert_includes body, "今は自動ではしません"
+    # 日をまたいで休憩が少なめの人を確かめる一覧(RestHistory)を紹介する
+    assert_includes body, "休憩が少なめの人"
 
     visit "/guide/break-rotation"
     assert_select ".lp-prose a[href=?]", "/guide/break-balance"
