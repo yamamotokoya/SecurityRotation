@@ -106,9 +106,9 @@ Rails.application.routes.draw do
     end
   end
 
-  resources :ng_pairs, only: [:index, :create, :destroy]
+  resources :ng_pairs, only: [ :index, :create, :destroy ]
 
-  resource :rotation, only: [:show, :create, :update]
+  resource :rotation, only: [ :show, :create, :update ]
   resources :qualifications, only: %i[index create update destroy] # ★ 追加: 資格
   # 「使い方」のページ(ログインした人向け。上の帯の「使い方」から開く)
   get "help", to: "help#show", as: :help
@@ -166,7 +166,10 @@ Rails.application.routes.draw do
   get "records/export", to: "record_exports#show", as: :record_export
   resources :day_notes, only: :create
 
-  resources :schedule_slots, only: [:update] do
+  # 休憩が少なめの人(責任者向け。時間割の画面のボタンから開く。RestHistoriesController の先頭)
+  resource :rest_history, only: :show
+
+  resources :schedule_slots, only: [ :update ] do
     member do
       patch :swap
     end

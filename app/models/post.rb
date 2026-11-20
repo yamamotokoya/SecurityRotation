@@ -17,6 +17,14 @@
 # 共有リンクを知っている人は誰でも読めるので、外に出て困ることは書かない(入力欄に注意書きを出す)。
 # 改行はそのまま出し、HTML は文字として出す。印刷には出さない。
 # 備考(notes)は責任者向けのメモで、スタッフには見せない(共有ページに出さない)。
+#
+# ■ 負担度(burden。任意・1〜3 の 0.5刻み。空は「1(普通)」として数える)
+# 立ちっぱなし・人の流れが多いなど、きつい配置場所を数字で見える形にしたいユーザー向けの設定。
+# 表示はドクロの印(最大3つ)で、配置場所の画面と自動配置の画面の配置場所のところだけに出す
+# (時間割の画面・共有リンク〈スタッフ〉には出さない)。
+# 2以上(HEAVY_BURDEN)を「負担度の高い配置場所」とし、責任者向けの「休憩が少なめの人」の一覧
+# (RestHistory)で、直近の出勤で何コマ入ったかを数える。
+# 今は知らせるだけで、時間割の自動生成(配置・休憩回し)には使わない(ROADMAP 2-13 の第1段階)。
 class Post < ApplicationRecord
   include SiteScoped
   include DemoLimited
@@ -73,6 +81,16 @@ class Post < ApplicationRecord
       errors.add(:base, "「A以上」の人数は、必要人数（#{required_count}名）までにしてください")
     end
   end
+  BURDENS = [ 1, 1.5, 2, 2.5, 3 ].map { |value| BigDecimal(value.to_s) }.freeze
+  HEAVY_BURDEN = 2
+  validates :burden, inclusion: { in: BURDENS, message: "は1〜3の0.5刻みで入れてください" }, allow_nil: true
+
+  # 計算に使う負担度。設定していない配置場所は1(普通)
+  def burden_value = burden || BigDecimal(1)
+
+  # 負担度の高い配置場所(2以上)か
+  def heavy_burden? = burden_value >= HEAVY_BURDEN
+
   validates :rotation_type, inclusion: { in: %w[multi_post single_post fixed], message: "を選んでください" }
 
   # ★ 追加: 循環グループ以外に変更したら rotation_group_code は無条件でクリアする。

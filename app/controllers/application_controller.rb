@@ -11,7 +11,7 @@ class ApplicationController < ActionController::Base
   before_action :follow_running_night_shift
   before_action :restrict_demo
   before_action :show_plan_choice_once
-  helper_method :signup_enabled?, :demo_organization
+  helper_method :signup_enabled?, :demo_organization, :rest_history_available?
 
   # 見本(DemoSite の先頭)で使える画面。ここに無い画面は、URL を直接開いても止める(新しい画面は既定で止まる)。
   # :all はその画面のすべての操作。ログインなしで見られる公開ページ(紹介ページ・規約など)も並べる
@@ -29,7 +29,7 @@ class ApplicationController < ActionController::Base
   DEMO_ALLOWED_ACTIONS = {
     "rotations" => :all, "rotation_groups" => :all, "posts" => :all, "ng_pairs" => :all, "qualifications" => :all,
     "day_templates" => :all, "schedule_slots" => :all, "work_dates" => :all, "current_sites" => :all,
-    "share_links" => :all, "help" => :all, "demos" => :all, "day_notes" => :all,
+    "share_links" => :all, "help" => :all, "rest_histories" => :all, "demos" => :all, "day_notes" => :all,
     # 名簿の写真の読み取り(AI。1回ごとに費用がかかる)と CSV の取り込みは止める。エクセルからの貼り付けは使える
     "staffs" => %w[index show new create edit update destroy paste_confirm paste_save roster join default_sort
                    grade_settings attend toggle_attendance],
@@ -47,6 +47,10 @@ class ApplicationController < ActionController::Base
   ].freeze
 
   private
+
+  # 「休憩が少なめの人」(RestHistoriesController)を使えるか。時間割の画面のボタンと、一覧の画面の両方がここを見る。
+  # 今はどのプランでも使える。プランで分けるときは、ここだけ変える
+  def rest_history_available? = Current.site.present?
 
   # 試用が終わって最初に画面を開いたとき、管理者を1回だけプランを選ぶ画面へ移す(Organization の先頭)。
   # 画面を開いたとき(GET の HTML)だけ。先読み・Turbo のフレームでは移さない

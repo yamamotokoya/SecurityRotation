@@ -54,4 +54,31 @@ class PostTest < ActiveSupport::TestCase
     post = Post.create!(name: "正門", required_count: 1, rotation_type: "single_post", staff_guide: "  \n ")
     assert_nil post.staff_guide
   end
+
+  test "負担度は1〜3の0.5刻みか、設定なし(空)だけを保存できる" do
+    post = Post.new(name: "正門", required_count: 1, rotation_type: "single_post")
+    [ nil, 1, 1.5, 2, 2.5, 3, "2.5" ].each do |value|
+      post.burden = value
+      assert post.valid?, "#{value.inspect} は保存できるはず"
+    end
+    [ 0, 0.5, 1.2, 3.5, 4 ].each do |value|
+      post.burden = value
+      assert_not post.valid?, "#{value.inspect} は保存できないはず"
+      assert_includes post.errors.full_messages, "負担度は1〜3の0.5刻みで入れてください"
+    end
+  end
+
+  test "負担度を設定していない配置場所は1(普通)として数え、2以上を負担度の高い配置場所とする" do
+    post = Post.new(name: "正門", required_count: 1, rotation_type: "single_post")
+    assert_equal 1, post.burden_value
+    assert_not post.heavy_burden?
+
+    post.burden = 1.5
+    assert_not post.heavy_burden?
+    post.burden = 2
+    assert post.heavy_burden?
+    post.burden = 3
+    assert_equal 3, post.burden_value
+    assert post.heavy_burden?
+  end
 end

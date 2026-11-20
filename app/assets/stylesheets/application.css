@@ -3986,3 +3986,75 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   .demo-guide-wrap { padding: 12px 16px 0; }
   .demo-guide-done, .demo-guide-done form, .demo-guide-done .btn { width: 100%; }
 }
+
+/* ==================================================================
+   配置場所の負担度(ドクロの印。PostsHelper#burden_skulls)
+   配置場所の画面と自動配置の画面だけに出す。色は控えめな紺の線。半分は左半分だけ見せる
+================================================================== */
+.burden-skulls {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--navy-soft);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.burden-skulls .icon { vertical-align: 0; }
+.burden-skull-half { display: inline-flex; width: 8px; overflow: hidden; }
+
+/* ==================================================================
+   休憩が少なめの人(rest_histories/show。責任者向け)
+================================================================== */
+.rest-history-list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+/* 日ごとの表が広くても、画面の幅を押し広げない(表の中だけ横に動く) */
+.rest-history-list > li { min-width: 0; }
+.rest-history-item {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.rest-history-item > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 12px 14px;
+  min-height: 44px;
+}
+.rest-history-item > summary::-webkit-details-marker { display: none; }
+.rest-history-item > summary:focus-visible { outline: 2px solid var(--navy-2); outline-offset: 2px; border-radius: var(--radius-md); }
+.rest-history-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--navy-2);
+  overflow-wrap: anywhere;
+}
+.rest-history-mark { display: inline-flex; transition: transform 0.15s ease; }
+.rest-history-item[open] .rest-history-mark { transform: rotate(90deg); }
+.rest-history-diff { color: var(--text); }
+.rest-history-diff strong { color: var(--warn-text); font-size: 16px; }
+.rest-history-meta { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
+.rest-history-item[open] > summary { border-bottom: 1px solid var(--line); }
+.rest-history-item .table-wrapper { padding: 4px 6px 8px; }
+.rest-history-days { font-size: 13px; }
+.rest-history-days .text-right { text-align: right; }
+.rest-history-days th,
+.rest-history-days th:last-child { white-space: normal; }
+.rest-history-days .nowrap { white-space: nowrap; }
+.rest-history-group { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.rest-history-short { color: var(--warn-text); font-weight: 700; }
+.rest-history-availability { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.rest-history-note { font-size: 13px; color: var(--muted); line-height: 1.7; }
+.rest-history-note p { margin: 0 0 4px; }
+@media (max-width: 480px) {
+  .rest-history-item .table-wrapper { padding: 2px 2px 6px; }
+  .rest-history-days th, .rest-history-days td { padding: 8px 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rest-history-mark { transition: none; }
+}

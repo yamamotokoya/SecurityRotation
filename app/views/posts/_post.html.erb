@@ -7,6 +7,7 @@
 <tr id="<%= [ dom_id(post), ("solo" if solo && in_cycle_row) ].compact.join("-") %>">
   <td>
     <strong><%= post.name %></strong>
+    <%= burden_skulls(post) %>
     <% if solo && in_cycle_row %>
       <span class="badge badge-secondary" title="班に入っていますが、日によってここから単独交代で使えます">「<%= post.rotation_group_code %>」にも入っています</span>
     <% end %>

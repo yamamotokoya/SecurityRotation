@@ -1,0 +1,79 @@
+<% content_for :title, "休憩が少なめの人" %>
+
+<%# 責任者向け(RestHistoriesController の先頭)。名前を押すと日ごとの数字が開く(details/summary。JS なしで開け閉めする) %>
+<div class="page-container rest-history-page">
+  <%= link_to board_rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>時間割に戻る<% end %>
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">休憩が少なめの人</h1>
+      <p class="page-subtitle"><%= japanese_date_label(Current.work_date) %>の時間割にいる人のうち、直近<%= RestHistory::LOOKBACK %>回の出勤で、休憩が見込みより少なめの人です。少ない順に並べています。</p>
+      <p class="rest-history-availability"><%= rest_history_availability_note %></p>
+    </div>
+  </div>
+
+  <% if @history.entries.empty? %>
+    <div class="empty-state">
+      <h3><%= work_day_word %>の時間割がまだありません</h3>
+      <p>時間割を作ると、そこにいる人の直近<%= RestHistory::LOOKBACK %>回の出勤を見て、ここに出します。</p>
+    </div>
+  <% elsif @history.entries.all?(&:first_time?) %>
+    <div class="empty-state">
+      <h3>比べられる過去の出勤がまだありません</h3>
+      <p>この現場で前に出勤した日の時間割がたまると、ここに出します。</p>
+    </div>
+  <% elsif @entries.empty? %>
+    <div class="empty-state">
+      <h3>直近<%= RestHistory::LOOKBACK %>回で、休憩が見込みより少ない人はいません</h3>
+    </div>
+  <% else %>
+    <ul class="rest-history-list">
+      <% @entries.each do |entry| %>
+        <li>
+          <details class="rest-history-item" id="rest-history-<%= entry.staff.id %>">
+            <summary>
+              <span class="rest-history-name"><%= entry.staff.name %><span class="rest-history-mark"><%= icon(:chevron_right, small: true) %></span></span>
+              <span class="rest-history-diff">直近<%= entry.attendance_count %>回で合計 <strong><%= rest_minutes_text(entry.difference_total.abs) %></strong> 少ない</span>
+              <span class="rest-history-meta">
+                <span>負担度2以上 <%= entry.heavy_slots_total %>コマ</span>
+              </span>
+            </summary>
+            <div class="table-wrapper">
+              <table class="data-table rest-history-days">
+                <caption class="sr-only"><%= entry.staff.name %>さんの直近<%= entry.attendance_count %>回の出勤</caption>
+                <thead>
+                  <tr>
+                    <th>日付・班</th>
+                    <th class="text-right">休憩</th>
+                    <th class="text-right">見込み</th>
+                    <th class="text-right">差</th>
+                    <th class="text-right">負担度<span class="nowrap">2以上</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% entry.days.reverse_each do |day| %>
+                    <tr>
+                      <td>
+                        <span class="nowrap"><%= japanese_date_label(day.work_date) %></span>
+                        <small class="rest-history-group"><%= day.group_names.join("、").presence || "—" %></small>
+                      </td>
+                      <td class="text-right nowrap"><%= rest_minutes_text(day.rest_minutes) %></td>
+                      <td class="text-right nowrap"><%= rest_minutes_text(day.expected_rest_minutes) %></td>
+                      <td class="text-right nowrap<%= ' rest-history-short' if day.difference_minutes.negative? %>"><%= rest_difference_text(day.difference_minutes) %></td>
+                      <td class="text-right nowrap"><%= day.heavy_slots %>コマ</td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <div class="rest-history-note">
+    <p>この現場の直近<%= RestHistory::LOOKBACK %>回の出勤（<%= RestHistory::MAX_DAYS %>日前まで）で、休憩と待機の時間を見込みと比べた差の合計です。見込みは、その日に入っていた班が勤務時間のうちどれだけ休んだかの割合を、その人の勤務時間に当てはめたものです（勤務時間の短い人も同じように比べられます）。負担度2以上の配置場所に入ったコマの数も出します。</p>
+    <p>この現場に初めて来た人は、比べる日がないので出ません。この一覧はスタッフには見えず、時間割も変えません。</p>
+  </div>
+</div>

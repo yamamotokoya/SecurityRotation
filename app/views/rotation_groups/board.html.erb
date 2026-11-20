@@ -21,6 +21,10 @@
     <div class="header-actions">
       <%= link_to "配置に戻る", rotation_path, class: "btn btn-outline btn-sm" %>
       <%= link_to "班の一覧", rotation_groups_path, class: "btn btn-outline btn-sm" %>
+      <%# 責任者向け。直近の出勤で休憩が少なめの人(RestHistoriesController の先頭)。スタッフの共有リンクには出さない %>
+      <% if rest_history_available? && !@post %>
+        <%= link_to "休憩が少なめの人", rest_history_path, class: "btn btn-outline btn-sm no-print" %>
+      <% end %>
       <button type="button" class="btn btn-outline btn-sm" onclick="window.print()"><%= icon(:print, small: true) %>印刷</button>
     </div>
   </div>

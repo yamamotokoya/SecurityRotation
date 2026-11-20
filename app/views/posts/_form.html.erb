@@ -23,6 +23,14 @@
       <%= f.label :required_count, "必要人数", class: "form-label required" %>
       <%= f.number_field :required_count, class: "form-control", min: 1, required: true %>
     </div>
+
+    <%# 負担度(任意。Post の先頭)。配置場所の画面と自動配置の画面にドクロの数で出る %>
+    <div class="form-group">
+      <%= f.label :burden, "負担度（なくてもよい）", class: "form-label" %>
+      <%= f.select :burden, burden_options, { selected: (burden_text(post.burden) if post.burden) },
+            { class: "form-control form-control-narrow", aria: { describedby: "post-burden-help" } } %>
+      <p class="form-help" id="post-burden-help">きつい配置場所を見える形にしたいときに。1（普通）〜3 で、数が大きいほどきつい場所です。設定しなければ 1 として数えます。スタッフには見えません。</p>
+    </div>
   </div>
 
   <%# 共有リンクからスタッフが読む説明。備考(責任者向け)とは別で、こちらは誰でも読める %>

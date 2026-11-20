@@ -15,6 +15,7 @@
     <div class="post-card-title">
       <% if solo %><span class="pill pill-solo"><%= fixed ? "交代なし" : "単独" %></span><% end %>
       <h3><%= render "posts/staff_guide", post: post %></h3>
+      <%= burden_skulls(post) %>
       <% if post.important? %><span class="pill pill-warn" title="要注意の人は自動では入れません">重要</span><% end %>
       <%= link_to "編集", edit_post_path(post, return_to: rotation_path), class: "post-card-edit", aria: { label: "「#{post.name}」を編集" } %>
     </div>

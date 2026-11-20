@@ -47,7 +47,11 @@ module ApplicationHelper
     clipboard: "M9 4h6v3H9z M9 5.5H6.5a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1H15 M9 11.5h6 M9 15.5h4",
     camera: "M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z M12 10.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
     message: "M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7.5L7 19.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M8 9.5h8 M8 12.5h5",
-    download: "M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 19.5h14"
+    download: "M12 4v11 M7.5 10.5L12 15l4.5-4.5 M5 19.5h14",
+    # ドクロ(配置場所の負担度の印。PostsHelper#burden_skulls)
+    skull: "M12 3a7.5 7.5 0 0 0-7.5 7.5c0 2.4 1.1 4.3 3 5.5V19a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-3c1.9-1.2 3-3.1 3-5.5A7.5 7.5 0 0 0 12 3z " \
+           "M9 9.8a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z M15 9.8a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z " \
+           "M12 14l-.9 1.6h1.8z M10.5 20v-2.2 M13.5 20v-2.2"
   }.freeze
 
   def icon(name, small: false)
@@ -64,6 +68,7 @@ module ApplicationHelper
     when "rotations", "ng_pairs" then :rotation
     when "site_rules" then :board # 現場のルールは時間割の画面(共有リンクのカード)からたどる
     when "staff_reports" then :board # スタッフからの報告も、時間割の画面(共有リンクのカード)からたどる
+    when "rest_histories" then :board # 休憩が少なめの人も、時間割の画面のボタンから開く
     when "rotation_groups" then %w[board show].include?(action_name) ? :board : :groups
     when "staffs" then :staffs
     when "posts", "day_templates", "qualifications" then :posts

@@ -13,6 +13,16 @@
     <table class="data-table detail-table">
       <tbody>
         <tr><th>必要人数</th><td><%= @post.required_count %>名</td></tr>
+        <tr>
+          <th>負担度</th>
+          <td>
+            <% if @post.burden %>
+              <%= burden_skulls(@post) %> <%= burden_text(@post.burden) %>
+            <% else %>
+              設定なし（1 として数えます）
+            <% end %>
+          </td>
+        </tr>
         <tr><th>任せる条件</th><td><%= @post.condition_text || "なし" %></td></tr>
         <tr><th>交代のしかた</th><td><%= @post.rotation_type_text %></td></tr>
         <% if @post.rotation_group_code.present? %>
