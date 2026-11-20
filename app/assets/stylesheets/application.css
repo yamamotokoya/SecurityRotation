@@ -4001,6 +4001,8 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 }
 .burden-skulls .icon { vertical-align: 0; }
 .burden-skull-half { display: inline-flex; width: 8px; overflow: hidden; }
+/* ドクロの前の「負担度」の小さな字(何の印か分かるように) */
+.burden-skulls-word { font-size: 11px; font-weight: 600; color: var(--navy-soft); margin-right: 3px; letter-spacing: 0; }
 
 /* ==================================================================
    休憩が少なめの人(rest_histories/show。責任者向け)

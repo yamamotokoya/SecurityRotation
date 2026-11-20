@@ -17,7 +17,7 @@
           <th>負担度</th>
           <td>
             <% if @post.burden %>
-              <%= burden_skulls(@post) %> <%= burden_text(@post.burden) %>
+              <%= burden_skulls(@post, word: false) %> <%= burden_text(@post.burden) %>
             <% else %>
               設定なし（1 として数えます）
             <% end %>

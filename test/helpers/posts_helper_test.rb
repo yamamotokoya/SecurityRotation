@@ -19,6 +19,11 @@ class PostsHelperTest < ActionView::TestCase
     assert_nil burden_skulls(Post.new(burden: nil))
   end
 
+  test "ドクロの前に「負担度」と書く(見出しのある所では書かない)" do
+    assert_equal "負担度", skulls(2).at_css(".burden-skulls-word").text
+    assert_nil Nokogiri::HTML5.fragment(burden_skulls(Post.new(burden: 2), word: false).to_s).at_css(".burden-skulls-word")
+  end
+
   test "負担度の書き方と選択肢" do
     assert_equal %w[1 1.5 2 2.5 3], Post::BURDENS.map { |value| burden_text(value) }
     assert_equal [ "設定しない", "" ], burden_options.first
