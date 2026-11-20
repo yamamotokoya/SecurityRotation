@@ -8,6 +8,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
   PLACEMENT = GuideArticle.find_by_slug("support-staff-placement")
   CHART = GuideArticle.find_by_slug("placement-chart")
   BALANCE = GuideArticle.find_by_slug("break-balance")
+  BRIEFING = GuideArticle.find_by_slug("new-staff-briefing")
 
   setup { VisitorMemory.reset! }
   teardown { VisitorMemory.reset! }
@@ -57,7 +58,33 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     # 一覧(ALL)は公開日の新しい順(同じ日なら、あとから足した記事が上)
     dates = GuideArticle.all.map(&:published_on)
     assert_equal dates.sort.reverse, dates
-    assert_equal "/guide/break-balance", css_select(".lp-guide-item h2 a").first["href"]
+    assert_equal "/guide/new-staff-briefing", css_select(".lp-guide-item h2 a").first["href"]
+  end
+
+  test "記事(初めての人への教え方): 題名・説明・canonical を持ち、言葉の決まりを守り、ほかの記事とつながる" do
+    visit "/guide/new-staff-briefing"
+    assert_response :success
+    assert_select "title", "#{BRIEFING.title} | ローテポン"
+    assert_select "h1", BRIEFING.title
+    assert_select "meta[name=description][content=?]", BRIEFING.description
+    assert_select "link[rel=canonical][href=?]", "https://app.rotepon.com/guide/new-staff-briefing", count: 1
+    assert_select "a.lp-btn-primary", count: 1
+    assert_select ".lp-prose h1", count: 0
+    css_select(".lp-toc a").each { |a| assert_select ".lp-prose h2#{a['href']}", 1, a["href"] }
+    # 2本目・4本目の記事と、ひな形のダウンロードへ
+    assert_select ".lp-prose a[href=?]", "/guide/support-staff-placement"
+    assert_select ".lp-prose a[href=?]", "/guide/break-balance"
+    assert_select ".lp-prose a.lp-dl-btn[href=?][rel=nofollow]", FreeTemplate.find_by_slug("rotation-sheet").path
+
+    body = css_select(".lp-prose").text
+    %w[最適 必ず 公平 平等 隊員 ポスト 循環グループ 巡回順 置き場所 席].each { |word| assert_not_includes body, word, word }
+    assert_no_match(/手で(?!す)/, body)
+    assert_no_match(/置[^場]/, body.gsub("配置", ""))
+    # 書き換えても知らせは届かないと書く(共有リンクは開いたときの時間割を出すだけ)
+    assert_includes body, "スタッフのスマホに知らせは届きません"
+
+    visit "/guide/support-staff-placement"
+    assert_select ".lp-prose a[href=?]", "/guide/new-staff-briefing"
   end
 
   test "記事(休憩の偏り): 題名・説明・canonical を持ち、言葉の決まりを守り、ほかの記事とつながる" do
@@ -191,8 +218,8 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     visit "/guide/break-rotation", ip: "198.51.100.8"
 
     rows = Funnel.new(Date.current..Date.current).guide_rows
-    assert_equal [ "記事の一覧", BALANCE.title, CHART.title, PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
-    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
+    assert_equal [ "記事の一覧", BRIEFING.title, BALANCE.title, CHART.title, PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
+    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
 
     users(:one).update!(operator: true)
     sign_in_as users(:one)
