@@ -1,5 +1,5 @@
 # 「記録」の画面の「CSV で書き出す」(今の現場の分だけ)。
-# 法人・complimentary だけ使える(Organization#csv_export?)。個人プランは URL を直接開いても
+# 法人・complimentary・お試し中だけ使える(Organization#csv_export?)。お試しのあとの個人プランは URL を直接開いても
 # 書き出さず、記録の画面へ案内つきで戻す。中身の決まりは RecordCsv の先頭
 class RecordExportsController < ApplicationController
   KINDS = { "schedule" => "時間割", "attendance" => "出勤" }.freeze

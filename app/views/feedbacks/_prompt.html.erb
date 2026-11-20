@@ -1,23 +1,18 @@
-<%# 「使ってみてどうですか」の一言の欄(出す相手は Feedback.prompt_for?)。画面のいちばん下に、控えめに出す。
+<%# 試用のアンケートの案内(出す相手は Feedback.prompt_for?)。画面のいちばん下に、控えめに出す。
     いちばん押してほしいボタンは画面の作業のほうなので、ここのボタンはオレンジにしない %>
 <% if Feedback.prompt_for?(Current.user) %>
+  <% organization = Current.user.organization %>
   <section class="feedback-card no-print" id="feedback" aria-labelledby="feedback-title">
     <div class="feedback-head">
-      <h2 id="feedback-title" class="feedback-title"><%= icon(:message, small: true) %>ローテポンを使ってみて、どうですか</h2>
+      <h2 id="feedback-title" class="feedback-title"><%= icon(:message, small: true) %>使ってみてのアンケート（1分）</h2>
       <%= button_to "閉じる", dismiss_feedbacks_path, class: "btn btn-secondary btn-sm", form_class: "inline-form",
-            form: { data: { turbo_confirm: "この欄を閉じます。閉じたあとは、もう出しません。よろしいですか？" } },
-            aria: { label: "「使ってみてどうですか」の欄を閉じる" } %>
+            form: { data: { turbo_confirm: "アンケートの案内を閉じます。閉じたあとは、もう出しません。よろしいですか？" } },
+            aria: { label: "アンケートの案内を閉じる" } %>
     </div>
-    <p class="feedback-lead">良かったところ・困ったところを、一言どうぞ。作った本人（1日数万人が訪れる施設で20年、現場のリーダーをしてきた者）が読み、直すところの参考にします。</p>
-    <%= form_with url: feedbacks_path, scope: :feedback, class: "feedback-form" do |f| %>
-      <%= f.label :body, "一言（#{Feedback::BODY_MAX}字まで）", class: "form-label" %>
-      <%= f.text_area :body, rows: 3, maxlength: Feedback::BODY_MAX, required: true, class: "form-control feedback-body",
-            placeholder: "例：休憩の回し方を考える時間が減った／スタッフの登録で迷った" %>
-      <label class="feedback-contact">
-        <%= f.check_box :contact_ok %>
-        <span>くわしく聞かせてもらってもよい（<%= Current.user.email_address %> あてに、作った本人からメールで連絡します）</span>
-      </label>
-      <%= f.submit "送る", class: "btn btn-outline btn-sm", name: nil %>
-    <% end %>
+    <p class="feedback-lead">
+      選ぶ質問4つと、よければ一言。作った本人（1日数万人が訪れる施設で20年、現場のリーダーをしてきた者）が読み、直すところの参考にします。
+      <% if organization.trial_extendable? %>答えると、試用が<%= japanese_date_label(organization.extended_trial_ends_at.to_date) %>まで延びます。<% end %>
+    </p>
+    <%= link_to "アンケートに答える", new_feedback_path, class: "btn btn-outline btn-sm" %>
   </section>
 <% end %>

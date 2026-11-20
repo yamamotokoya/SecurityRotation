@@ -3,6 +3,8 @@
 # Stripe から最新の状態を取り直して上書きする(何回呼んでも同じ結果になる)。
 # 「期間の終わりに解約」の予定が入った・取り消されたときは、管理者にお知らせのメールを送る。
 # メールは保存済みの値と最新の値を比べて変わったときだけ送るので、同じ通知が2回来ても1通。
+# アンケートで試用を延ばした会社の定期支払いが、まだ延ばす前の試用の終わりのままなら、ずらすジョブを積む
+# (支払いの画面を開いたまま延ばし、そのあと申し込みを済ませたとき。Checkout には延ばす前の終わりが入っている)
 class StripeSubscriptionSync
   def self.call(subscription_id) = new(subscription_id).call
 
@@ -29,6 +31,7 @@ class StripeSubscriptionSync
       change = cancel_change(was_scheduled, organization)
     end
     notify(organization, change) if change
+    extend_stripe_trial(organization, subscription)
     organization
   end
 
@@ -62,6 +65,14 @@ class StripeSubscriptionSync
     return :reverted if was_scheduled && !now_scheduled && organization.paid?
 
     nil
+  end
+
+  # 延ばした試用の終わり(trial_ends_at)より前に Stripe の試用が終わるなら、ずらす(StripeTrialExtensionJob)
+  def extend_stripe_trial(organization, subscription)
+    return unless organization.personal? && organization.trial_extended? && organization.in_trial?
+    return unless subscription.status == "trialing" && subscription[:trial_end].to_i < organization.trial_ends_at.to_i
+
+    StripeTrialExtensionJob.perform_later(organization)
   end
 
   # 法人プランは契約を手で管理しているので、個人プランの人にだけ送る

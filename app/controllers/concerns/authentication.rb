@@ -1,6 +1,10 @@
 module Authentication
   extend ActiveSupport::Concern
 
+  # 試用のあとに使えなくなったアカウント(お試し中に足したログインできる人。Organization の先頭)への案内
+  PLAN_LOCKED_MESSAGE = "このアカウントは、会社の試用が終わったため、今はログインできません。" \
+                        "会社の管理者が法人プランにすると、また使えます（データは残っています）。".freeze
+
   included do
     before_action :require_authentication
     helper_method :authenticated?
@@ -31,9 +35,17 @@ module Authentication
       return unless cookies.signed[:session_id]
 
       found = Session.includes(user: :organization).find_by(id: cookies.signed[:session_id])
-      return found unless found&.user&.organization&.demo_expired?
+      return found if found.nil?
 
-      @demo_expired = true
+      if found.user.organization.demo_expired?
+        @demo_expired = true
+      elsif !found.user.login_allowed?
+        # 試用が終わり、使えなくなったアカウント(Organization の先頭)。ログインしたままでも次に開いたときに外す
+        @plan_locked = true
+      else
+        return found
+      end
+
       found.destroy
       cookies.delete(:session_id)
       nil
@@ -44,6 +56,7 @@ module Authentication
         flash[:demo_notice] = "見本の時間（#{Organization::DEMO_HOURS}時間）が終わりました。入れた内容は消えます。もう一度触るときは、下のボタンから始めてください。"
         return redirect_to landing_path
       end
+      return redirect_to new_session_path, alert: PLAN_LOCKED_MESSAGE if @plan_locked
 
       session[:return_to_after_authenticating] = request.url
       redirect_to new_session_path

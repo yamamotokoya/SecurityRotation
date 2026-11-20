@@ -1,5 +1,5 @@
 # 個人での申し込み(/signup)の入力。会社・現場・管理者のユーザーをまとめて作り、
-# 30日のお試しを付ける。会社名は現場名と同じにしておき、あとで会社の設定で変えられる。
+# 試用(Organization::TRIAL_DAYS 日。延長の決まりは Organization の先頭)を付ける。会社名は現場名と同じにしておき、あとで会社の設定で変えられる。
 class Signup
   include ActiveModel::Model
   include ActiveModel::Attributes

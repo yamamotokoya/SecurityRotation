@@ -7,11 +7,12 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     { signup: { email_address: "new@example.com", password: "password123", site_name: "○○ビル", terms_agreed: "1", website: "" }.merge(overrides) }
   end
 
-  test "申し込むと会社・現場・管理者ができ、30日のお試しが付き、確認のメールが届く" do
+  test "申し込むと会社・現場・管理者ができ、14日目の終わりまでのお試しが付き、確認のメールが届く" do
     assert_emails 1 do
       perform_enqueued_jobs { post signup_url, params: signup_params }
     end
     assert_redirected_to rotation_url(anchor: "onboarding")
+    assert_match(/\A登録しました。2週間（\d+月\d+日\(.\)まで）は、法人プランと同じく、すべての機能を無料で使えます。/, flash[:notice])
 
     user = User.find_by!(email_address: "new@example.com")
     assert user.admin?
@@ -19,7 +20,9 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     organization = user.organization
     assert organization.personal?
     assert organization.in_trial?
-    assert_in_delta 30.days.from_now, organization.trial_ends_at, 1.minute
+    assert_in_delta Time.current, organization.trial_started_at, 1.minute
+    assert_equal (Date.current + 13).in_time_zone.change(hour: 23, min: 59, sec: 59), organization.trial_ends_at
+    assert_nil organization.trial_extended_at
     assert_equal [ "○○ビル" ], organization.sites.pluck(:name)
 
     # そのままログインしていて、自分の現場が開く

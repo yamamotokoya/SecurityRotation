@@ -25,7 +25,7 @@ class DemosTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_response :success
     assert_select ".demo-band", text: /これは見本です/
-    assert_select ".demo-band button", text: "申し込む（#{Organization::TRIAL_DAYS}日無料）"
+    assert_select ".demo-band button", text: "申し込む（#{Organization.trial_label}無料）"
     assert_select ".demo-guide-item", 4
     assert_select ".demo-guide-item.is-next", text: /出勤を選ぶ/
     # 見本で使えない画面はメニューに出さない。ログアウトの代わりに「見本を終える」

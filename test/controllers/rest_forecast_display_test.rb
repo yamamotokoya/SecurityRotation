@@ -14,7 +14,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     get rotation_url
     assert_response :success
     assert_select "[data-post-card='#{a.id}'] .rest-forecast-none", text: /交代なし/
-    assert_select "[data-post-card='#{b.id}'] .rest-forecast", text: /休憩の見込み 約67%（3人で1席）/
+    assert_select "[data-post-card='#{b.id}'] .rest-forecast", text: /休憩の見込み 約67%（3人・必要人数1人）/
     assert_select ".rest-suggestion", text: /「単独B」から「単独A」へ移すと/
   end
 

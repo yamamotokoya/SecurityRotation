@@ -1,13 +1,17 @@
-「使ってみてどうですか」に一言が届きました（受付番号 <%= @feedback.id %>）。
+試用のアンケートが届きました（受付番号 <%= @feedback.id %>）。<% if @feedback.trial_extended? %>この答えで、試用を<%= @organization.trial_ends_at&.strftime("%-m月%-d日") %>まで延ばしました。<% end %>
 
+■ 答え
+<% Feedback::QUESTIONS.each_with_index do |(key, question), index| %>問<%= index + 1 %> <%= question[:label] %>: <%= @feedback.answer_label(key) || "（答えなし）" %>
+<% end %>
 ■ 一言
-<%= @feedback.body %>
+<%= @feedback.body.presence || "（なし）" %>
 
 ■ 送った人
 会社名: <%= @organization.name %>（ID: <%= @organization.id %>）
 プラン: <%= @feedback.plan_status_label %>
 申し込みから: <%= @feedback.days_since_signup ? "#{@feedback.days_since_signup}日目" : "不明" %>
 管理者のメールアドレス: <%= @feedback.email_address %>
+名前や会社名を出さずに紹介ページに載せてよい: <%= @feedback.publish_ok? ? "はい" : "いいえ" %>
 くわしく聞かせてもらってもよい（メールで連絡してよい）: <%= @feedback.contact_ok? ? "はい" : "いいえ" %>
 
 <% if @feedback.contact_ok? %>
@@ -15,4 +19,4 @@
 <% else %>
 メールでの連絡は希望されていません。返信しても本人には届きません。
 <% end %>
-これまでの声は、数字の画面（<%= funnel_url %>）の「使っている人の声」で見られます。
+これまでの答えは、数字の画面（<%= funnel_url %>）の「試用のアンケート」で見られます。

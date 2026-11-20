@@ -47,7 +47,7 @@
       <h2 class="lp-h2">休憩回しの表づくりを、<br class="lp-br">自動に。</h2>
       <p>出勤した人と配置場所を選ぶと、交代と休憩の時間割を自動で作ります。</p>
       <% if signup_enabled? %>
-        <p class="lp-final-trial"><strong>まずは<%= Organization::TRIAL_DAYS %>日間、無料で体験。</strong></p>
+        <p class="lp-final-trial"><strong>まずは<%= Organization.trial_label %>、無料で体験。アンケートに答えると、さらに<%= Organization.extension_label %>。</strong></p>
       <% end %>
       <%= render "landing/cta" %>
     </div>

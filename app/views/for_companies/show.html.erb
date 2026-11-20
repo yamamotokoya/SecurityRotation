@@ -95,7 +95,7 @@
           </tbody>
         </table>
       </div>
-      <p class="lp-fc-table-note">個人プランは、最初の<%= Organization::TRIAL_DAYS %>日間のお試し中は1日の出勤人数の上限がありません。お試しのあとお支払いが無いとき（無料プラン）は、1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで・記録を見られるのは直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日です。</p>
+      <p class="lp-fc-table-note">個人で申し込むと、最初の<%= Organization.trial_label %>（アンケートに答えると<%= Organization.extended_total_label %>）のお試し中は、法人プランと同じく使えます（お試しのあと、法人の機能は法人プランにするまで使えません。データは残ります）。お試しのあとお支払いが無いとき（無料プラン）は、1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで・記録を見られるのは直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日です。</p>
     </section>
 
     <section class="lp-fc-block" aria-labelledby="fc-contract">

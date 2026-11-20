@@ -1,0 +1,62 @@
+<%# 試用のアンケート(Feedback の先頭)。選ぶ質問4つ(必須)と一言(任意)。
+    この画面でいちばん押してほしいのは「答えを送る」なので、そのボタンだけオレンジにする %>
+<% content_for :title, "使ってみてのアンケート" %>
+<% extendable = @organization.trial_extendable? %>
+
+<div class="page-container survey-page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">使ってみてのアンケート</h1>
+      <p class="page-subtitle">1分ほどで終わります。作った本人（1日数万人が訪れる施設で20年、現場のリーダーをしてきた者）が読み、直すところの参考にします。</p>
+    </div>
+  </div>
+
+  <% if extendable %>
+    <div class="survey-offer">
+      <%= icon(:info, small: true) %>
+      <p>答えると、試用が<strong><%= japanese_date_label(@organization.extended_trial_ends_at.to_date) %>まで</strong>延びます（あと<%= Organization::TRIAL_EXTENSION_DAYS %>日。今は<%= japanese_date_label(@organization.trial_ends_at.to_date) %>まで）。延びるのは1回だけです。</p>
+    </div>
+  <% end %>
+
+  <%= form_with url: feedbacks_path, scope: :feedback, class: "survey-form", data: { turbo: false } do |f| %>
+    <% if @feedback.errors.any? %>
+      <div class="flash flash-alert" role="alert"><%= icon(:alert) %><span>選んでいない質問があります。それぞれ1つずつ選んでください。</span></div>
+    <% end %>
+
+    <% Feedback::QUESTIONS.each_with_index do |(key, question), index| %>
+      <fieldset class="survey-question<%= " has-error" if @feedback.errors[key].any? %>">
+        <legend class="survey-legend">問<%= index + 1 %>　<%= question[:label] %></legend>
+        <div class="survey-choices">
+          <% question[:choices].each do |value, label| %>
+            <label class="survey-choice">
+              <%= f.radio_button key, value, checked: @feedback[key] == value, required: true %>
+              <span><%= label %></span>
+            </label>
+          <% end %>
+        </div>
+      </fieldset>
+    <% end %>
+
+    <div class="survey-question">
+      <%= f.label :body, "良かったところ・困ったところを一言（任意・#{Feedback::BODY_MAX}字まで）", class: "survey-legend" %>
+      <%= f.text_area :body, value: @feedback.body, rows: 4, maxlength: Feedback::BODY_MAX, class: "form-control survey-body",
+            placeholder: "例：休憩の回し方を考える時間が減った／スタッフの登録で迷った" %>
+    </div>
+
+    <div class="survey-question survey-checks">
+      <label class="feedback-contact">
+        <%= f.check_box :publish_ok, checked: @feedback.publish_ok? %>
+        <span>名前や会社名を出さずに、紹介ページに載せてもよい（載せるのは、現場の種類・人数と一言だけです）</span>
+      </label>
+      <label class="feedback-contact">
+        <%= f.check_box :contact_ok, checked: @feedback.contact_ok? %>
+        <span>くわしく聞かせてもらってもよい（<%= Current.user.email_address %> あてに、作った本人からメールで連絡します）</span>
+      </label>
+    </div>
+
+    <div class="survey-actions">
+      <%= f.submit "答えを送る", class: "btn btn-primary", name: nil %>
+      <%= link_to "あとで答える", rotation_path, class: "btn btn-secondary" %>
+    </div>
+  <% end %>
+</div>

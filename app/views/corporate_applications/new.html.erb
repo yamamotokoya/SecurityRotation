@@ -55,7 +55,7 @@
           <p class="form-help">カードの登録は、会社の管理者が「お支払い」の画面で行います。</p>
         <% end %>
       <% elsif signup_enabled? %>
-        <p class="form-help">メールアドレスと現場名を入れるだけで始められます。最初の<%= Organization::TRIAL_DAYS %>日間は出勤の人数の上限なしで無料、カードの登録は要りません。</p>
+        <p class="form-help">メールアドレスと現場名を入れるだけで始められます。最初の<%= Organization.trial_label %>は法人プランと同じく無料で使え（アンケートに答えると、さらに<%= Organization.extension_label %>）、カードの登録は要りません。</p>
         <%= link_to "無料で始める", signup_path, class: "btn btn-outline" %>
       <% else %>
         <p class="form-help">個人での申し込みは準備中です。</p>

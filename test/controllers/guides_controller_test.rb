@@ -43,7 +43,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
 
     # オレンジのボタンは1つだけ(申し込み)
     assert_select "a.lp-btn-primary", count: 1
-    assert_select "a.lp-btn-primary[href=?]", signup_path, text: "#{Organization::TRIAL_DAYS}日間無料で試す"
+    assert_select "a.lp-btn-primary[href=?]", signup_path, text: "#{Organization.trial_label}無料で試す"
     # 本文の言葉の決まり
     body = css_select(".lp-prose").text
     %w[最適 必ず 公平 隊員 ポスト 循環グループ 巡回順].each { |word| assert_not_includes body, word, word }

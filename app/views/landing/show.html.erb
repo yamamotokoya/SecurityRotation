@@ -1,7 +1,9 @@
 <%
   free_limit = Organization::FREE_ATTENDANCE_LIMIT
   personal_limit = Organization::PERSONAL_ATTENDANCE_LIMIT
-  trial_days = Organization::TRIAL_DAYS
+  trial_label = Organization.trial_label
+  extension_label = Organization.extension_label
+  extended_total_label = Organization.extended_total_label
   discounted_yen = Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN
 
   # 時間割の見本(架空のデータ)。ローテーション順「入口 → 受付 → 搬入口 → 休憩」で30分ごとに1つずつ進む
@@ -15,7 +17,7 @@
   check_icon = '<svg class="lp-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>'.html_safe
 %>
 <% content_for :title, "ローテポン | 毎朝の配置決めと休憩回しを自動で" %>
-<% content_for :description, "交代制の現場に特化した、配置・休憩の時間割の自動作成サービス。出勤するスタッフが日によって変わっても、経験・能力・資格・一緒にできない組み合わせを考えて、配置と休憩の時間割を自動で作ります。スタッフはログインなしでスマホから自分の予定を見られます。#{trial_days}日間無料でお試しできます。" %>
+<% content_for :description, "交代制の現場に特化した、配置・休憩の時間割の自動作成サービス。出勤するスタッフが日によって変わっても、経験・能力・資格・一緒にできない組み合わせを考えて、配置と休憩の時間割を自動で作ります。スタッフはログインなしでスマホから自分の予定を見られます。まずは#{trial_label}無料。使ってみてのアンケートに答えると、さらに#{extension_label}お試しできます。" %>
 
 <%# 1. ファーストビュー(紺の背景。上のメニューもこの中に置く)。機能より先に「責任者の負担が減る」ことを言う %>
 <%# 見本(DemoSite の先頭)の時間が終わった・混み合っているときのお知らせ %>
@@ -475,7 +477,7 @@
             <li>現場のルールと、スタッフからの報告<span class="lp-nowrap">（匿名可）</span></li>
           </ul>
           <% if signup_enabled? %>
-            <%= link_to "#{trial_days}日間無料で試す", signup_path(utm_source: carried_utm_source), class: "lp-btn lp-btn-primary lp-btn-block" %>
+            <%= link_to "#{trial_label}無料で試す", signup_path(utm_source: carried_utm_source), class: "lp-btn lp-btn-primary lp-btn-block" %>
           <% else %>
             <p class="lp-soon">個人の申し込みは準備中です</p>
           <% end %>
@@ -496,11 +498,11 @@
           <%= link_to "法人プランの申し込み", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-outline lp-btn-block" %>
         </div>
       </div>
-      <p class="lp-note">出勤の人数は、1つの現場・1日あたりの人数です。お試しの<%= trial_days %>日間は、出勤の人数の上限がありません。</p>
+      <p class="lp-note">出勤の人数は、1つの現場・1日あたりの人数です。お試し中は法人プランと同じく、現場・出勤の人数・ログインできる人に上限がなく、CSV の書き出しとトラブル報告も使えます。お試しが終わると、法人の機能は法人プランにするまで使えません（データは残ります）。</p>
 
       <div class="lp-trial-box">
-        <p class="lp-trial-main"><strong>最初の<%= trial_days %>日間は無料。クレジットカードの登録も不要です。</strong></p>
-        <p>気に入らなければ、そのまま無料プラン（1日の出勤<%= free_limit %>人まで）で使い続けられます。</p>
+        <p class="lp-trial-main"><strong>まずは<%= trial_label %>無料。使ってみてのアンケートに答えると、さらに<%= extension_label %>（合計<%= extended_total_label %>）。</strong></p>
+        <p>クレジットカードの登録も不要です。お試しのあとは、法人・個人・無料から選べます。選ばなければ、そのまま無料プラン（1日の出勤<%= free_limit %>人まで）で使い続けられます。</p>
       </div>
 
       <div class="lp-switch">
@@ -586,6 +588,10 @@
           <dd>かかりません。お試しにカードの登録はいらず、お支払いを登録しなければ、そのまま無料プラン（1日の出勤<%= free_limit %>人まで）になります。</dd>
         </div>
         <div class="lp-faq-item">
+          <dt>お試し中に足した現場やログインできる人は、お試しのあとどうなりますか？</dt>
+          <dd>データは消えずに残りますが、法人プランにするまで使えません。お試しのあと使えるのは、いちばん先に作った現場と、いちばん先に登録した管理者だけです。CSV の書き出しとトラブル報告も、法人プランにするまで止まります。法人プランにすれば、残っていたデータをそのまま使えます。</dd>
+        </div>
+        <div class="lp-faq-item">
           <dt>解約はいつでもできますか？</dt>
           <dd>個人プランは、いつでも「お支払い」の画面（管理者でログインして、上のメニューの「お支払い」）の「お支払いの管理（カード・領収書・解約）」から解約できます。法人プランの解約はメールでご連絡ください。どちらも、支払い済みの期間の終わりまで使えます。日割りでの返金はしていません。</dd>
         </div>
@@ -595,7 +601,7 @@
         </div>
         <div class="lp-faq-item">
           <dt>出勤の記録を、日報や給与の計算に使えますか？</dt>
-          <dd>法人プランでは、期間を選んで、時間割の記録（日付・時間・配置場所・担当者）と出勤の一覧（スタッフごとの出勤日数と出勤した日）を CSV（Excel で開ける形）で書き出せます。会社に出す日報や出勤簿、給与担当に渡す材料として使えます。勤怠管理や給与計算そのものの機能はありません。個人プランでは書き出せません。</dd>
+          <dd>法人プランでは、期間を選んで、時間割の記録（日付・時間・配置場所・担当者）と出勤の一覧（スタッフごとの出勤日数と出勤した日）を CSV（Excel で開ける形）で書き出せます。会社に出す日報や出勤簿、給与担当に渡す材料として使えます。勤怠管理や給与計算そのものの機能はありません。お試し中も書き出せますが、お試しのあとの個人プラン・無料プランでは書き出せません。</dd>
         </div>
         <div class="lp-faq-item">
           <dt>スタッフからの報告は、誰が送ったか分かりますか？</dt>
@@ -603,7 +609,7 @@
         </div>
         <div class="lp-faq-item">
           <dt>トラブル報告は、個人プランでも使えますか？</dt>
-          <dd>トラブル報告は、法人プランだけの機能です。個人プラン（お試し中を含む）と無料プランでは使えません。現場のルールとスタッフからの報告は、どのプランでも使えます。新しいトラブル報告はメールではお知らせしません。会社と現場で同じページを開いておくと、読み込み直さなくても新しい報告やコメントが出てきます。</dd>
+          <dd>トラブル報告は、法人プランの機能です。お試し中は使えますが、お試しのあとの個人プランと無料プランでは使えません（書いた報告は残ります）。現場のルールとスタッフからの報告は、どのプランでも使えます。新しいトラブル報告はメールではお知らせしません。会社と現場で同じページを開いておくと、読み込み直さなくても新しい報告やコメントが出てきます。</dd>
         </div>
         <div class="lp-faq-item">
           <dt>データはどこに保存されますか？</dt>
@@ -622,7 +628,7 @@
     <div class="lp-wrap lp-narrow">
       <h2 class="lp-h2">毎朝の配置決めに、<br>悩む時間を減らしませんか？</h2>
       <p>スタッフの配置も、休憩の時間割も、ローテポンがサポートします。</p>
-      <p class="lp-final-trial"><strong>まずは<%= trial_days %>日間、無料で体験。</strong></p>
+      <p class="lp-final-trial"><strong>まずは<%= trial_label %>、無料で体験。アンケートに答えると、さらに<%= extension_label %>。</strong></p>
       <%= render "landing/cta" %>
     </div>
   </section>

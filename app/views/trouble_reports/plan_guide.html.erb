@@ -1,6 +1,6 @@
 <% content_for :title, "トラブル報告" %>
 
-<%# 個人プランの人が上の帯の「トラブル報告」を押したとき。法人プランの案内だけを控えめに出す %>
+<%# お試しのあとの個人プランの人が上の帯の「トラブル報告」を押したとき。法人プランの案内だけを控えめに出す %>
 <div class="page-container trouble-page">
   <div class="page-header">
     <h1 class="page-title">トラブル報告</h1>
@@ -10,11 +10,11 @@
     <%= plan_guide("trouble") %>
   </div>
 
-  <%# 法人プランのときに書いた報告(会社の管理者だけ)。見ることはできないが、消すことはできる %>
+  <%# 法人プラン・お試し中に書いた報告(会社の管理者だけ)。見ることはできないが、消すことはできる %>
   <% if @leftover_reports.present? %>
     <section class="trouble-leftover" aria-labelledby="leftover-heading">
-      <h2 class="section-heading" id="leftover-heading">法人プランのときのトラブル報告 <%= @leftover_reports.size %>件</h2>
-      <p class="text-muted trouble-leftover-note">法人プランに戻すと、また見られます。残しておきたくないものは削除できます（削除すると写真・コメントも消え、戻せません）。</p>
+      <h2 class="section-heading" id="leftover-heading">法人プラン・お試し中に書いたトラブル報告 <%= @leftover_reports.size %>件</h2>
+      <p class="text-muted trouble-leftover-note">法人プランにすると、また見られます。残しておきたくないものは削除できます（削除すると写真・コメントも消え、戻せません）。</p>
       <ul class="trouble-leftover-list">
         <% @leftover_reports.each do |report| %>
           <li>

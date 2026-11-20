@@ -50,7 +50,7 @@ namespace :organizations do
     puts "上の「注意:」のものは止まっていません。対応してください。" if result.failed?
   end
 
-  desc "会社を個人プランに戻す(現場・ログインできる人が多いときは、上限を超えた分も残る)"
+  desc "会社を個人プランに戻す(現場・ログインできる人が多いときは、いちばん先の現場・管理者だけ使え、ほかは残るが使えない)"
   task :personal, [ :id ] => :environment do |_t, args|
     organization = OrganizationsTask.find_organization(args, "personal")
     organization.update!(plan: "personal")
@@ -58,7 +58,9 @@ namespace :organizations do
     puts OrganizationsTask.describe(organization)
     puts "1日の出勤の上限: #{organization.attendance_limit || 'なし'}人"
     if organization.sites.count > Organization::PERSONAL_SITE_LIMIT || organization.users.count > Organization::PERSONAL_USER_LIMIT
-      puts "注意: 現場かログインできる人が個人プランの上限より多いです。今ある分は残りますが、新しく追加はできません。"
+      puts "注意: 現場かログインできる人が個人プランの上限より多いです。使えるのは、いちばん先に作った現場と、" \
+           "いちばん先に登録した管理者だけです。ほかの現場・ログインできる人のデータは残りますが、法人プランに戻すまで使えません" \
+           "(ほかの人はログインできず、ほかの現場は開けません)。"
     end
   end
 end

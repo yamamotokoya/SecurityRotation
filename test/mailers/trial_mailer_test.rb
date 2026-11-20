@@ -48,23 +48,47 @@ class TrialMailerTest < ActionMailer::TestCase
     end
   end
 
-  test "7日目: 共有リンク・現場のルール・スタッフからの報告の画面へのリンク" do
+  test "6日目: 共有リンク・現場のルール・スタッフからの報告の画面へのリンク。アンケート(試用の延長)の案内は入れない" do
     mail = TrialMailer.tips(@user)
     bodies(mail).each do |body|
       assert_includes body, "LINE"
       assert_includes body, "http://example.com/rotation_groups/board"
       assert_includes body, "http://example.com/site_rule/edit"
       assert_includes body, "http://example.com/staff_reports"
-      assert_includes body, "いちばん下の欄から、一言お送りください" # 同じ日から出る「使ってみて、どうですか」の欄(Feedback)
-    end
-    assert_includes mail.text_part.body.to_s, "配置の画面か時間割の画面のいちばん下の欄から"
-    mail.html_part.body.to_s.then do |html|
-      assert_includes html, "配置の画面</a>か"
-      assert_includes html, "href=\"http://example.com/rotation\""
+      assert_not_includes body, "アンケート" # 送信者の住所が要る案内なので、住所の要らない6日目には入れない
+      assert_not_includes body, "延び"
     end
   end
 
-  test "25日目: 残りの日数と日付、試用のあとの人数と金額を定数から出す" do
+  test "10日目: アンケートに答えると試用が延びる日付・今の試用の終わり・1回だけ・アンケートへのリンク" do
+    travel_to(Time.zone.local(2026, 11, 26, 9, 0)) do
+      mail = TrialMailer.survey_invite(@user)
+      assert_equal "【ローテポン】アンケートに答えると、試用が12月15日（火）まで延びます", mail.subject
+      bodies(mail).each do |body|
+        assert_includes body, "12月15日（火）まで"
+        assert_includes body, "今の試用は12月1日（火）まで"
+        assert_includes body, "延びるのは1回だけです"
+        assert_includes body, "http://example.com/feedbacks/new"
+        assert_includes body, "1日数万人が訪れる施設で20年"
+      end
+    end
+  end
+
+  test "13日目: 試用の終わり・答えると延びること・終わってからでは延びないこと・法人の機能が使えなくなること" do
+    travel_to(Time.zone.local(2026, 11, 30, 9, 0)) do
+      mail = TrialMailer.survey_last_call(@user)
+      assert_equal "【ローテポン】試用は12月1日（火）までです（アンケートに答えると延びます）", mail.subject
+      bodies(mail).each do |body|
+        assert_includes body, "12月15日（火）まで"
+        assert_includes body, "試用が終わってから答えても延びない"
+        assert_includes body, "無料プラン（1日の出勤#{Organization::FREE_ATTENDANCE_LIMIT}人まで）"
+        assert_includes body, "法人プランにするまで使えなくなります（データは残ります）"
+        assert_includes body, "http://example.com/feedbacks/new"
+      end
+    end
+  end
+
+  test "試用の終わりの案内: 残りの日数と日付、試用のあとの3つのプランの人数と金額を定数から出し、法人の機能が使えなくなると書く" do
     travel_to(Time.zone.local(2026, 11, 26, 9, 0)) do
       mail = TrialMailer.trial_ending(@user)
       assert_equal "【ローテポン】試用は残り5日です（12月1日（火）まで）", mail.subject
@@ -77,11 +101,13 @@ class TrialMailerTest < ActionMailer::TestCase
         assert_includes body, "消えません"
         assert_includes body, "11月28日（土）までに登録すれば、料金がかかるのは試用が終わってからです"
         assert_includes body, "http://example.com/billing"
+        assert_includes body, "法人プラン（1事業所ごとに月#{Organization::CORPORATE_MONTHLY_PRICE_YEN.to_fs(:delimited)}円）"
+        assert_includes body, "法人プランにするまで使えなくなります（データは残ります）"
       end
     end
   end
 
-  test "25日目: 請求が遅れる期日は、支払いの画面の境目(試用の終わりの49時間前)の前の日" do
+  test "試用の終わりの案内: 請求が遅れる期日は、支払いの画面の境目(試用の終わりの49時間前)の前の日" do
     # 試用の終わりは12月1日 20:00、境目は11月29日 19:00。11月28日は一日中いつ登録しても遅れる
     assert_equal Date.new(2026, 11, 28), @organization.charge_deferred_signup_last_date
     assert @organization.defers_first_charge?(Time.zone.local(2026, 11, 28, 23, 59, 59))
@@ -96,7 +122,7 @@ class TrialMailerTest < ActionMailer::TestCase
     end
   end
 
-  test "25日目: 境目が真夜中ちょうどでも、期日はその前の日" do
+  test "試用の終わりの案内: 境目が真夜中ちょうどでも、期日はその前の日" do
     @organization.update!(trial_ends_at: Time.zone.local(2026, 12, 3, 1, 0)) # 境目は11月30日 24:00 = 12月1日 0:00
     assert_equal Date.new(2026, 11, 30), @organization.charge_deferred_signup_last_date
     assert @organization.defers_first_charge?(Time.zone.local(2026, 11, 30, 23, 59, 59))
@@ -122,7 +148,7 @@ class TrialMailerTest < ActionMailer::TestCase
     assert_empty ActionMailer::Base.deliveries
   end
 
-  test "25日目: 試用の最後の日に送るときは「今日で終わります」、試用のあとの請求の話はしない" do
+  test "試用の終わりの案内: 試用の最後の日に送るときは「今日で終わります」、試用のあとの請求の話はしない" do
     travel_to(Time.zone.local(2026, 12, 1, 9, 0)) do
       mail = TrialMailer.trial_ending(@user)
       assert_equal "【ローテポン】試用は今日で終わります", mail.subject
@@ -133,7 +159,7 @@ class TrialMailerTest < ActionMailer::TestCase
     end
   end
 
-  test "31日目: 無料プランの上限と、データは消えないこと" do
+  test "試用が終わったお知らせ: 無料プランの上限と、データは消えないこと・法人の機能・プランを選ぶ画面" do
     travel_to(Time.zone.local(2026, 12, 2, 9, 0)) do
       mail = TrialMailer.trial_ended(@user)
       bodies(mail).each do |body|
@@ -144,6 +170,8 @@ class TrialMailerTest < ActionMailer::TestCase
         assert_includes body, "#{Organization::PERSONAL_ATTENDANCE_LIMIT}人まで"
         assert_includes body, "そのまま残っています"
         assert_includes body, "http://example.com/billing"
+        assert_includes body, "法人プランにするまで使えません。データは残っています。"
+        assert_includes body, "http://example.com/plan_choice"
       end
     end
   end

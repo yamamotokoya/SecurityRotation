@@ -4,7 +4,10 @@
   <li>登録した現場・名簿・時間割は、そのまま残っています。</li>
   <li>1日に出勤にできるのは<%= Organization::FREE_ATTENDANCE_LIMIT %>人までです。試用中に<%= Organization::FREE_ATTENDANCE_LIMIT %>人を超えて出勤にしていた日は、自動配置と、時間割を新しく作ることができません。出勤を<%= Organization::FREE_ATTENDANCE_LIMIT %>人までにすると作れます（すでに作ってある時間割は、そのまま見たり直したりできます）。</li>
   <li>時間割の記録は、直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日分を見られます（それより前の記録も消えてはいません）。</li>
+  <li>試用中だけ使えた法人の機能（2つ目からの現場・足したログインできる人・CSV の書き出し・トラブル報告）は、法人プランにするまで使えません。データは残っています。</li>
 </ul>
+
+<p>無料・個人・法人のどれで続けるかは、<a href="<%= plan_choice_url %>">プランを選ぶ画面</a>で選べます（選ばなければ、無料プランのままです）。</p>
 
 <p>月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円の個人プランを登録すると、すぐに1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで使えるようになり、記録も直近<%= Organization::RECORD_VIEW_DAYS_PERSONAL %>日分を見られます。</p>
 <p><a href="<%= billing_url %>">お支払いの画面を開く</a></p>

@@ -282,4 +282,32 @@ class BillingTest < ActionDispatch::IntegrationTest
       assert_redirected_to "https://billing.stripe.test/session", plan
     end
   end
+
+  test "支払いの画面を開いたままアンケートで延ばし、そのあと申し込みが済んでも、延ばす前の試用の終わりで請求しないよう Stripe をずらす" do
+    signup_date = Date.current - 9
+    @organization.update!(trial_started_at: signup_date.in_time_zone, trial_ends_at: Organization.trial_end_for(signup_date, 14))
+    sign_in_as users(:one)
+    captured = nil
+    fake = ->(params) { captured = params; Stripe::Checkout::Session.construct_from(url: "https://checkout.stripe.com/c/test") }
+    Stripe::Checkout::Session.stub(:create, fake) { post checkout_billing_url }
+    old_end = captured[:subscription_data][:trial_end]
+    assert_equal Organization.trial_end_for(signup_date, 14).to_i, old_end
+
+    # 支払いの画面を開いたまま、アンケートに答えて延ばす(このときはまだ定期支払いが無いので Stripe は触らない)
+    assert @organization.reload.extend_trial!
+
+    # そのあと Checkout が済み、延ばす前の試用の終わりの定期支払いが届く → ずらすジョブを積む
+    assert_enqueued_with(job: StripeTrialExtensionJob, args: [ @organization ]) do
+      sync_with(fake_subscription(status: "trialing", trial_end: old_end))
+    end
+    assert_equal "sub_123", @organization.reload.stripe_subscription_id
+
+    # もうずれている・延ばしていない・請求済みなら積まない
+    assert_no_enqueued_jobs(only: StripeTrialExtensionJob) do
+      sync_with(fake_subscription(status: "trialing", trial_end: @organization.trial_ends_at.to_i))
+      sync_with(fake_subscription(status: "active", trial_end: nil))
+      @organization.update!(trial_extended_at: nil)
+      sync_with(fake_subscription(status: "trialing", trial_end: old_end))
+    end
+  end
 end

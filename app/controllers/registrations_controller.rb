@@ -22,7 +22,8 @@ class RegistrationsController < ApplicationController
       start_new_session_for @signup.user
       UserMailer.email_verification(@signup.user).deliver_later
       redirect_to rotation_path(anchor: "onboarding"),
-        notice: "登録しました。#{Organization::TRIAL_DAYS}日間はすべての機能を無料で使えます。確認のメールを送ったので、リンクを開いてください。"
+        notice: "登録しました。#{Organization.trial_label}（#{helpers.japanese_date_label(@signup.user.organization.trial_ends_at.to_date)}まで）は、" \
+                "法人プランと同じく、すべての機能を無料で使えます。確認のメールを送ったので、リンクを開いてください。"
     else
       render :new, status: :unprocessable_content
     end

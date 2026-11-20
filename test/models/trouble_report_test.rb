@@ -26,13 +26,13 @@ class TroubleReportTest < ActiveSupport::TestCase
     assert_equal [ a ], TroubleReport.visible_to(users(:two)).to_a
   end
 
-  test "法人と complimentary だけが使える" do
+  test "法人と complimentary と、個人プランのお試し中だけが使える" do
     org = organizations(:one)
     assert org.trouble_reports?
     org.plan = "corporate"
     assert org.trouble_reports?
     org.assign_attributes(plan: "personal", trial_ends_at: 10.days.from_now)
-    assert_not org.trouble_reports?
+    assert org.trouble_reports?
     org.assign_attributes(trial_ends_at: 1.day.ago, subscription_status: "active")
     assert_not org.trouble_reports?
   end

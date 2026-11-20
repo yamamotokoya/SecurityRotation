@@ -1,12 +1,18 @@
-<p>「使ってみてどうですか」に一言が届きました（受付番号 <%= @feedback.id %>）。</p>
+<p>試用のアンケートが届きました（受付番号 <%= @feedback.id %>）。<% if @feedback.trial_extended? %>この答えで、試用を<%= @organization.trial_ends_at&.strftime("%-m月%-d日") %>まで延ばしました。<% end %></p>
 
-<p><strong>一言</strong><br><%= simple_format(h(@feedback.body), {}, wrapper_tag: "span") %></p>
+<p><strong>答え</strong><br>
+<% Feedback::QUESTIONS.each_with_index do |(key, question), index| %>
+問<%= index + 1 %> <%= question[:label] %>: <%= @feedback.answer_label(key) || "（答えなし）" %><br>
+<% end %></p>
+
+<p><strong>一言</strong><br><% if @feedback.body.present? %><%= simple_format(h(@feedback.body), {}, wrapper_tag: "span") %><% else %>（なし）<% end %></p>
 
 <p><strong>送った人</strong><br>
 会社名: <%= @organization.name %>（ID: <%= @organization.id %>）<br>
 プラン: <%= @feedback.plan_status_label %><br>
 申し込みから: <%= @feedback.days_since_signup ? "#{@feedback.days_since_signup}日目" : "不明" %><br>
 管理者のメールアドレス: <%= @feedback.email_address %><br>
+名前や会社名を出さずに紹介ページに載せてよい: <%= @feedback.publish_ok? ? "はい" : "いいえ" %><br>
 くわしく聞かせてもらってもよい（メールで連絡してよい）: <%= @feedback.contact_ok? ? "はい" : "いいえ" %></p>
 
 <% if @feedback.contact_ok? %>
@@ -14,4 +20,4 @@
 <% else %>
   <p>メールでの連絡は希望されていません。返信しても本人には届きません。</p>
 <% end %>
-<p>これまでの声は、<a href="<%= funnel_url %>">数字の画面</a>の「使っている人の声」で見られます。</p>
+<p>これまでの答えは、<a href="<%= funnel_url %>">数字の画面</a>の「試用のアンケート」で見られます。</p>

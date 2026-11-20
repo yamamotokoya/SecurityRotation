@@ -1,6 +1,8 @@
 one:
   organization: one
   name: 現場1
+  # いちばん先に作った現場(お試しのあとの個人プランで使える現場。Organization#usable_sites)
+  created_at: <%= 30.days.ago.to_fs(:db) %>
 
 two:
   organization: one

@@ -8,6 +8,9 @@ class OrganizationsController < ApplicationController
     @users = @organization.users.includes(:sites).order(:id)
     @roster = Staff.unscoped.where(organization: @organization).includes(:sites).order(:name)
     @new_user = User.new(role: "manager")
+    # 試用のあとに使えなくなった現場・ログインできる人(お試し中に足した分。Organization の先頭)
+    @usable_site_ids = @organization.usable_sites.ids
+    @locked_user_ids = @users.reject { |user| @organization.user_usable?(user) }.map(&:id)
   end
 
   def update

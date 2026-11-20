@@ -3868,7 +3868,63 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .feedback-body { width: 100%; min-height: 72px; resize: vertical; }
 .feedback-contact { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-small); color: var(--text); overflow-wrap: anywhere; cursor: pointer; }
 .feedback-contact input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
+/* 試用のあとに使えなくなった現場・ログインできる人の注記(会社の設定) */
+.locked-note { margin: 4px 0 0; color: var(--warn-text); }
+.trial-features-note { color: var(--navy); }
+
+/* 試用のアンケートの画面(FeedbacksController#new) */
+.survey-page { max-width: 720px; }
+.survey-offer {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: 0 0 16px; padding: 12px 14px;
+  border: 1px solid var(--line); border-left: 4px solid var(--navy);
+  border-radius: var(--radius-lg); background: var(--surface);
+  color: var(--navy); font-size: var(--fs-body); overflow-wrap: anywhere;
+}
+.survey-offer .icon { flex: none; margin-top: 3px; }
+.survey-offer p { margin: 0; }
+.survey-form { display: grid; gap: 12px; }
+.survey-question {
+  min-width: 0; margin: 0; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface);
+}
+.survey-question.has-error { border-color: #F3C9A4; background: var(--warn-bg); }
+/* legend は枠の線の上に乗るので、float で枠の中に入れる */
+.survey-legend { display: block; float: left; width: 100%; padding: 0; margin: 0 0 10px; font-weight: 700; color: var(--navy); font-size: var(--fs-body); overflow-wrap: anywhere; }
+.survey-choices { clear: both; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.survey-choice {
+  display: flex; align-items: flex-start; gap: 8px; min-width: 0;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: var(--surface); cursor: pointer; overflow-wrap: anywhere;
+}
+.survey-choice input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--navy); }
+.survey-choice:has(input:checked) { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.survey-body { width: 100%; min-height: 96px; resize: vertical; }
+.survey-checks { display: grid; gap: 10px; }
+.survey-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* 試用のあとにプランを選ぶ画面(PlanChoicesController) */
+.plan-choice-page { max-width: 960px; }
+.plan-choice-max { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); overflow-wrap: anywhere; }
+.plan-choice-max strong { color: var(--navy); }
+.plan-choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 0 0 16px; }
+.plan-choice-card {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface);
+}
+.plan-choice-card.is-suggested { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.plan-choice-tag { align-self: flex-start; padding: 2px 8px; border-radius: 999px; background: var(--navy); color: #fff; font-size: var(--fs-small); }
+.plan-choice-name { margin: 0; font-size: var(--fs-card); color: var(--navy); }
+.plan-choice-price { margin: 0; font-weight: 700; color: var(--navy); }
+.plan-choice-card .plan-list { margin: 0; flex: 1; }
+.plan-choice-card form, .plan-choice-card .btn { width: 100%; }
+.plan-choice-note { margin: 0 0 12px; font-size: var(--fs-small); color: var(--muted); overflow-wrap: anywhere; }
+
 /* 数字の画面(/numbers)の「使っている人の声」 */
+.funnel-answer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 0 0 16px; }
+.funnel-answer { min-width: 0; }
+.funnel-feedback-answers { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0 0 6px; font-size: var(--fs-small); color: var(--navy); overflow-wrap: anywhere; }
+.funnel-feedback-answers span { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; }
 .funnel-feedback-list { list-style: none; margin: 0 0 12px; padding: 0; }
 .funnel-feedback { padding: 12px 0; border-top: 1px solid var(--line); }
 .funnel-feedback:first-child { border-top: none; padding-top: 0; }

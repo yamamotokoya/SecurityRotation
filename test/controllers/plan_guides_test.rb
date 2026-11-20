@@ -116,12 +116,13 @@ class PlanGuidesTest < ActionDispatch::IntegrationTest
   end
 
   test "管理者でない人には、お支払いのボタンを出さず、管理者が登録できると出す" do
-    as("無料")
-    users(:two).update!(password: "secret-pass-1")
-    sign_in_as users(:two)
-    get records_path(date: (Date.current - 30).iso8601)
-    assert_select ".plan-guide a[href=?]", billing_path, count: 0
-    assert_select ".plan-guide", text: /お支払いは会社の管理者が登録できます。/
+    # 個人プランの現場の責任者は、試用中にだけいる(試用のあとはログインできない)。部品だけで確かめる
+    guide = PlanGuide.for("records", as("無料"))
+    Current.set(session: users(:two).sessions.create!) do
+      html = ApplicationController.render(partial: "shared/plan_guide", locals: { guide:, in_flash: false, actions: true })
+      assert_not_includes html, billing_path
+      assert_includes html, "お支払いは会社の管理者が登録できます。"
+    end
   end
 
   test "ボタンの組は1画面に1つ: 記録の画面で期間の外と CSV が重なっても、ボタンは1組" do
@@ -157,15 +158,15 @@ class PlanGuidesTest < ActionDispatch::IntegrationTest
     assert_equal "法人プランなら、出勤の人数に上限はありません。", PlanGuide.for("attendance", as("無料")).corporate_text
   end
 
-  test "2つ目の現場・ログインできる人: 会社の設定の画面に、試用中でも案内を出す。法人・complimentary には出さない" do
+  test "2つ目の現場・ログインできる人: 会社の設定の画面に、お試しのあとの個人プランで案内を出す。試用中・法人・complimentary には出さない" do
     sign_in_as users(:one)
-    as("試用中")
+    as("支払い中")
     get organization_path
     assert_select ".plan-guide[data-plan-guide=site]", text: /会社の名簿1つで複数の現場/
     assert_select ".plan-guide[data-plan-guide=user]", text: /事務所の人や現場の責任者/
     assert_select ".plan-guide a[href=?]", billing_path, count: 0 # 支払っても変わらないので、お支払いへは出さない
 
-    %w[法人 complimentary].each do |state|
+    %w[試用中 法人 complimentary].each do |state|
       as(state)
       get organization_path
       assert_select ".plan-guide", count: 0, message: state
@@ -181,9 +182,15 @@ class PlanGuidesTest < ActionDispatch::IntegrationTest
     assert_select ".plan-guide-flash[data-plan-guide=site]"
   end
 
-  test "CSV・トラブル報告: 試用中・支払い中・無料のどれでも、法人の案内と資料のリンクを出す" do
+  test "CSV・トラブル報告: お試しのあとの個人プラン(支払い中・無料)では、法人の案内と資料のリンクを出す。試用中は使える" do
     sign_in_as users(:one)
-    %w[試用中 無料 支払い中].each do |state|
+    as("試用中")
+    get records_path
+    assert_select "#csv-export .plan-guide", count: 0
+    assert_select "#csv-export form"
+    get trouble_reports_path
+    assert_select ".trouble-plan-guide", count: 0
+    %w[無料 支払い中].each do |state|
       as(state)
       get records_path
       assert_select "#csv-export .plan-guide[data-plan-guide=csv] a[href=?]", for_company_path, { count: 1 }, state
@@ -193,7 +200,7 @@ class PlanGuidesTest < ActionDispatch::IntegrationTest
   end
 
   test "止められたとき(limit/)と画面を開いただけ(limit_view/)を分けて数え、数字の画面に出す(先読み・ロボットは数えない)" do
-    as("試用中")
+    as("支払い中")
     sign_in_as users(:one)
     get organization_path, headers: { "User-Agent" => BROWSER }
     get organization_path, headers: { "User-Agent" => BROWSER }

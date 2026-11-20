@@ -2,6 +2,8 @@
 
 one:
   email_address: one@example.com
+  # いちばん先に登録した管理者(お試しのあとの個人プランでログインできる人。Organization#user_usable?)
+  created_at: <%= 30.days.ago.to_fs(:db) %>
   organization: one
   role: admin
   password_digest: <%= password_digest %>

@@ -174,10 +174,13 @@ class RecordExportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "個人プランは、お試し中・支払い中・無料のどれでも書き出せず、案内つきで記録の画面へ戻す" do
+  test "個人プランのお試し中は書き出せる。お試しのあと(支払い中・無料)は書き出せず、案内つきで記録の画面へ戻す" do
     sign_in_as users(:one)
+    @organization.update!(plan: "personal", trial_ends_at: 10.days.from_now, subscription_status: nil)
+    export("attendance")
+    assert_response :success
+    assert_equal "text/csv", response.media_type
     {
-      "お試し中" => { trial_ends_at: 10.days.from_now, subscription_status: nil },
       "支払い中" => { trial_ends_at: 1.day.ago, subscription_status: "active" },
       "無料" => { trial_ends_at: 1.day.ago, subscription_status: nil }
     }.each do |label, attrs|

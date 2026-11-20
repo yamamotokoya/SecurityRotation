@@ -90,7 +90,7 @@ class RestSuggestionDragTest < ActionDispatch::IntegrationTest
 
     get rotation_url
     assert_response :success
-    assert_select ".cluster-card .rest-forecast", text: /約43%（休憩回しを共有・全体で7人で4席）/
+    assert_select ".cluster-card .rest-forecast", text: /約43%（休憩回しを共有・全体で7人・必要人数4人）/
     assert_select "[data-post-card='#{patrol.id}'] .rest-forecast", text: /約67%/
     before, after = suggestion_numbers
     assert_equal [ 67, 43 ], before
@@ -99,7 +99,7 @@ class RestSuggestionDragTest < ActionDispatch::IntegrationTest
     follow_suggestion!
     get rotation_url
     assert_equal after, shown_extremes, "移したあとの見込みが、提案の数字と同じ"
-    assert_select ".cluster-card .rest-forecast", text: /約50%（休憩回しを共有・全体で8人で4席）/
+    assert_select ".cluster-card .rest-forecast", text: /約50%（休憩回しを共有・全体で8人・必要人数4人）/
     assert_nil suggestion_node, "差は縮んだので、同じ偏りの提案はもう出ない"
   end
 

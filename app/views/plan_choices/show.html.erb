@@ -1,0 +1,68 @@
+<%# 試用のあとにプランを選ぶ画面(Organization の先頭)。オレンジのボタンは、試用中の出勤の最大人数で
+    すすめるプラン(Organization#suggested_plan_choice)の1つだけ。ほかは枠線のボタン %>
+<% content_for :title, "プランを選ぶ" %>
+<% choice_button = lambda do |choice, label|
+     button_to label, plan_choice_path, params: { choice: }, class: [ "btn", (@suggested == choice ? "btn-primary" : "btn-outline") ],
+       form: { data: { turbo: false } }
+   end %>
+
+<div class="page-container plan-choice-page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">試用が終わりました。これからのプランを選んでください</h1>
+      <p class="page-subtitle">登録した現場・名簿・時間割は、どのプランでも消えません。選ばなければ、無料プランのまま使えます。</p>
+    </div>
+  </div>
+
+  <p class="plan-choice-max">
+    試用中の1日の出勤は、いちばん多い日で<strong><%= @max_attendance %>人</strong>でした（1つの現場・1日あたり）。
+    <% if @suggested == "corporate" %><%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人を超える日があるので、法人プランが合っています。
+    <% elsif @suggested == "personal" %><%= Organization::FREE_ATTENDANCE_LIMIT %>人を超える日があるので、個人プラン（<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）が合っています。
+    <% else %><%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら、無料プランのままで足ります。
+    <% end %>
+  </p>
+
+  <div class="plan-choice-grid">
+    <section class="plan-choice-card<%= " is-suggested" if @suggested == "corporate" %>" aria-labelledby="plan-corporate">
+      <% if @suggested == "corporate" %><span class="plan-choice-tag">この現場に合うプラン</span><% end %>
+      <h2 id="plan-corporate" class="plan-choice-name">法人プラン</h2>
+      <p class="plan-choice-price">1事業所ごとに月<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円（税込）</p>
+      <ul class="plan-list">
+        <li>現場・1日の出勤の人数・ログインできる人に上限なし</li>
+        <li>試用中に足した現場・ログインできる人も、そのまま使えます</li>
+        <li>CSV の書き出し・トラブル報告が使えます</li>
+        <li>カードか請求書で払えます。申し込みのあと、運営者が切り替えます</li>
+      </ul>
+      <%= choice_button.call("corporate", "法人プランを申し込む") %>
+    </section>
+
+    <section class="plan-choice-card<%= " is-suggested" if @suggested == "personal" %>" aria-labelledby="plan-personal">
+      <% if @suggested == "personal" %><span class="plan-choice-tag">この現場に合うプラン</span><% end %>
+      <h2 id="plan-personal" class="plan-choice-name">個人プラン</h2>
+      <p class="plan-choice-price">月<%= Organization::MONTHLY_PRICE_YEN %>円（税込）</p>
+      <ul class="plan-list">
+        <li>1日の出勤は<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで</li>
+        <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ、ログインできるのは<%= Organization::PERSONAL_USER_LIMIT %>人（あなた）</li>
+        <li>記録は直近<%= Organization::RECORD_VIEW_DAYS_PERSONAL %>日分を見られます</li>
+        <li>カード払い。いつでも解約できます</li>
+      </ul>
+      <%= choice_button.call("personal", "個人プランにする（お支払いの画面へ）") %>
+    </section>
+
+    <section class="plan-choice-card<%= " is-suggested" if @suggested == "free" %>" aria-labelledby="plan-free">
+      <% if @suggested == "free" %><span class="plan-choice-tag">この現場に合うプラン</span><% end %>
+      <h2 id="plan-free" class="plan-choice-name">無料プラン</h2>
+      <p class="plan-choice-price">0円</p>
+      <ul class="plan-list">
+        <li>1日の出勤は<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで</li>
+        <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ、ログインできるのは<%= Organization::PERSONAL_USER_LIMIT %>人（あなた）</li>
+        <li>記録は直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日分を見られます</li>
+        <li>カードの登録はいりません</li>
+      </ul>
+      <%= choice_button.call("free", "無料プランで続ける") %>
+    </section>
+  </div>
+
+  <p class="plan-choice-note">試用が終わったので、法人の機能（2つ目からの現場・足したログインできる人・CSV の書き出し・トラブル報告）は、法人プランにするまで使えません。データは消えずに残っています。</p>
+  <p class="plan-choice-note">会社に頼むときは、<%= link_to "この1枚", for_company_path %>をそのまま渡せます。<%= link_to "あとで決める（今は無料プランのまま使う）", rotation_path %></p>
+</div>

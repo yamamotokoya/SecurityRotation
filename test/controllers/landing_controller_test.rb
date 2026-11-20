@@ -67,7 +67,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
       ENV.delete("SIGNUP_ENABLED")
     end
     assert_response :success
-    assert_select ".lp-cta a[href='#{signup_path}']", text: "#{Organization::TRIAL_DAYS}日間無料で試す"
+    assert_select ".lp-cta a[href='#{signup_path}']", text: "#{Organization.trial_label}無料で試す"
     # 「勝手に請求されない」とだけ言い、「自動課金なし」とは書かない(お試し中にカードを登録した人は、お試しのあと支払いが始まる)
     assert_select ".lp-cta .lp-cta-note", text: "カードの登録はいりません・お試しのあと勝手に請求されません"
     assert_not_includes response.body, "自動課金"
@@ -251,8 +251,12 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     get root_url
     assert_select ".lp-plan-main .lp-plan-catch", text: "毎日の配置決めと休憩回しを、わずかな費用で効率化。"
     assert_select ".lp-plan-corp .lp-plan-catch", text: "現場数・出勤人数・ログイン人数の上限なし。事業所単位で導入できます。"
-    assert_select ".lp-trial-box strong", text: "最初の#{Organization::TRIAL_DAYS}日間は無料。クレジットカードの登録も不要です。"
-    assert_select ".lp-trial-box p", text: "気に入らなければ、そのまま無料プラン（1日の出勤#{Organization::FREE_ATTENDANCE_LIMIT}人まで）で使い続けられます。"
+    assert_select ".lp-trial-box strong", text: "まずは2週間無料。使ってみてのアンケートに答えると、さらに2週間（合計4週間）。"
+    assert_select ".lp-trial-box p", text: /クレジットカードの登録も不要です。お試しのあとは、法人・個人・無料から選べます。/
+    assert_select ".lp-trial-box p", text: /選ばなければ、そのまま無料プラン（1日の出勤#{Organization::FREE_ATTENDANCE_LIMIT}人まで）で使い続けられます。/
+    # お試し中は法人の機能も使え、お試しのあとは使えなくなる(データは残る)と書く
+    assert_select ".lp-note", text: /お試し中は法人プランと同じく.*CSV の書き出しとトラブル報告も使えます。お試しが終わると、法人の機能は法人プランにするまで使えません（データは残ります）。/
+    assert_select ".lp-faq dt", text: "お試し中に足した現場やログインできる人は、お試しのあとどうなりますか？"
     assert_select ".lp-switch"
   end
 
@@ -263,7 +267,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select ".lp-plan:not(.lp-plan-corp) li", text: /CSV/, count: 0
     assert_select ".lp-faq dt", text: "出勤の記録を、日報や給与の計算に使えますか？"
     assert_select ".lp-faq dd", text: /\A法人プランでは、期間を選んで、時間割の記録（日付・時間・配置場所・担当者）と出勤の一覧/
-    assert_select ".lp-faq dd", text: /勤怠管理や給与計算そのものの機能はありません。個人プランでは書き出せません。/
+    assert_select ".lp-faq dd", text: /勤怠管理や給与計算そのものの機能はありません。お試し中も書き出せますが、お試しのあとの個人プラン・無料プランでは書き出せません。/
     %w[連携 自動で給与].each do |word|
       assert_not_includes response.body, word
     end
@@ -313,7 +317,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     # よくある質問
     assert_select ".lp-faq dt", text: "スタッフからの報告は、誰が送ったか分かりますか？"
     assert_select ".lp-faq dt", text: "トラブル報告は、個人プランでも使えますか？"
-    assert_select ".lp-faq dd", text: /\Aトラブル報告は、法人プランだけの機能です。個人プラン（お試し中を含む）と無料プランでは使えません。/
+    assert_select ".lp-faq dd", text: /\Aトラブル報告は、法人プランの機能です。お試し中は使えますが、お試しのあとの個人プランと無料プランでは使えません（書いた報告は残ります）。/
     assert_select ".lp-faq dd", text: /新しいトラブル報告はメールではお知らせしません。/
   end
 
@@ -333,7 +337,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
   test "最後の呼びかけで、もう一度お試しに誘う" do
     get root_url
     assert_select ".lp-final h2", text: "毎朝の配置決めに、悩む時間を減らしませんか？"
-    assert_select ".lp-final .lp-final-trial strong", text: "まずは#{Organization::TRIAL_DAYS}日間、無料で体験。"
+    assert_select ".lp-final .lp-final-trial strong", text: "まずは2週間、無料で体験。アンケートに答えると、さらに2週間。"
     assert_select ".lp-final .lp-cta a[href='#{signup_path}']"
   end
 end

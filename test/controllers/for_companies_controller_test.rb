@@ -107,7 +107,8 @@ class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
     get records_path
     assert_select "a[href=?]", for_company_path, count: 0
 
-    organizations(:one).update!(plan: "personal", trial_ends_at: 10.days.from_now)
+    # お試しのあとの個人プラン(お試し中は法人の機能も使えるので、案内は出ない)
+    organizations(:one).update!(plan: "personal", trial_ends_at: 1.day.ago, subscription_status: "active")
     get organization_path
     assert_select "a[href=?]", for_company_path, count: 1 # 現場とログインの案内で、ボタンの組は1つ
     assert_select ".plan-guide[data-plan-guide=site]"
@@ -133,7 +134,8 @@ class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
   test "比べる表の下に、お試し中と無料プランの個人プランの中身を定数どおりに書く" do
     visit
     note = css_select(".lp-fc-table-note").text
-    assert_includes note, "最初の#{Organization::TRIAL_DAYS}日間のお試し中は1日の出勤人数の上限がありません"
+    assert_includes note, "最初の#{Organization.trial_label}（アンケートに答えると#{Organization.extended_total_label}）のお試し中は、法人プランと同じく使えます"
+    assert_includes note, "法人の機能は法人プランにするまで使えません"
     assert_includes note, "1日の出勤#{Organization::FREE_ATTENDANCE_LIMIT}人まで"
     assert_includes note, "直近#{Organization::RECORD_VIEW_DAYS_FREE}日"
   end
@@ -153,8 +155,8 @@ class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
     required.each { |label| assert_includes step, label, label }
   end
 
-  test "記録の画面で、見られる期間の外の日を開いたとき(支払い中・お試し中)に、この1枚へのリンクを出す" do
-    organizations(:one).update!(plan: "personal", trial_ends_at: 10.days.from_now)
+  test "記録の画面で、見られる期間の外の日を開いたとき(個人プランの支払い中)に、この1枚へのリンクを出す" do
+    organizations(:one).update!(plan: "personal", trial_ends_at: 1.day.ago, subscription_status: "active")
     sign_in_as users(:one)
     get records_path(date: (Date.current - Organization::RECORD_VIEW_DAYS_PERSONAL - 5).iso8601)
     assert_response :success

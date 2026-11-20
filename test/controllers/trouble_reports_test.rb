@@ -57,7 +57,7 @@ class TroubleReportsTest < ActionDispatch::IntegrationTest
 
   test "個人プランでは、帯の項目を押すと法人プランの案内だけが出て、サーバー側でも止まる" do
     report = report_in(sites(:one))
-    @org.update!(plan: "personal", trial_ends_at: 10.days.from_now) # お試し中でも使えない
+    @org.update!(plan: "personal", trial_ends_at: 1.day.ago, subscription_status: "active") # お試しのあとは、支払っていても使えない
     photo_id = Current.set(site: sites(:one)) { report.photos.attach(io: StringIO.new("x"), filename: "a.jpg", content_type: "image/jpeg"); report.photos_attachments.first.id }
     sign_in_as @admin
 
@@ -93,7 +93,7 @@ class TroubleReportsTest < ActionDispatch::IntegrationTest
     get staff_reports_path
     assert_select "a", text: "トラブル報告に上げる", count: 1
 
-    @org.update!(plan: "personal", trial_ends_at: 10.days.from_now)
+    @org.update!(plan: "personal", trial_ends_at: 1.day.ago, subscription_status: "active")
     get staff_reports_path
     assert_select "a", text: "トラブル報告に上げる", count: 0
   end
@@ -684,7 +684,7 @@ class TroubleReportsTest < ActionDispatch::IntegrationTest
 
     get trouble_reports_path
     assert_match "トラブル報告は法人プランで使えます。", response.body
-    assert_match "法人プランのときのトラブル報告 2件", response.body
+    assert_match "法人プラン・お試し中に書いたトラブル報告 2件", response.body
     assert_no_match "中身は見せない", response.body
     assert_no_match "来場者が転倒", response.body
     assert_select ".trouble-leftover-list button", text: "削除", count: 2

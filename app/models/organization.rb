@@ -1,10 +1,41 @@
 # 契約・支払いの単位になる会社。現場・ユーザー・スタッフの名簿・資格を持つ
 #
 # プラン(1日の出勤人数は1現場あたり):
-# - personal(個人): 個人で申し込んだ人。現場は PERSONAL_SITE_LIMIT つ、ログインする
-#   管理者は PERSONAL_USER_LIMIT 人まで(お試し中も同じ)。
-#   - 最初の TRIAL_DAYS 日はお試し。出勤人数の上限なし
+# - personal(個人): 個人で申し込んだ人。お試しのあとは、現場は PERSONAL_SITE_LIMIT つ、ログインする
+#   管理者は PERSONAL_USER_LIMIT 人まで。
+#   - お試し(試用)の日にち(日本時間の日付で数える。申し込んだ日が1日目):
+#     - 申し込んだ日時を trial_started_at に残す。試用の終わり(trial_ends_at)は TRIAL_DAYS 日目の 23:59:59
+#     - 試用中(14日目の終わりまで)に、SURVEY_FROM_DAY 日目から出るアンケート(Feedback の先頭)に答えると、
+#       試用を申し込んだ日から TRIAL_DAYS + TRIAL_EXTENSION_DAYS 日目の 23:59:59 まで延ばす(extend_trial!)。
+#       1社1回(trial_extended_at)。会社の行をロックしてから確かめるので、二度押し・同時に送っても1回だけ。
+#       試用が終わってから答えても延ばさない(猶予なし)。延ばした先が今の終わりより後のときだけ延ばす
+#       (前の決まり=30日で申し込んだ会社は、延ばした先のほうが早いので延ばさない)
+#     - 延ばしたときに Stripe の定期支払いが試用中(trialing)なら、Stripe の試用の終わりも同じ日時にずらす
+#       (StripeTrialExtensionJob。すでに請求済み(active)の会社は Stripe を触らない)
+#     - trial_started_at が空の会社(この決まりの前に作った試験の行など)は、試用の終わる日を TRIAL_DAYS 日目とみなして
+#       申し込んだ日を逆算する(signup_date)
+#   - お試し中は、法人プランと同じく使える(corporate_features?): 現場・ログインできる人を足せる、CSV の書き出し・
+#     トラブル報告が使える、記録を見られる期間の制限なし、出勤の人数の上限なし。支払いを先に登録していても同じ
+#   - お試しのあと(無料プラン・個人プランの支払い中のどちらも)は、法人の機能を今までの個人と同じ扱いに戻す。
+#     試用中に作ったデータは消さないが、使い続けられないようにする(課金の抜け道を作らない):
+#     - 現場: いちばん先に作った現場(作った日時がいちばん早い現場)だけ使える(usable_sites)。ほかの現場は会社の設定に
+#       「法人プランで使えます」と出し、切り替え・共有リンク・スタッフからの報告では開けない。
+#       名前の変更・削除はできる(削除すると、残った中でいちばん先に作った現場が使える。使えるのは常に1つ)
+#     - ログインできる人: いちばん先に登録した管理者(作った日時がいちばん早い admin)だけログインできる(login_allowed?)。
+#       ほかの人はログインの画面で止め、ログインしたままの人も次に画面を開いたときにログアウトして
+#       「会社の管理者が法人プランにすると使えます」と出す。管理者は、その人の削除・設定の変更はできる。
+#       個人プランでは、いちばん先に登録した管理者(primary_admin_id)を現場の責任者に変えられない(User の検証)。
+#       試用中に足した管理者が本人を責任者に変え、試用のあと本人が締め出されることが無いように。
+#       いちばん先の管理者を削除したときは、次に古い管理者がログインできる
+#     - 法人から個人に戻した会社(rake の organizations:personal)・試用の日の無い個人の会社も同じ扱い
+#     - トラブル報告: 今の個人と同じく、一覧に法人プランの案内だけを出す(管理者は削除だけできる。TroubleReportAccess)
+#     - CSV の書き出しは止め、記録を見られる期間は無料プラン・個人プランの日数に戻す
+#     法人プランに切り替えれば(rake の organizations:corporate)、残っていたデータはそのまま全部使える
 #   - お試しのあと、支払いが無ければ無料プラン。1日の出勤 FREE_ATTENDANCE_LIMIT 人まで
+#   - お試しが終わって最初に管理者が画面を開いたとき、1回だけ「プランを選ぶ画面」を全面で出す
+#     (PlanChoicesController。試用の終わりから PLAN_CHOICE_DAYS 日のうち。法人 → /apply、個人 → 支払いの画面、
+#     無料 → そのまま)。出したあとは、選ぶまで PLAN_CHOICE_BANNER_DAYS 日、上の帯に「プランを選ぶ」を出す。
+#     選ばなければ無料プランのまま。支払いを登録した会社・法人・見本には出さない
 #   - 月 MONTHLY_PRICE_YEN 円を払えば、1日の出勤 PERSONAL_ATTENDANCE_LIMIT 人まで
 #     (カード払い。Stripe Checkout で申し込む)
 #   - 解約予定: Stripe のカスタマーポータルで「期間の終わりに解約」すると、cancel_at_period_end を
@@ -14,6 +45,8 @@
 #     が届き、subscription_status が canceled になれば無料プランになる。
 #     解約予定になったとき・取り消したときは、会社の管理者全員にお知らせのメールを送る
 #     (StripeSubscriptionSync で、保存済みの値と Stripe の最新の値が変わったときだけ)
+#   - 選ぶ画面で目立たせる(オレンジの)ボタンは、試用中の1日・1現場の出勤の最大人数(trial_max_attendance)で決める:
+#     PERSONAL_ATTENDANCE_LIMIT 人を超えたら法人、FREE_ATTENDANCE_LIMIT 人を超えたら個人、それ以下は無料
 # - corporate(法人): 1事業所(支社・営業所ごと)に1契約。月 CORPORATE_MONTHLY_PRICE_YEN 円、
 #   年払いは CORPORATE_YEARLY_PRICE_YEN 円。現場・出勤人数・管理者すべて上限なし。
 #   カードか請求書で払う。申し込みはメールで受け、運営者が Stripe から請求書を送り、
@@ -37,32 +70,33 @@
 #   DEMO_HOURS 時間で消す(DestroyExpiredDemosJob)。プランは personal のまま、trial_ends_at は空にする
 #   (/numbers の申し込みの数・試用中の案内メールは trial_ends_at で選ぶので、見本は入らない)
 # - 出勤の人数の上限は付けない(attendance_limit が nil)。無料プランの扱いにもしない(free_tier? が false)。
-#   現場1つ・ログインできる人1人・CSV なし・トラブル報告なしは個人プランと同じ
+#   現場1つ・ログインできる人1人・CSV なし・トラブル報告なしは、お試しのあとの個人プランと同じ
 # - 使える画面は ApplicationController の DEMO_ALLOWED_ACTIONS だけ(支払い・会社の設定・メールなどは止める)
 #
 # 時間割の記録(「記録」の画面)を見られる期間(record_view_days。今日を含めて数える):
 # - 無料プラン: 直近 RECORD_VIEW_DAYS_FREE 日(今日と前の6日)
-# - 個人プラン(支払い中)・お試し中: 直近 RECORD_VIEW_DAYS_PERSONAL 日(1年。今日と前の364日)
-# - 法人・complimentary: 期間の制限なし
+# - 個人プラン(支払い中): 直近 RECORD_VIEW_DAYS_PERSONAL 日(1年。今日と前の364日)
+# - 法人・complimentary・お試し中: 期間の制限なし
 # 記録そのものは消さない。期間の外は見せないだけなので、支払えばまた見られる。
 # 書き写す時刻などの決まりは ScheduleRecordDay の先頭に書いている
 #
 # CSV の書き出し(「記録」の画面。会社への日報・給与担当への出勤の一覧に使う):
-# - 法人・complimentary だけ(csv_export?)。個人プランはお試し中・支払い中・無料のどれでも書き出せない
+# - 法人・complimentary・お試し中だけ(csv_export?)。お試しのあとの個人プランは、支払い中・無料のどちらでも書き出せない
 #   (画面にはボタンの代わりに案内を出し、URL を直接開いてもサーバー側で止める)
 # - 書き出すのは今の現場の分だけ。1回に選べる期間は最長 CSV_EXPORT_MAX_DAYS 日(今日まで)。
 #   中身の決まりは RecordCsv の先頭に書いている。名簿から消したスタッフ(退職)の出勤も
 #   出勤の一覧に出る(WorkHistory の先頭)
 #
 # トラブル報告(現場で起きたことを、会社と現場が同じページで共有する。上の帯の「トラブル報告」):
-# - 法人・complimentary だけ(trouble_reports?)。個人プランはお試し中・支払い中・無料のどれでも使えない
+# - 法人・complimentary・お試し中だけ(trouble_reports?)。お試しのあとの個人プランは、支払い中・無料のどちらでも使えない
 #   (帯の項目を押すと、法人プランの案内だけを出す。URL を直接開いても、サーバー側で止める)
 # - くわしい決まりは TroubleReport の先頭に書いている
 #
 # 試用中の案内メール(個人プランだけ。TrialMailer・SendTrialMailsJob):
 # - 申し込んだまま使わずに終わる人を減らし、試用のあとに支払う人を増やすため、試用中と試用の直後に
-#   4通まで送る。2日目(まだ時間割を作っていない会社に、最初の3手順)・7日目(便利な使い方を3つ)・
-#   25日目(試用の残り5日と、試用のあとの扱い)・31日目(無料プランになったお知らせ)
+#   送る。2日目(まだ時間割を作っていない会社に、最初の3手順)・6日目(便利な使い方を3つ)・
+#   10日目(アンケートの案内)・13日目(アンケートの期限の前日)・試用の終わりの数日前(試用のあとの扱い)・
+#   試用の終わった翌日(無料プランになったお知らせ)。1社に届くのは多くても6通
 # - 送るのは個人プランで、試用の終わる日(trial_ends_at)があり、支払いを登録していない会社
 #   (billing_registered? が false)の、メールアドレスの確認が済んだ管理者。法人・complimentary・
 #   支払いを登録した会社・rake で作った会社(trial_ends_at が無い)には送らない
@@ -71,7 +105,17 @@
 #   止めても、パスワード・お支払いのメールは届く
 # - 金額・人数はこのクラスの定数から出す(文面に直書きしない)。日付の決まりは TrialMailDelivery の先頭
 class Organization < ApplicationRecord
-  TRIAL_DAYS = 30
+  TRIAL_DAYS = 14
+  # アンケートに答えると延びる日数(合計 TRIAL_DAYS + TRIAL_EXTENSION_DAYS 日)
+  TRIAL_EXTENSION_DAYS = 14
+  # アンケートを出し始める日(申し込んだ日が1日目。Feedback の先頭)
+  SURVEY_FROM_DAY = 10
+  # 選ぶ画面を全面で出すのは、試用の終わりからこの日数のうち(それより後に初めて開いた会社には出さない)
+  PLAN_CHOICE_DAYS = 30
+  # 選ぶ画面を出したあと、上の帯に「プランを選ぶ」を出す日数
+  PLAN_CHOICE_BANNER_DAYS = 7
+  # 試用のあとに選ぶプラン(選ぶ画面)
+  PLAN_CHOICES = %w[corporate personal free].freeze
   FREE_ATTENDANCE_LIMIT = 10
   PERSONAL_ATTENDANCE_LIMIT = 20
   MONTHLY_PRICE_YEN = 500
@@ -116,11 +160,71 @@ class Organization < ApplicationRecord
 
   validates :name, presence: true
 
-  def self.start_personal_trial(name:)
-    new(name:, plan: "personal", trial_ends_at: TRIAL_DAYS.days.from_now)
+  def self.start_personal_trial(name:, now: Time.current)
+    new(name:, plan: "personal", trial_started_at: now, trial_ends_at: trial_end_for(now.to_date, TRIAL_DAYS))
   end
 
+  # 試用の長さの言い方(14日 → 「2週間」。7で割り切れなければ「◯日間」)。紹介ページ・規約・メールで使う
+  def self.period_label(days) = (days % 7).zero? ? "#{days / 7}週間" : "#{days}日間"
+
+  # 試用の長さ(「2週間」)・延びる長さ(「2週間」)・延ばしたときの合計(「4週間」)
+  def self.trial_label = period_label(TRIAL_DAYS)
+  def self.extension_label = period_label(TRIAL_EXTENSION_DAYS)
+  def self.extended_total_label = period_label(TRIAL_DAYS + TRIAL_EXTENSION_DAYS)
+
+  # 申し込んだ日(signup_date)から数えて days 日目の終わり(日本時間の 23:59:59)
+  def self.trial_end_for(signup_date, days) = (signup_date + (days - 1)).in_time_zone.change(hour: 23, min: 59, sec: 59)
+
   def in_trial? = personal? && trial_ends_at.present? && trial_ends_at.future?
+
+  # 申し込んだ日(日本時間の日付)。trial_ends_at の無い会社(rake で作った会社・見本)は nil。
+  # trial_started_at が空の行は、試用の終わる日を TRIAL_DAYS 日目とみなして逆算する(終わる日の TRIAL_DAYS - 1 日前)
+  def signup_date
+    return if trial_ends_at.nil?
+    return trial_started_at.to_date if trial_started_at
+
+    trial_ends_at.to_date - (TRIAL_DAYS - 1)
+  end
+
+  # 延ばす前の試用の終わり(Stripe に最初に渡した試用の終わり。StripeTrialExtensionJob)
+  def original_trial_ends_at
+    date = signup_date
+    date && self.class.trial_end_for(date, TRIAL_DAYS)
+  end
+
+  # 申し込んだ日を1日目として、今日が何日目か。申し込んだ日が無ければ nil
+  def signup_day_number(today = Date.current)
+    date = signup_date
+    date && (today - date).to_i + 1
+  end
+
+  # アンケートに答えて延ばしたときの、試用の終わり
+  def extended_trial_ends_at
+    date = signup_date
+    date && self.class.trial_end_for(date, TRIAL_DAYS + TRIAL_EXTENSION_DAYS)
+  end
+
+  def trial_extended? = trial_extended_at.present?
+
+  # 今アンケートに答えれば、試用を延ばせるか(1社1回・試用中だけ・延ばした先が今の終わりより後)
+  def trial_extendable?
+    personal? && !demo? && in_trial? && !trial_extended? && extended_trial_ends_at.present? &&
+      extended_trial_ends_at > trial_ends_at
+  end
+
+  # 試用を延ばす(アンケートに答えたとき。Feedback の先頭)。延ばせたら true。
+  # 会社の行をロックしてから確かめるので、同時に呼ばれても延ばすのは1回だけ。
+  # Stripe の試用の終わりをずらすのは、呼んだ側がこの処理の確定のあとに StripeTrialExtensionJob で行う
+  def extend_trial!(now: Time.current)
+    extended = false
+    with_lock do
+      if trial_extendable?
+        update!(trial_ends_at: extended_trial_ends_at, trial_extended_at: now)
+        extended = true
+      end
+    end
+    extended
+  end
 
   # 登録なしで触れる見本の会社か(DemoSite の先頭)
   def demo? = demo_expires_at.present?
@@ -165,7 +269,7 @@ class Organization < ApplicationRecord
 
   # 時間割の記録を何日前まで見られるか。制限が無ければ nil
   def record_view_days
-    return nil if unlimited?
+    return nil if corporate_features?
 
     free_tier? ? RECORD_VIEW_DAYS_FREE : RECORD_VIEW_DAYS_PERSONAL
   end
@@ -181,11 +285,14 @@ class Organization < ApplicationRecord
     since.nil? || date >= since
   end
 
-  # 時間割の記録・出勤の一覧を CSV で書き出せるか(法人・complimentary だけ)
-  def csv_export? = unlimited?
+  # 法人プランと同じ機能を使えるか(法人・complimentary・お試し中)
+  def corporate_features? = unlimited? || in_trial?
 
-  # トラブル報告を使えるか(法人・complimentary だけ)
-  def trouble_reports? = unlimited?
+  # 時間割の記録・出勤の一覧を CSV で書き出せるか(法人・complimentary・お試し中)
+  def csv_export? = corporate_features?
+
+  # トラブル報告を使えるか(法人・complimentary・お試し中)
+  def trouble_reports? = corporate_features?
 
   # 今(at)支払いを登録すると、最初の請求をお試しの終わりまで遅らせられるか
   def defers_first_charge?(at = Time.current)
@@ -206,12 +313,69 @@ class Organization < ApplicationRecord
     ((trial_ends_at - Time.current) / 1.day).ceil
   end
 
-  def site_limit = personal? ? PERSONAL_SITE_LIMIT : nil
+  # お試しのあとの個人プラン(見本・rake で作った個人の会社も)。現場・ログインできる人を1つ・1人に絞る
+  def personal_limits? = personal? && !in_trial?
+
+  def site_limit = personal_limits? ? PERSONAL_SITE_LIMIT : nil
   def can_add_site? = site_limit.nil? || sites.count < site_limit
 
+  # 使える現場。お試しのあとの個人プランは、いちばん先に作った現場だけ(先頭の決まり)
+  def usable_sites
+    return sites unless personal_limits?
+
+    sites.where(id: sites.order(:created_at, :id).limit(PERSONAL_SITE_LIMIT).select(:id))
+  end
+
+  def site_usable?(site) = site.organization_id == id && usable_sites.exists?(site.id)
+
   # ログインできるユーザー(管理者・現場の責任者)の人数
-  def user_limit = personal? ? PERSONAL_USER_LIMIT : nil
+  def user_limit = personal_limits? ? PERSONAL_USER_LIMIT : nil
   def can_add_user? = user_limit.nil? || users.count < user_limit
+
+  # いちばん先に登録した管理者(個人プランで申し込んだ本人)。お試しのあとの個人プランで、ログインできる人
+  def primary_admin_id = users.admin.order(:created_at, :id).pick(:id)
+
+  # ログインできるか。お試しのあとの個人プランは、いちばん先に登録した管理者だけ(先頭の決まり)
+  def user_usable?(user)
+    return false unless user.organization_id == id
+    return true unless personal_limits?
+
+    user.id == primary_admin_id
+  end
+
+  # 試用中の、1日・1現場の出勤の最大人数(選ぶ画面で、目立たせるプランを決める)
+  def trial_max_attendance
+    return 0 if signup_date.nil?
+
+    WorkHistory.unscoped.where(site_id: Site.unscoped.where(organization_id: id).select(:id))
+               .where(work_date: signup_date..trial_ends_at.to_date).where.not(staff_id: nil)
+               .group(:site_id, :work_date).count.values.max.to_i
+  end
+
+  # 試用中の出勤の人数から、すすめるプラン(選ぶ画面のオレンジのボタン)
+  def suggested_plan_choice(max_attendance = trial_max_attendance)
+    if max_attendance > PERSONAL_ATTENDANCE_LIMIT then "corporate"
+    elsif max_attendance > FREE_ATTENDANCE_LIMIT then "personal"
+    else "free"
+    end
+  end
+
+  # 選ぶ画面を出せる相手か(試用が終わり、まだ選んでいない、支払いを登録していない個人プラン)。
+  # 申し込んだ日時(trial_started_at)の無い会社(この決まりの前の試験の行など)には出さない
+  def plan_choice_open?
+    personal? && !demo? && trial_started_at.present? && trial_ends_at.present? && !in_trial? && plan_chosen_at.nil? &&
+      !billing_registered?
+  end
+
+  # 選ぶ画面を全面で出すか(まだ1回も出しておらず、試用の終わりから PLAN_CHOICE_DAYS 日以内)
+  def plan_choice_due?(now = Time.current)
+    plan_choice_open? && plan_choice_shown_at.nil? && trial_ends_at > now - PLAN_CHOICE_DAYS.days
+  end
+
+  # 上の帯に「プランを選ぶ」を出すか(選ぶ画面を出してから PLAN_CHOICE_BANNER_DAYS 日)
+  def plan_choice_banner?(now = Time.current)
+    plan_choice_open? && plan_choice_shown_at.present? && plan_choice_shown_at > now - PLAN_CHOICE_BANNER_DAYS.days
+  end
 
   private
 

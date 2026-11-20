@@ -24,6 +24,9 @@
 
   <h3 class="section-heading">現場</h3>
   <p class="form-help">時間割は現場ごとに作ります。配置場所・出勤・時間割・NGペア・スタッフの備考は現場ごとに分かれ、ほかの現場からは見えません。</p>
+  <% if @organization.personal? && @organization.in_trial? %>
+    <p class="form-help trial-features-note">お試し中は、法人プランと同じく現場やログインできる人を足せます。試用が終わると、使えるのはいちばん先に作った現場と、いちばん先に登録した管理者だけになります（足した現場・人のデータは消えずに残り、法人プランにするとまた使えます）。</p>
+  <% end %>
   <div class="table-card">
     <div class="table-wrapper">
       <table class="data-table table-stack">
@@ -37,7 +40,11 @@
                   <%= f.submit "名前を変更", class: "btn btn-outline btn-sm" %>
                 <% end %>
               </td>
-              <td data-label="スタッフ"><%= site.site_staffs.size %>名</td>
+              <td data-label="スタッフ"><%= site.site_staffs.size %>名
+                <% unless @usable_site_ids.include?(site.id) %>
+                  <p class="form-help locked-note">試用が終わったため、今は開けません。法人プランで使えます（データは残っています）。</p>
+                <% end %>
+              </td>
               <td class="cell-actions">
                 <%= button_to "削除", organization_site_path(site), method: :delete, class: "link-danger",
                       form: { class: "inline-form", data: { turbo_confirm: "現場「#{site.name}」を削除します。この現場の配置場所・時間割・出勤・NGペア・備考もすべて消え、元に戻せません。会社の名簿のスタッフは残ります。よろしいですか？" } } %>
@@ -71,7 +78,11 @@
         <tbody>
           <% @users.each do |user| %>
             <tr>
-              <td class="cell-main"><%= user.email_address %><%= "（あなた）" if user == Current.user %></td>
+              <td class="cell-main"><%= user.email_address %><%= "（あなた）" if user == Current.user %>
+                <% if @locked_user_ids.include?(user.id) %>
+                  <p class="form-help locked-note">試用が終わったため、今はログインできません。法人プランで使えます。</p>
+                <% end %>
+              </td>
               <td class="cell-block" data-label="役割と担当の現場">
                 <%= form_with model: user, url: organization_user_path(user), method: :patch, class: "user-role-form" do |f| %>
                   <%= f.select :role, [ [ "管理者", "admin" ], [ "現場の責任者", "manager" ] ], {}, class: "form-control", aria: { label: "役割" } %>

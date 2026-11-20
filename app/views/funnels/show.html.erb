@@ -37,7 +37,7 @@
     <section class="card funnel-card" aria-labelledby="funnel-personal">
       <h2 id="funnel-personal" class="funnel-card-title">個人プラン</h2>
       <%= render "steps", steps: @funnel.personal_steps, units: %>
-      <p class="form-help">申し込み・使い始め・支払いは、この期間に申し込んだ会社の今の様子です。試用は<%= Organization::TRIAL_DAYS %>日あるので、最近の期間の支払いはあとから増えます。</p>
+      <p class="form-help">申し込み・使い始め・支払いは、この期間に申し込んだ会社の今の様子です。試用は<%= Organization::TRIAL_DAYS %>日（アンケートに答えた会社は<%= Organization::TRIAL_DAYS + Organization::TRIAL_EXTENSION_DAYS %>日）あるので、最近の期間の支払いはあとから増えます。</p>
     </section>
 
     <section class="card funnel-card" aria-labelledby="funnel-corporate">
@@ -50,7 +50,7 @@
       <div class="funnel-now">
         <h3 class="funnel-sub-title">今の契約（期間に関係なく）</h3>
         <dl class="funnel-now-list">
-          <div><dt>お試し中（支払い未登録）</dt><dd><%= @funnel.current_in_trial %>社</dd></div>
+          <div><dt>お試し中（支払い未登録）</dt><dd><%= @funnel.current_in_trial %>社（うちアンケートで延ばした<%= @funnel.current_in_extended_trial %>社）</dd></div>
           <div><dt>個人プラン（支払い登録済み。お試し中を含む）</dt><dd><%= @funnel.current_paid_personal %>社</dd></div>
           <div><dt>法人プラン</dt><dd><%= @funnel.current_corporate %>社</dd></div>
         </dl>
@@ -58,16 +58,57 @@
     </section>
   </div>
 
-  <%# 使っている人の声(Feedback の先頭)。期間に届いた一言を新しい順に %>
+  <%# 試用のアンケートと延長・試用のあとに選ぶ画面(数え方は Funnel の先頭) %>
+  <% survey = @funnel.trial_survey %>
+  <% choice = @funnel.plan_choice %>
+  <div class="funnel-grid">
+    <section class="card funnel-card" aria-labelledby="funnel-survey">
+      <h2 id="funnel-survey" class="funnel-card-title">試用のアンケートと延長</h2>
+      <dl class="funnel-now-list">
+        <div><dt><%= Organization::SURVEY_FROM_DAY %>日目に届いた会社</dt><dd><%= survey[:reached] %>社</dd></div>
+        <div><dt>そのうちアンケートに答えた</dt><dd><%= survey[:answered] %>社<% if survey[:reached].positive? %>（<%= (100.0 * survey[:answered] / survey[:reached]).round %>%）<% end %></dd></div>
+        <div><dt>試用を延ばした</dt><dd><%= survey[:extended] %>社</dd></div>
+        <div><dt>延ばした会社のうち、支払いを登録した・今は法人</dt><dd><%= survey[:extended_paid] %>社・<%= survey[:extended_corporate] %>社</dd></div>
+        <div><dt>支払いを登録した（答えた会社／答えなかった会社）</dt><dd><%= survey[:answered_paid] %>/<%= survey[:answered] %>社・<%= survey[:not_answered_paid] %>/<%= survey[:not_answered] %>社</dd></div>
+      </dl>
+      <p class="form-help">この期間に申し込んだ会社の今の様子です。答えた会社と答えなかった会社で支払いの割合を比べると、延長が効いているかの目安になります。</p>
+    </section>
+
+    <section class="card funnel-card" aria-labelledby="funnel-plan-choice">
+      <h2 id="funnel-plan-choice" class="funnel-card-title">試用のあとに選ぶ画面</h2>
+      <dl class="funnel-now-list">
+        <div><dt>選ぶ画面を出した</dt><dd><%= choice[:shown] %>社</dd></div>
+        <div><dt>法人プランを選んだ</dt><dd><%= choice[:corporate] %>社</dd></div>
+        <div><dt>個人プランを選んだ（実際に支払いを登録した）</dt><dd><%= choice[:personal] %>社（<%= choice[:personal_paid] %>社）</dd></div>
+        <div><dt>無料プランを選んだ</dt><dd><%= choice[:free] %>社</dd></div>
+        <div><dt>選ばなかった（無料プランのまま）</dt><dd><%= choice[:not_chosen] %>社</dd></div>
+      </dl>
+      <p class="form-help">この期間に申し込んだ会社のうち、試用が終わって選ぶ画面を出した会社です。「法人プランを選んだ」は申し込みの画面へ進んだ数で、申し込みが届いた数は上の「法人プラン」で見ます。</p>
+    </section>
+  </div>
+
+  <%# 使っている人の声(Feedback の先頭)。期間に届いたアンケートを新しい順に %>
   <% feedbacks = @funnel.feedbacks %>
   <section class="card" aria-labelledby="funnel-feedback">
     <div class="funnel-card-head">
-      <h2 id="funnel-feedback" class="funnel-card-title">使っている人の声</h2>
+      <h2 id="funnel-feedback" class="funnel-card-title">試用のアンケート（使っている人の声）</h2>
       <p class="funnel-total">この期間に <strong><%= number_with_delimiter(@funnel.feedback_count) %>件</strong></p>
     </div>
     <% if feedbacks.empty? %>
-      <p class="form-help">この期間に届いた一言はありません。</p>
+      <p class="form-help">この期間に届いたアンケートはありません。</p>
     <% else %>
+      <div class="funnel-answer-grid">
+        <% @funnel.answer_counts.each do |key, counts| %>
+          <div class="funnel-answer">
+            <h3 class="funnel-sub-title"><%= Feedback.question_label(key) %></h3>
+            <dl class="funnel-now-list">
+              <% Feedback::QUESTIONS[key][:choices].each do |value, label| %>
+                <div><dt><%= label %></dt><dd><%= counts[value].to_i %>件</dd></div>
+              <% end %>
+            </dl>
+          </div>
+        <% end %>
+      </div>
       <ul class="funnel-feedback-list">
         <% feedbacks.each do |feedback| %>
           <li class="funnel-feedback">
@@ -75,6 +116,8 @@
               <span><%= japanese_date_label(feedback.created_at.to_date) %></span>
               <span><%= feedback.organization&.name %></span>
               <span><%= feedback.plan_status_label %><% if feedback.days_since_signup %>・申し込みから<%= feedback.days_since_signup %>日目<% end %></span>
+              <% if feedback.trial_extended? %><span class="pill">試用を延ばした</span><% end %>
+              <% if feedback.publish_ok? %><span class="pill pill-ok">紹介ページに載せてよい（名前なし）</span><% end %>
               <% if feedback.contact_ok? %>
                 <span class="pill pill-ok">連絡してよい</span>
                 <span><%= mail_to feedback.email_address %></span>
@@ -82,7 +125,14 @@
                 <span class="pill">連絡は希望なし</span>
               <% end %>
             </p>
-            <div class="funnel-feedback-body"><%= simple_format(h(feedback.body), {}, wrapper_tag: "p") %></div>
+            <% if feedback.survey_answered? %>
+              <p class="funnel-feedback-answers">
+                <% Feedback::QUESTIONS.each_key do |key| %><span><%= feedback.answer_label(key) || "（答えなし）" %></span><% end %>
+              </p>
+            <% end %>
+            <% if feedback.body.present? %>
+              <div class="funnel-feedback-body"><%= simple_format(h(feedback.body), {}, wrapper_tag: "p") %></div>
+            <% end %>
           </li>
         <% end %>
       </ul>
@@ -90,7 +140,7 @@
         <p class="form-help">新しいものから<%= feedbacks.size %>件を出しています。前のものは期間を短くして見てください。</p>
       <% end %>
     <% end %>
-    <p class="form-help">個人プランの管理者に、申し込みから<%= Feedback::PROMPT_FROM_DAY %>日目から、配置と時間割の画面のいちばん下で「使ってみて、どうですか」と聞いています（1人1回。閉じた人には出しません）。「連絡してよい」の人だけ、メールでくわしく聞けます。紹介ページに載せるときは、本人に別に許可を取ってください。</p>
+    <p class="form-help">個人プランの管理者に、申し込みから<%= Organization::SURVEY_FROM_DAY %>日目から、上の帯と配置・時間割の画面のいちばん下でアンケートを案内しています（1社1回。閉じた人には出しません）。試用中に答えた会社は、試用が<%= Organization::TRIAL_EXTENSION_DAYS %>日延びます。「連絡してよい」の人だけ、メールでくわしく聞けます。紹介ページに載せてよいのは「載せてよい」の人の、現場の種類・人数と一言だけです（名前・会社名は出しません）。</p>
   </section>
 
   <%# 登録なしで触れる見本(DemoSite の先頭。数え方は Funnel の先頭) %>

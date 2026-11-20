@@ -22,13 +22,28 @@ class User < ApplicationRecord
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
   validates :email_address, presence: true, uniqueness: true
+  validate :primary_admin_stays_admin, on: :update
 
   def role_text = admin? ? "管理者" : "現場の責任者"
   def email_verified? = email_verified_at.present?
   def trial_mails_stopped? = trial_mails_stopped_at.present?
 
-  # このユーザーが見て触れる現場
+  # このユーザーが見て触れる現場。お試しのあとの個人プランは、使える現場(Organization#usable_sites)だけ
   def accessible_sites
-    admin? ? organization.sites : sites.where(organization:)
+    usable = organization.usable_sites
+    admin? ? usable : usable.where(id: sites.select(:id))
+  end
+
+  # ログインできるか。お試しのあとの個人プランは、いちばん先に作った管理者だけ(Organization の先頭)
+  def login_allowed? = organization.user_usable?(self)
+
+  private
+
+  # 個人プランで、いちばん先に登録した管理者(申し込んだ本人)は、管理者のまま(Organization の先頭)
+  def primary_admin_stays_admin
+    return unless will_save_change_to_role? && manager? && role_was == "admin"
+    return unless organization&.personal? && organization.primary_admin_id == id
+
+    errors.add(:base, "申し込んだ管理者（いちばん先に登録した管理者）は、個人プランでは現場の責任者に変えられません。")
   end
 end

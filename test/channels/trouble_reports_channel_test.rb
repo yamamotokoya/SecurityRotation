@@ -55,7 +55,8 @@ class TroubleReportsChannelTest < ActionCable::Channel::TestCase
     subscribe signed_stream_name: "#{organizations(:one).to_gid_param}:trouble_reports"
     assert subscription.rejected?
 
-    organizations(:one).update!(plan: "personal", trial_ends_at: 10.days.from_now)
+    # お試しのあとの個人プラン(お試し中はトラブル報告を使える)
+    organizations(:one).update!(plan: "personal", trial_ends_at: 1.day.ago, subscription_status: "active")
     subscribe_to(@admin.reload, org_stream(organizations(:one)))
     assert subscription.rejected?
   end

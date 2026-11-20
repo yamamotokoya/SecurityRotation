@@ -1,11 +1,12 @@
 <p><% if @days_left.zero? %>ローテポンの試用は、<strong>今日（<%= @trial_end_text %>）</strong>で終わります。<% else %>ローテポンの試用は、<strong><%= @trial_end_text %></strong>で終わります（あと<%= @days_left %>日）。<% end %></p>
 
-<p>試用のあとは、次のどちらかになります。</p>
+<p>試用のあとは、次のどれかになります。</p>
 <ul>
   <li>お支払いを登録しない場合: 無料プランになります。1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで使えます。</li>
   <li>月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円の個人プラン: 1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで使えます。</li>
+  <li>法人プラン（1事業所ごとに月<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円）: 現場・出勤の人数・ログインできる人に上限がありません。</li>
 </ul>
-<p>どちらでも、登録した現場・名簿・時間割は消えません。</p>
+<p>どれでも、登録した現場・名簿・時間割は消えません。ただし、試用中だけ使えた法人の機能（2つ目からの現場・足したログインできる人・CSV の書き出し・トラブル報告）は、法人プランにするまで使えなくなります（データは残ります）。</p>
 
 <p>1日の出勤が<%= Organization::FREE_ATTENDANCE_LIMIT %>人以下の現場なら、無料プランのままでも続けて使えます。<br>
 <%= Organization::FREE_ATTENDANCE_LIMIT %>人を超える日がある場合は、お支払いの画面から登録できます。<% if @charge_deferred_until %><%= @charge_deferred_until %>までに登録すれば、料金がかかるのは試用が終わってからです。<% end %>カード払いで、いつでも解約できます。</p>

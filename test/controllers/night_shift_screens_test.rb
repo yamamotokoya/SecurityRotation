@@ -115,8 +115,8 @@ class NightShiftScreensTest < ActionDispatch::IntegrationTest
 
     get rotation_url
     assert_response :success
-    assert_select "[data-post-card='#{day_post.id}'] .rest-forecast", text: /約50%（2人で1席）/
-    assert_select "[data-post-card='#{@post.id}'] .rest-forecast", text: /約50%（2人で1席）/
+    assert_select "[data-post-card='#{day_post.id}'] .rest-forecast", text: /約50%（2人・必要人数1人）/
+    assert_select "[data-post-card='#{@post.id}'] .rest-forecast", text: /約50%（2人・必要人数1人）/
   end
 
   test "夜勤の最中(暦の翌朝)に開くと、前の日を既定の作業日にして1行知らせ、「今日に切り替える」で今日に戻せる" do

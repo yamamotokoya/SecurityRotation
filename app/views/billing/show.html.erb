@@ -16,8 +16,8 @@
       <% elsif @organization.corporate? %>
         法人プラン（現場・出勤の人数・ログインできる人の上限なし）
       <% elsif @organization.in_trial? %>
-        お試し中（出勤の人数の上限なしで使えます。あと<%= @organization.trial_days_left %>日）
-        <% if @organization.paid? && !@organization.cancel_scheduled? %>お支払いは登録済みで、お試しのあとは個人プラン（1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）になります。<% end %>
+        お試し中（<%= japanese_date_label(@organization.trial_ends_at.to_date) %>まで、法人プランと同じく使えます。あと<%= @organization.trial_days_left %>日<%= "。アンケートに答えて延ばしました" if @organization.trial_extended? %>）
+        <% if @organization.paid? && !@organization.cancel_scheduled? %>お支払いは登録済みで、お試しのあとは個人プラン（1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで。法人の機能は使えなくなります）になります。<% end %>
       <% elsif @organization.paid? %>
         個人プラン（月<%= Organization::MONTHLY_PRICE_YEN %>円・1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）
         <% if @organization.cancel_scheduled? %><span class="pill pill-warn">解約予定</span><% end %>

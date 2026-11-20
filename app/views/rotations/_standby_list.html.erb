@@ -10,7 +10,7 @@
       <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item slot-item-rest person-row">
         <span class="grip"><%= icon(:grip, small: true) %></span>
         <strong><%= staff.name %></strong>
-        <% if kind == :fill %><span class="standby-destination standby-destination-fill">席が足りないので持ち場に入ります</span><% end %>
+        <% if kind == :fill %><span class="standby-destination standby-destination-fill">必要人数が足りないので配置につきます</span><% end %>
         <%= grade_badge(@score_book, staff) %> <%= returning_badge(@score_book, staff) %>
       </li>
     <% end %>

@@ -90,6 +90,9 @@ class OrganizationsRakeTest < ActiveSupport::TestCase
     assert @organization.reload.personal?
     assert_match "個人プランに戻しました", output
     assert_match "上限より多い", output
+    assert_match "使えるのは、いちばん先に作った現場と、いちばん先に登録した管理者だけです", output
+    assert_match "法人プランに戻すまで使えません", output
+    assert_no_match "新しく追加はできません", output
   end
 
   test "個人プランの定期支払いを、期間の終わりに解約するようにする(すぐには解約しない)" do

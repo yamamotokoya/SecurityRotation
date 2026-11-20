@@ -11,6 +11,6 @@ module DemosHelper
 
   # 見本の帯・手順の「申し込む」。個人の申し込みが閉じているあいだは法人の申し込みへ
   def demo_signup_label
-    signup_enabled? ? "申し込む（#{Organization::TRIAL_DAYS}日無料）" : "法人プランの申し込み"
+    signup_enabled? ? "申し込む（#{Organization.trial_label}無料）" : "法人プランの申し込み"
   end
 end

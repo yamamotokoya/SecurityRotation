@@ -10,7 +10,8 @@ class OrganizationDestroyTest < ActiveSupport::TestCase
     organization = Organization.create!(name: label, plan: "personal")
     site = organization.sites.create!(name: "#{label}の現場")
     user = organization.users.create!(email_address: "#{label}@example.com", password: "password1", role: "admin")
-    Feedback.unscoped.create!(organization:, user:, email_address: user.email_address, body: "#{label}の一言", plan_status: "trial")
+    Feedback.unscoped.create!(organization:, user:, email_address: user.email_address, body: "#{label}の一言", plan_status: "trial",
+                            time_saved: "less", daily_headcount: "11_20", site_kind: "facility", next_plan: "free")
     Current.set(site:) do
       qualification = Qualification.create!(name: "#{label}の資格")
       staff = Staff.create!(name: "#{label}のスタッフ", employee_number: "#{label}-1", qualifications: [ qualification ])

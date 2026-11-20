@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_19_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_20_090100) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -98,13 +98,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_090000) do
   end
 
   create_table "feedbacks", force: :cascade do |t|
-    t.text "body", null: false
+    t.text "body"
     t.boolean "contact_ok", default: false, null: false
     t.datetime "created_at", null: false
+    t.string "daily_headcount"
     t.integer "days_since_signup"
     t.string "email_address", null: false
+    t.string "next_plan"
     t.integer "organization_id", null: false
     t.string "plan_status", null: false
+    t.boolean "publish_ok", default: false, null: false
+    t.string "site_kind"
+    t.string "time_saved"
+    t.boolean "trial_extended", default: false, null: false
     t.datetime "updated_at", null: false
     t.integer "user_id"
     t.index ["created_at"], name: "index_feedbacks_on_created_at"
@@ -132,12 +138,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_19_090000) do
     t.datetime "demo_expires_at"
     t.string "name", null: false
     t.string "plan", default: "personal", null: false
+    t.string "plan_choice"
+    t.datetime "plan_choice_shown_at"
+    t.datetime "plan_chosen_at"
     t.boolean "show_share_footer", default: true, null: false
     t.string "signup_source"
     t.string "stripe_customer_id"
     t.string "stripe_subscription_id"
     t.string "subscription_status"
     t.datetime "trial_ends_at"
+    t.datetime "trial_extended_at"
+    t.datetime "trial_started_at"
     t.datetime "updated_at", null: false
     t.index ["demo_expires_at"], name: "index_organizations_on_demo_expires_at"
     t.index ["stripe_customer_id"], name: "index_organizations_on_stripe_customer_id", unique: true

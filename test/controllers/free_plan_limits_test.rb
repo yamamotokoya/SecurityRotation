@@ -157,9 +157,15 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "個人プランでは、お試し中でもログインできる人を増やせず、法人プランの案内が出る" do
+  test "お試しのあとの個人プランでは、ログインできる人を増やせず、法人プランの案内が出る(お試し中は増やせる)" do
     @organization.update!(trial_ends_at: 3.days.from_now)
+    assert_difference("User.count", 1) do
+      post organization_users_url, params: { user: { email_address: "trial-boss@example.com", password: "secret-pass-1", role: "manager" } }
+    end
+
+    @organization.update!(trial_ends_at: 1.day.ago)
     users(:two).destroy!
+    User.find_by!(email_address: "trial-boss@example.com").destroy!
     assert_no_difference("User.count") do
       post organization_users_url, params: { user: { email_address: "boss@example.com", password: "secret-pass-1", role: "manager" } }
     end

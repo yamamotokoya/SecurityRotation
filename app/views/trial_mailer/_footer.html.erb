@@ -1,5 +1,5 @@
 <hr style="border: none; border-top: 1px solid #E3E7EE; margin: 24px 0 16px;">
-<p style="font-size: 13px; color: #5A6478;">このメールは、ローテポンの試用を申し込んだ方へお送りしている案内です（試用中と試用の直後に4通まで）。案内が要らない場合は、下のリンクから止められます。止めても、パスワードやお支払いのお知らせは届きます。</p>
+<p style="font-size: 13px; color: #5A6478;">このメールは、ローテポンの試用を申し込んだ方へお送りしている案内です（試用中と試用の直後に、多くても6通）。案内が要らない場合は、下のリンクから止められます。止めても、パスワードやお支払いのお知らせは届きます。</p>
 <p style="font-size: 13px;"><a href="<%= @stop_url %>">この案内メールを止める</a></p>
 <p style="font-size: 13px; color: #5A6478;">ご不明な点は <a href="mailto:<%= Rails.application.config.x.support_email %>"><%= Rails.application.config.x.support_email %></a> までお気軽にどうぞ（このメールへの返信でも届きます）。</p>
 <p>ローテポン 運営者 山本紘也（RotePon）<% if TrialMailer.sender_address %><br><%= TrialMailer.sender_address %><% end %></p>

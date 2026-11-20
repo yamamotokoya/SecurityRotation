@@ -26,7 +26,7 @@
   <p class="demo-guide-note">評価の目安（A は<%= DemoSite::GRADE_A_DAYS %>日・B は<%= DemoSite::GRADE_B_DAYS %>日）は見本の例です。日数は現場ごとに自由に決められます。</p>
   <% if guide.complete? %>
     <div class="demo-guide-done">
-      <p>ひと通り試せました。<% if signup_enabled? %>自分の現場で使うときは、申し込むと<%= Organization::TRIAL_DAYS %>日間、人数の上限なしで無料で使えます。<% end %>見本のデータは引き継がないので、自分の現場の配置場所とスタッフを登録して始めます（エクセルから名簿を貼り付けて登録できます）。</p>
+      <p>ひと通り試せました。<% if signup_enabled? %>自分の現場で使うときは、申し込むと<%= Organization.trial_label %>、法人プランと同じく無料で使えます（アンケートに答えると、さらに<%= Organization.extension_label %>）。<% end %>見本のデータは引き継がないので、自分の現場の配置場所とスタッフを登録して始めます（エクセルから名簿を貼り付けて登録できます）。</p>
       <%= button_to demo_signup_label, demo_path, method: :delete, params: { next: "signup" },
             class: "btn btn-navy", form_class: "inline-form" %>
     </div>

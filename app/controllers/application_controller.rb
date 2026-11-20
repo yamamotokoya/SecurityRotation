@@ -10,6 +10,7 @@ class ApplicationController < ActionController::Base
   before_action :set_site
   before_action :follow_running_night_shift
   before_action :restrict_demo
+  before_action :show_plan_choice_once
   helper_method :signup_enabled?, :demo_organization
 
   # 見本(DemoSite の先頭)で使える画面。ここに無い画面は、URL を直接開いても止める(新しい画面は既定で止まる)。
@@ -37,7 +38,25 @@ class ApplicationController < ActionController::Base
     "search_engines" => :all, "shared_schedules" => :all
   }.freeze
 
+  # 試用のあとにプランを選ぶ画面(PlanChoicesController)へ移さない画面。選ぶ画面の行き先(支払い・法人の申し込み)・
+  # ログインやメールのリンク・ログインなしで見る公開のページ・運営者の画面
+  PLAN_CHOICE_SKIP = %w[
+    plan_choices billing corporate_applications for_companies sessions passwords email_verifications trial_mail_stops
+    registrations landing pages guides templates search_engines shared_schedules shared_reports stripe_webhooks
+    funnels demos help feedbacks
+  ].freeze
+
   private
+
+  # 試用が終わって最初に画面を開いたとき、管理者を1回だけプランを選ぶ画面へ移す(Organization の先頭)。
+  # 画面を開いたとき(GET の HTML)だけ。先読み・Turbo のフレームでは移さない
+  def show_plan_choice_once
+    return unless request.get? && request.format.html? && !turbo_frame_request?
+    return if PLAN_CHOICE_SKIP.include?(controller_name) || DailyPageVisit.prefetch?(request)
+    return unless authenticated? && Current.user.admin? && Current.user.organization.plan_choice_due?
+
+    redirect_to plan_choice_path
+  end
 
   # 管理画面は import maps や CSS :has を使うので新しいブラウザに限る。
   # 隊員向けの共有ページ(SharedSchedulesController)は false にして、古いスマホでも開けるようにする

@@ -49,7 +49,15 @@
 #
 # 公式アカウントから(sns_rows): utm_source が x・threads・instagram の人数を、紹介ページと現場の手引きで分けて出す
 #
-# 使っている人の声(feedbacks): 期間に届いた一言(Feedback)を新しい順に FEEDBACK_LIMIT 件まで。
+# 試用のアンケートと延長(trial_survey): 期間に申し込んだ会社(個人の流れの 3)のうち、
+# - アンケートを出し始める日(Organization::SURVEY_FROM_DAY 日目)に届いた会社 → そのうち答えた会社 → 延ばした会社
+# - 答えた会社・答えなかった会社(どちらも 10日目に届いた会社)の、支払いを登録した数(延長が効いているかを見る)
+# - 延ばした会社のうち、支払いを登録した・今は法人の会社
+# 試用のあとに選ぶ画面(plan_choice): 同じ会社のうち、選ぶ画面を出した・法人/個人/無料を選んだ(個人を選んで
+# 実際に支払いを登録した)・選ばなかった
+#
+# 使っている人の声(feedbacks): 期間に届いたアンケート(Feedback)を新しい順に FEEDBACK_LIMIT 件まで。
+# 答えの内訳(answer_counts)は期間に届いた全部で数える。前の一言の欄の行(選ぶ答えが空)は内訳に入れない。
 # 会社をまたいで見るので unscoped で読む(運営者だけの画面。お客さまの画面には出さない)
 #
 # 割合(rate)は、1つ前の段階の数に対する割合。1つ前が0なら出さない
@@ -207,9 +215,49 @@ class Funnel
   def current_paid_personal = Organization.personal.where(subscription_status: Organization::PAID_STATUSES).count
   def current_corporate = Organization.corporate.count
 
-  def current_in_trial
-    Organization.personal.where(trial_ends_at: Time.current..)
-                .where("subscription_status IS NULL OR subscription_status NOT IN (?)", Organization::PAID_STATUSES).count
+  def current_in_trial = current_in_trial_scope.count
+
+  # お試し中(支払い未登録)のうち、アンケートに答えて延ばした会社
+  def current_in_extended_trial = current_in_trial_scope.where.not(trial_extended_at: nil).count
+
+  # 試用のアンケートと延長(先頭の決まり)
+  def trial_survey
+    @trial_survey ||= begin
+      organizations = Organization.where(id: signup_organizations).to_a
+      reached = organizations.select { |organization| (organization.signup_day_number || 0) >= Organization::SURVEY_FROM_DAY }
+      answered_ids = Feedback.unscoped.where(organization_id: organizations.map(&:id)).distinct.pluck(:organization_id).to_set
+      answered, not_answered = reached.partition { |organization| answered_ids.include?(organization.id) }
+      extended = organizations.select(&:trial_extended?)
+      {
+        reached: reached.size, answered: answered.size, extended: extended.size,
+        answered_paid: answered.count { |organization| paid_registered?(organization) },
+        not_answered: not_answered.size,
+        not_answered_paid: not_answered.count { |organization| paid_registered?(organization) },
+        extended_paid: extended.count { |organization| paid_registered?(organization) },
+        extended_corporate: extended.count(&:corporate?)
+      }
+    end
+  end
+
+  # 試用のあとに選ぶ画面(先頭の決まり)
+  def plan_choice
+    @plan_choice ||= begin
+      organizations = Organization.where(id: signup_organizations).where.not(plan_choice_shown_at: nil).to_a
+      chosen = organizations.select(&:plan_chosen_at)
+      counts = chosen.group_by(&:plan_choice).transform_values(&:size)
+      {
+        shown: organizations.size, corporate: counts["corporate"].to_i, personal: counts["personal"].to_i,
+        personal_paid: chosen.count { |organization| organization.plan_choice == "personal" && paid_registered?(organization) },
+        free: counts["free"].to_i, not_chosen: organizations.size - chosen.size
+      }
+    end
+  end
+
+  # アンケートの答えの内訳(期間に届いた分)。{ 質問 => { 答え => 件数 } }
+  def answer_counts
+    @answer_counts ||= Feedback::QUESTIONS.keys.to_h do |key|
+      [ key, Feedback.unscoped.where(created_at: time_range).where.not(key => nil).group(key).count ]
+    end
   end
 
   # 使っている人の声(期間に届いた一言。会社をまたいで見るので unscoped)
@@ -223,6 +271,16 @@ class Funnel
   end
 
   private
+
+  def current_in_trial_scope
+    Organization.personal.where(trial_ends_at: Time.current..)
+                .where("subscription_status IS NULL OR subscription_status NOT IN (?)", Organization::PAID_STATUSES)
+  end
+
+  # 支払いを登録した(個人の流れの 5 と同じ数え方)
+  def paid_registered?(organization)
+    organization.stripe_subscription_id.present? && !UNPAID_STATUSES.include?(organization.subscription_status)
+  end
 
   def time_range = range.first.in_time_zone.beginning_of_day..range.last.in_time_zone.end_of_day
 

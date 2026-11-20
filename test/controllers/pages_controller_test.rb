@@ -58,11 +58,25 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "日ごと・案内の種類ごとに何回出したかだけを数えています。ログインしている人の画面でも、数えるのは回数だけで、どの会社・どの人に出したかは残しません"
   end
 
-  test "プライバシーポリシーに、使ってみての一言の扱いと、運営者あての知らせを受け取るメール(Gmail)を書いている" do
+  test "プライバシーポリシーに、使ってみてのアンケートの扱いと、運営者あての知らせを受け取るメール(Gmail)を書いている" do
     get "/privacy"
-    assert_includes response.body, "送った人のメールアドレス・会社名・送った日時・そのときのプランの状態・申し込みから何日目かとあわせて保存します。ユーザーを削除しても一言は残り（送った人のメールアドレスも残ります）、会社を削除すると消えます"
-    assert_includes response.body, "運営者あての知らせの受け取り: Google LLC（Gmail。法人プランの申し込みと、使ってみての一言の知らせを受け取ります。"
+    assert_includes response.body, "名前や会社名を出さずに紹介ページに載せてよいか・くわしく聞くためにメールで連絡してよいかの選択"
+    assert_includes response.body, "送った人のメールアドレス・会社名・送った日時・そのときのプランの状態・申し込みから何日目か・お試し期間を延長したかとあわせて保存します"
+    assert_includes response.body, "ユーザーを削除しても答えは残り（送った人のメールアドレスも残ります）、会社を削除すると消えます"
+    assert_includes response.body, "載せるのは現場の種類・人数と一言までです（名前・会社名・メールアドレスは載せません）"
+    assert_includes response.body, "運営者あての知らせの受け取り: Google LLC（Gmail。法人プランの申し込みと、使ってみてのアンケートの知らせを受け取ります。"
     assert_includes response.body, "Stripe, Inc.・Resend, Inc.・Google LLC は米国の事業者です。"
-    assert_includes response.body, "改定日: 2026年11月17日"
+    assert_includes response.body, "改定日: 2026年11月20日"
+  end
+
+  test "利用規約に、お試し期間(14日目の終わり)・アンケートでの延長(1回・期間中だけ)・お試しのあとの法人の機能の扱いを書く" do
+    get "/terms"
+    assert_includes response.body, "登録した日を1日目として14日目の終わり（日本時間）まで、法人プランと同じ範囲"
+    assert_includes response.body, "登録した日を1日目として28日目の終わり（日本時間）まで延長します。延長は1つのアカウント（会社）につき1回までで、お試し期間が終わったあとの回答では延長しません。"
+    assert_includes response.body, "お試し期間中に追加した現場・ログインできる人・トラブル報告などのデータは削除しませんが、法人プランを契約するまで利用できません。"
+    assert_includes response.body, "2026年11月20日の改定より前に登録した利用者のお試し期間は、登録したときの決まりのとおり登録から30日間とし、アンケートによる延長はありません。"
+    assert_includes response.body, "改定日: 2026年11月20日"
+    get "/tokushoho"
+    assert_includes response.body, "お試し期間（アンケートに答えて延長したときは、延長したお試し期間）が終わった日"
   end
 end

@@ -1,0 +1,10 @@
+アンケートに答えて試用を延ばした会社の、Stripe の試用の終わりを、5回やり直してもずらせませんでした。
+このままだと、延ばした試用のあいだに請求されます。Stripe の画面で、定期支払いの試用の終わりを直してください。
+<% if @charged %>
+延ばす前の試用の終わり（<%= @organization.original_trial_ends_at&.strftime("%Y年%-m月%-d日 %H:%M") %>）を過ぎています。最初の請求が済んでいるかもしれません。Stripe で請求を確かめ、延ばした試用のあいだの分は返金してください。
+<% end %>
+
+会社名: <%= @organization.name %>（ID: <%= @organization.id %>）
+Stripe の定期支払い: <%= @organization.stripe_subscription_id %>
+延ばした試用の終わり: <%= @organization.trial_ends_at&.strftime("%Y年%-m月%-d日 %H:%M") %>（Unix 時刻 <%= @organization.trial_ends_at.to_i %>）
+エラー: <%= @error_message %>

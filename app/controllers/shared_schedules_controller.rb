@@ -14,6 +14,8 @@ class SharedSchedulesController < ApplicationController
     @work_day = WorkDay.find_shared(params[:token])
     # 期限を過ぎた見本(DemoSite の先頭)の共有リンクは、消す前でも見つからない扱いにする
     @work_day = nil if @work_day&.site&.organization&.demo_expired?
+    # 試用のあとに使えなくなった現場(お試し中に作った2つ目以降の現場。Organization の先頭)の共有リンクも開かない
+    @work_day = nil if @work_day && !@work_day.site.organization.site_usable?(@work_day.site)
     unless @work_day
       render file: Rails.public_path.join("404.html"), status: :not_found, layout: false
       return
