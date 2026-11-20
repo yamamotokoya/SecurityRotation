@@ -432,9 +432,9 @@ class RotationScheduleGenerator
 
       case type
       when "multi_post"
-        [type, code || "SINGLE_POST_#{post.id}"]
+        [ type, code || "SINGLE_POST_#{post.id}" ]
       else
-        [type, "SINGLE_POST_#{post.id}"]
+        [ type, "SINGLE_POST_#{post.id}" ]
       end
     end
 

@@ -230,9 +230,9 @@ class RotationGroupsController < ApplicationController
     was_overnight = @rotation_group.crosses_midnight?
     if @rotation_group.update(rotation_group_settings_params)
       notice = case regenerate_schedule
-                when true  then "時間割の設定を更新し、時間割に反映しました。"
-                when false then "時間割の設定は更新しましたが、時間割の再作成に失敗しました。"
-                else            "時間割の設定を更新しました。"
+      when true  then "時間割の設定を更新し、時間割に反映しました。"
+      when false then "時間割の設定は更新しましたが、時間割の再作成に失敗しました。"
+      else            "時間割の設定を更新しました。"
       end
 
       redirect_to url_from(params[:return_to]) || @rotation_group, notice: notice, alert: (overnight_alert(@rotation_group) unless was_overnight)

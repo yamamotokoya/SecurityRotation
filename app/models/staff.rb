@@ -289,5 +289,4 @@ class Staff < ApplicationRecord
     NgPair.exists?(staff_id: id, ng_staff_id: other_staff.id) ||
       NgPair.exists?(staff_id: other_staff.id, ng_staff_id: id)
   end
-
 end

@@ -1,5 +1,4 @@
 class RotationsController < ApplicationController
-
   def show
     # 班が1つも無い場合は、最初の班を作成
     @rotation_group = RotationGroup.first_or_create!(

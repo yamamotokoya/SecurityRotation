@@ -41,5 +41,4 @@ class NgPairsController < ApplicationController
   def ng_pair_params
     params.require(:ng_pair).permit(:staff_id, :ng_staff_id, :reason)
   end
-
 end
