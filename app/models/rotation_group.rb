@@ -7,7 +7,7 @@ class RotationGroup < ApplicationRecord
   attribute :end_time, WallClockTime.new
   enum :rotation_type, { single_post: 0, multi_post: 1, fixed: 2 }
 
-  # ■ 班の回り方(班で回す班 multi_post だけで使う。単独交代・固定配置では使わない)
+  # ■ 班の回り方(班で回す班 multi_post だけで使う。交代ありの配置・固定配置では使わない)
   # - rotate(既定): 複数の配置場所を回る。班の全員が巡回順どおりに班の配置場所を回り、
   #   余っている人が順番に休む(今までの動き)
   # - stay: 配置場所は固定。持ち場の人はその日ずっと自動配置で入った配置場所にいて、
@@ -54,7 +54,7 @@ class RotationGroup < ApplicationRecord
   validates :slot_duration_minutes, presence: true, numericality: { only_integer: true, greater_than_or_equal_to: MIN_SLOT_MINUTES }
 
   # 循環グループの画面で選んだ配置場所(保存前に入れる)。
-  # 選んだ数と、単独交代の配置場所かどうかを確かめるのに使う
+  # 選んだ数と、交代ありの配置場所かどうかを確かめるのに使う
   attr_accessor :chosen_posts
 
   # グループは名前で探して使い回す(for_post!)ので、同じ現場のほかのグループや
@@ -160,7 +160,7 @@ class RotationGroup < ApplicationRecord
 
   # この循環グループに入っている配置場所(このグループ名を持つもの)。
   # 時間割を作った日かどうかに関係なく、グループの中身を見せる画面で使う。
-  # 単独交代・固定配置の専用グループでは、リンクしている配置場所をそのまま返す
+  # 交代ありの配置・固定配置の専用グループでは、リンクしている配置場所をそのまま返す
   def candidate_posts
     return posts unless multi_post?
 
@@ -179,7 +179,7 @@ class RotationGroup < ApplicationRecord
     # 本日たまたま不要なポストの所属グループまで消してしまうと、配置場所
     # 一覧(候補グループ表示)とローテーショングループ一覧の表示が食い違う
     # 原因になる。
-    # solo: 循環グループに入っている配置場所を、その日は単独交代で使うとき
+    # solo: 循環グループに入っている配置場所を、その日は交代ありの配置として使うとき
     def for_post!(post, solo: false)
       return nil if post.exception_only?
 

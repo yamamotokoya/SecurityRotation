@@ -53,7 +53,7 @@ class QualifiedRotationTest < ActiveSupport::TestCase
 
   def times_without_holder(post) = slots.select { |slot| slot.duty? && slot.post == post && !qualified?(slot.staff) }.map(&:start_label)
 
-  test "単独交代を資格者1人と資格の無い人で回すと、資格者の休憩は回し、休憩の間だけ資格の無い人が入る" do
+  test "交代ありの配置を資格者1人と資格の無い人で回すと、資格者の休憩は回し、休憩の間だけ資格の無い人が入る" do
     gate = needs_license(active_post("防災センター", "single_post"))
     staff("資格者", qualified: true)
     staff("無資格")

@@ -19,7 +19,7 @@ class RotationGroupsController < ApplicationController
   record_schedule_changes(only: :update) { "ローテーション「#{@rotation_group.name}」の変更" }
   record_schedule_changes(only: :destroy) { "ローテーション「#{@rotation_group.name}」の削除" }
 
-  # ★ 修正: 単独交代・固定配置のポストにも内部管理用に専用のRotationGroupが
+  # ★ 修正: 交代ありの配置・固定配置のポストにも内部管理用に専用のRotationGroupが
   # 自動的に作られるが、これらはユーザーが「グループ」として意識して管理する
   # 対象ではない(配置場所一覧の方で個別に管理する)。一覧には本来の循環
   # グループ(multi_post)だけを表示する。
@@ -130,7 +130,7 @@ class RotationGroupsController < ApplicationController
     render json: { status: "error", message: e.message }, status: :unprocessable_entity
   end
 
-  # 循環グループの作成・編集。単独交代の配置場所を2カ所以上選んで組み合わせる
+  # 循環グループの作成・編集。交代ありの配置場所を2カ所以上選んで組み合わせる
   def new
     @rotation_group = RotationGroup.new(rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
                                         end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
@@ -164,7 +164,7 @@ class RotationGroupsController < ApplicationController
       disband_member_posts!(@rotation_group)
       @rotation_group.destroy
     end
-    redirect_to rotation_groups_url, notice: "ローテーションを削除しました。担当していた配置場所は単独交代に戻しました。"
+    redirect_to rotation_groups_url, notice: "ローテーションを削除しました。担当していた配置場所は交代ありの配置に戻しました。"
   end
 
   # 班ごとの時間割の作成。出勤が上限を超えた日(無料プランで、お試し中に上限を超えて出勤にしていた日など)は、
@@ -409,11 +409,11 @@ class RotationGroupsController < ApplicationController
   # rotation_group_code はそのままだったため、次に一括生成やポスト編集で
   # 同期が走った瞬間に同名のグループが復活してしまい、「削除したのに
   # 自動配置画面にまだ残っている・また時間割が作られる」ように見える
-  # 不具合があった。削除前に、担当していた各ポストを単独交代へ戻して
+  # 不具合があった。削除前に、担当していた各ポストを交代ありの配置へ戻して
   # (このグループとの紐付けを切って)から削除する。
   def disband_member_posts!(rotation_group)
     # ★ 修正: 担当ポストとしてリンクされていなくても、このパターンを現在
-    # 選択中のポストは単独交代に戻す(残すと次の一括生成でグループが復活する)
+    # 選択中のポストは交代ありの配置に戻す(残すと次の一括生成でグループが復活する)
     posts = rotation_group.posts.to_a
     if rotation_group.multi_post?
       posts |= Post.where(rotation_type: "multi_post", rotation_group_code: rotation_group.name).to_a
@@ -431,7 +431,7 @@ class RotationGroupsController < ApplicationController
     end
   end
 
-  # 選んだ配置場所をこの循環グループに入れ、外した配置場所は単独交代に戻す。
+  # 選んだ配置場所をこの循環グループに入れ、外した配置場所は交代ありの配置に戻す。
   # 名前を変えたときも、配置場所側のグループ名をここで揃える
   def save_cycle(form, notice)
     old_name = @rotation_group.name_in_database
@@ -469,7 +469,7 @@ class RotationGroupsController < ApplicationController
     end
   end
 
-  # 循環グループに入れられる配置場所: 単独交代の配置場所と、このグループに入っている配置場所。
+  # 循環グループに入れられる配置場所: 交代ありの配置場所と、このグループに入っている配置場所。
   # ほかの循環グループに入っている配置場所は、どこで使っているかを出して選べないようにする
   def load_cycle_post_choices
     own_name = @rotation_group.name_in_database

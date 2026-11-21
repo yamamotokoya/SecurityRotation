@@ -27,7 +27,7 @@ class SurplusRestAndStandbyTest < ActiveSupport::TestCase
     assert_equal({ "rest" => 18 }, off_duty_types, "08:00〜17:00 の30分交代で、空いたコマは全部休憩")
   end
 
-  test "単独交代の配置場所を2人で回すと、交代で外れたコマは休憩になる" do
+  test "交代ありの配置場所を2人で回すと、交代で外れたコマは休憩になる" do
     %w[一 二].each { |name| staff(name) }
     run_day!([ active_post("通用口", "single_post") ])
 

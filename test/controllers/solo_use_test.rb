@@ -1,6 +1,6 @@
 require "test_helper"
 
-# 循環グループに入っている配置場所を、日によって単独交代で使う
+# 循環グループに入っている配置場所を、日によって交代ありの配置として使う
 class SoloUseTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as users(:one)
@@ -44,10 +44,10 @@ class SoloUseTest < ActionDispatch::IntegrationTest
     assert_empty double_booked(@tomorrow)
   end
 
-  test "グループの欄と単独交代の欄で、その日に必要にできるのはどちらか一方だけ" do
+  test "グループの欄と交代ありの配置の欄で、その日に必要にできるのはどちらか一方だけ" do
     post toggle_activation_post_url(@a), params: { solo: "1" }
     assert @a.reload.solo_on?(@today)
-    assert_match "単独交代で『必要』", flash[:notice]
+    assert_match "交代ありの配置で『必要』", flash[:notice]
 
     post toggle_activation_post_url(@a), params: { solo: "0" }
     assert_equal 1, @a.post_activations.where(active_date: @today).count

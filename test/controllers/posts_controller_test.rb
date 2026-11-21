@@ -171,7 +171,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/時間割を作り直しました/, flash[:notice])
   end
 
-  test "配置場所の画面で選べる型は単独交代と交代なしの配置だけで、循環グループの欄は無い" do
+  test "配置場所の画面で選べる型は交代ありの配置と交代なしの配置だけで、循環グループの欄は無い" do
     get new_post_url
     assert_response :success
 

@@ -42,7 +42,7 @@ class PostGroupMembership
       preserve_and_destroy(stale_group.schedule_slots.where(work_date: @date..)) if stale_group.posts.empty?
 
       # 循環グループは、空になっても交代時間・巡回順序などの設定ごと残す。
-      # 単独交代・固定配置の専用グループは、その配置場所1つと一体なので
+      # 交代ありの配置・固定配置の専用グループは、その配置場所1つと一体なので
       # 空になれば消す(過去の時間割が残るものは記録として残す)
       if stale_group.posts.empty? && !stale_group.multi_post? && !stale_group.schedule_slots.exists?
         stale_group.destroy

@@ -50,7 +50,7 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
     old_group_id = old_group.id
     assert old_group.schedule_slots.exists?, "変更前は時間割が作られていること"
 
-    # 単独交代 → 循環グループへ変更
+    # 交代ありの配置 → 循環グループへ変更
     post.update!(rotation_type: "multi_post", rotation_group_code: "GATE_GROUP_A")
     RotationScheduleGenerator.call_grouped_by_code(assignments: nil)
 

@@ -30,7 +30,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
 
     post = Post.create!(name: "東園巡回", required_count: 1, rotation_type: "multi_post", rotation_group_code: "東園エリア")
 
-    # ポスト編集画面と同じ経路(PostsController#update)で単独交代へ変更する
+    # ポスト編集画面と同じ経路(PostsController#update)で交代ありの配置へ変更する
     patch post_url(post), params: { post: { name: post.name, required_count: post.required_count, rotation_type: "single_post", rotation_group_code: "" } }
     assert post.reload.rotation_group_code.nil?
     post.post_activations.create!(active_date: Date.current)

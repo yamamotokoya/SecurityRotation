@@ -54,7 +54,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "index only lists circulation (multi_post) groups, not the dedicated single_post/fixed ones" do
-    assert_equal "single_post", @group.rotation_type, "前提: セットアップのグループは単独交代のまま"
+    assert_equal "single_post", @group.rotation_type, "前提: セットアップのグループは交代ありの配置のまま"
 
     get rotation_groups_url
     assert_response :success
@@ -220,7 +220,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_empty double_booked, "同じ時間帯に同じスタッフが複数の枠に配置されていないこと"
   end
 
-  test "単独交代の配置場所を2カ所選んで循環グループを作ると、両方がそのグループで回り、元の単独のグループから外れる" do
+  test "交代ありの配置場所を2カ所選んで循環グループを作ると、両方がそのグループで回り、元の単独のグループから外れる" do
     gate = Post.create!(name: "正門", rotation_type: "single_post")
     east = Post.create!(name: "東口", rotation_type: "single_post")
     [ gate, east ].each { |post| RotationGroup.for_post!(post) }
@@ -396,7 +396,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
 
     assert_not RotationGroup.exists?(group_id)
 
-    # 削除されたグループの担当ポストは単独交代に戻り、
+    # 削除されたグループの担当ポストは交代ありの配置に戻り、
     # 同じ名前のグループへ勝手に再編成されたりしないこと
     @post.reload
     other_post.reload

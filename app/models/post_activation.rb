@@ -33,7 +33,7 @@ class PostActivation < ApplicationRecord
   # 手動で外したら、その日は決めた日(全部外しても基本の配置場所を戻さない)
   after_destroy { WorkDay.mark_posts_decided!(active_date, site_id: post.site_id) unless destroyed_by_association }
 
-  # solo: 循環グループに入っている配置場所を、その日はグループで回さず単独交代で使う
+  # solo: 循環グループに入っている配置場所を、その日はグループで回さず交代ありの配置として使う
 
   # その日に必要な配置場所と、単独で使うかどうか({ post_id => solo })
   def self.entries_on(date) = where(active_date: date).pluck(:post_id, :solo).to_h

@@ -99,7 +99,7 @@ module RotationGroupsHelper
 
   # 並び: その班の配置場所を登録した順(自動配置の画面と同じ) → 例外配置で入ったほかの配置場所を登録した順 →
   # 右端に「休憩」「待機」(その日に休憩・待機の人がいるときだけ)。
-  # 班の配置場所でも、その日に必要でない場所・その日だけ単独交代で使う場所(Post#solo_on?。単独交代の班の表に出る)は、
+  # 班の配置場所でも、その日に必要でない場所・その日だけ交代ありの配置として使う場所(Post#solo_on?。交代ありの配置の班の表に出る)は、
   # この班のコマが無ければ出さない
   def place_matrix_columns(rotation_group, posts, schedule_slots, date)
     used_post_ids = schedule_slots.filter_map { |s| s.post_id if s.duty? }.to_set

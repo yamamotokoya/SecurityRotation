@@ -65,7 +65,7 @@ class DayPostsScreensTest < ActionDispatch::IntegrationTest
       assert_select ".manage-group", text: /「検証正面」/
       assert_select "a[href=?]", edit_post_path(@gate, return_to: manage_posts_path), text: "編集"
     end
-    assert_select "#post_#{@dock.id} .manage-group", text: /なし（単独交代）/
+    assert_select "#post_#{@dock.id} .manage-group", text: /なし（交代ありの配置）/
     assert_select "#post_#{@aid.id} .manage-group", text: /例外専用/
     # その日の「必要」は見ないので、まだ決めていない日の基本の配置場所を書き込まない
     assert_not PostActivation.exists?(active_date: @today)

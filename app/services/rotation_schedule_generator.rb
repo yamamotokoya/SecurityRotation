@@ -186,7 +186,7 @@ class RotationScheduleGenerator
   end
 
   # ★ 追加: あるポストの rotation_type / rotation_group_code を変更して
-  # 別のクラスタに移した場合（例: 単独交代→循環グループへ変更）、そのポストが
+  # 別のクラスタに移した場合（例: 交代ありの配置→循環グループへ変更）、そのポストが
   # 以前所属していた RotationGroup にはリンクと古い ScheduleSlot が残ったまま
   # になり、新旧どちらのグループの時間割にもそのポストが重複して表示されて
   # しまっていた。今回のクラスタ分けで確定した所属先(current_group_ids)以外に
@@ -215,7 +215,7 @@ class RotationScheduleGenerator
     # (multi_post)は、他のパターンへ切り替えて今日は使われていないだけで、
     # 交代時間・巡回順序などの設定ごと消してしまうと別の日に同じパターンへ
     # 戻すときに作り直しが必要になる。パターン同士は独立しており、今は
-    # 空でも定義としては残り続けるべきなので削除しない(単独交代・固定配置の
+    # 空でも定義としては残り続けるべきなので削除しない(交代ありの配置・固定配置の
     # 専用グループは、そのポスト1つと一体の存在で独立した「パターン」では
     # ないため、従来通り空になれば削除する)。
     # (この時点で空になったのは、まさに今回の掃除で全ポストを外したグループ
@@ -275,7 +275,7 @@ class RotationScheduleGenerator
           staffs: group_staffs,
           required_count: req_count,
           type: group_posts.first.rotation_type_on(date).presence || "multi_post",
-          # 循環グループに入っている配置場所を、この日は単独交代で使う
+          # 循環グループに入っている配置場所を、この日は交代ありの配置として使う
           solo: group_posts.first.solo_on?(date)
         }
       end

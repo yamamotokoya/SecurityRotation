@@ -116,7 +116,7 @@ class Post < ApplicationRecord
   validates :rotation_type, inclusion: { in: %w[multi_post single_post fixed], message: "を選んでください" }
 
   # ★ 追加: 循環グループ以外に変更したら rotation_group_code は無条件でクリアする。
-  # (単独交代フォームでは循環グループ選択欄自体を無効化して送信しないため、
+  # (交代ありの配置フォームでは循環グループ選択欄自体を無効化して送信しないため、
   # ここでクリアしないと古いコードがDBに残り続け、rotation_type だけ見ずに
   # rotation_group_code の有無だけで循環グループ扱いしてしまう画面
   # 〈自動配置画面など〉で「単独に変えたのにまだ循環グループとして表示される」
@@ -133,10 +133,10 @@ class Post < ApplicationRecord
   end
 
   # 循環グループに入っているか。出し入れは循環グループの画面で行う。
-  # 入っていても、日によっては単独交代で使える(その日の PostActivation#solo)
+  # 入っていても、日によっては交代ありの配置として使える(その日の PostActivation#solo)
   def in_cycle? = rotation_type == "multi_post" && rotation_group_code.present?
 
-  # その日、循環グループに入ったまま単独交代で使うか
+  # その日、循環グループに入ったまま交代ありの配置として使うか
   def solo_on?(date = Current.work_date)
     in_cycle? && post_activations.find { |activation| activation.active_date == date }&.solo? || false
   end
@@ -144,7 +144,7 @@ class Post < ApplicationRecord
   # その日に回る循環グループ名(単独で使う日や、グループに入っていなければ nil)
   def cycle_code_on(date = Current.work_date) = (rotation_group_code if in_cycle? && !solo_on?(date))
 
-  # その日の型。循環グループに入っていても、単独で使う日は単独交代
+  # その日の型。循環グループに入っていても、単独で使う日は交代ありの配置
   def rotation_type_on(date = Current.work_date) = solo_on?(date) ? "single_post" : rotation_type
 
   def cycle_group = (RotationGroup.multi_post.find_by(name: rotation_group_code) if in_cycle?)
@@ -160,7 +160,7 @@ class Post < ApplicationRecord
   def rotation_type_text
     case rotation_type
     when "multi_post" then "ローテーションで回す"
-    when "single_post" then "単独交代"
+    when "single_post" then "交代ありの配置"
     when "fixed" then "交代なしの配置"
     else "未設定"
     end

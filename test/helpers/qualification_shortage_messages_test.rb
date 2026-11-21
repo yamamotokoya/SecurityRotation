@@ -38,7 +38,7 @@ class QualificationShortageMessagesTest < ActionView::TestCase
 
   def messages_for(post) = shortages(ScheduleSlot.where(work_date: @date, post:).first.rotation_group)
 
-  test "単独交代の資格の要る配置場所を、資格者1人と資格の無い人で回すと、資格の無い人が入るコマを知らせる" do
+  test "交代ありの配置の資格の要る配置場所を、資格者1人と資格の無い人で回すと、資格の無い人が入るコマを知らせる" do
     gate = active_post("資格ゲート", "single_post").tap { |post| needs_license(post) }
     staff("資格者", qualified: true)
     staff("無資格")

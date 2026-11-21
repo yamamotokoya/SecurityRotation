@@ -254,7 +254,7 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     assert_select row_at("08:00").css("td")[gate_index], ".place-gap", text: "空き"
   end
 
-  test "班で回す配置場所をその日だけ単独交代で使うと、元の班の表には列を出さない(「空き」にもしない)" do
+  test "班で回す配置場所をその日だけ交代ありの配置として使うと、元の班の表には列を出さない(「空き」にもしない)" do
     gate, lot = %w[東門 西門].map do |name|
       Post.create!(name:, rotation_type: "multi_post", rotation_group_code: "門", required_count: 1)
           .tap { |p| p.post_activations.create!(active_date: @date) }

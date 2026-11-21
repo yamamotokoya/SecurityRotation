@@ -18,7 +18,7 @@ class RestSummaryDisplayTest < ActionDispatch::IntegrationTest
     group
   end
 
-  test "1人で回す単独交代の班には交代が無いと出て、見出しに休憩の分数が出る" do
+  test "1人で回す交代ありの配置の班には交代が無いと出て、見出しに休憩の分数が出る" do
     alone = group_with("一人班", "single_post", 1)
     pair = group_with("二人班", "single_post", 2)
 

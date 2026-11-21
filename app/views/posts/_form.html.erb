@@ -82,7 +82,7 @@
     <div class="form-group">
       <label class="checkbox-card">
         <%= f.check_box :exception_only, data: { action: "rotation-membership#update" } %>
-        <span>例外専用の配置場所にする<small class="checkbox-desc">ふだんの交代には入れず、時間割の「✎（例外）」から、決まった人・時間にだけ入れる配置場所です。</small></span>
+        <span>例外専用の配置場所にする<small class="checkbox-desc">ローテーションに入れず、時間割の「✎（例外）」から、決まった人・時間にだけ入れる配置場所です。</small></span>
       </label>
     </div>
 
@@ -93,7 +93,7 @@
         <div class="cycle-member-note">
           <p>ローテーション「<strong><%= post.rotation_group_code %></strong>」に入っています。</p>
           <p class="form-help">
-            日によって単独交代で使うときは、配置場所の画面のいちばん下の「ローテーションの配置場所を、その日だけ単独で使う」で「必要」にします。
+            日によって交代ありの配置として使うときは、配置場所の画面のいちばん下の「ローテーションの配置場所を、その日だけ単独で使う」で「必要」にします。
             ローテーションから外すとき・組み替えるときは、ローテーションの画面で行います。
           </p>
           <% if group %>
@@ -107,8 +107,8 @@
             <label class="type-radio-card">
               <%= f.radio_button :rotation_type, "single_post", class: "type-radio-input" %>
               <div class="type-radio-content">
-                <span class="type-title">単独交代</span>
-                <span class="type-desc">この配置場所を何人かで交代して守ります。（例: 1人が配置につき、他の人は休憩・待機）</span>
+                <span class="type-title">交代ありの配置</span>
+                <span class="type-desc">何人かで交代して、いつも誰かがいる配置場所です。（例: 1人が配置につき、ほかの人は休憩・待機）</span>
               </div>
             </label>
 
@@ -116,12 +116,12 @@
               <%= f.radio_button :rotation_type, "fixed", class: "type-radio-input" %>
               <div class="type-radio-content">
                 <span class="type-title">交代なしの配置</span>
-                <span class="type-desc">交代せず、指定したメンバーが終日この配置場所を担当します（例: 救護室）。休憩は時間割の画面で入れます。</span>
+                <span class="type-desc">交代の人は入らず、配置についている人がそのまま休憩に入ります。休憩のあいだ、この配置場所には誰もいません（例: お昼に閉める窓口、救護室）。休憩の時間は時間割の画面で入れます。</span>
               </div>
             </label>
           </div>
           <p class="form-help">
-            ほかの配置場所と順番に回したいときは、「単独交代」で登録してから、<%= link_to "ローテーション", rotation_groups_path %>で組み合わせます。
+            ほかの配置場所と順番に回したいときは、「交代ありの配置」で登録してから、<%= link_to "ローテーション", rotation_groups_path %>で組み合わせます。
           </p>
         </div>
       <% end %>

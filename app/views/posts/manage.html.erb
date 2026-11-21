@@ -42,7 +42,7 @@
           <div class="manage-group">
             <span class="manage-label">ローテーション</span>
             <% if post.exception_only? %>
-              <span class="badge badge-secondary" title="ふだんの交代には入りません">例外専用</span>
+              <span class="badge badge-secondary" title="ローテーションには入りません">例外専用</span>
             <% elsif post.in_cycle? %>
               「<%= post.rotation_group_code %>」
             <% else %>

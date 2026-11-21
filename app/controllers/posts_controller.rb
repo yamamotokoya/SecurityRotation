@@ -102,7 +102,7 @@ class PostsController < ApplicationController
   # (StaffsController#toggle_attendance と同じ考え方)
   #
   # 循環グループに入っている配置場所は、配置場所一覧の2つの欄に出る。
-  # グループの欄で押すと「グループで必要」、単独交代の欄で押すと「単独で必要」(solo)。
+  # グループの欄で押すと「グループで必要」、交代ありの配置の欄で押すと「単独で必要」(solo)。
   # 同じ使い方で必要になっているときに押すと不要に、違う使い方なら押した方に切り替える
   def toggle_activation
     solo = @post.in_cycle? && params[:solo] == "1"
@@ -117,7 +117,7 @@ class PostsController < ApplicationController
     else
       PostActivation.set!(@post, Current.work_date, solo:)
       flash_msg =
-        if solo then "「#{@post.name}」を#{day}は単独交代で『必要』にしました（ローテーション「#{@post.rotation_group_code}」では回しません）。"
+        if solo then "「#{@post.name}」を#{day}は交代ありの配置で『必要』にしました（ローテーション「#{@post.rotation_group_code}」では回しません）。"
         elsif @post.in_cycle? then "「#{@post.name}」を#{day}はローテーション「#{@post.rotation_group_code}」で『必要』にしました！"
         else "「#{@post.name}」を#{day}『必要』に変更しました！"
         end
@@ -198,7 +198,7 @@ class PostsController < ApplicationController
     parts.join
   end
 
-  # 循環グループへの出し入れは循環グループの画面で行う。ここで選べる型は単独交代と固定配置だけ
+  # 循環グループへの出し入れは循環グループの画面で行う。ここで選べる型は交代ありの配置と固定配置だけ
   def post_params
     permitted = params.require(:post).permit(
       :name,

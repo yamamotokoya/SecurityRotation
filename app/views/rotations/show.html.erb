@@ -211,7 +211,7 @@
 
           <% if single_posts.any? %>
             <section aria-label="単独で配置する場所">
-              <h2 class="cluster-section-title">単独交代・交代なしの配置場所</h2>
+              <h2 class="cluster-section-title">交代ありの配置・交代なしの配置</h2>
               <div class="post-card-grid">
                 <%= render partial: "post_card", collection: single_posts, as: :post, locals: { show_rest_forecast: true } %>
               </div>
