@@ -1,11 +1,11 @@
 <%# 休憩回しの範囲(現場ごと。Site#shared_relief。ROADMAP 2-16)。余った人(休憩回し)がどこまで休憩に入るか。
-    標準は「現場全体でそろえる」: 休憩回しは、コマの刻み(交代間隔・始業・終業)がそろうローテーション・交代ありの配置の
+    標準は「現場全体でそろえる」: 休憩回しは、コマの刻み(交代間隔・区切りの時刻)がそろうローテーション・交代ありの配置の
     休憩に入る(交代ありの配置に専属の休憩回しは付けない。刻みがそろわないものどうしは共有しない)。
-    広くて移動に時間がかかる現場では「ローテーションの中だけ」も選べる %>
+    広くて移動に時間がかかる現場では「ローテーションの中だけ」も選べる。選ぶとすぐ保存する %>
 <section class="form-card relief-mode-card" id="relief-mode" aria-labelledby="relief-mode-heading">
   <h3 id="relief-mode-heading">休憩回しの範囲</h3>
-  <p class="relief-mode-lead">余っている人（休憩回し）が、どこまで休憩に入るかを決めます。</p>
-  <%= form_with url: relief_mode_rotation_groups_path, method: :patch, class: "relief-mode-form" do %>
+  <p class="relief-mode-lead">余っている人（休憩回し）が、どこまで休憩に入るかを決めます。選ぶとすぐ保存します。</p>
+  <%= form_with url: relief_setting_path, method: :patch, class: "relief-mode-form" do %>
     <label class="type-radio-card">
       <%= radio_button_tag :shared_relief, "1", Current.site.shared_relief?, class: "type-radio-input", onchange: "this.form.requestSubmit()" %>
       <div class="type-radio-content">
@@ -22,10 +22,10 @@
         <span class="type-desc">ローテーションごと（交代ありの配置ごと）に余っている人を付け、その中で順番に休憩に入ります。広くて移動に時間がかかる現場では、こちらも選べます。</span>
       </div>
     </label>
-    <noscript><%= submit_tag "保存する", class: "btn btn-primary btn-sm" %></noscript>
+    <noscript><%= submit_tag "保存する", class: "btn btn-outline btn-sm" %></noscript>
   <% end %>
   <ul class="relief-mode-notes">
-    <li>休憩回しは、交代間隔が同じローテーション・交代ありの配置どうしで、勤務時間が重なっている間だけ回します（始業・終業は違っていてもかまいません。交代間隔が違うものや、コマの区切りの時刻がずれるものは、それぞれの中で回します）。</li>
-    <li>変えると、次に時間割を作るときから使います。</li>
+    <li>休憩回しを共有するのは、交代間隔が同じで、勤務時間が重なっている間です。始業・終業は違っていてもかまいません。交代間隔が違うものや、コマの区切りの時刻がずれるもの（例: 8:00 始まりと 8:15 始まりの30分交代）は、それぞれの中で回します。</li>
+    <li>変えると、次に時間割を作るときから使います。作った時間割は変わりません。</li>
   </ul>
 </section>

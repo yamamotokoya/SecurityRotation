@@ -27,15 +27,6 @@ class RotationGroupsController < ApplicationController
     @rotation_groups = RotationGroup.multi_post.order(:name)
   end
 
-  # 休憩回しの範囲(現場ごと)。現場全体でそろえるか(標準)、ローテーションの中だけか。
-  # 次に時間割を作るときから使う(くわしくは Site の先頭)
-  def relief_mode
-    shared = params[:shared_relief] == "1"
-    Current.site.update!(shared_relief: shared)
-    mode = shared ? "現場全体でそろえる" : "ローテーションの中だけ"
-    redirect_to rotation_groups_path(anchor: "relief-mode"), notice: "休憩回しの範囲を「#{mode}」にしました。次に時間割を作るときから使います。"
-  end
-
   def show
     @board = build_board(@rotation_group)
     @stay_warnings = SharedReliefScheduler.stay_warnings([ @rotation_group ], Current.work_date)
@@ -82,6 +73,8 @@ class RotationGroupsController < ApplicationController
     @boards = groups.map { |group| build_board(group) }
     @rest_summary = RestSummary.new(Current.work_date)
     @unshared_groups = SharedReliefScheduler.unshared_groups(@boards.map { |board| board[:rotation_group] }, Current.work_date)
+    # 交代ありの配置ごとに選んだ「休憩に入る休憩回し」が、この日は思ったとおりに入らない知らせ(休憩回しの登録の画面で選ぶ)
+    @relief_choice_warnings = SharedReliefScheduler.relief_choice_warnings(@boards.map { |board| board[:rotation_group] }, Current.work_date)
     # 「配置場所は固定」の班の知らせ(休憩回しがいない・資格者がいない・刻みがそろわない。SharedReliefScheduler.stay_warnings)
     @stay_warnings = SharedReliefScheduler.stay_warnings(@boards.map { |board| board[:rotation_group] }, Current.work_date)
     @day_notes = DayNote.where(work_date: Current.work_date).order(:created_at)

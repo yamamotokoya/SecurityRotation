@@ -123,6 +123,11 @@
           <p class="form-help">
             ほかの配置場所と順番に回したいときは、「交代ありの配置」で登録してから、<%= link_to "ローテーション", rotation_groups_path %>で組み合わせます。
           </p>
+          <%# 休憩に入る休憩回し(Post#relief_rotation_group)は、休憩回しの登録の画面だけで選ぶ(入口を1つにする) %>
+          <p class="form-help relief-choice-help">
+            交代ありの配置の休憩に、どの休憩回しが入るかは<%= link_to "休憩回しの登録", relief_setting_path(anchor: "relief-posts") %>で選びます。
+            <% if post.persisted? && post.rotation_type_was == "single_post" && !post.exception_only_was %>今は「<%= post.relief_label %>」です。<% end %>
+          </p>
         </div>
       <% end %>
     </div>

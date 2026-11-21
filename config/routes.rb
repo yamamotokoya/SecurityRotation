@@ -161,9 +161,12 @@ Rails.application.routes.draw do
     collection do
       post :generate_by_code # 自動配置画面からの一括生成（rotation_group_codeごとにグループを作り分ける）
       get :board # 全グループの時間割マトリクスを1画面にまとめて表示
-      patch :relief_mode # 休憩回しを班の中で回すか、班をまたいで回すか(現場ごと)
     end
   end
+
+  # 休憩回しの登録(設定▾の中)。休憩回しの範囲(現場ごと)と、交代ありの配置ごとの休憩に入る休憩回し
+  resource :relief_setting, only: %i[show update]
+  patch "relief_setting/posts", to: "relief_settings#update_posts", as: :relief_setting_posts
 
   # 時間割の記録(その日その時間その場所に誰がいたか)と、その日のメモ
   get "records", to: "records#show", as: :records

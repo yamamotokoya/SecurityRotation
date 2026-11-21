@@ -62,27 +62,6 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_select "td strong", text: @group.name, count: 0
   end
 
-  test "休憩回しの範囲は班の画面で切り替えられ、現場ごとに保存されて班の画面へ戻る" do
-    get rotation_groups_url
-    assert_select "#relief-mode h3", text: "休憩回しの範囲"
-    # 標準は現場全体でそろえる(ROADMAP 2-16)
-    assert_select "#relief-mode input[name=shared_relief][value='1'][checked]"
-    assert_select "#relief-mode .type-title", text: "現場全体でそろえる（標準）"
-    assert_select "#relief-mode .type-title", text: "ローテーションの中だけ"
-    # 標準の選択肢を先に出す
-    assert_select "#relief-mode .type-radio-card:first-of-type .type-title", text: "現場全体でそろえる（標準）"
-    assert_no_match "分け合", response.body
-
-    patch relief_mode_rotation_groups_url, params: { shared_relief: "0" }
-    assert_redirected_to rotation_groups_url(anchor: "relief-mode")
-    assert_not sites(:one).reload.shared_relief?
-    assert sites(:two).reload.shared_relief?, "ほかの現場の設定は変わらない"
-
-    patch relief_mode_rotation_groups_url, params: { shared_relief: "1" }
-    assert_match "休憩回しの範囲を「現場全体でそろえる」にしました", flash[:notice]
-    assert sites(:one).reload.shared_relief?
-  end
-
   test "board shows every rotation group's matrix on one page" do
     other_post = Post.create!(name: "検証用ポスト2", required_count: 1, rotation_type: "single_post")
     other_post.post_activations.create!(active_date: Date.current)

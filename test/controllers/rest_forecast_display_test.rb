@@ -43,7 +43,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     assert_select "[data-post-card='#{b.id}'] ul[data-drag-id='#{standby_id(b)}'] li", text: /待機4/
     assert_select ".standby-pool", count: 0
     assert_select ".relief-mode-note", text: /休憩回しの範囲:\s*ローテーションの中だけ/
-    assert_select ".relief-mode-note a[href=?]", rotation_groups_path(anchor: "relief-mode"), text: "変更"
+    assert_select ".relief-mode-note a[href=?]", relief_setting_path, text: "変更"
 
     # 実際に時間割を作っても、カードに出た班へ入る
     RotationScheduleGenerator.call_grouped_by_code(date:, assignments: WorkDay.find_by!(date:).assignments)
@@ -100,7 +100,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
 
     get rotation_url
     assert_select ".standby-pool-help", text: /休憩回し.*名札に出ている所の休憩に入ります/
-    assert_select ".standby-pool-help a[href=?]", rotation_groups_path(anchor: "relief-mode"), text: "変更"
+    assert_select ".standby-pool-help a[href=?]", relief_setting_path, text: "変更"
     assert_select ".standby-pool-list li", text: /回し3.*休憩回し/
     assert_select ".standby-destination", text: "休憩回し（「単独A」「単独B」の休憩に入る）"
   end

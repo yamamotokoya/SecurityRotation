@@ -164,7 +164,7 @@
 
         <p class="relief-mode-note">
           休憩回しの範囲: <strong><%= Current.site.shared_relief? ? "現場全体でそろえる" : "ローテーションの中だけ" %></strong>
-          <%= link_to "変更", rotation_groups_path(anchor: "relief-mode") %>
+          <%= link_to "変更", relief_setting_path %>
         </p>
 
         <% if (suggestion = @rest_forecast&.suggestion) %>
@@ -236,7 +236,7 @@
               <p class="standby-pool-count"><%= unassigned_staffs.size %>人</p>
               <p class="form-help standby-pool-help">
                 <% if @rest_forecast&.shared? %>
-                  時間割を作るとき、待機の人は<strong>休憩回し</strong>になり、名札に出ている所の休憩に入ります（ローテーションごとに決めたいときは、休憩回しの範囲を「ローテーションの中だけ」に<%= link_to "変更", rotation_groups_path(anchor: "relief-mode") %>）。
+                  時間割を作るとき、待機の人は<strong>休憩回し</strong>になり、名札に出ている所の休憩に入ります（ローテーションごとに決めたいときは、休憩回しの範囲を「ローテーションの中だけ」に<%= link_to "変更", relief_setting_path %>）。
                 <% else %>
                   時間割を作るとき、待機の人は名札に出ているローテーションへ入り、そのローテーションの<strong>休憩要員</strong>として順番に交代します。
                 <% end %>

@@ -1,0 +1,58 @@
+<% content_for :title, "休憩回しの登録" %>
+
+<%# 休憩回しの登録(設定▾の中。ReliefSettingsController の先頭)。上は休憩回しの範囲(選ぶとすぐ保存)、
+    下は交代ありの配置ごとの休憩に入る休憩回し(まとめて保存) %>
+<div class="page-container relief-setting-page">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">休憩回しの登録</h1>
+      <p class="page-subtitle">休憩回しの決め方は、現場ごとのきまりです。</p>
+    </div>
+  </div>
+
+  <%= render "relief_mode" %>
+
+  <section class="form-card" id="relief-posts" aria-labelledby="relief-posts-heading">
+    <h3 id="relief-posts-heading">交代ありの配置ごとの、休憩に入る休憩回し</h3>
+    <p class="relief-mode-lead">近い配置場所どうしで回したいときは、交代ありの配置ごとにローテーションを選びます。選んだローテーションの休憩回しだけが、その配置場所の休憩に入ります。</p>
+
+    <% if @relief_posts.empty? %>
+      <p class="relief-posts-empty">
+        交代ありの配置はまだありません。<%= link_to "配置場所の登録・編集", manage_posts_path %>で「交代ありの配置」として登録すると、ここで選べます。
+      </p>
+    <% else %>
+      <%= form_with url: relief_setting_posts_path, method: :patch, class: "relief-posts-form" do %>
+        <ul class="relief-post-list">
+          <% @relief_posts.each do |post| %>
+            <% group = @post_groups[post.name] %>
+            <% field_id = "relief_#{post.id}" %>
+            <li class="relief-post-row<%= " has-error" if post.errors.any? %>">
+              <label class="relief-post-name" for="<%= field_id %>">
+                <strong><%= post.name %></strong>
+                <% if group %>
+                  <span class="relief-post-meta"><%= group.slot_duration_minutes %>分交代・<%= group.hours_label %></span>
+                <% end %>
+              </label>
+              <%= select_tag "relief[#{post.id}]", options_for_select(@relief_choices, post.relief_rotation_group_id),
+                             id: field_id, class: "form-control relief-post-select" %>
+              <% if post.errors.any? %>
+                <p class="relief-post-error"><%= post.errors.full_messages.to_sentence %></p>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+
+        <% if @relief_choices.size == 1 %>
+          <p class="form-help">ローテーションがまだ無いため、「現場全体」だけ選べます。<%= link_to "ローテーションの登録・編集", rotation_groups_path %>で作ると、ここで選べます。</p>
+        <% end %>
+        <ul class="relief-mode-notes">
+          <li>選んだローテーションと交代間隔やコマの区切りの時刻が違う日は、その配置場所の中だけで休憩を回します。選んだローテーションの時間割が無い日は、選んでいないときと同じに扱います。どちらも時間割の画面のお知らせに出ます。</li>
+          <li>保存すると、次に時間割を作るときから使います。</li>
+        </ul>
+        <div class="relief-posts-actions">
+          <%= submit_tag "保存する", class: "btn btn-navy" %>
+        </div>
+      <% end %>
+    <% end %>
+  </section>
+</div>
