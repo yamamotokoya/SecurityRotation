@@ -211,7 +211,8 @@ class DemoSite
                           start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
 
     posts = POSTS.map do |attrs|
-      post = Post.create!(attrs.except(:qualification))
+      # 見本の配置場所はどれも毎日使うので、基本の配置場所にしておく(前後の日を開いても「必要」が入っている)
+      post = Post.create!(attrs.except(:qualification).merge(base_post: true))
       if attrs[:qualification]
         post.post_qualification_requirements.create!(qualification: qualifications.fetch(attrs[:qualification]), required_count: 1)
       end

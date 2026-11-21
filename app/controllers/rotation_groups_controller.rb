@@ -6,8 +6,8 @@ class RotationGroupsController < ApplicationController
   # 時間割の表を、自動配置の画面と同じ順に並べる
   include RotationDisplayOrder
   # 見本(DemoSite の先頭)で初めて時間割を作ったら、/numbers の「見本で時間割を作った」に1人足す
-  before_action :remember_demo_without_schedule, only: %i[generate_schedule generate_by_code]
-  after_action :count_demo_first_schedule, only: %i[generate_schedule generate_by_code]
+  include DemoScheduleCounting
+  count_demo_first_schedule_on only: %i[generate_schedule generate_by_code]
   record_schedule_changes(only: :generate_schedule, always: true) { "班「#{@rotation_group.name}」の時間割の作成" }
   record_schedule_changes(only: :generate_by_code, always: true) { "時間割の一括作成" }
   record_schedule_changes(only: :update_settings) { "班「#{@rotation_group.name}」の交代時間・始業・終業の変更" }
@@ -389,17 +389,6 @@ class RotationGroupsController < ApplicationController
   end
 
   private
-
-  # 見本には過去の日の時間割(経験の元)が入っているので、時間割を作ったかは、時間割の作成の記録
-  # (ScheduleChangeLog。Funnel の「使い始めた」と同じ見分け方)で見る。作れたかは、その日のコマで見る
-  def remember_demo_without_schedule
-    @demo_without_schedule = demo_organization.present? &&
-      !ScheduleChangeLog.where("summary LIKE ?", Funnel::SCHEDULE_CREATED_SUMMARY).exists?
-  end
-
-  def count_demo_first_schedule
-    DemoSite.count!("demo_schedule") if @demo_without_schedule && ScheduleSlot.where(work_date: Current.work_date).exists?
-  end
 
   # フォームから送られてくる並び順（<li>内のhidden inputがDOM順のまま
   # 送信される）を、rotation_sequenceに保存するJSON配列の形に変換する。

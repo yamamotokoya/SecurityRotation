@@ -45,6 +45,7 @@ class ScreenOrderTest < ActionDispatch::IntegrationTest
     sorter = Object.new.extend(RotationDisplayOrder)
     groups = RotationGroup.all.to_a
     # 配置場所の数によらず、配置場所・その日の使い方・班の配置場所の3回で済む
+    # (並べるだけなので、基本の配置場所を埋めるかの確かめもしない)
     assert_queries_count(3) { sorter.send(:sort_groups_like_rotation, groups, Date.current) }
   end
 end

@@ -18,7 +18,8 @@ class DayTemplate < ApplicationRecord
   def self.save_from_date!(name, date)
     transaction do
       template = find_or_initialize_by(name: name.to_s.strip)
-      entries = PostActivation.entries_on(date)
+      # まだ決めていない日なら、基本の配置場所で作る(その日には書き込まない)
+      entries = PostActivation.entries_with_base_on(date)
       template.save!
       template.day_template_posts.where.not(post_id: entries.keys).delete_all
       entries.each { |post_id, solo| template.day_template_posts.find_or_initialize_by(post_id:).update!(solo:) }

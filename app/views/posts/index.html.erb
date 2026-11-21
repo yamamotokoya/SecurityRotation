@@ -6,7 +6,15 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">配置場所</h1>
-      <p class="page-subtitle"><%= work_day_word %>使う配置場所を「必要」にします。</p>
+      <p class="page-subtitle">
+        <%= work_day_word %>使う配置場所を「必要」にします。
+        <% if Post.base_posts.exists? %>
+          <span class="badge badge-base">基本</span>の配置場所は、自動でその日の「必要な配置場所」に設定されます。
+        <% else %>
+          毎日使う配置場所は、編集で「基本の配置場所」にしておくと、自動でその日の「必要な配置場所」に設定されます。
+        <% end %>
+        <%= link_to "くわしく", help_path(anchor: "help-base-posts") %>
+      </p>
     </div>
     <div class="header-actions">
       <%= link_to "資格", qualifications_path, class: "btn btn-outline" %>

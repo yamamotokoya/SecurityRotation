@@ -58,9 +58,19 @@
         </div>
       <% end %>
 
-      <%# 自動配置の方針を選んで実行する %>
+      <%# 自動配置の方針を選んで実行する。［配置から時間割まで作る］(ROADMAP 2-14)は、同じ方針で自動配置と時間割の作成を続けて行う。
+          まだ配置していない日(か配置が古い日)は、これが一番押してほしいボタン。配置済みの日は［この配置で時間割を作る］をオレンジにする
+          (手動で動かした配置を、うっかり作り直さないように) %>
+      <% plan_first = @assignments.blank? || @assignments_stale %>
+      <%
+        plan_confirm = nil
+        if @assignments.present? || @schedule_exists
+          plan_confirm = "#{work_day_word}の配置と時間割を作り直します。手動で動かした配置や、時間割で手動で変えた分は元に戻ります。よろしいですか？"
+        end
+        plan_confirm = "#{shortage_message(@staff_shortage)}#{plan_confirm || "このまま配置と時間割を作りますか？"}" if @staff_shortage
+      %>
       <div class="policy-card" id="step3">
-        <h2>自動で配置する</h2>
+        <h2>配置と時間割を作る</h2>
         <%= form_with url: rotation_path, method: :post, local: true do |f| %>
           <div class="policy-form-row">
             <div class="policy-select-col">
@@ -76,12 +86,18 @@
               <div class="policy-select-row">
                 <%= f.select :policy, StaffAllocator::POLICIES.invert.to_a,
                       { selected: StaffAllocator.normalize_policy(@work_day.policy) }, { id: "policy_select", class: "form-control" } %>
-                <%# まだ配置していないときは、これが一番押してほしいボタン %>
-                <%= f.submit @assignments.blank? ? "自動で配置する" : "自動配置をやり直す",
-                      class: "btn #{@assignments.blank? || @assignments_stale ? 'btn-primary' : 'btn-outline'}" %>
               </div>
             </div>
           </div>
+          <div class="policy-actions">
+            <%= f.submit "配置から時間割まで作る", name: nil, formaction: daily_plan_rotation_path,
+                  class: "btn btn-large #{plan_first ? 'btn-primary' : 'btn-outline'}",
+                  data: { turbo_confirm: plan_confirm }.compact %>
+            <%= f.submit @assignments.blank? ? "自動で配置する" : "自動配置をやり直す", name: nil, class: "btn btn-outline btn-large" %>
+          </div>
+          <p class="form-help policy-actions-help">
+            「配置から時間割まで作る」は、自動配置と時間割の作成を続けて行います。配置を確かめて手動で直してから時間割を作るときは「<%= @assignments.blank? ? "自動で配置する" : "自動配置をやり直す" %>」を押します。
+          </p>
         <% end %>
       </div>
 
@@ -105,7 +121,7 @@
       <% if @assignments.blank? %>
         <div class="empty-state">
           <h3>まだ自動配置をしていません</h3>
-          <p>方針を選んで「自動で配置する」を押すと、出勤の人を配置場所に割り振ります。</p>
+          <p>出勤を付けたら「配置から時間割まで作る」を押すと、出勤の人を配置場所に割り振り、班ごとの時間割まで作ります。</p>
         </div>
       <% else %>
         <%
@@ -250,7 +266,7 @@
           <%= button_to "この配置で時間割を作る",
                         generate_by_code_rotation_groups_path,
                         method: :post,
-                        class: "btn btn-submit-schedule btn-large",
+                        class: "btn btn-large #{@assignments_stale ? 'btn-outline' : 'btn-submit-schedule'}",
                         data: { turbo_confirm: confirm } %>
           <div class="aside-links">
             <%= link_to "班の一覧を見る", rotation_groups_path %>

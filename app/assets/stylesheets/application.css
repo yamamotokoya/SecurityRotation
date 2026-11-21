@@ -504,6 +504,8 @@ table { font-family: inherit; }
 .badge-warning, .pill-warn { background: var(--warn-bg); color: var(--warn-text); }
 .badge-success, .pill-ok { background: var(--ok-bg); color: var(--ok-text); }
 .badge-danger, .pill-danger { background: var(--danger-bg); color: var(--danger-text); }
+/* 基本の配置場所(Post#base_post)の印。契約で決まった持ち場なので、紺の地で落ち着いて目立たせる(オレンジは使わない) */
+.badge-base { background: var(--navy); color: #FFFFFF; padding: 1px 8px; font-size: 11px; vertical-align: 2px; }
 
 /* ==================================================================
    カード / 空のとき
@@ -1125,6 +1127,10 @@ textarea.form-control { min-height: 0; }
 .policy-select-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .policy-select-row select { flex: 1 1 220px; min-width: 0; }
 .policy-select-row .btn { flex: 0 0 auto; }
+/* ［配置から時間割まで作る］と［自動で配置する］。狭い幅では縦に並べ、指で押しやすい幅にする */
+.policy-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.policy-actions .btn { flex: 1 1 220px; white-space: normal; }
+.policy-actions-help { margin: 10px 0 0; }
 
 /* 方針の説明: 「方針」のすぐ下に「方針の説明を見る」の1行だけ。押すとその場で開き、選ぶ欄の上に出る */
 .policy-description-card { margin: -2px 0 8px; min-width: 0; }
@@ -2103,6 +2109,29 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .attendance-toggle.is-on { background: var(--ok-bg); border-color: #BFE0CD; color: var(--ok-text); }
 .attendance-toggle.is-on:hover { border-color: var(--ok); }
 .attendance-toggle.is-off:hover { border-color: var(--navy-2); color: var(--navy); }
+
+/* スタッフの画面の「出勤を付け終わったら［配置から時間割まで作る］」 */
+.daily-plan-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--navy);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.daily-plan-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.daily-plan-text strong { color: var(--navy); font-size: 15px; }
+.daily-plan-count { color: var(--muted); font-size: 13px; }
+.daily-plan-form { margin: 0; }
+@media (max-width: 640px) {
+  .daily-plan-form, .daily-plan-form .btn { width: 100%; }
+  .daily-plan-form { flex: 1 1 100%; }
+}
 
 /* チェックを付けた人をまとめて出勤にする */
 .bulk-attend-bar {

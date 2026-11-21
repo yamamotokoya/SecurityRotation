@@ -31,6 +31,14 @@
             { class: "form-control form-control-narrow", aria: { describedby: "post-burden-help" } } %>
       <p class="form-help" id="post-burden-help">きつい配置場所を見える形にしたいときに。1（普通）〜3 で、数が大きいほどきつい場所です。設定しなければ 1 として数えます。スタッフには見えません。</p>
     </div>
+
+    <%# 基本の配置場所(Post の先頭。ROADMAP 2-14)。新しく登録するときは外しておく(サービスを使い始めるときに決めるもの) %>
+    <div class="form-group">
+      <label class="checkbox-card">
+        <%= f.check_box :base_post, aria: { describedby: "post-base-help" } %>
+        <span>基本の配置場所に設定する<small class="checkbox-desc" id="post-base-help">毎日使う配置場所です。基本の配置場所が自動でその日の「必要な配置場所」に設定されます。土日やイベントの日は、その日だけ足したり外したりできます。<%= link_to "くわしい説明", help_path(anchor: "help-base-posts") %></small></span>
+      </label>
+    </div>
   </div>
 
   <%# 共有リンクからスタッフが読む説明。備考(責任者向け)とは別で、こちらは誰でも読める %>

@@ -37,7 +37,7 @@ class DemosTest < ActionDispatch::IntegrationTest
     # 試用・無料プラン・メールの確認・はじめにやることの帯は出さない
     assert_select ".account-notice", 0
     assert_select "#onboarding", 0
-    # オレンジは1画面に1つ(この画面は「自動で配置する」)
+    # オレンジは1画面に1つ(この画面は「配置から時間割まで作る」)
     assert_select ".btn-primary, .btn-submit-schedule", 1
   end
 

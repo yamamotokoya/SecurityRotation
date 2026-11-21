@@ -55,7 +55,8 @@ class DayTemplatesController < ApplicationController
       return
     end
 
-    entries = PostActivation.entries_on(source)
+    # コピー元がまだ決めていない日なら、基本の配置場所をコピーする(コピー元には書き込まない)
+    entries = PostActivation.entries_with_base_on(source)
     PostActivation.replace_on!(Current.work_date, entries)
     redirect_back fallback_location: posts_path,
       notice: "#{helpers.japanese_date_label(source)}と同じ配置場所（#{entries.size}カ所）を、#{helpers.work_day_word}必要にしました。自動配置をやり直してください。"

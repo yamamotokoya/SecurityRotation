@@ -18,15 +18,15 @@ class OnboardingChecklist
 
   def items
     @items ||= [
-      item(:posts, "配置場所を登録する", "人を配置する場所（持ち場）と、必要な人数・交代のしかたを登録します",
+      item(:posts, "配置場所を登録する", "人を配置する場所（持ち場）と、必要な人数・交代のしかたを登録します。毎日使う配置場所は「基本の配置場所に設定する」にチェックを付けます",
         Post.for_rotation.exists?, :posts_path),
       item(:staffs, "スタッフを登録する", "1人ずつ登録するほか、CSVでまとめて取り込めます",
         Staff.in_current_site.exists?, :staffs_path),
-      item(:activations, "#{day_word}必要な配置場所を選ぶ", "配置場所一覧で、#{day_word}使う場所を「必要」にします",
+      item(:activations, "#{day_word}必要な配置場所を選ぶ", "配置場所一覧で、#{day_word}使う場所を「必要」にします（基本の配置場所は、自動で「必要な配置場所」に設定されます）",
         Post.for_rotation.active_on(date).exists?, :posts_path),
       item(:attendance, "#{day_word}出勤するスタッフを選ぶ", "スタッフ一覧で、#{day_word}出勤する人を「出勤」にします",
         Staff.attending_on(date).exists?, :staffs_path),
-      item(:assignment, "自動配置を実行する", "配置の画面で方針を選び「自動で配置する」を押します",
+      item(:assignment, "自動配置を実行する", "配置の画面で方針を選び「自動で配置する」を押します（時間割まで続けて作るときは「配置から時間割まで作る」）",
         work_day.assignments.present?, :rotation_path, anchor: "step3"),
       item(:schedule, "時間割を作る", "配置を確かめたら、「この配置で時間割を作る」を押します",
         schedule_exists?, :rotation_path, anchor: "step4"),

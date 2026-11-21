@@ -11,6 +11,9 @@ class Current < ActiveSupport::CurrentAttributes
   attribute :site
   # 画面のリクエスト中は true。現場が決まらないまま検索したら何も返さない
   attribute :tenant_required
+  # この画面(リクエスト)の中で、基本の配置場所を埋めるかを確かめ終えた [現場ID, 日付] の一覧
+  # (PostActivation.fill_base_posts_on!。配置場所の一覧で配置場所ごとに確かめ直さない)
+  attribute :checked_post_days
   delegate :user, to: :session, allow_nil: true
 
   # リクエスト外(コンソール・ジョブ・テスト)で未設定の場合は今日として扱う

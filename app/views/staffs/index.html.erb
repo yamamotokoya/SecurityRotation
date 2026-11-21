@@ -16,6 +16,22 @@
 
   <%= onboarding_hint(:staffs) %>
 
+  <%# 出勤を付け終わったら、ここから配置と時間割までまとめて作る(RotationsController#daily_plan)。
+      この画面のオレンジは下の「選んだ人を出勤にする」なので、このボタンは紺の枠にする %>
+  <% if @site_staff_count.to_i.positive? %>
+    <div class="daily-plan-card">
+      <div class="daily-plan-text">
+        <strong>出勤を付け終わったら</strong>
+        <span class="daily-plan-count">出勤 <%= @attending_ids.size %>人 ／ 必要な配置場所 <%= @plan_posts_count %>カ所</span>
+      </div>
+      <% confirm = ("#{work_day_word}の配置と時間割を作り直します。手動で動かした配置や、時間割で手動で変えた分は元に戻ります。よろしいですか？" if @plan_redo) %>
+      <%# 出勤者が足りない日は、自動配置の画面と同じく、足りない人数を先に知らせてから確かめる %>
+      <% confirm = "#{plan_shortage_message(@plan_shortage)}#{confirm || "このまま配置と時間割を作りますか？"}" if @plan_shortage %>
+      <%= button_to "配置から時間割まで作る", daily_plan_rotation_path, class: "btn btn-outline",
+            form: { class: "daily-plan-form", data: { turbo_confirm: confirm }.compact } %>
+    </div>
+  <% end %>
+
   <%# 会社の名簿にいて、この現場にはまだいない人を加える(別の現場の応援スタッフなど)。
       朝の出勤の切り替えをすぐできるよう、取り込みは畳んでおく %>
   <details class="help-card" <%= "open" if @site_staff_count.to_i.zero? %>>

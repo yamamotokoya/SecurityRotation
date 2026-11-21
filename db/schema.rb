@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_20_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_21_090000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -177,6 +177,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_100000) do
   end
 
   create_table "posts", force: :cascade do |t|
+    t.boolean "base_post", default: false, null: false
     t.decimal "burden", precision: 2, scale: 1
     t.datetime "created_at", null: false
     t.boolean "exception_only", default: false, null: false
@@ -476,6 +477,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_100000) do
     t.datetime "created_at", null: false
     t.date "date", null: false
     t.string "policy"
+    t.boolean "posts_decided", default: false, null: false
     t.string "share_token"
     t.json "shared_relief", default: {}, null: false
     t.integer "site_id", null: false

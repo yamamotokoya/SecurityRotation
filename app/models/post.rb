@@ -25,6 +25,11 @@
 # 2以上(HEAVY_BURDEN)を「負担度の高い配置場所」とし、責任者向けの「休憩が少なめの人」の一覧
 # (RestHistory)で、直近の出勤で何コマ入ったかを数える。
 # 今は知らせるだけで、時間割の自動生成(配置・休憩回し)には使わない(ROADMAP 2-13 の第1段階)。
+#
+# ■ 基本の配置場所(base_post。既定 false。ROADMAP 2-14)
+# 毎日使う配置場所の印。その日の「必要」をまだ決めていない日は、基本の配置場所を
+# 「必要」として扱う(書き込むのは、その日の必要の一覧を初めて読むとき。PostActivation の先頭)。
+# 例外専用の配置場所は対象にしない。
 class Post < ApplicationRecord
   include SiteScoped
   include DemoLimited
@@ -56,10 +61,27 @@ class Post < ApplicationRecord
   # 🆕 指定日に「本日必要」として有効化されているポストだけを対象にする。
   # スタッフの Staff.attending_on と同じ考え方で、配置場所の「登録」と
   # 「その日実際に必要かどうか」を分離するために使う。
-  scope :active_on, ->(date = Current.work_date) { where(id: PostActivation.where(active_date: date).select(:post_id)) }
+  # まだ決めていない日は、先に基本の配置場所を「必要」にしてから読む(PostActivation.fill_base_posts_on!)
+  scope :active_on, lambda { |date = Current.work_date|
+    PostActivation.fill_base_posts_on!(date)
+    activated_on(date)
+  }
+
+  # その日に「必要」と書いてある配置場所だけを読む(基本の配置場所を埋めない。書き込まない)。
+  # 見るだけの画面(ログインなしの共有リンクの並べ替えなど)で使う
+  scope :activated_on, ->(date = Current.work_date) { where(id: PostActivation.where(active_date: date).select(:post_id)) }
+
+  # 基本の配置場所(例外専用は除く)
+  scope :base_posts, -> { where(base_post: true, exception_only: false) }
 
   # ★ 追加: 指定日にこのポストが「本日必要」として有効化されているか
+  # その日の「必要」を先に読んであれば(includes(:post_activations))、それで見る(配置場所ごとに問い合わせない)。
+  # 先に読むときは、まだ決めていない日の分を埋めてから読むこと(PostsController#index のように
+  # PostActivation.fill_base_posts_on! を先に呼ぶ。Post.active_on で絞ってから読むときは埋まっている)
   def active_on?(date = Current.work_date)
+    PostActivation.fill_base_posts_on!(date)
+    return post_activations.any? { |activation| activation.active_date == date } if post_activations.loaded?
+
     post_activations.exists?(active_date: date)
   end
 

@@ -6,6 +6,9 @@ class PostsController < ApplicationController
   record_schedule_changes(only: :update) { "配置場所「#{@post.name}」の変更" }
 
   def index
+    # まだ決めていない日の基本の配置場所を先に「必要」にしてから、その日の必要をまとめて読む
+    # (一覧の Post#active_on? は、先に読んだ分で見る。配置場所ごとに問い合わせない)
+    PostActivation.fill_base_posts_on!(Current.work_date)
     @posts = Post.includes(:post_activations).to_a
   end
 
@@ -97,6 +100,8 @@ class PostsController < ApplicationController
   # 同じ使い方で必要になっているときに押すと不要に、違う使い方なら押した方に切り替える
   def toggle_activation
     solo = @post.in_cycle? && params[:solo] == "1"
+    # 一覧で「必要」と出ていた基本の配置場所を、外せるように先に埋めておく(一覧を開いたときと同じ)
+    PostActivation.fill_base_posts_on!(Current.work_date)
     activation = @post.post_activations.find_by(active_date: Current.work_date)
     day = helpers.work_day_word
 
@@ -119,6 +124,7 @@ class PostsController < ApplicationController
   # 必要にするときは、単独で使う指定になっている配置場所もグループで回すよう揃える
   def toggle_group_activation
     group_code = params[:group_code].presence
+    PostActivation.fill_base_posts_on!(Current.work_date)
     posts_in_group = group_code ? Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: group_code).includes(:post_activations).to_a : []
 
     if posts_in_group.empty?
@@ -186,6 +192,7 @@ class PostsController < ApplicationController
       :min_a_count,
       :rotation_type,
       :exception_only,
+      :base_post,
       :staff_guide,
       :burden,
       post_qualification_requirements_attributes: [ :id, :qualification_id, :required_count, :_destroy ]

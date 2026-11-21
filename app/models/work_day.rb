@@ -36,6 +36,18 @@ class WorkDay < ApplicationRecord
     update!(assignments: new_assignments, assignment_notes: notes, unassigned_staff_ids: unassigned, standby_groups: standby)
   end
 
+  # その日の「必要」を決めた印を付ける(PostActivation の先頭の「基本の配置場所」)。
+  # 配置場所を外したときは、配置場所の現場(site_id)で付ける
+  # 同時にほかの画面が同じ日を作ったとき(一意の制約・一意の検証のどちらで当たっても)は、作られた方を読み直す
+  def self.mark_posts_decided!(date, site_id: Current.site&.id)
+    day = begin
+      unscoped.find_or_create_by!(site_id:, date:)
+    rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+      unscoped.find_by(site_id:, date:) || raise
+    end
+    day.update_column(:posts_decided, true) unless day.posts_decided?
+  end
+
   # 指定日の WorkDay を返す。無ければ空の状態で作成する。
   def self.for(date)
     find_or_create_by!(date: date)

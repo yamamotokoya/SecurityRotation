@@ -9,6 +9,12 @@ class StaffsController < ApplicationController
     @joinable_count = joinable_staffs.count
     # 一覧の各行で出勤状況・評価を1人ずつ問い合わせないよう、まとめて読み込む
     @attending_ids = Staff.attending_on(Current.work_date).ids.to_set
+    # 出勤を付け終わったら、この画面から［配置から時間割まで作る］を押せるようにする(ROADMAP 2-14)
+    plan_posts = Post.for_rotation.active_on(Current.work_date).to_a
+    @plan_posts_count = plan_posts.size
+    # 出勤者が足りないときは、押す前の確認に自動配置の画面と同じ一文を出す
+    @plan_shortage = DailyPlanBuilder.staff_shortage(plan_posts, @attending_ids.size)
+    @plan_redo = Current.work_day.assignments.present? || ScheduleSlot.where(work_date: Current.work_date).exists?
     @filter = StaffListFilter.new(staffs, params)
     @site_staff_count = staffs.size
     staffs = @filter.filtered

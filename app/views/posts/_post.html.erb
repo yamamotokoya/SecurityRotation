@@ -7,6 +7,7 @@
 <tr id="<%= [ dom_id(post), ("solo" if solo && in_cycle_row) ].compact.join("-") %>">
   <td>
     <strong><%= post.name %></strong>
+    <% if post.base_post? && !post.exception_only? %><span class="badge badge-base" title="基本の配置場所。自動でその日の「必要な配置場所」に設定されます">基本</span><% end %>
     <%= burden_skulls(post) %>
     <% if solo && in_cycle_row %>
       <span class="badge badge-secondary" title="班に入っていますが、日によってここから単独交代で使えます">「<%= post.rotation_group_code %>」にも入っています</span>

@@ -1,4 +1,12 @@
 class RotationsController < ApplicationController
+  # ［配置から時間割まで作る］は時間割のコマを変えるので、変更の記録に残す(ScheduleChangeRecording)。
+  # 記録の言葉は「時間割の〜作成」の形にする(Funnel::SCHEDULE_CREATED_SUMMARY で「時間割を作った」と数える)
+  include ScheduleChangeRecording
+  # 見本(DemoSite の先頭)で初めて時間割を作ったら、/numbers の「見本で時間割を作った」に1人足す
+  include DemoScheduleCounting
+  count_demo_first_schedule_on only: :daily_plan
+  record_schedule_changes(only: :daily_plan, always: true) { "配置と時間割の一括作成" }
+
   def show
     # 班が1つも無い場合は、最初の班を作成
     @rotation_group = RotationGroup.first_or_create!(
@@ -46,6 +54,8 @@ class RotationsController < ApplicationController
     @missing_steps = missing_steps_to_highlight
     # 配置場所の必要人数の合計より出勤者が少ないとき、時間割を作る前にもう一度知らせる
     @staff_shortage = staff_shortage(@posts, @today_staffs.count)
+    # その日の時間割があれば、［配置から時間割まで作る］は作り直しになるので、押す前に確かめる
+    @schedule_exists = ScheduleSlot.where(work_date: Current.work_date).exists?
 
     @assignments_stale = @assignments.present? &&
       @posts.any? { |post| !@assignments.key?(post.id.to_s) }
@@ -61,53 +71,45 @@ class RotationsController < ApplicationController
   end
 
   def create
-    limit = AttendanceLimit.new
-    if limit.exceeded?
-      return redirect_to rotation_path, alert: limit.exceeded_message("実行"), flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
+    # 自動配置の中身は DailyPlanBuilder#allocate(「配置から時間割まで」を1回で作るときと同じ処理)
+    result = DailyPlanBuilder.new(policy: StaffAllocator.normalize_policy(params[:policy])).allocate
+    if result.status == :limit_exceeded
+      return redirect_to rotation_path, alert: result.message, flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
     end
 
-    # 何度押しても同じ結果になるよう、登録の順(ID)で渡す(StaffAllocator・RestForecast.balance とも)
-    staffs = Staff.attending_on(Current.work_date).order(:id).to_a
-    posts = Post.for_rotation.active_on(Current.work_date).order(:id).to_a
-
     # 配置場所か出勤の人(または両方)が無いまま押されたら、配置せずに何が足りないかを知らせる
-    if (missing = missing_for_allocation(posts, staffs))
+    if result.status == :missing
       # 足りない手順(配置場所を選ぶ・出勤者を選ぶ)のカードを赤く光らせるために、どれが足りないかも渡す
       # 手順を1つ済ませて戻ってきても、まだ済んでいない手順は赤いままにする(現場・日付ごとに覚えておく)
       session[:allocation_missing] = { "site_id" => Current.site.id, "date" => Current.work_date.iso8601 }
-      return redirect_to rotation_path, alert: missing
+      return redirect_to rotation_path, alert: missing_for_allocation(result)
     end
-
-    policy = StaffAllocator.normalize_policy(params[:policy])
-
-    # ★ 修正: 割り当て処理は StaffAllocator に移し、選んだ理由も記録する
-    result = StaffAllocator.new(posts:, staffs:, policy:, date: Current.work_date).call
-
-    # 休憩の偏りを縮める提案(RestForecast#suggestion)が出なくなるまで、その移し方を当てはめておく
-    # (自動配置の直後には提案が出ない。手動で動かして偏ったときだけ提案が出る)
-    # 自動配置をやり直したら、待機の人を手で班に決めた分も白紙に戻す
-    assignments, unassigned_ids, standby, balanced, filled = RestForecast.balance(posts, staffs, result.assignments,
-                                                                                  unassigned: result.unassigned.map(&:id), date: Current.work_date)
-    notes = result.notes.deep_dup
-    balanced.each { |suggestion| notes.each_value { |n| n["reasons"]&.delete(suggestion.staff.id.to_s) } }
-    # 待機へ回した人の代わりに、同じ班の待機から配置場所へ入れた人
-    filled.each do |post_id, staff_id|
-      (notes[post_id] ||= { "reasons" => {}, "warnings" => [] })["reasons"] ||= {}
-      notes[post_id]["reasons"][staff_id.to_s] = [ "休憩の偏りを縮めるため、待機から入れました" ]
-    end
-
-    # ★ 修正: 割り当て結果はセッションではなく、編集中の日付の WorkDay に保存する
-    Current.work_day.update!(assignments:, unassigned_staff_ids: unassigned_ids,
-                             policy: policy, assignment_notes: notes, standby_groups: standby)
 
     session.delete(:allocation_missing)
-    notice = "「#{StaffAllocator::POLICIES[policy]}」の方針で自動配置しました。"
-    notice += balanced_message(balanced) if balanced.any?
+    notice = "「#{StaffAllocator::POLICIES[result.policy]}」の方針で自動配置しました。"
+    notice += balanced_message(result.balanced) if result.balanced.any?
     # 自動配置はするが、必要人数の合計に出勤者が足りないときは警告も出す
-    if (shortage = staff_shortage(posts, staffs.size))
-      redirect_to rotation_path, notice: notice, alert: shortage_message(shortage)
+    if result.shortage
+      redirect_to rotation_path, notice: notice, alert: shortage_message(result.shortage)
     else
       redirect_to rotation_path, notice: notice
+    end
+  end
+
+  # 「配置から時間割まで作る」(ROADMAP 2-14)。自動配置と、班ごとの時間割の作成を続けて行う(DailyPlanBuilder#call)。
+  # 止まったとき(上限・配置場所か出勤者が無い)は、自動配置の画面へ戻して、［自動で配置する］と同じ知らせを出す。
+  # 作れたら時間割の画面へ。知らせは［時間割を作る］(RotationGroupsController#generate_by_code)に合わせる
+  def daily_plan
+    result = DailyPlanBuilder.new(policy: params[:policy]).call
+    case result.status
+    when :limit_exceeded
+      redirect_to rotation_path, alert: result.message, flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
+    when :missing
+      session[:allocation_missing] = { "site_id" => Current.site.id, "date" => Current.work_date.iso8601 }
+      redirect_to rotation_path, alert: missing_for_allocation(result)
+    else
+      session.delete(:allocation_missing)
+      redirect_to board_rotation_groups_path, **daily_plan_messages(result)
     end
   end
 
@@ -213,13 +215,8 @@ class RotationsController < ApplicationController
     end
   end
 
-  # 配置場所の必要人数の合計と出勤者の数。出勤者が少なければ { required:, attending:, short: } を返す(足りていれば nil)
-  def staff_shortage(posts, attending)
-    required = posts.sum { |post| post.required_count.to_i }
-    return nil if posts.empty? || attending.zero? || attending >= required
-
-    { required:, attending:, short: required - attending }
-  end
+  # 配置場所の必要人数の合計と出勤者の数(DailyPlanBuilder.staff_shortage)
+  def staff_shortage(posts, attending) = DailyPlanBuilder.staff_shortage(posts, attending)
 
   # 自動配置で、休憩の偏りを縮めるために待機へ回した人の知らせ(1行)
   def balanced_message(balanced)
@@ -227,6 +224,18 @@ class RotationsController < ApplicationController
       "#{suggestion.staff.name}さんを「#{suggestion.to_label}」の#{suggestion.drop_to == "unassigned" ? "休憩回し" : "待機"}へ"
     end
     "休憩の偏りを縮めるため、#{moves.join('、')}回しました。"
+  end
+
+  # 「配置から時間割まで作る」ができたときの知らせ(notice と alert)
+  def daily_plan_messages(result)
+    notice = "「#{StaffAllocator::POLICIES[result.policy]}」の方針で自動配置し、班ごとに#{result.groups.size}件の時間割を作成しました。"
+    notice += balanced_message(result.balanced) if result.balanced.any?
+    alerts = []
+    if result.status == :partly_failed
+      alerts << "一部の班で時間割の作成に失敗しました: #{result.failed_groups.map(&:name).join("、")}"
+    end
+    alerts << shortage_message(result.shortage) if result.shortage
+    { notice:, alert: alerts.join(" ").presence }.compact
   end
 
   def shortage_message(shortage)
@@ -248,18 +257,20 @@ class RotationsController < ApplicationController
 
   # 自動配置に足りないものの知らせ(足りていれば nil)。
   # 1つも登録が無いのか、登録はあるがその日の分が選ばれていないのかで、やることが違うので言い分ける
-  def missing_for_allocation(posts, staffs)
-    return nil if posts.any? && staffs.any?
+  # result は DailyPlanBuilder の :missing の結果
+  def missing_for_allocation(result)
+    no_posts = result.missing.include?(:posts)
+    no_staffs = result.missing.include?(:staffs)
+    posts_registered = result.posts_registered
+    staffs_registered = result.staffs_registered
 
     # 赤く光る手順カードで場所は分かるので、知らせは1行に収める
     day = helpers.work_day_word
-    posts_registered = Post.for_rotation.exists?
-    staffs_registered = Staff.in_current_site.exists?
-    return "#{day}の配置場所と出勤者が選ばれていません（赤い手順）。" if posts.empty? && staffs.empty? && posts_registered && staffs_registered
+    return "#{day}の配置場所と出勤者が選ばれていません（赤い手順）。" if no_posts && no_staffs && posts_registered && staffs_registered
 
     texts = []
-    texts << (posts_registered ? "#{day}の配置場所が選ばれていません" : "配置場所がまだ登録されていません") if posts.empty?
-    texts << (staffs_registered ? "#{day}の出勤者が選ばれていません" : "スタッフがまだ登録されていません") if staffs.empty?
+    texts << (posts_registered ? "#{day}の配置場所が選ばれていません" : "配置場所がまだ登録されていません") if no_posts
+    texts << (staffs_registered ? "#{day}の出勤者が選ばれていません" : "スタッフがまだ登録されていません") if no_staffs
     "#{texts.join("。")}（赤い手順）。"
   end
 
