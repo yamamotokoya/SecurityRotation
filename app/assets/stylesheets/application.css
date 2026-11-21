@@ -4262,11 +4262,12 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   box-shadow: 0 1px 3px rgba(20, 33, 61, .35);
   transition: transform .15s ease;
 }
-.day-switch-on .day-switch-text { color: var(--navy); }
-.day-switch-on .day-switch-track { background: var(--navy); }
+/* ON(出勤・必要)は、ひと目で分かる明るい緑にする(紺だと暗く見える。2026-11-21 作り手の声)。一部だけ ON は薄い緑 */
+.day-switch-on .day-switch-text { color: var(--ok-text); }
+.day-switch-on .day-switch-track { background: var(--ok); }
 .day-switch-on .day-switch-knob { transform: translateX(24px); }
-.day-switch-mixed .day-switch-text { color: var(--navy-soft); }
-.day-switch-mixed .day-switch-track { background: var(--navy-soft); }
+.day-switch-mixed .day-switch-text { color: var(--ok-text); }
+.day-switch-mixed .day-switch-track { background: #8CC7AA; }
 .day-switch-mixed .day-switch-knob { transform: translateX(12px); }
 .day-switch:hover .day-switch-track { box-shadow: 0 0 0 2px var(--line-strong); }
 .day-switch:focus-visible { outline: none; }
