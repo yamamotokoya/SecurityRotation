@@ -1,11 +1,11 @@
 <% if unassigned_staffs.any? %>
   <div class="unassigned-pool-card no-print">
-    <h3><%= icon(:alert) %>どの班にも入っていない出勤の人</h3>
+    <h3><%= icon(:alert) %>どのローテーションにも入っていない出勤の人</h3>
     <p>
       <% if local_assigns[:person_view] %>
-        <%= work_day_word %>出勤していますが、どの班にも入っていません。<%= link_to "［場所ごと］の表", board_rotation_groups_path(view: "place") %>で［編集する］を押し、名前を時間割へドラッグすると、その班に入り、時間割が作り直されます。
+        <%= work_day_word %>出勤していますが、どのローテーションにも入っていません。<%= link_to "［場所ごと］の表", board_rotation_groups_path(view: "place") %>で［編集する］を押し、名前を時間割へドラッグすると、そのローテーションに入り、時間割が作り直されます。
       <% else %>
-        <%= work_day_word %>出勤していますが、どの班にも入っていません。［編集する］を押してから名前を上の時間割へドラッグすると、その班に入り、時間割が作り直されます。
+        <%= work_day_word %>出勤していますが、どのローテーションにも入っていません。［編集する］を押してから名前を上の時間割へドラッグすると、そのローテーションに入り、時間割が作り直されます。
       <% end %>
     </p>
     <ul <% unless local_assigns[:person_view] %>data-controller="drag"<% end %>

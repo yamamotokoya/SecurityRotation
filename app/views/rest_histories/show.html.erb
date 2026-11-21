@@ -43,7 +43,7 @@
                 <caption class="sr-only"><%= entry.staff.name %>さんの直近<%= entry.attendance_count %>回の出勤</caption>
                 <thead>
                   <tr>
-                    <th>日付・班</th>
+                    <th>日付・ローテーション</th>
                     <th class="text-right">休憩</th>
                     <th class="text-right">見込み</th>
                     <th class="text-right">差</th>
@@ -73,7 +73,7 @@
   <% end %>
 
   <div class="rest-history-note">
-    <p>この現場の直近<%= RestHistory::LOOKBACK %>回の出勤（<%= RestHistory::MAX_DAYS %>日前まで）で、休憩と待機の時間を見込みと比べた差の合計です。見込みは、その日に入っていた班が勤務時間のうちどれだけ休んだかの割合を、その人の勤務時間に当てはめたものです（勤務時間の短い人も同じように比べられます）。負担度2以上の配置場所に入ったコマの数も出します。</p>
+    <p>この現場の直近<%= RestHistory::LOOKBACK %>回の出勤（<%= RestHistory::MAX_DAYS %>日前まで）で、休憩と待機の時間を見込みと比べた差の合計です。見込みは、その日に入っていたローテーションが勤務時間のうちどれだけ休んだかの割合を、その人の勤務時間に当てはめたものです（勤務時間の短い人も同じように比べられます）。負担度2以上の配置場所に入ったコマの数も出します。</p>
     <p>この現場に初めて来た人は、比べる日がないので出ません。この一覧はスタッフには見えず、時間割も変えません。</p>
   </div>
 </div>

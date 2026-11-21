@@ -37,7 +37,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     assert_select "[data-post-card='#{a.id}'] ul[data-drag-id='#{standby_id(a)}'] li", text: /待機3/
     assert_select "[data-post-card='#{b.id}'] ul[data-drag-id='#{standby_id(b)}'] li", text: /待機4/
     assert_select ".standby-pool", count: 0
-    assert_select ".relief-mode-note", text: /班をまたぐ休憩回し:\s*自分の班の中だけ/
+    assert_select ".relief-mode-note", text: /ローテーションをまたぐ休憩回し:\s*自分のローテーションの中だけ/
     assert_select ".relief-mode-note a[href=?]", rotation_groups_path(anchor: "relief-mode"), text: "変更"
 
     # 実際に時間割を作っても、カードに出た班へ入る
@@ -94,7 +94,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
                     unassigned_staff_ids: [ staffs[2].id ])
 
     get rotation_url
-    assert_select ".standby-pool-help", text: /休憩回し.*班をまたいで全部の持ち場/
+    assert_select ".standby-pool-help", text: /休憩回し.*ローテーションをまたいで全部の持ち場/
     assert_select ".standby-pool-list li", text: /回し3.*休憩回し/
   end
 
@@ -109,7 +109,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
                     unassigned_staff_ids: [ staffs[2].id ])
 
     get rotation_url
-    assert_select ".caution-list", text: /休憩回しを共有する班には重要な配置場所「単独A」があり、要注意（D）の回し3さんが休憩回しで入ります。/
+    assert_select ".caution-list", text: /休憩回しを共有するローテーションには重要な配置場所「単独A」があり、要注意（D）の回し3さんが休憩回しで入ります。/
   end
 
   test "重要な配置場所を含む班に D の人がいれば、班の名前と重要な配置場所を出して知らせる" do
@@ -124,7 +124,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     WorkDay.create!(site: sites(:one), date:, assignments: { gate.id.to_s => [ holder.id ], lot.id.to_s => [ careful.id ] })
 
     get rotation_url
-    assert_select ".caution-list", text: /「西園」班には重要な配置場所「正面ゲート」があり、要注意（D）の大川さんが交代で入ります。/
+    assert_select ".caution-list", text: /「西園」のローテーションには重要な配置場所「正面ゲート」があり、要注意（D）の大川さんが交代で入ります。/
     assert_select "[data-post-card='#{lot.id}'] .pill-warn", text: "任せ方を確かめる"
   end
 end

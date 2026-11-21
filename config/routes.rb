@@ -84,6 +84,7 @@ Rails.application.routes.draw do
       post :toggle_activation # ★ 追加：個別の本日の必要/不要切り替え
     end
     collection do
+      get :manage # 配置場所の登録・編集(最初に1回決める画面。一覧は毎日の「必要」の切り替え)
       post :toggle_group_activation # 循環グループ単位で、その日の必要/不要をまとめて切り替える
     end
   end

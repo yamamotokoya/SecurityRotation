@@ -48,7 +48,7 @@ class ScheduleChangeLogsTest < ActionDispatch::IntegrationTest
 
     post generate_schedule_rotation_group_path(@group)
     first = ScheduleChangeLog.order(:id).last
-    assert_equal "班「変更A班」の時間割の作成", first.summary
+    assert_equal "ローテーション「変更A班」の時間割の作成", first.summary
     assert first.details.any? { |line| line.include?("正面ゲート: 鈴木 が入る") }, first.details.inspect
 
     post generate_schedule_rotation_group_path(@group)
@@ -101,7 +101,7 @@ class ScheduleChangeLogsTest < ActionDispatch::IntegrationTest
   test "班を消して編集中の日の時間割が変わったら、変更の記録に残す" do
     record_slot(@group, @suzuki, "10:00", "11:00", date: Date.current, post: @gate)
     delete rotation_group_path(@group)
-    assert_equal "班「変更A班」の削除", ScheduleChangeLog.sole.summary
+    assert_equal "ローテーション「変更A班」の削除", ScheduleChangeLog.sole.summary
   end
 
   test "スタッフを会社の名簿から消して時間割が変わったら、変更の記録に残す" do

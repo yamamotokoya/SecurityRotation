@@ -19,8 +19,8 @@ class BasePostScreensTest < ActionDispatch::IntegrationTest
   test "配置場所の一覧は、まだ決めていない日の基本の配置場所を「必要」と出す" do
     get posts_path
     assert_response :success
-    assert_select "tr#post_#{@gate.id} .status-pill-on"
-    assert_select "tr#post_#{@dock.id} .status-pill-on"
+    assert_select "li#post_#{@gate.id} .day-switch-on"
+    assert_select "li#post_#{@dock.id} .day-switch-on"
   end
 
   test "配置場所の一覧は、配置場所が増えても「必要」の問い合わせが増えない" do

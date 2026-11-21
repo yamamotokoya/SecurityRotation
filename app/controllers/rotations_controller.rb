@@ -10,7 +10,7 @@ class RotationsController < ApplicationController
   def show
     # 班が1つも無い場合は、最初の班を作成
     @rotation_group = RotationGroup.first_or_create!(
-      name: "本日の班",
+      name: "本日のローテーション",
       start_time: Time.zone.parse("08:00"),
       end_time: Time.zone.parse("17:00"),
       slot_duration_minutes: 30
@@ -18,6 +18,9 @@ class RotationsController < ApplicationController
 
     # 登録した順(時間割の画面・共有画面の表もこの順にそろえる。RotationDisplayOrder)
     @posts = Post.for_rotation.active_on(Current.work_date).includes(:post_activations).order(:id)
+    # 上の「その日の配置場所 ［編集］」で開くスイッチの一覧(配置場所の画面と同じもの)。
+    # 基本の配置場所は上の active_on で埋めてあるので、その日の「必要」をまとめて読むだけ
+    @switch_posts = Post.includes(:post_activations).to_a
 
     # 本日「出勤」登録されているスタッフのみを対象にする（未登録なら対象0人）
     @today_staffs = Staff.attending_on(Current.work_date)
@@ -228,11 +231,11 @@ class RotationsController < ApplicationController
 
   # 「配置から時間割まで作る」ができたときの知らせ(notice と alert)
   def daily_plan_messages(result)
-    notice = "「#{StaffAllocator::POLICIES[result.policy]}」の方針で自動配置し、班ごとに#{result.groups.size}件の時間割を作成しました。"
+    notice = "「#{StaffAllocator::POLICIES[result.policy]}」の方針で自動配置し、ローテーションごとに#{result.groups.size}件の時間割を作成しました。"
     notice += balanced_message(result.balanced) if result.balanced.any?
     alerts = []
     if result.status == :partly_failed
-      alerts << "一部の班で時間割の作成に失敗しました: #{result.failed_groups.map(&:name).join("、")}"
+      alerts << "一部のローテーションで時間割の作成に失敗しました: #{result.failed_groups.map(&:name).join("、")}"
     end
     alerts << shortage_message(result.shortage) if result.shortage
     { notice:, alert: alerts.join(" ").presence }.compact

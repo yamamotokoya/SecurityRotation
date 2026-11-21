@@ -41,7 +41,7 @@ class RecordExportsControllerTest < ActionDispatch::IntegrationTest
     export("schedule")
     assert_response :success
 
-    assert_equal %w[日付 曜日 現場 班 開始 終了 区分 配置場所 氏名 社員番号 開始日時 終了日時], rows.first
+    assert_equal %w[日付 曜日 現場 ローテーション 開始 終了 区分 配置場所 氏名 社員番号 開始日時 終了日時], rows.first
     assert_equal [
       [ "2026/11/02", "月", "現場1", "A班", "09:00", "10:00", "持ち場", "東門", "田中", "R002", "2026/11/02 09:00", "2026/11/02 10:00" ],
       [ "2026/11/02", "月", "現場1", "A班", "09:00", "10:00", "持ち場", "正面ゲート", "鈴木", "R001", "2026/11/02 09:00", "2026/11/02 10:00" ],

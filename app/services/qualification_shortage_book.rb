@@ -122,7 +122,7 @@ class QualificationShortageBook
     kind, off_label, names = segments.first.reason
     case kind
     when :off then "#{when_text} は資格者（#{names.map { |name| "#{name}さん" }.join("・")}）が#{off_label}のため、#{place}"
-    when :absent then "#{when_text} の#{place}（班に資格者がいません）"
+    when :absent then "#{when_text} の#{place}（ローテーションに資格者がいません）"
     else "#{when_text} の#{place}"
     end
   end

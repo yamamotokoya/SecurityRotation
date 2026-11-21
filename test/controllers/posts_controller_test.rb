@@ -27,7 +27,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
 
     # ★ 修正: 作成・更新後は詳細画面ではなく配置場所一覧へ戻る仕様に
     # なっているため、scaffold 時代の期待値(post_url)から合わせる
-    assert_redirected_to posts_url
+    assert_redirected_to manage_posts_url
   end
 
   test "should show post" do
@@ -48,7 +48,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
 
   test "should update post" do
     patch post_url(@post), params: { post: { important: "0", min_a_count: 0, name: @post.name, notes: @post.notes, required_count: @post.required_count, rotation_type: @post.rotation_type } }
-    assert_redirected_to posts_url
+    assert_redirected_to manage_posts_url
   end
 
   test "配置場所の編集で、重要の印とA以上の人数を付けられる" do
@@ -58,11 +58,11 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "目標", response.body
 
     patch post_url(@post), params: { post: { name: @post.name, required_count: 2, important: "1", min_a_count: 2 } }
-    assert_redirected_to posts_url
+    assert_redirected_to manage_posts_url
     assert_equal [ true, 2 ], @post.reload.then { |p| [ p.important?, p.min_a_count ] }
 
-    get posts_url
-    assert_select "td", text: "重要・A以上2人"
+    get manage_posts_url
+    assert_select "#post_#{@post.id} .manage-condition", text: "重要・A以上2人"
   end
 
   test "A以上の人数は、必要人数より多くできない" do
@@ -77,7 +77,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
       delete post_url(@post)
     end
 
-    assert_redirected_to posts_url
+    assert_redirected_to manage_posts_url
   end
 
   test "destroying the last post in a group deletes the now-empty group and its schedule" do
@@ -96,7 +96,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     group_id = group.id
 
     delete post_url(@post)
-    assert_redirected_to posts_url
+    assert_redirected_to manage_posts_url
 
     assert_not RotationGroup.exists?(group_id), "担当ポストが1つも残らなくなったグループは削除されていること"
     assert_match(/検証削除グループ.*削除しました/, flash[:notice])
@@ -130,7 +130,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     RotationScheduleGenerator.new(group).call
 
     delete post_url(@post)
-    assert_redirected_to posts_url
+    assert_redirected_to manage_posts_url
 
     assert_match(/検証専任/, flash[:notice])
     assert_no_match(/検証兼務/, flash[:notice], "他のグループにも所属しているスタッフは警告に含めない")
@@ -152,7 +152,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     group_id = group.id
 
     delete post_url(@post)
-    assert_redirected_to posts_url
+    assert_redirected_to manage_posts_url
 
     assert RotationGroup.exists?(group_id), "他のポストが残っているグループは削除されないこと"
     group.reload
@@ -235,7 +235,7 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_match "共有リンクを知っている人は誰でも読めます。暗証番号や鍵の場所など、外に出て困ることは書かないでください。", response.body
 
     patch post_url(@post), params: { post: { staff_guide: "入口で入館証を確認。\r\n無線は2ch" } }
-    assert_redirected_to posts_url
+    assert_redirected_to manage_posts_url
     assert_equal "入口で入館証を確認。\n無線は2ch", @post.reload.staff_guide
 
     get post_url(@post)
@@ -250,10 +250,10 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_nil @post.reload.staff_guide
   end
 
-  test "更新のあとの戻り先に外のサイトや javascript: を渡しても、配置場所の一覧へ戻す" do
+  test "更新のあとの戻り先に外のサイトや javascript: を渡しても、配置場所の登録・編集へ戻す" do
     [ "https://evil.example.com/", "//evil.example.com/", "javascript:alert(1)" ].each do |bad|
       patch post_url(@post), params: { post: { name: @post.name }, return_to: bad }
-      assert_redirected_to posts_url, bad
+      assert_redirected_to manage_posts_url, bad
     end
     patch post_url(@post), params: { post: { name: @post.name }, return_to: "/rotation_groups" }
     assert_redirected_to "/rotation_groups"

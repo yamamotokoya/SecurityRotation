@@ -64,15 +64,15 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
 
   test "班をまたぐ休憩回しは班の画面で切り替えられ、現場ごとに保存されて班の画面へ戻る" do
     get rotation_groups_url
-    assert_select "#relief-mode h3", text: "班をまたぐ休憩回し"
+    assert_select "#relief-mode h3", text: "ローテーションをまたぐ休憩回し"
     assert_select "#relief-mode input[name=shared_relief][value='0'][checked]"
-    assert_select "#relief-mode .type-title", text: "休憩回しは、自分の班の中だけで入る（標準）"
-    assert_select "#relief-mode .type-title", text: "休憩回しは、ほかの班の休憩にも入る"
+    assert_select "#relief-mode .type-title", text: "休憩回しは、自分のローテーションの中だけで入る（標準）"
+    assert_select "#relief-mode .type-title", text: "休憩回しは、ほかのローテーションの休憩にも入る"
     assert_no_match "分け合", response.body
 
     patch relief_mode_rotation_groups_url, params: { shared_relief: "1" }
     assert_redirected_to rotation_groups_url(anchor: "relief-mode")
-    assert_match "ほかの班の休憩にも入る", flash[:notice]
+    assert_match "ほかのローテーションの休憩にも入る", flash[:notice]
     assert sites(:one).reload.shared_relief?
     assert_not sites(:two).reload.shared_relief?
 
@@ -250,8 +250,8 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     attempts = {
       "配置場所を2カ所以上" => { name: "A", post_ids: [ gate.id ] },
       "交代なしの配置・例外専用" => { name: "B", post_ids: [ gate.id, monitor.id ] },
-      "ほかの班に入っています" => { name: "C", post_ids: [ gate.id, taken.id ] },
-      "ほかの班か配置場所で使われています" => { name: "正門", post_ids: [ gate.id, east.id ] }
+      "ほかのローテーションに入っています" => { name: "C", post_ids: [ gate.id, taken.id ] },
+      "ほかのローテーションか配置場所で使われています" => { name: "正門", post_ids: [ gate.id, east.id ] }
     }
     attempts.each do |message, attrs|
       assert_no_difference("RotationGroup.count", message) do

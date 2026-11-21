@@ -52,6 +52,18 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/手で(?!す)/, body) # 「手で〜」ではなく「手動で〜」(「作り手です」は除く)
   end
 
+  # アプリの「班」(循環グループ)は、画面では「ローテーション」と呼ぶ(2026-11-21)。
+  # 人のまとまり・人の役目の「班」(班長・班のリーダー・その日の班の一員・現場で班が分かれる)だけは残す
+  test "紹介ページ・法人向け・記事では、アプリの機能を「班」と呼ばない" do
+    people_words = %w[班長 班のリーダー その日の班の一員 班が分かれて]
+    [ "/", "/for-company", "/guide", *GuideArticle::ALL.map { |article| "/guide/#{article.slug}" } ].each do |path|
+      visit path
+      assert_response :success
+      text = people_words.inject(response.body) { |body, word| body.gsub(word, "") }
+      assert_not_includes text, "班", path
+    end
+  end
+
   test "一覧: 記事は新しい順に並ぶ" do
     visit "/guide"
     assert_equal GuideArticle.all.map(&:path), css_select(".lp-guide-item h2 a").map { |a| a["href"] }

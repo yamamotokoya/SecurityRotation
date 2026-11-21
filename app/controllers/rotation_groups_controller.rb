@@ -8,16 +8,16 @@ class RotationGroupsController < ApplicationController
   # 見本(DemoSite の先頭)で初めて時間割を作ったら、/numbers の「見本で時間割を作った」に1人足す
   include DemoScheduleCounting
   count_demo_first_schedule_on only: %i[generate_schedule generate_by_code]
-  record_schedule_changes(only: :generate_schedule, always: true) { "班「#{@rotation_group.name}」の時間割の作成" }
+  record_schedule_changes(only: :generate_schedule, always: true) { "ローテーション「#{@rotation_group.name}」の時間割の作成" }
   record_schedule_changes(only: :generate_by_code, always: true) { "時間割の一括作成" }
-  record_schedule_changes(only: :update_settings) { "班「#{@rotation_group.name}」の交代時間・始業・終業の変更" }
-  record_schedule_changes(only: :update_time_slot) { "班「#{@rotation_group.name}」のコマの交代時間の変更" }
-  record_schedule_changes(only: :update_sequence) { "班「#{@rotation_group.name}」のローテーション順の変更" }
-  record_schedule_changes(only: :set_staff_override) { "班「#{@rotation_group.name}」の例外配置" }
-  record_schedule_changes(only: :add_staff) { "班「#{@rotation_group.name}」にスタッフを追加" }
+  record_schedule_changes(only: :update_settings) { "ローテーション「#{@rotation_group.name}」の交代時間・始業・終業の変更" }
+  record_schedule_changes(only: :update_time_slot) { "ローテーション「#{@rotation_group.name}」のコマの交代時間の変更" }
+  record_schedule_changes(only: :update_sequence) { "ローテーション「#{@rotation_group.name}」のローテーション順の変更" }
+  record_schedule_changes(only: :set_staff_override) { "ローテーション「#{@rotation_group.name}」の例外配置" }
+  record_schedule_changes(only: :add_staff) { "ローテーション「#{@rotation_group.name}」にスタッフを追加" }
   record_schedule_changes(only: :swap_staff_schedules) { "2人の担当を丸ごと入れ替え" }
-  record_schedule_changes(only: :update) { "班「#{@rotation_group.name}」の変更" }
-  record_schedule_changes(only: :destroy) { "班「#{@rotation_group.name}」の削除" }
+  record_schedule_changes(only: :update) { "ローテーション「#{@rotation_group.name}」の変更" }
+  record_schedule_changes(only: :destroy) { "ローテーション「#{@rotation_group.name}」の削除" }
 
   # ★ 修正: 単独交代・固定配置のポストにも内部管理用に専用のRotationGroupが
   # 自動的に作られるが、これらはユーザーが「グループ」として意識して管理する
@@ -32,8 +32,8 @@ class RotationGroupsController < ApplicationController
   def relief_mode
     shared = params[:shared_relief] == "1"
     Current.site.update!(shared_relief: shared)
-    mode = shared ? "ほかの班の休憩にも入る" : "自分の班の中だけで入る"
-    redirect_to rotation_groups_path(anchor: "relief-mode"), notice: "班をまたぐ休憩回しを「#{mode}」にしました。次に時間割を作るときから使います。"
+    mode = shared ? "ほかのローテーションの休憩にも入る" : "自分のローテーションの中だけで入る"
+    redirect_to rotation_groups_path(anchor: "relief-mode"), notice: "ローテーションをまたぐ休憩回しを「#{mode}」にしました。次に時間割を作るときから使います。"
   end
 
   def show
@@ -145,7 +145,7 @@ class RotationGroupsController < ApplicationController
 
   def create
     @rotation_group = RotationGroup.new(cycle_params.merge(rotation_type: "multi_post"))
-    save_cycle(:new, "班「%s」を作りました。")
+    save_cycle(:new, "ローテーション「%s」を作りました。")
   end
 
   def update
@@ -153,7 +153,7 @@ class RotationGroupsController < ApplicationController
 
     @rotation_group.assign_attributes(cycle_params)
     style_changed = @rotation_group.rotation_style_changed?
-    save_cycle(:edit, "班「%s」を更新しました。")
+    save_cycle(:edit, "ローテーション「%s」を更新しました。")
     # 回り方を変えたら、その日の時間割も作り直す(札と中身を合わせる。時間割の設定の保存と同じ)。
     # 配置場所を入れ直すときにも作り直されるが、回り方だけ変えたときも確実に合わせる
     regenerate_schedule if style_changed && response.redirect?
@@ -164,7 +164,7 @@ class RotationGroupsController < ApplicationController
       disband_member_posts!(@rotation_group)
       @rotation_group.destroy
     end
-    redirect_to rotation_groups_url, notice: "班を削除しました。担当していた配置場所は単独交代に戻しました。"
+    redirect_to rotation_groups_url, notice: "ローテーションを削除しました。担当していた配置場所は単独交代に戻しました。"
   end
 
   # 班ごとの時間割の作成。出勤が上限を超えた日(無料プランで、お試し中に上限を超えて出勤にしていた日など)は、
@@ -215,10 +215,10 @@ class RotationGroupsController < ApplicationController
     failed = results.reject { |r| r[:success] }
     if failed.empty?
       redirect_to board_rotation_groups_path,
-        notice: "班ごとに#{results.size}件の時間割を作成しました。班ごとの交代時間・始業/終業時刻は各班の時間割画面から調整できます。"
+        notice: "ローテーションごとに#{results.size}件の時間割を作成しました。ローテーションごとの交代時間・始業/終業時刻は各ローテーションの時間割画面から調整できます。"
     else
       names = failed.map { |r| r[:group]&.name }.compact.join("、")
-      redirect_to board_rotation_groups_path, alert: "一部の班で時間割の作成に失敗しました: #{names}"
+      redirect_to board_rotation_groups_path, alert: "一部のローテーションで時間割の作成に失敗しました: #{names}"
     end
   end
 
@@ -459,7 +459,7 @@ class RotationGroupsController < ApplicationController
       alerts = [ (overnight_alert(@rotation_group) unless was_overnight) ]
       # 出勤が上限を超えた日に、時間割を一から作らなかった班(PostGroupMembership の先頭)
       if skipped.any?
-        alerts << "班「#{skipped.join('」「')}」の時間割は作っていません。#{AttendanceLimit.new.exceeded_message('作成')}"
+        alerts << "ローテーション「#{skipped.join('」「')}」の時間割は作っていません。#{AttendanceLimit.new.exceeded_message('作成')}"
         flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE
       end
       redirect_to rotation_groups_path, notice: format(notice, @rotation_group.name), alert: alerts.compact.join.presence

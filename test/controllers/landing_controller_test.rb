@@ -346,7 +346,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
       assert_not_includes added, word
     end
     # できることの「ほかにも」に足した3つは、言い切らない言い方
-    assert_select ".lp-more li", text: "自動配置では、班ごとの休憩の偏りが小さくなるように組みます"
+    assert_select ".lp-more li", text: "自動配置では、ローテーションごとの休憩の偏りが小さくなるように組みます"
     assert_select ".lp-more li", text: "自動配置で人数などが足りないときは、どこが足りないかを画面で知らせます"
   end
 

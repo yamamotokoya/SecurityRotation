@@ -144,7 +144,7 @@ module RotationGroupsHelper
       if no_rest.any? && group.fixed?
         messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。時間割の［編集する］を押し、その人のマスを押して「休憩にする」を選んで休憩を入れてください。", "rest-warning" ]
       elsif no_rest.any?
-        messages << [ "この班は交代がありません。休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。", "rest-warning" ]
+        messages << [ "このローテーションは交代がありません。休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。", "rest-warning" ]
       end
 
       # 前の日・次の日の時間割と同じ人の時間が重なる(夜勤明けなど)。作るのは止めずに知らせる(CrossDayOverlap)
@@ -277,7 +277,7 @@ module RotationGroupsHelper
     end
     # 自分の班の中だけのときは、休憩回しの人も班の枠の中に入れる(班の外へ出ないことを見せる)
     frame_height = mode.to_sym == :cross ? 60 : 140
-    groups = [ [ 4, "班1", %w[A B] ], [ 124, "班2", %w[C D] ] ].map do |gx, gname, names|
+    groups = [ [ 4, "ローテーション1", %w[A B] ], [ 124, "ローテーション2", %w[C D] ] ].map do |gx, gname, names|
       %(<rect class="rs-group" x="#{gx}" y="18" width="112" height="#{frame_height}" rx="8"/>) +
         %(<text class="rs-note" x="#{gx + 56}" y="13" text-anchor="middle">#{gname}</text>) +
         names.each_with_index.map do |name, i|

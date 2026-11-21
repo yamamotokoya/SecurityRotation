@@ -12,6 +12,12 @@ class PostsController < ApplicationController
     @posts = Post.includes(:post_activations).to_a
   end
 
+  # 配置場所の登録・編集(最初に1回、現場の配置場所と基本の配置場所を決める画面)。
+  # その日の「必要」は見ないので、基本の配置場所を埋めない
+  def manage
+    @posts = Post.order(:id).to_a
+  end
+
   def show
   end
 
@@ -29,7 +35,7 @@ class PostsController < ApplicationController
 
     if @post.save
       flash_skipped_schedules(PostGroupMembership.sync!(@post))
-      redirect_to posts_path, notice: "配置場所「#{@post.name}」を作成しました。"
+      redirect_to manage_posts_path, notice: "配置場所「#{@post.name}」を作成しました。"
     else
       build_blank_requirement(@post)
       render :new, status: :unprocessable_entity
@@ -39,8 +45,8 @@ class PostsController < ApplicationController
   def update
     if @post.update(post_params)
       flash_skipped_schedules(PostGroupMembership.sync!(@post))
-      # return_to があればそこへ、なければデフォルト（例: posts_path）へリダイレクト
-      redirect_to url_from(params[:return_to]) || posts_path, notice: "配置場所の情報を更新しました。"
+      # return_to があればそこへ、なければ登録・編集の画面へ
+      redirect_to url_from(params[:return_to]) || manage_posts_path, notice: "配置場所の情報を更新しました。"
     else
       build_blank_requirement(@post)
       render :edit, status: :unprocessable_entity
@@ -89,7 +95,7 @@ class PostsController < ApplicationController
     orphaned_staffs.select! { |staff| !RotationGroupStaff.exists?(staff: staff, work_date: Current.work_date) }
 
     flash_skipped_schedules(skipped_names)
-    redirect_to posts_url, notice: destroy_notice(disbanded_names, regenerated_names, orphaned_staffs)
+    redirect_to manage_posts_url, notice: destroy_notice(disbanded_names, regenerated_names, orphaned_staffs)
   end
 
   # ★ 追加：本日この配置場所が必要かどうかの切り替えアクション
@@ -111,13 +117,13 @@ class PostsController < ApplicationController
     else
       PostActivation.set!(@post, Current.work_date, solo:)
       flash_msg =
-        if solo then "「#{@post.name}」を#{day}は単独交代で『必要』にしました（班「#{@post.rotation_group_code}」では回しません）。"
-        elsif @post.in_cycle? then "「#{@post.name}」を#{day}は班「#{@post.rotation_group_code}」で『必要』にしました！"
+        if solo then "「#{@post.name}」を#{day}は単独交代で『必要』にしました（ローテーション「#{@post.rotation_group_code}」では回しません）。"
+        elsif @post.in_cycle? then "「#{@post.name}」を#{day}はローテーション「#{@post.rotation_group_code}」で『必要』にしました！"
         else "「#{@post.name}」を#{day}『必要』に変更しました！"
         end
     end
 
-    redirect_back fallback_location: posts_path, notice: flash_msg
+    back_to_switches(notice: flash_msg)
   end
 
   # 循環グループ単位で、その日の必要/不要をまとめて切り替える。
@@ -128,22 +134,31 @@ class PostsController < ApplicationController
     posts_in_group = group_code ? Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: group_code).includes(:post_activations).to_a : []
 
     if posts_in_group.empty?
-      redirect_back fallback_location: posts_path, alert: "「#{group_code}」に入っている配置場所が見つかりません。"
+      back_to_switches(alert: "「#{group_code}」に入っている配置場所が見つかりません。")
       return
     end
 
     if posts_in_group.all? { |post| post.active_on?(Current.work_date) && !post.solo_on?(Current.work_date) }
       PostActivation.where(post_id: posts_in_group.map(&:id), active_date: Current.work_date).destroy_all
-      flash_msg = "班「#{group_code}」を#{helpers.work_day_word}『不要』に変更しました。"
+      flash_msg = "ローテーション「#{group_code}」を#{helpers.work_day_word}『不要』に変更しました。"
     else
       posts_in_group.each { |post| PostActivation.set!(post, Current.work_date, solo: false) }
-      flash_msg = "班「#{group_code}」（#{posts_in_group.size}カ所）を#{helpers.work_day_word}『必要』に変更しました！"
+      flash_msg = "ローテーション「#{group_code}」（#{posts_in_group.size}カ所）を#{helpers.work_day_word}『必要』に変更しました！"
     end
 
-    redirect_back fallback_location: posts_path, notice: flash_msg
+    back_to_switches(notice: flash_msg)
   end
 
   private
+
+  # 切り替えたあとは、スイッチを押した画面へ戻る(自動配置の画面の［編集］からなら return_to で開いたまま戻す)
+  def back_to_switches(**flash_options)
+    if (url = url_from(params[:return_to]))
+      redirect_to url, **flash_options
+    else
+      redirect_back fallback_location: posts_path, **flash_options
+    end
+  end
 
   # 必要な資格の入力欄を1行ぶん空欄で用意しておく(fields_forは既存の分しか描かないため)
   def build_blank_requirement(post)
@@ -160,7 +175,7 @@ class PostsController < ApplicationController
   def flash_skipped_schedules(names)
     return if names.blank?
 
-    flash[:alert] = "班「#{names.join('」「')}」の時間割は作っていません。#{AttendanceLimit.new.exceeded_message('作成')}"
+    flash[:alert] = "ローテーション「#{names.join('」「')}」の時間割は作っていません。#{AttendanceLimit.new.exceeded_message('作成')}"
     flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE
   end
 
@@ -168,16 +183,16 @@ class PostsController < ApplicationController
     parts = [ "配置場所を削除しました。" ]
 
     if disbanded_names.any?
-      parts << "担当の配置場所がなくなった班「#{disbanded_names.join('」「')}」を削除しました。"
+      parts << "担当の配置場所がなくなったローテーション「#{disbanded_names.join('」「')}」を削除しました。"
     end
 
     if regenerated_names.any?
-      parts << "班「#{regenerated_names.join('」「')}」の時間割を作り直しました(手動で調整していた内容はリセットされています)。"
+      parts << "ローテーション「#{regenerated_names.join('」「')}」の時間割を作り直しました(手動で調整していた内容はリセットされています)。"
     end
 
     if orphaned_staffs.any?
-      parts << "次のスタッフはどの班にも所属しなくなりました：#{orphaned_staffs.map(&:name).join('、')}。" \
-        "配置の画面で「この配置で時間割を作る」をやり直すか、班の編集から配置先を割り当ててください。"
+      parts << "次のスタッフはどのローテーションにも所属しなくなりました：#{orphaned_staffs.map(&:name).join('、')}。" \
+        "配置の画面で「この配置で時間割を作る」をやり直すか、ローテーションの編集から配置先を割り当ててください。"
     end
 
     parts.join

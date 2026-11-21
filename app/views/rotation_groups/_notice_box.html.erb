@@ -4,8 +4,8 @@
   ボタンの枠と件数の札を紺にして目立たせる。開いた状態は、このタブの中だけ覚える(notice_controller.js。入れ替えで読み込み直しても開いたまま)。
   印刷には出さない(スタッフに配る紙に、班長向けの知らせは要らない)。
   locals:
-    sections … [{ title:, id:, items: [Notice, ...] }]。title は見出し(班の名前など。無ければ nil)
-    key      … 開いた状態を覚える名前(画面・班ごと)
+    sections … [{ title:, id:, items: [Notice, ...] }]。title は見出し(ローテーションの名前など。無ければ nil)
+    key      … 開いた状態を覚える名前(画面・ローテーションごと)
 %>
 <%# locals: (sections:, key:) -%>
 <% items = sections.flat_map { |section| section[:items] } %>

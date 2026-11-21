@@ -1,7 +1,7 @@
 <% content_for :title, @rotation_group.name %>
 
 <div class="page-container">
-  <%= link_to rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>班の一覧へ<% end %>
+  <%= link_to rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>ローテーションの一覧へ<% end %>
 
   <div class="page-header">
     <div>
@@ -52,7 +52,7 @@
                 <td class="text-center"><%= post.condition_text || "—" %></td>
                 <td class="text-center">
                   <% if post.active_on?(Current.work_date) && post.solo_on?(Current.work_date) %>
-                    <span class="badge badge-secondary" title="この日は班で回さず、単独交代で使います"><%= work_day_word %>は単独で使用</span>
+                    <span class="badge badge-secondary" title="この日はローテーションで回さず、単独交代で使います"><%= work_day_word %>は単独で使用</span>
                   <% elsif post.active_on?(Current.work_date) %>
                     <span class="badge badge-success"><%= work_day_word %>必要</span>
                   <% else %>

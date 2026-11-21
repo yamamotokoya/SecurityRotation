@@ -1,7 +1,7 @@
 class RotationGroup < ApplicationRecord
   include SiteScoped
   include DemoLimited
-  demo_limit 30, "班", "つ"
+  demo_limit 30, "ローテーション", "つ"
 
   attribute :start_time, WallClockTime.new
   attribute :end_time, WallClockTime.new
@@ -27,7 +27,7 @@ class RotationGroup < ApplicationRecord
   def rotation_type_text
     case rotation_type
     when "single_post" then "単独配置"
-    when "multi_post"  then "班で回す"
+    when "multi_post"  then "ローテーションで回す"
     when "fixed"       then "交代なしの配置"
     else rotation_type
     end
@@ -252,20 +252,20 @@ class RotationGroup < ApplicationRecord
     return if name.blank?
 
     if RotationGroup.where(name:).where.not(id:).exists? || Post.where(name:).exists?
-      errors.add(:name, "「#{name}」は、ほかの班か配置場所で使われています。別の名前にしてください")
+      errors.add(:name, "「#{name}」は、ほかのローテーションか配置場所で使われています。別の名前にしてください")
     end
   end
 
   def enough_chosen_posts
     if chosen_posts.size < MIN_CYCLE_POSTS
-      errors.add(:base, "班には、配置場所を#{MIN_CYCLE_POSTS}カ所以上選んでください")
+      errors.add(:base, "ローテーションには、配置場所を#{MIN_CYCLE_POSTS}カ所以上選んでください")
     end
     if chosen_posts.any? { |post| post.exception_only? || post.rotation_type == "fixed" }
-      errors.add(:base, "交代なしの配置・例外専用の配置場所は班に入れられません")
+      errors.add(:base, "交代なしの配置・例外専用の配置場所はローテーションに入れられません")
     end
     taken = chosen_posts.select { |post| post.in_cycle? && post.rotation_group_code != name_in_database }
     if taken.any?
-      errors.add(:base, "「#{taken.map(&:name).join('」「')}」はほかの班に入っています")
+      errors.add(:base, "「#{taken.map(&:name).join('」「')}」はほかのローテーションに入っています")
     end
   end
 end

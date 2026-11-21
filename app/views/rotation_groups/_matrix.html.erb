@@ -1,12 +1,12 @@
 <%#
-  場所ごとの時間割(全部の班の時間割の［場所ごと］と、班ごとの時間割)。壁に貼る配置表の形:
+  場所ごとの時間割(全部のローテーションの時間割の［場所ごと］と、ローテーションごとの時間割)。壁に貼る配置表の形:
     横 = 配置場所(登録した順)。右端に「休憩」「待機」
     縦 = 時刻(コマごとに交代の間隔を変える欄つき。夜勤の翌日は「翌02:00」)
     マス = その時間にその配置場所へ入る人の名札(2人以上の配置場所は名札を並べる)
   色は少なく: マスと名札は白地に紺の文字、休憩の列は薄い灰色、待機の列は白地に点線の名札。今の行は紺の帯。
-  ほかの班に入っている時間はこの表には出さない(人ごとの表で見る)。
+  ほかのローテーションに入っている時間はこの表には出さない(人ごとの表で見る)。
   入れ替えは［編集する］のときだけ: 名札を押して相手の名札を押す／長押しで相手の名札に重ねる(コマどうしの入れ替え)。
-  「この班の人」の名前どうしで、2人の1日の担当を丸ごと入れ替える
+  「このローテーションの人」の名前どうしで、2人の1日の担当を丸ごと入れ替える
 %>
 <%
   custom_starts = custom_duration_starts(time_slots, rotation_group.slot_duration_minutes)
@@ -74,7 +74,7 @@
         (押すと開く。人ごとの表の「お知らせ」にも同じものを出す) %>
     <% group_notices = caution_notices(group_caution_messages(local_assigns, @rest_summary)) %>
     <% if relief_in_group %>
-      <% relief_note = capture do %><span class="place-relief-mark" aria-hidden="true">回</span>の付いた名札は、全体の休憩回しの人です（班に属さず、全部の班を回ります）。1日の流れは<%= link_to "人ごとの表", board_rotation_groups_path(view: "person") %>で見られます。<% end %>
+      <% relief_note = capture do %><span class="place-relief-mark" aria-hidden="true">回</span>の付いた名札は、全体の休憩回しの人です（ローテーションに属さず、全部のローテーションを回ります）。1日の流れは<%= link_to "人ごとの表", board_rotation_groups_path(view: "person") %>で見られます。<% end %>
       <% group_notices << notice_item(relief_note, "matrix-relief-note") %>
     <% end %>
     <%= render "notice_box", sections: [ { title: nil, id: nil, items: group_notices } ], key: "group-#{rotation_group.id}" %>
@@ -101,15 +101,15 @@
   <!-- 時間割の表 -->
   <% if schedule_slots.empty? %>
     <div class="empty-state">
-      <h3>この班の時間割はまだありません</h3>
+      <h3>このローテーションの時間割はまだありません</h3>
       <p><%= link_to "配置の画面", rotation_path %>で「この配置で時間割を作る」を押すと作られます。</p>
     </div>
   <% else %>
     <%# この班の人。休憩の合計・「2人の1日を丸ごと入れ替える」を兼ねる %>
     <section class="matrix-people" aria-label="<%= rotation_group.name %>の人と休憩の合計">
       <p class="matrix-people-lead">
-        <span class="matrix-people-title">この班の人</span>
-        <span class="matrix-people-note edit-only">2人の名前を順に押すと、その2人の1日の担当が丸ごと入れ替わります（ほかの班の人とも）。</span>
+        <span class="matrix-people-title">このローテーションの人</span>
+        <span class="matrix-people-note edit-only">2人の名前を順に押すと、その2人の1日の担当が丸ごと入れ替わります（ほかのローテーションの人とも）。</span>
       </p>
       <ul class="matrix-people-list"
           data-controller="drag"
@@ -127,7 +127,7 @@
               <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
             <% end %>
             <% if @rest_summary %>
-              <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかの班の分も含む）">休憩 <%= @rest_summary.minutes_for(staff) %>分<% if @rest_summary.includes_other_groups?(staff, rotation_group) %><span class="staff-rest-other">（ほかの班を含む）</span><% end %></small>
+              <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかのローテーションの分も含む）">休憩 <%= @rest_summary.minutes_for(staff) %>分<% if @rest_summary.includes_other_groups?(staff, rotation_group) %><span class="staff-rest-other">（ほかのローテーションを含む）</span><% end %></small>
             <% end %>
           </li>
         <% end %>
@@ -221,7 +221,7 @@
                             <span class="exp-badge exp-badge-first" title="この配置場所は初めて">初</span>
                           <% end %>
                           <% if shared_reliever_ids.include?(slot.staff_id) %>
-                            <span class="place-relief-mark" title="全体の休憩回しの人（班に属さず、全部の班を回ります）">回</span>
+                            <span class="place-relief-mark" title="全体の休憩回しの人（ローテーションに属さず、全部のローテーションを回ります）">回</span>
                           <% end %>
                           <% if override %>
                             <span class="place-override-mark" title="この時間だけ例外の配置にしています">例外</span>

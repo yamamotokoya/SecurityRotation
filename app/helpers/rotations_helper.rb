@@ -2,8 +2,8 @@ module RotationsHelper
   # 自動配置の方針の説明(配置の画面で、畳んだ「方針の説明を見る」の中に出す)
   def policy_descriptions
     {
-      "standard" => safe_join([ tag.strong("標準（条件を守る）"), "　配置場所の条件（重要・A以上の人数・資格）を先に満たします。重要な配置場所（それを含む班も）には S → A → B → C の順に入れ、D の人は入れません。ほかの配置場所は評価の低い人から入れて、S・A を残します。" ]),
-      "balanced_pair" => safe_join([ tag.strong("A以上と C を組ませる"), "　条件を満たしたうえで、重要でない配置場所に A以上の人と C（新人）を交互に入れます。現場で教えながら回したいとき向け。重要な配置場所（それを含む班も）は、標準と同じく S → A → B → C の順です。" ])
+      "standard" => safe_join([ tag.strong("標準（条件を守る）"), "　配置場所の条件（重要・A以上の人数・資格）を先に満たします。重要な配置場所（それを含むローテーションも）には S → A → B → C の順に入れ、D の人は入れません。ほかの配置場所は評価の低い人から入れて、S・A を残します。" ]),
+      "balanced_pair" => safe_join([ tag.strong("A以上と C を組ませる"), "　条件を満たしたうえで、重要でない配置場所に A以上の人と C（新人）を交互に入れます。現場で教えながら回したいとき向け。重要な配置場所（それを含むローテーションも）は、標準と同じく S → A → B → C の順です。" ])
     }.slice(*StaffAllocator::POLICIES.keys)
   end
 
@@ -143,7 +143,7 @@ module RotationsHelper
         names = caution_names(important.flat_map { |post| post_assignment_check(post).staffs })
         next if names.nil?
 
-        next "「#{key.last}」班（配置場所は固定）の重要な配置場所「#{important.map(&:name).join('」「')}」に、要注意（D）の#{names}が入ります。"
+        next "「#{key.last}」のローテーション（配置場所は固定）の重要な配置場所「#{important.map(&:name).join('」「')}」に、要注意（D）の#{names}が入ります。"
       end
 
       members = cluster_posts.flat_map { |post| post_assignment_check(post).staffs }
@@ -154,7 +154,7 @@ module RotationsHelper
       if cluster_posts.size == 1
         "「#{important.first.name}」は重要な配置場所ですが、要注意（D）の#{names}が入ります。"
       else
-        "「#{key.last}」班には重要な配置場所「#{important.map(&:name).join('」「')}」があり、要注意（D）の#{names}が交代で入ります。"
+        "「#{key.last}」のローテーションには重要な配置場所「#{important.map(&:name).join('」「')}」があり、要注意（D）の#{names}が交代で入ります。"
       end
     end
 
@@ -166,7 +166,7 @@ module RotationsHelper
         .select { |staff| (destination = forecast.destination_for(staff)) && destination.kind == :shared && !destination.stay }
       names = caution_names(relievers)
       if shared_important.any? && names
-        texts << "休憩回しを共有する班には重要な配置場所「#{shared_important.map(&:name).join('」「')}」があり、要注意（D）の#{names}が休憩回しで入ります。"
+        texts << "休憩回しを共有するローテーションには重要な配置場所「#{shared_important.map(&:name).join('」「')}」があり、要注意（D）の#{names}が休憩回しで入ります。"
       end
     end
     # 「配置場所は固定」の班の休憩回しに D の人が入るとき
@@ -185,9 +185,9 @@ module RotationsHelper
   def stay_relief_destination(bundles)
     words = bundles.reject(&:empty?).map do |names|
       shown = names.size > 3 ? names.first(2) : names
-      shown.map { |name| "「#{name}」" }.join + (names.size > 3 ? "ほか#{names.size - 2}班" : "")
+      shown.map { |name| "「#{name}」" }.join + (names.size > 3 ? "ほか#{names.size - 2}つ" : "")
     end
-    return "休憩回し（配置場所は固定の班）" if words.empty?
+    return "休憩回し（配置場所は固定のローテーション）" if words.empty?
 
     "休憩回し（#{words.join("か")}に順に入る）"
   end

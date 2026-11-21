@@ -284,7 +284,7 @@ class StayRotationTest < ActiveSupport::TestCase
 
     forecast = RestForecast.new(def_posts, @staffs, assignments(keepers), date: @date)
 
-    assert_equal [ "「固定班」の班（配置場所は固定）には重要な配置場所「E」があり、要注意（D）の大川さんが休憩回しで入ります。" ],
+    assert_equal [ "「固定班」のローテーション（配置場所は固定）には重要な配置場所「E」があり、要注意（D）の大川さんが休憩回しで入ります。" ],
                  forecast.stay_caution_texts
   end
 

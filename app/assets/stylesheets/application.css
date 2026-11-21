@@ -4089,3 +4089,229 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 @media (prefers-reduced-motion: reduce) {
   .rest-history-mark { transition: none; }
 }
+
+/* ==================================================================
+   その日の配置場所(配置場所の画面・自動配置の画面の［編集］)
+   毎日見る画面なので、名前とスイッチだけを並べる。スイッチは指で押しやすい大きさにし、
+   状態は色だけでなく「必要」「不要」「一部」の文字でも出す
+================================================================== */
+.day-posts-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 24px 0 6px;
+}
+.day-posts-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.day-posts-title .page-title { margin: 0; }
+.help-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--navy-2);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  position: relative;
+}
+.help-mark::after { content: ""; position: absolute; inset: -7px; } /* 押せる範囲を 44px に広げる */
+.help-mark:hover { border-color: var(--navy-2); }
+.day-posts-total { margin: 0; color: var(--muted); font-size: 15px; font-weight: 700; }
+.day-posts-total strong { color: var(--navy); font-size: 30px; line-height: 1; margin: 0 2px; font-variant-numeric: tabular-nums; }
+.day-posts-page { max-width: 800px; }
+.day-posts-lead { margin: 0 0 16px; max-width: none; }
+
+.day-switches { display: grid; gap: 12px; }
+.switch-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.switch-list { list-style: none; margin: 0; padding: 0; }
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 58px;
+  padding: 6px 12px 6px 16px;
+  border-top: 1px solid var(--line);
+}
+.switch-row-head { border-top: 0; background: var(--gray-25); min-height: 64px; }
+.switch-card .switch-list .switch-row { padding-left: 28px; } /* ローテーションの中の配置場所は一段下げる */
+.switch-card-single .switch-list .switch-row { padding-left: 16px; }
+.switch-card-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 12px 16px;
+  background: var(--gray-25);
+}
+.switch-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; font-size: 15px; color: var(--text); }
+.switch-name-text { font-weight: 700; overflow-wrap: anywhere; }
+.switch-group-name { font-size: 17px; color: var(--navy); overflow-wrap: anywhere; }
+.switch-kind {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--group-bg);
+  color: var(--group-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.switch-card-title .switch-kind { background: var(--solo-bg); color: var(--solo-text); }
+.switch-meta { color: var(--muted); font-size: 13px; }
+
+.day-switch-form { margin: 0; flex: none; }
+.day-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 0 4px 0 8px;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.day-switch-text { min-width: 2.2em; text-align: right; font-size: 14px; font-weight: 700; color: var(--muted); }
+.day-switch-track {
+  position: relative;
+  display: inline-block;
+  width: 58px;
+  height: 34px;
+  border-radius: var(--radius-full);
+  background: var(--gray-300);
+  transition: background-color .15s ease;
+}
+.day-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(20, 33, 61, .35);
+  transition: transform .15s ease;
+}
+.day-switch-on .day-switch-text { color: var(--navy); }
+.day-switch-on .day-switch-track { background: var(--navy); }
+.day-switch-on .day-switch-knob { transform: translateX(24px); }
+.day-switch-mixed .day-switch-text { color: var(--navy-soft); }
+.day-switch-mixed .day-switch-track { background: var(--navy-soft); }
+.day-switch-mixed .day-switch-knob { transform: translateX(12px); }
+.day-switch:hover .day-switch-track { box-shadow: 0 0 0 2px var(--line-strong); }
+.day-switch:focus-visible { outline: none; }
+.day-switch:focus-visible .day-switch-track { outline: 2px solid var(--navy-2); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .day-switch-track, .day-switch-knob { transition: none; }
+}
+
+/* 畳んだ欄(その日だけ単独で使う・ひな形とコピー) */
+.switch-fold {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.switch-fold > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 4px 16px;
+  color: var(--navy-2);
+  font-size: 14px;
+  font-weight: 700;
+  list-style: none;
+}
+.switch-fold > summary::-webkit-details-marker { display: none; }
+.switch-fold > summary::before { content: "＋"; width: 1em; flex: none; }
+.switch-fold[open] > summary::before { content: "－"; }
+.switch-fold-note { margin: 0; padding: 0 16px 10px; color: var(--muted); font-size: 13px; }
+.day-posts-templates { margin-top: 12px; }
+.day-posts-templates .template-bar { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.day-posts-manage { margin: 20px 0 8px; display: flex; justify-content: center; }
+.day-posts-manage .btn { gap: 8px; }
+@media (max-width: 640px) {
+  .day-posts-manage .btn { width: 100%; }
+  .switch-row { padding-right: 8px; }
+  .switch-card .switch-list .switch-row { padding-left: 20px; }
+  .switch-card-single .switch-list .switch-row { padding-left: 16px; }
+}
+
+/* 自動配置の画面の上の1行。［編集］で、その場でスイッチの一覧が開く */
+.day-posts-bar {
+  margin: 0 0 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.day-posts-bar > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 56px;
+  padding: 6px 12px 6px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.day-posts-bar > summary::-webkit-details-marker { display: none; }
+.day-posts-bar-label { color: var(--navy); font-size: 15px; font-weight: 700; }
+.day-posts-bar-count { color: var(--navy); font-size: 20px; font-variant-numeric: tabular-nums; }
+.day-posts-bar-button { margin-left: auto; min-width: 72px; pointer-events: none; }
+.day-posts-bar > summary:hover .day-posts-bar-button { border-color: var(--navy-2); }
+.day-posts-bar > summary:focus-visible { outline: 2px solid var(--navy-2); outline-offset: -2px; border-radius: var(--radius-lg); }
+.day-posts-bar .when-open { display: none; }
+.day-posts-bar[open] .when-open { display: inline; }
+.day-posts-bar[open] .when-closed { display: none; }
+.day-posts-bar-body { padding: 12px; border-top: 1px solid var(--line); background: var(--bg); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.day-posts-bar-links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 4px 2px; font-size: 14px; }
+
+/* 配置場所の登録・編集。表にすると狭い画面ではみ出すので、行の並びにする(狭い画面では2段) */
+.manage-list {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.manage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) 6em minmax(0, 1.2fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.manage-row-head { border-top: 0; background: var(--gray-25); color: var(--muted); font-size: 12px; font-weight: 700; padding-top: 8px; padding-bottom: 8px; }
+.manage-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.manage-name-link { font-size: 15px; font-weight: 700; color: var(--navy); overflow-wrap: anywhere; }
+.manage-condition { padding: 0 6px; border-radius: var(--radius-sm); background: var(--solo-bg); color: var(--solo-text); font-size: 12px; }
+.manage-label { display: none; }
+.manage-actions { justify-self: end; }
+.manage-note { margin: 12px 0 0; font-size: 13px; }
+@media (max-width: 640px) {
+  .manage-row-head { display: none; }
+  .manage-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 12px 12px 16px; }
+  .manage-name { grid-column: 1; grid-row: 1; }
+  .manage-count { grid-column: 1; grid-row: 2; color: var(--muted); font-size: 13px; }
+  .manage-group { grid-column: 1; grid-row: 3; color: var(--muted); font-size: 13px; }
+  .manage-actions { grid-column: 2; grid-row: 1 / span 3; }
+  .manage-label { display: inline; margin-right: 6px; }
+  .manage-label::after { content: "："; }
+}

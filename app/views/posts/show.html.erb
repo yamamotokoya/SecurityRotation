@@ -1,7 +1,7 @@
 <% content_for :title, @post.name %>
 
 <div class="page-container">
-  <%= link_to posts_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置場所の一覧へ<% end %>
+  <%= link_to manage_posts_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置場所の登録・編集へ<% end %>
   <div class="page-header">
     <h1 class="page-title"><%= @post.name %><% if @post.base_post? && !@post.exception_only? %> <span class="badge badge-base">基本</span><% end %></h1>
     <div class="header-actions">
@@ -39,7 +39,7 @@
         <tr><th>任せる条件</th><td><%= @post.condition_text || "なし" %></td></tr>
         <tr><th>交代のしかた</th><td><%= @post.rotation_type_text %></td></tr>
         <% if @post.rotation_group_code.present? %>
-          <tr><th>班</th><td><%= @post.rotation_group_code %></td></tr>
+          <tr><th>ローテーション</th><td><%= @post.rotation_group_code %></td></tr>
         <% end %>
         <tr>
           <th>スタッフ向けの説明</th>
@@ -54,6 +54,6 @@
 
   <div class="form-actions">
     <%= button_to "この配置場所を削除する", @post, method: :delete, class: "btn btn-danger",
-          data: { turbo_confirm: "「#{@post.name}」を削除します。入っている班の時間割が作り直され、手動で調整していた内容はリセットされます。よろしいですか？" } %>
+          data: { turbo_confirm: "「#{@post.name}」を削除します。入っているローテーションの時間割が作り直され、手動で調整していた内容はリセットされます。よろしいですか？" } %>
   </div>
 </div>

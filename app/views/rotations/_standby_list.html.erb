@@ -1,7 +1,7 @@
 <%#
-  班の待機メンバー(時間割を作るとき、その班の休憩要員として順番に交代する人)。
-  名札は、ほかの班の待機メンバーや配置場所へドラッグで移せる。名札に重ねると入れ替わる。
-  locals: cluster_id(班のID), members([[スタッフ, kind], ...]。kind は :rest / :fill)
+  ローテーションの待機メンバー(時間割を作るとき、そのローテーションの休憩要員として順番に交代する人)。
+  名札は、ほかのローテーションの待機メンバーや配置場所へドラッグで移せる。名札に重ねると入れ替わる。
+  locals: cluster_id(ローテーションのID), members([[スタッフ, kind], ...]。kind は :rest / :fill)
 %>
 <div class="standby-group">
   <span class="standby-group-label"><strong>待機</strong>（休憩を回す人。名札の真ん中に重ねると入れ替わります）</span>

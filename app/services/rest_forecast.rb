@@ -144,7 +144,7 @@ class RestForecast
       next if cautious.empty?
 
       label = @units[[ :stay, i ]]&.label
-      "「#{label}」の班（配置場所は固定）には重要な配置場所「#{important.map(&:name).join('」「')}」があり、" \
+      "「#{label}」のローテーション（配置場所は固定）には重要な配置場所「#{important.map(&:name).join('」「')}」があり、" \
         "要注意（D）の#{cautious.map { |staff| "#{staff.name}さん" }.join('、')}が休憩回しで入ります。"
     end
   end
@@ -194,7 +194,7 @@ class RestForecast
     end
     shared_data = cluster_data.values_at(*(@shared_keys & cluster_data.keys))
     if shared_data.any?
-      units[:shared] = Unit.new(label: "休憩回しを共有する班", people: shared_data.sum { |d| d[:staffs].size } + relievers.size,
+      units[:shared] = Unit.new(label: "休憩回しを共有するローテーション", people: shared_data.sum { |d| d[:staffs].size } + relievers.size,
                                 seats: shared_data.sum { |d| d[:required_count] }, fixed: false, shared: true)
     end
     stay_bundles.each_with_index do |keys, i|

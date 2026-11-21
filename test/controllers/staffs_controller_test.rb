@@ -153,7 +153,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "td[data-label=評価] .grade-badge-d", 1
     assert_select "td[data-label=評価] .return-badge", text: "久しぶり（120日ぶり）"
-    assert_select ".grade-legend", text: /S\s*班のリーダーを任せられる.*D\s*要注意人物/m
+    assert_select ".grade-legend", text: /S\s*リーダーを任せられる.*D\s*要注意人物/m
     assert_no_match(/\d+点/, css_select("table.staff-table").text)
   end
 

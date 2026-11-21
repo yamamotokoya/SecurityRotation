@@ -230,7 +230,7 @@ class QualificationShortageMessagesTest < ActionView::TestCase
     staff("無資格2")
     run_day!([ gate ])
 
-    assert_equal [ "08:00〜17:00 の「資格ゲート」（必要な資格: 施設警備2級）に資格者がいません（班に資格者がいません）" ], messages_for(gate)
+    assert_equal [ "08:00〜17:00 の「資格ゲート」（必要な資格: 施設警備2級）に資格者がいません（ローテーションに資格者がいません）" ], messages_for(gate)
   end
 
   test "資格者を例外で待機にしたコマは「待機中」と出す" do

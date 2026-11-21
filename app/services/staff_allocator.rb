@@ -205,7 +205,7 @@ class StaffAllocator
           warn(post, "重要な配置場所に入れられる人が足りません（D の人は自動では入れません）")
           break
         elsif allowed.empty?
-          warn(post, "D の人しか残っていないため、重要な配置場所「#{important_names(post)}」のある班に入れました")
+          warn(post, "D の人しか残っていないため、重要な配置場所「#{important_names(post)}」のあるローテーションに入れました")
         else
           d_excluded = candidates - allowed
           candidates = allowed
@@ -380,7 +380,7 @@ class StaffAllocator
       elsif candidates.size == 1 then "ほかに入れる人がいないため、#{who(chosen)}を選択"
       elsif grade(chosen).d? then "D の人しか残っていないため、#{who(chosen)}を選択"
       elsif a_or_above?(chosen) && post.important? then "重要な配置場所なので、評価の高い順に #{who(chosen)}を選択"
-      elsif a_or_above?(chosen) then "班で重要な「#{important_names(post)}」も回るので、評価の高い順に #{who(chosen)}を選択"
+      elsif a_or_above?(chosen) then "ローテーションで重要な「#{important_names(post)}」も回るので、評価の高い順に #{who(chosen)}を選択"
       elsif grade(chosen).c? then "B以上の人が残っていないため、#{who(chosen)}を選択"
       else "A以上の人が残っていないため、#{who(chosen)}を選択"
       end
@@ -388,7 +388,7 @@ class StaffAllocator
   end
 
   # 「重要な配置場所」/「重要な配置場所のある班」
-  def guarded_place(post) = post.important? ? "重要な配置場所" : "重要な配置場所のある班"
+  def guarded_place(post) = post.important? ? "重要な配置場所" : "重要な配置場所のあるローテーション"
 
   # 条件を満たしたあとは、評価の低い人から入れて S・A を残しておく(ほかの配置場所や休憩回しに使う)。
   # C(新人)を先に入れて経験を積ませ、D はその次。理由には、ほかに残した評価も書く

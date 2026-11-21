@@ -36,7 +36,7 @@
         <%# 名乗るのは「シフト表の次にある、毎朝の配置と休憩回し」。シフト管理システム・管制システム・AI自動配置とは名乗らない %>
         <h1 class="lp-catch"><span>シフト表ができたら、</span><br><span>配置と休憩回しは</span><span>自動で。</span></h1>
         <p class="lp-sub-lead">班長の毎朝の段取りを減らす、配置と休憩回しの時間割づくり。</p>
-        <p class="lp-sub">その日の出勤者を選ぶと、班ごとのローテーション順に沿って、交代と休憩まで入った時間割を作ります。朝礼の前に配置表と休憩の順番を組み直していた時間を、現場を見る時間に回せます。</p>
+        <p class="lp-sub">その日の出勤者を選ぶと、登録したローテーション順に沿って、交代と休憩まで入った時間割を作ります。朝礼の前に配置表と休憩の順番を組み直していた時間を、現場を見る時間に回せます。</p>
         <%# 他社との差として言う4つ(ROADMAP「方針と期限」の「差として言うこと」)。
             NGペア・自動配置・評価や資格の考慮は他社にもあるので、ここには出さず「できること」の中で書く。
             個人の申し込みが閉じているあいだ(本番で SIGNUP_ENABLED が無い)は、「その場で使い始められる」「個人で始められる」を出さない %>
@@ -56,7 +56,7 @@
       <div class="lp-hero-visual" aria-label="時間割とスタッフのスマホ画面の見本(架空のデータ)" role="img">
         <div class="lp-sheet">
           <div class="lp-sheet-head">
-            <span class="lp-sheet-title">正面ゲート・受付の班　時間割</span>
+            <span class="lp-sheet-title">正面ゲート・受付ローテーション　時間割</span>
             <span class="lp-badge-ok">休憩 各1回</span>
           </div>
           <div class="lp-sheet-grid">
@@ -152,7 +152,7 @@
       <ol class="lp-compare">
 <% [
   [ "休憩回しの順番を、毎朝組み直す", "交代と休憩まで、時間割を自動で作る",
-    "班ごとのローテーション順に沿って組みます。休憩の見込みを確かめ、偏りがあれば入れ替えの案を出します。" ],
+    "登録したローテーション順に沿って組みます。休憩の見込みを確かめ、偏りがあれば入れ替えの案を出します。" ],
   [ "スタッフから「次はどこ？」と何度も聞かれる", "スタッフはリンクから各自で確認",
     "共有リンクを開いて名前を選ぶだけ。アプリもログインもいりません。" ],
   [ "誰をどこに配置するか、一人ずつ考える", "条件に沿って、配置を自動で決める",
@@ -188,12 +188,12 @@
         <div class="lp-feature-text">
           <p class="lp-feature-head"><span class="lp-feature-flag">毎朝の段取りの中心</span></p>
           <h3>交代と休憩まで入った時間割を、<br>自動で作る。</h3>
-          <p class="lp-feature-lead">班ごとにローテーション順（たとえば 入口 → 受付 → 搬入口 → 休憩）を決めておけば、その日の出勤者に合わせて、交代と休憩の入った時間割を組みます。</p>
-          <p>班ごとの休憩の見込みを事前に確かめ、偏りがあれば入れ替えの案も出します。「配置場所は固定」の班なら、持ち場の人は動かず、休憩回しの人が順に入って休憩を回します。</p>
+          <p class="lp-feature-lead">交代で回る配置場所をローテーションにまとめ、ローテーション順（たとえば 入口 → 受付 → 搬入口 → 休憩）を決めておけば、その日の出勤者に合わせて、交代と休憩の入った時間割を組みます。</p>
+          <p>ローテーションごとの休憩の見込みを事前に確かめ、偏りがあれば入れ替えの案も出します。「配置場所は固定」のローテーションなら、持ち場の人は動かず、休憩回しの人が順に入って休憩を回します。</p>
           <p class="lp-feature-sub">時間割の画面の［休憩が少なめの人］で、直近5回の出勤で休憩が見込みより少なかった人を確かめられます。見られるのは責任者だけで、時間割は自動では変えません（今は全部のプランで使えます。期間限定）。</p>
         </div>
-        <div class="lp-mock" aria-label="時間割と班ごとの休憩の見込みの見本(架空のデータ)" role="img">
-          <p class="lp-mock-title">正面ゲート・受付の班　時間割</p>
+        <div class="lp-mock" aria-label="時間割とローテーションごとの休憩の見込みの見本(架空のデータ)" role="img">
+          <p class="lp-mock-title">正面ゲート・受付ローテーション　時間割</p>
           <div class="lp-sheet-grid">
             <span class="lp-sheet-label">時刻</span>
             <% sample_staffs.each do |name| %><span class="lp-sheet-name"><%= name %></span><% end %>
@@ -205,11 +205,11 @@
               <% end %>
             <% end %>
           </div>
-          <p class="lp-mock-title lp-mock-title-sub">班ごとの休憩の見込み</p>
+          <p class="lp-mock-title lp-mock-title-sub">ローテーションごとの休憩の見込み</p>
           <ul class="lp-forecast">
-            <li><span>A班</span><span class="lp-bar"><i class="is-full"></i></span><span class="lp-badge-ok">偏りなし</span></li>
-            <li><span>B班</span><span class="lp-bar"><i class="is-full"></i></span><span class="lp-badge-ok">偏りなし</span></li>
-            <li><span>C班</span><span class="lp-bar"><i class="is-warn"></i></span><span class="lp-badge-warn">入れ替えの案あり</span></li>
+            <li><span>正面</span><span class="lp-bar"><i class="is-full"></i></span><span class="lp-badge-ok">偏りなし</span></li>
+            <li><span>東口</span><span class="lp-bar"><i class="is-full"></i></span><span class="lp-badge-ok">偏りなし</span></li>
+            <li><span>駐車場</span><span class="lp-bar"><i class="is-warn"></i></span><span class="lp-badge-warn">入れ替えの案あり</span></li>
           </ul>
         </div>
       </div>
@@ -329,8 +329,8 @@
       <ul class="lp-more">
         <li>前日のうちに、翌日の出勤と配置を準備できます</li>
         <li>よく使う配置場所の組み合わせを、ひな形として保存できます</li>
-        <li>配置場所・班・ローテーション順は、自分の現場に合わせて名前を付けて登録します</li>
-        <li>自動配置では、班ごとの休憩の偏りが小さくなるように組みます</li>
+        <li>配置場所・ローテーション・ローテーション順は、自分の現場に合わせて名前を付けて登録します</li>
+        <li>自動配置では、ローテーションごとの休憩の偏りが小さくなるように組みます</li>
         <li>自動配置で人数などが足りないときは、どこが足りないかを画面で知らせます</li>
       </ul>
     </div>
@@ -647,7 +647,7 @@
         </div>
         <div class="lp-faq-item">
           <dt>警備以外の現場でも使えますか？</dt>
-          <dd>はい。配置場所・班・ローテーション順は、自分の現場に合わせて名前を付けて登録します。交代制で人を配置する現場なら、業種を問わず使えます。</dd>
+          <dd>はい。配置場所・ローテーション・ローテーション順は、自分の現場に合わせて名前を付けて登録します。交代制で人を配置する現場なら、業種を問わず使えます。</dd>
         </div>
       </dl>
     </div>

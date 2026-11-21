@@ -4,10 +4,28 @@
   <div class="rotation-head">
     <h1 class="page-title"><%= work_day_word %>の配置</h1>
     <div class="rotation-head-meta">
-      <span>出勤 <%= @today_staffs.count %>人 ／ 配置場所 <%= @posts.count %>カ所</span>
+      <%# 配置場所の数は下の「その日の配置場所」の行に出す %>
+      <span>出勤 <%= @today_staffs.count %>人</span>
       <%= link_to "NGペアの設定", ng_pairs_path, class: "btn btn-outline btn-sm" %>
     </div>
   </div>
+
+  <%# その日の配置場所の数と［編集］。押すとその場でスイッチの一覧が開く(配置場所の画面と同じ部分テンプレート)。
+      切り替えると、開いたままこの画面に戻る(edit_posts) %>
+  <details class="day-posts-bar" id="day-posts"<%= " open" if params[:edit_posts].present? %>>
+    <summary>
+      <span class="day-posts-bar-label"><%= work_day_word %>の配置場所</span>
+      <strong class="day-posts-bar-count"><%= @posts.count %>カ所</strong>
+      <span class="btn btn-outline btn-sm day-posts-bar-button"><span class="when-closed">編集</span><span class="when-open">閉じる</span></span>
+    </summary>
+    <div class="day-posts-bar-body">
+      <%= render "posts/day_switches", posts: @switch_posts, return_to: rotation_path(edit_posts: 1) %>
+      <p class="day-posts-bar-links">
+        <%= link_to "ひな形・ほかの日からコピーは配置場所の画面で", posts_path %>
+        <%= link_to "配置場所の登録・編集", manage_posts_path %>
+      </p>
+    </div>
+  </details>
 
   <%# 手順。1・2 は別の画面で行い、終わったらこの画面に戻ってくる(各一覧の上に「配置に戻る」がある) %>
   <%
@@ -121,7 +139,7 @@
       <% if @assignments.blank? %>
         <div class="empty-state">
           <h3>まだ自動配置をしていません</h3>
-          <p>出勤を付けたら「配置から時間割まで作る」を押すと、出勤の人を配置場所に割り振り、班ごとの時間割まで作ります。</p>
+          <p>出勤を付けたら「配置から時間割まで作る」を押すと、出勤の人を配置場所に割り振り、ローテーションごとの時間割まで作ります。</p>
         </div>
       <% else %>
         <%
@@ -139,7 +157,7 @@
         <%= grade_legend %>
 
         <p class="relief-mode-note">
-          班をまたぐ休憩回し: <strong><%= Current.site.shared_relief? ? "ほかの班にも入る" : "自分の班の中だけ" %></strong>
+          ローテーションをまたぐ休憩回し: <strong><%= Current.site.shared_relief? ? "ほかのローテーションにも入る" : "自分のローテーションの中だけ" %></strong>
           <%= link_to "変更", rotation_groups_path(anchor: "relief-mode") %>
         </p>
 
@@ -161,14 +179,14 @@
             <% group_assigned_count = posts_in_group.sum { |p| post_assignment_check(p).staffs.size } %>
             <% group_required_count = posts_in_group.sum { |p| p.required_count.to_i } %>
 
-            <section class="cluster-card" aria-label="班「<%= group_code %>」">
+            <section class="cluster-card" aria-label="ローテーション「<%= group_code %>」">
               <div class="cluster-header">
                 <div class="cluster-header-left">
                   <%# 「配置場所は固定」の班は「班で回す」と並べると矛盾して見えるので、札は1つだけ %>
                   <% if stay_group_names.include?(group_code) %>
                     <span class="pill pill-stay">配置場所は固定</span>
                   <% else %>
-                    <span class="pill pill-group">班で回す</span>
+                    <span class="pill pill-group">ローテーションで回す</span>
                   <% end %>
                   <h2 class="cluster-title"><%= group_code %></h2>
                 </div>
@@ -208,7 +226,7 @@
           <% kind_order = { fill: 0, rest: 1, shared: 2 } %>
           <% unassigned_staffs = unassigned_staffs.sort_by { |staff| d = destinations[staff]; [ d ? kind_order[d.kind] : 3, d&.label.to_s ] } %>
           <%# 班の中で休憩を回す人は各班のカードの待機の欄に出したので、ここにはそれ以外の人を出す
-              (班をまたぐ休憩回し・「配置場所は固定」の休憩回し、それらの班や固定配置で必要人数が足りないところに入る人、どの班にも入らない人) %>
+              (ローテーションをまたぐ休憩回し・「配置場所は固定」の休憩回し、それらのローテーションや固定配置で必要人数が足りないところに入る人、どのローテーションにも入らない人) %>
           <% unassigned_staffs = unassigned_staffs.reject { |staff| @rest_forecast&.card_standby?(staff) } %>
           <%# 「配置場所は固定」の班の休憩回しへ入れるときも、この欄へ落とすので、0人でも出す %>
           <% if unassigned_staffs.any? || @rest_forecast&.shared? || @rest_forecast&.stay? %>
@@ -217,14 +235,14 @@
               <p class="standby-pool-count"><%= unassigned_staffs.size %>人</p>
               <p class="form-help standby-pool-help">
                 <% if @rest_forecast&.shared? %>
-                  時間割を作るとき、待機の人は<strong>休憩回し</strong>として班をまたいで全部の持ち場を回り、みんなの休憩を回します。
+                  時間割を作るとき、待機の人は<strong>休憩回し</strong>としてローテーションをまたいで全部の持ち場を回り、みんなの休憩を回します。
                 <% else %>
-                  時間割を作るとき、待機の人は名札に出ている班へ入り、その班の<strong>休憩要員</strong>として順番に交代します。
+                  時間割を作るとき、待機の人は名札に出ているローテーションへ入り、そのローテーションの<strong>休憩要員</strong>として順番に交代します。
                 <% end %>
                 <% if @rest_forecast&.stay? %>
-                  「配置場所は固定」の班の休憩回しは、名札に出ている班の持ち場に順に入って休憩を回します。
+                  「配置場所は固定」のローテーションの休憩回しは、名札に出ているローテーションの持ち場に順に入って休憩を回します。
                 <% end %>
-                ほかの班へ入れたいときは、名札をその班の待機の欄へドラッグしてください（配置場所の名札に重ねると入れ替わります）。
+                ほかのローテーションへ入れたいときは、名札をそのローテーションの待機の欄へドラッグしてください（配置場所の名札に重ねると入れ替わります）。
               </p>
 
               <%# 上の帯(名札の外)で離せば人数が増え、名札の真ん中に重ねて離したときだけ入れ替わる(班の待機の欄と同じ) %>
@@ -256,12 +274,12 @@
       <aside class="rotation-aside" aria-label="時間割づくり">
         <div class="aside-card" id="step4">
           <h2>配置が決まったら</h2>
-          <p>この配置（ドラッグで動かした分も含む）をもとに、班ごとに交代と休憩の時間割を作ります。単独の配置場所は、場所ごとに1つの時間割になります。</p>
+          <p>この配置（ドラッグで動かした分も含む）をもとに、ローテーションごとに交代と休憩の時間割を作ります。単独の配置場所は、場所ごとに1つの時間割になります。</p>
           <%# 出勤者が必要人数の合計より少ないときは、作る前にもう一度そのことを伝える(作ることはできる) %>
           <% if @staff_shortage %>
             <p class="alert alert-warning shortage-note"><%= shortage_message(@staff_shortage) %></p>
           <% end %>
-          <% confirm = "班ごとに時間割を作ります。班ごとの交代の間隔・始業と終業の時刻は、あとから「時間割の設定」で変えられます。よろしいですか？" %>
+          <% confirm = "ローテーションごとに時間割を作ります。ローテーションごとの交代の間隔・始業と終業の時刻は、あとから「時間割の設定」で変えられます。よろしいですか？" %>
           <% confirm = "#{shortage_message(@staff_shortage)}このまま時間割を作りますか？" if @staff_shortage %>
           <%= button_to "この配置で時間割を作る",
                         generate_by_code_rotation_groups_path,
@@ -269,7 +287,7 @@
                         class: "btn btn-large #{@assignments_stale ? 'btn-outline' : 'btn-submit-schedule'}",
                         data: { turbo_confirm: confirm } %>
           <div class="aside-links">
-            <%= link_to "班の一覧を見る", rotation_groups_path %>
+            <%= link_to "ローテーションの一覧を見る", rotation_groups_path %>
           </div>
         </div>
 

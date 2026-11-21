@@ -1,0 +1,62 @@
+<% content_for :title, "配置場所の登録・編集" %>
+
+<div class="page-container">
+  <%= link_to posts_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %><%= work_day_word %>の配置場所へ<% end %>
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">配置場所の登録・編集</h1>
+      <p class="page-subtitle">現場の配置場所を登録し、毎日使うものを<span class="badge badge-base">基本</span>の配置場所にします。最初に1回決めておけば、毎日は<%= link_to "配置場所の画面", posts_path %>で足す・外すだけです。</p>
+    </div>
+    <div class="header-actions">
+      <%= link_to "資格", qualifications_path, class: "btn btn-outline" %>
+      <%= link_to "＋ 配置場所を登録", new_post_path, class: "btn btn-primary" %>
+    </div>
+  </div>
+
+  <%= onboarding_hint(:posts) %>
+
+  <% if @posts.empty? %>
+    <div class="empty-state">
+      <h3>まだ配置場所がありません</h3>
+      <p>「＋ 配置場所を登録」から、人を配置する場所（例: 正面ゲート・受付）を登録してください。</p>
+    </div>
+  <% else %>
+    <%# 表にすると狭い画面で横にはみ出すので、1カ所を1行(狭い画面では2段)の並びにする %>
+    <div class="manage-list" role="list" aria-label="登録した配置場所">
+      <div class="manage-row manage-row-head" aria-hidden="true">
+        <span>配置場所</span>
+        <span>必要人数</span>
+        <span>ローテーション</span>
+        <span></span>
+      </div>
+      <% @posts.each do |post| %>
+        <div class="manage-row" role="listitem" id="<%= dom_id(post) %>">
+          <div class="manage-name">
+            <%= link_to post.name, post, class: "manage-name-link" %>
+            <% if post.base_post? && !post.exception_only? %><span class="badge badge-base" title="基本の配置場所。自動でその日の「必要な配置場所」に設定されます">基本</span><% end %>
+            <%= burden_skulls(post) %>
+            <% if post.condition_text %><span class="manage-condition"><%= post.condition_text %></span><% end %>
+          </div>
+          <div class="manage-count"><span class="manage-label">必要人数</span><%= post.required_count %>名</div>
+          <div class="manage-group">
+            <span class="manage-label">ローテーション</span>
+            <% if post.exception_only? %>
+              <span class="badge badge-secondary" title="ふだんの交代には入りません">例外専用</span>
+            <% elsif post.in_cycle? %>
+              「<%= post.rotation_group_code %>」
+            <% else %>
+              <span class="text-muted">なし（<%= post.rotation_type_text %>）</span>
+            <% end %>
+          </div>
+          <div class="manage-actions">
+            <%= link_to "編集", edit_post_path(post, return_to: manage_posts_path), class: "btn btn-outline btn-sm", aria: { label: "「#{post.name}」を編集" } %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+    <p class="text-muted manage-note">
+      いくつかの配置場所を同じ人たちで順番に回すときは、<%= link_to "ローテーション", rotation_groups_path %>でまとめます。配置場所を削除するときは、名前を押して開いた画面のいちばん下から行います。
+    </p>
+  <% end %>
+</div>

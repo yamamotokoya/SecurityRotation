@@ -93,7 +93,7 @@
     <div class="help-card-body">
       <p class="form-help">
         スタッフの評価は S〜D の5つです。A・B・C は出勤日数で自動で決まります。初めは全員 C で、この現場での出勤<%= site.grade_b_days %>日で B、<%= site.grade_a_days %>日で A になります（社員かどうかは関係ありません）。
-        S（班のリーダーを任せられる）と D（要注意人物）は、スタッフの編集で責任者が付けます。どの評価にも手動で固定できます。
+        S（リーダーを任せられる）と D（要注意人物）は、スタッフの編集で責任者が付けます。どの評価にも手動で固定できます。
         自動の人は、前の出勤から長くあいたら1段下げます。評価は責任者だけが見られます（スタッフには見えません）。
       </p>
       <%= form_with model: site, url: grade_settings_staffs_path, method: :patch, class: "grade-settings-form" do |f| %>

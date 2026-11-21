@@ -81,7 +81,7 @@ class ScoreBookTest < ActiveSupport::TestCase
     assert d.caution?
     assert ScoreBook.new([ d ], @date).caution?(d)
     assert_equal "要注意人物", grade_of(d).meaning
-    assert_equal "班のリーダーを任せられる", grade_of(staff_with(0, grade: "S")).meaning
+    assert_equal "リーダーを任せられる", grade_of(staff_with(0, grade: "S")).meaning
     assert_not staff_with(1000).caution?
   end
 

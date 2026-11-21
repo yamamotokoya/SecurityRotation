@@ -42,7 +42,7 @@ class RecordCsv
   end
 
   def schedule
-    build(%w[日付 曜日 現場 班 開始 終了 区分 配置場所 氏名 社員番号 開始日時 終了日時]) do |csv|
+    build(%w[日付 曜日 現場 ローテーション 開始 終了 区分 配置場所 氏名 社員番号 開始日時 終了日時]) do |csv|
       schedule_entries.each do |entry|
         csv << [ date_text(entry.work_date), WEEKDAYS[entry.work_date.wday], site.name, entry.group_name,
                  entry.start_time, entry.end_time, entry.slot_type_text, (entry.post_name if entry.duty?),

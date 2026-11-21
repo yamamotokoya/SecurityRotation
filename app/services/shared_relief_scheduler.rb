@@ -210,7 +210,7 @@ class SharedReliefScheduler
           # 勤務時間が重ならないまとまり(昼と夜勤)は、もともと休憩回しを分け合えないので知らせない
           next unless bundle.any? { |group| bundles.first.any? { |first| first.hours_overlap?(group) } }
 
-          warnings << "「#{bundle.map(&:name).join('」「')}」は、交代の間隔か始業・終業の時間がほかの「配置場所は固定」の班（「#{bundles.first.map(&:name).join('」「')}」）と違うため、休憩回しの人を共有できません。休憩回しの人は班の人数に合わせて分けて回ります。"
+          warnings << "「#{bundle.map(&:name).join('」「')}」は、交代の間隔か始業・終業の時間がほかの「配置場所は固定」のローテーション（「#{bundles.first.map(&:name).join('」「')}」）と違うため、休憩回しの人を共有できません。休憩回しの人はローテーションの人数に合わせて分けて回ります。"
         end
       end
       warnings.uniq

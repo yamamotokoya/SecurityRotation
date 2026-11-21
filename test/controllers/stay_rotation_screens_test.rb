@@ -41,7 +41,7 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
   test "自動配置画面: ②の班が2まとまりあると、行き先は「か」で並べる" do
     assert_equal "休憩回し（「D・E」「F」か「G」「H」に順に入る）",
                  ApplicationController.helpers.stay_relief_destination([ [ "D・E", "F" ], %w[G H] ])
-    assert_equal "休憩回し（「A」「B」ほか2班に順に入る）",
+    assert_equal "休憩回し（「A」「B」ほか2つに順に入る）",
                  ApplicationController.helpers.stay_relief_destination([ %w[A B C D] ])
   end
 
@@ -78,7 +78,7 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
     WorkDay.create!(site: sites(:one), date: @date, assignments: { gate.id.to_s => [ careful.id ], lot.id.to_s => [ other.id ] })
 
     get rotation_url
-    assert_select ".caution-list", text: /「固定西」班（配置場所は固定）の重要な配置場所「正面ゲート」に、要注意（D）の大川さんが入ります。/
+    assert_select ".caution-list", text: /「固定西」のローテーション（配置場所は固定）の重要な配置場所「正面ゲート」に、要注意（D）の大川さんが入ります。/
     assert_select "[data-post-card='#{gate.id}'] .pill-warn", text: "任せ方を確かめる"
   end
 
@@ -91,7 +91,7 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
                     unassigned_staff_ids: [ careful.id ])
 
     get rotation_url
-    assert_select ".caution-list", text: /「固定西」の班（配置場所は固定）には重要な配置場所「正面ゲート」があり、要注意（D）の大川さんが休憩回しで入ります。/
+    assert_select ".caution-list", text: /「固定西」のローテーション（配置場所は固定）には重要な配置場所「正面ゲート」があり、要注意（D）の大川さんが休憩回しで入ります。/
     assert_no_match "交代で入ります", response.body
   end
 
@@ -174,12 +174,12 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
     WorkDay.create!(site: sites(:one), date: @date, assignments: people)
 
     get rotation_url
-    assert_select "section.cluster-card[aria-label=?]", "班「固定西」" do
+    assert_select "section.cluster-card[aria-label=?]", "ローテーション「固定西」" do
       assert_select ".pill-stay", text: "配置場所は固定"
       assert_select ".pill-group", 0
     end
-    assert_select "section.cluster-card[aria-label=?]", "班「回る東」" do
-      assert_select ".pill-group", text: "班で回す"
+    assert_select "section.cluster-card[aria-label=?]", "ローテーション「回る東」" do
+      assert_select ".pill-group", text: "ローテーションで回す"
       assert_select ".pill-stay", 0
     end
   end

@@ -2,7 +2,7 @@
     「配置場所は固定」は、持ち場の人は動かず休憩回しの人が順に入るやり方。
     休憩を手動で入れる「交代なしの配置」(rotation_type: fixed)とは別物なので、図で見分けられるようにする %>
 <div class="form-card rotation-style-card">
-  <h3 id="rotation-style-heading">この班の回り方</h3>
+  <h3 id="rotation-style-heading">このローテーションの回り方</h3>
   <div class="rotation-style-options" role="radiogroup" aria-labelledby="rotation-style-heading">
     <label class="rotation-style-option">
       <span class="rotation-style-head">
@@ -10,7 +10,7 @@
         <span class="type-title">複数の配置場所を回る</span>
       </span>
       <%= rotation_style_diagram(:rotate) %>
-      <span class="type-desc" id="rotation-style-rotate-desc">班の全員が、ローテーション順に配置場所を回ります。</span>
+      <span class="type-desc" id="rotation-style-rotate-desc">ローテーションの全員が、ローテーション順に配置場所を回ります。</span>
     </label>
 
     <label class="rotation-style-option">
@@ -19,7 +19,7 @@
         <span class="type-title">配置場所は固定</span>
       </span>
       <%= rotation_style_diagram(:stay) %>
-      <span class="type-desc" id="rotation-style-stay-desc">持ち場の人は1日同じ配置場所にいます。休憩回しの人が順に入って、休憩を回します。休憩回しの人は、ほかの「配置場所は固定」の班の休憩にも入ります。</span>
+      <span class="type-desc" id="rotation-style-stay-desc">持ち場の人は1日同じ配置場所にいます。休憩回しの人が順に入って、休憩を回します。休憩回しの人は、ほかの「配置場所は固定」のローテーションの休憩にも入ります。</span>
     </label>
   </div>
 </div>

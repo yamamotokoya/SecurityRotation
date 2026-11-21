@@ -1,5 +1,5 @@
 <%#
-  「人ごと」の時間割。縦 = 時刻(全部の班のコマの境目をまとめた行)、横 = その日のスタッフ全員。
+  「人ごと」の時間割。縦 = 時刻(全部のローテーションのコマの境目をまとめた行)、横 = その日のスタッフ全員。
   作り方は PersonBoardHelper の先頭。見るための表なので、入れ替え(ドラッグ・名札を押す)はしない
 %>
 <% board = person_board(boards, Current.work_date) %>
@@ -9,8 +9,8 @@
 
 <%# ［編集する］のとき(時間割の編集は人ごとの表が基本):
     - マスを押すと、そのコマだけほかの配置場所・休憩・待機・通常に戻すを選べる。2人のマスを押すと入れ替わる(person_edit_controller.js・PersonEditHelper)
-    - 名前(列の見出し)を2人押すと、2人の1日の担当を丸ごと入れ替える(tap_swap_controller.js。場所ごとの表の「この班の人」と同じ)
-    - 時刻のマスの分数で、そのコマの交代の間隔を変える(その時刻から始まるコマのある班ごと)
+    - 名前(列の見出し)を2人押すと、2人の1日の担当を丸ごと入れ替える(tap_swap_controller.js。場所ごとの表の「このローテーションの人」と同じ)
+    - 時刻のマスの分数で、そのコマの交代の間隔を変える(その時刻から始まるコマのあるローテーションごと)
     「見る」のときは、配置場所の名前を押すとその配置場所の時間割(?post_id=)へ %>
 <% edit_overrides = person_edit_overrides(boards.map { |b| b[:rotation_group].id }, Current.work_date) %>
 <% overall_relief_ids = (site_id = boards.first&.dig(:rotation_group)&.site_id) ? shared_reliever_ids_on(site_id, Current.work_date) : Set.new %>
@@ -87,7 +87,7 @@
               <% board.rows.each_with_index do |(from, to), row| %>
                 <tr<% if now_slot?(now, from, to) %> class="is-now" aria-current="time"<% end %> data-now-row data-now-from="<%= from %>" data-now-to="<%= to %>" style="height: <%= (to - from).clamp(36, 84) %>px">
                   <%# この時刻から始まるコマの長さを変える(班ごと)。編集するときに時刻のマスを押すと、下の欄に出す
-                      (班の数だけ時刻の列が縦に長くならないよう、マスの中には置かない。欄の中身は template に入れておく) %>
+                      (ローテーションの数だけ時刻の列が縦に長くならないよう、マスの中には置かない。欄の中身は template に入れておく) %>
                   <% starts = time_starts.fetch(from, []) %>
                   <th class="person-time<%= ' person-time-editable' if starts.any? %>" scope="row" data-now-until="<%= to %>"
                       <% if starts.any? %>data-edit-time="<%= person_board_time(from) %>" data-action="click->person-edit#pickTime"<% end %>>

@@ -207,12 +207,14 @@ def build_blank(wb):
     last_col = 1 + people
 
     title(ws, "休憩回しの表")
-    # 日付・現場・班・1コマ(手書きの欄)
-    labels = [(1, "日付"), (4, "現場"), (7, "班"), (9, "1コマ")]
+    # 日付・現場・ローテーション・1コマ(手書きの欄)。「ローテーション」は1列に収まるよう小さめにし、
+    # 収まらない表計算ソフトでは縮めて出す(左の現場の欄へはみ出さない)
+    labels = [(1, "日付"), (4, "現場"), (7, "ローテーション"), (9, "1コマ")]
     for col, label in labels:
         cell = ws.cell(row=2, column=col, value=label)
-        cell.font = font(10, bold=True, color=NAVY)
-        cell.alignment = Alignment(horizontal="right", vertical="bottom")
+        long_label = len(label) > 4
+        cell.font = font(9 if long_label else 10, bold=True, color=NAVY)
+        cell.alignment = Alignment(horizontal="right", vertical="bottom", shrink_to_fit=long_label)
     under = Border(bottom=Side(style="thin", color=NAVY_SOFT))
     for start, end in [(2, 3), (5, 6), (8, 8), (10, 10)]:
         for col in range(start, end + 1):

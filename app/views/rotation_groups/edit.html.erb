@@ -1,8 +1,8 @@
-<% content_for :title, "班の編集" %>
+<% content_for :title, "ローテーションの編集" %>
 <div class="page-container">
-  <%= link_to rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>班の一覧へ<% end %>
+  <%= link_to rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>ローテーションの一覧へ<% end %>
   <div class="page-header">
-    <h1 class="page-title">班「<%= @rotation_group.name_in_database %>」を編集</h1>
+    <h1 class="page-title">ローテーション「<%= @rotation_group.name_in_database %>」を編集</h1>
   </div>
   <%= render "form", rotation_group: @rotation_group %>
 </div>

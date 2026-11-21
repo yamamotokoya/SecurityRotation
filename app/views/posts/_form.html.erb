@@ -65,7 +65,7 @@
     <div class="form-group">
       <label class="checkbox-card">
         <%= f.check_box :important %>
-        <span>重要な配置場所にする<small class="checkbox-desc">評価が D（要注意人物）の人は、自動配置でここに入れません。この配置場所を含む班の、ほかの配置場所にも入れません（班の中で交代で回るため）。人は S → A → B → C の順に置きます。</small></span>
+        <span>重要な配置場所にする<small class="checkbox-desc">評価が D（要注意人物）の人は、自動配置でここに入れません。この配置場所を含むローテーションの、ほかの配置場所にも入れません（ローテーションの中で交代で回るため）。人は S → A → B → C の順に配置します。</small></span>
       </label>
     </div>
 
@@ -91,13 +91,13 @@
         <%# 班への出し入れは班の画面で行う(ここでは型を送らない) %>
         <% group = post.cycle_group %>
         <div class="cycle-member-note">
-          <p>班「<strong><%= post.rotation_group_code %></strong>」に入っています。</p>
+          <p>ローテーション「<strong><%= post.rotation_group_code %></strong>」に入っています。</p>
           <p class="form-help">
-            日によって単独交代で使うときは、配置場所の一覧の「単独交代」の欄で「必要」にします。
-            班から外すとき・組み替えるときは、班の画面で行います。
+            日によって単独交代で使うときは、配置場所の画面のいちばん下の「ローテーションの配置場所を、その日だけ単独で使う」で「必要」にします。
+            ローテーションから外すとき・組み替えるときは、ローテーションの画面で行います。
           </p>
           <% if group %>
-            <%= link_to "班「#{group.name}」を編集 →", edit_rotation_group_path(group), class: "btn btn-outline btn-sm" %>
+            <%= link_to "ローテーション「#{group.name}」を編集 →", edit_rotation_group_path(group), class: "btn btn-outline btn-sm" %>
           <% end %>
         </div>
       <% else %>
@@ -121,7 +121,7 @@
             </label>
           </div>
           <p class="form-help">
-            ほかの配置場所と順番に回したいときは、「単独交代」で登録してから、<%= link_to "班", rotation_groups_path %>で組み合わせます。
+            ほかの配置場所と順番に回したいときは、「単独交代」で登録してから、<%= link_to "ローテーション", rotation_groups_path %>で組み合わせます。
           </p>
         </div>
       <% end %>
@@ -133,7 +133,7 @@
     <h3>必要な資格（なくてもよい）</h3>
     <p class="form-help">
       この配置場所に「この資格を持つ人が何名必要か」を設定します。自動配置では、この人数を満たすよう
-      資格を持つ人を優先して入れます。班では、班のメンバー全体で人数を数えます。
+      資格を持つ人を優先して入れます。ローテーションでは、ローテーションのメンバー全体で人数を数えます。
     </p>
 
     <% qualification_options = Qualification.order(:name).pluck(:name, :id) %>

@@ -1,95 +1,31 @@
-<% content_for :title, "配置場所" %>
+<% content_for :title, "#{work_day_word}の配置場所" %>
+<%# スイッチを押すと同じ画面に戻る。読み込み直しても、見ていた位置のままにする %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
 
-<div class="page-container">
-  <%= link_to rotation_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置に戻る（手順1が済んだら）<% end %>
+<div class="page-container day-posts-page">
+  <%= link_to rotation_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置に戻る<% end %>
 
-  <div class="page-header">
-    <div>
-      <h1 class="page-title">配置場所</h1>
-      <p class="page-subtitle">
-        <%= work_day_word %>使う配置場所を「必要」にします。
-        <% if Post.base_posts.exists? %>
-          <span class="badge badge-base">基本</span>の配置場所は、自動でその日の「必要な配置場所」に設定されます。
-        <% else %>
-          毎日使う配置場所は、編集で「基本の配置場所」にしておくと、自動でその日の「必要な配置場所」に設定されます。
-        <% end %>
-        <%= link_to "くわしく", help_path(anchor: "help-base-posts") %>
-      </p>
+  <%# 毎日見る画面。その日に必要な配置場所を、スイッチで切り替えるだけにする(登録・編集は別の画面) %>
+  <% needed = @posts.count { |post| !post.exception_only? && post.active_on?(Current.work_date) } %>
+  <div class="day-posts-head">
+    <div class="day-posts-title">
+      <h1 class="page-title"><%= work_day_word %>の配置場所</h1>
+      <%= link_to "?", help_path(anchor: "help-base-posts"), class: "help-mark", title: "配置場所の使い方", aria: { label: "配置場所の使い方" } %>
     </div>
-    <div class="header-actions">
-      <%= link_to "資格", qualifications_path, class: "btn btn-outline" %>
-      <%= link_to "＋ 配置場所を登録", new_post_path, class: "btn btn-primary" %>
-    </div>
+    <p class="day-posts-total">必要 <strong><%= needed %></strong>カ所</p>
   </div>
+  <p class="page-subtitle day-posts-lead">
+    <span class="badge badge-base">基本</span>の配置場所は、自動で<%= work_day_word %>の「必要な配置場所」に設定されます。<%= work_day_word %>だけ足す・外すときは、スイッチを押します。
+  </p>
 
-  <%= onboarding_hint(:posts) %>
-  <%= render "day_templates/bar" %>
+  <%= render "posts/day_switches", posts: @posts, return_to: nil %>
 
-  <% if @posts.empty? %>
-    <div class="empty-state">
-      <h3>まだ配置場所がありません</h3>
-      <p>「＋ 配置場所を登録」から、人を配置する場所（例: 正面ゲート・受付）を足してください。</p>
-    </div>
-  <% else %>
-    <%
-      # 班ごとにまとめて表示する。単独交代・固定配置・例外専用の
-      # 配置場所はまとめて1つの欄に出す(件数が多いので折りたたまず、
-      # 20件を超えたらページを分ける)。班に入っている配置場所は、
-      # 日によって単独交代で使えるよう、単独交代の欄にも出す
-      cycle_posts = @posts.select(&:in_cycle?)
-      group_ids = cycle_posts.map(&:rotation_group_code).uniq.sort
-      posts_by_group = cycle_posts.group_by(&:rotation_group_code).sort_by(&:first)
-      catchall_posts = @posts
-      cycle_groups = RotationGroup.multi_post.where(name: group_ids).index_by(&:name)
-    %>
+  <details class="switch-fold day-posts-templates">
+    <summary>ひな形・ほかの日からコピー</summary>
+    <%= render "day_templates/bar" %>
+  </details>
 
-    <% posts_by_group.each do |group_code, posts_in_group| %>
-      <%
-        active_count = posts_in_group.count { |post| post.active_on?(Current.work_date) && !post.solo_on?(Current.work_date) }
-        group_active = active_count == posts_in_group.size
-      %>
-      <div class="group-section">
-        <div class="group-section-header">
-          <div class="group-section-label">
-            <span class="pill pill-group">班で回す</span>
-            <span class="group-section-name"><%= group_code %></span>
-            <span class="text-muted"><%= work_day_word %>必要 <%= active_count %> / <%= posts_in_group.size %> カ所</span>
-            <% if (group = cycle_groups[group_code]) %>
-              <%= link_to "班を編集", edit_rotation_group_path(group), class: "btn btn-outline btn-sm" %>
-            <% end %>
-          </div>
-          <%= form_with url: toggle_group_activation_posts_path, method: :post, local: true do %>
-            <%= hidden_field_tag :group_code, group_code %>
-            <% if group_active %>
-              <%= button_tag type: "submit", class: "status-pill status-pill-on", title: "押すと班ごと不要にします" do %><span class="dot"></span>班ごと必要（押すと不要に）<% end %>
-            <% else %>
-              <%= button_tag type: "submit", class: "status-pill status-pill-off", title: "押すと班ごと必要にします" do %>一部か全部が不要（押すと班ごと必要に）<% end %>
-            <% end %>
-          <% end %>
-        </div>
-        <details class="group-section-details">
-          <summary>この班の配置場所を見る</summary>
-          <div class="table-wrapper">
-            <table class="data-table post-table">
-              <thead>
-                <tr>
-                  <th>配置場所名</th>
-                  <th class="text-center">必要人数</th>
-                  <th class="text-center">任せる条件</th>
-                  <th>配置タイプ</th>
-                  <th class="text-center"><%= work_day_word %>の必要状況</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                <%= render partial: "post", collection: posts_in_group, as: :post, locals: { solo: false } %>
-              </tbody>
-            </table>
-          </div>
-        </details>
-      </div>
-    <% end %>
-
-    <%= render "catchall_section", posts: catchall_posts, badge_label: "単独交代・交代なし・例外専用", param_name: :single_page %>
-  <% end %>
+  <div class="day-posts-manage">
+    <%= link_to manage_posts_path, class: "btn btn-outline btn-large" do %><%= icon(:pencil, small: true) %>配置場所の登録・編集<% end %>
+  </div>
 </div>

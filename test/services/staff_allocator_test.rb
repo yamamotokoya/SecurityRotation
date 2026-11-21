@@ -245,7 +245,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
 
     assert_equal [ plain.id ], result.assignments[gate.id.to_s]
     assert_equal [ careful.id ], result.assignments[lot.id.to_s]
-    assert_includes warnings(result, lot), "D の人しか残っていないため、重要な配置場所「正面ゲート」のある班に入れました"
+    assert_includes warnings(result, lot), "D の人しか残っていないため、重要な配置場所「正面ゲート」のあるローテーションに入れました"
   end
 
   test "重要な配置場所には、方針が温存でも S → A の順に置き、重要でない所は評価の低い人から入れる" do
@@ -376,7 +376,7 @@ class StaffAllocatorTest < ActiveSupport::TestCase
     result = allocate([ gate, lot ], [ a1, a2, staff("佐藤") ])
 
     assert_equal "重要な配置場所なので、評価の高い順に A の山田さんを選択", reasons(result, gate, a1).first
-    assert_equal "班で重要な「正面ゲート」も回るので、評価の高い順に A の松田さんを選択", reasons(result, lot, a2).first
+    assert_equal "ローテーションで重要な「正面ゲート」も回るので、評価の高い順に A の松田さんを選択", reasons(result, lot, a2).first
   end
 
   test "同じ評価の人の中で、その配置場所の経験の多さで決めたときは、経験日数を書き添える" do

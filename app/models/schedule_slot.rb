@@ -67,7 +67,7 @@ class ScheduleSlot < ApplicationRecord
     group_ids = slots.map(&:rotation_group_id).uniq
     staff_ids = slots.map(&:staff_id).uniq
     if RotationGroup.where(id: group_ids).count != group_ids.size || Staff.where(id: staff_ids).count != staff_ids.size
-      raise ActiveRecord::RecordNotFound, "今の現場・会社の班とスタッフにだけコマを書けます"
+      raise ActiveRecord::RecordNotFound, "今の現場・会社のローテーションとスタッフにだけコマを書けます"
     end
 
     now = Time.current

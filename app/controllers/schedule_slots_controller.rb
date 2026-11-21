@@ -49,7 +49,7 @@ class ScheduleSlotsController < ApplicationController
   def swap_error(slot_a, slot_b)
     return "別の日の時間割とは入れ替えられません。" if slot_a.work_date != slot_b.work_date
     if slot_a.rotation_group_id != slot_b.rotation_group_id && slot_a.real_range != slot_b.real_range
-      return "別の班とは、時間帯がまったく同じコマどうしでのみ入れ替えられます。"
+      return "別のローテーションとは、時間帯がまったく同じコマどうしでのみ入れ替えられます。"
     end
     "この入れ替えを行うと同じ時間帯に同じスタッフが重複して配置されてしまいます。" if double_booking?(slot_a, slot_b)
   end
