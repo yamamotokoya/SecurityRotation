@@ -207,4 +207,74 @@ class SharedReliefStandardTest < ActiveSupport::TestCase
     assert rests.values.all?(&:positive?), "全員休める: #{rests}"
     assert_no_double_booking
   end
+
+  test "始業がずれても交代間隔が同じなら共有し、重なっている間だけ休憩回しが入る(8:00 始まりの交代ありの配置と 8:30 始まりのローテーション)" do
+    rotation("西園", start: "08:30")
+    cycle = %w[西1 西2 西3 西4 西5].map { |name| post(name, code: "西園") }
+    office = post("西園本部", type: "single_post")
+    staffs = %w[佐藤 鈴木 高橋 田中 伊藤 渡辺 山本].map { |name| attend(name) }
+
+    assert_equal :created, DailyPlanBuilder.new(date: @day).call.status
+
+    groups = RotationGroup.where(name: %w[西園 西園本部]).to_a
+    record = SharedReliefScheduler.shared_records(Current.site.id, @day).sole
+    assert_equal groups.map(&:id).sort, record["group_ids"].sort, "始業がずれていても共有する"
+    assert_empty SharedReliefScheduler.unshared_groups(groups, @day), "共有できないの知らせは出ない"
+
+    by_time = slots.includes(:post).group_by { |slot| slot.start_time.strftime("%H:%M") }
+    first = by_time.fetch("08:00")
+    assert_equal [ [ office.id, "duty" ] ], first.map { |slot| [ slot.post_id, slot.slot_type ] }, "8:00〜8:30 は西園本部の人だけが働く"
+    by_time.except("08:00").each do |time, list|
+      assert_equal (cycle + [ office ]).map(&:id).sort, list.select(&:duty?).map(&:post_id).sort, "#{time} の配置場所が埋まる"
+      assert_equal 1, list.count { |slot| !slot.duty? }, "#{time} は1人が休む"
+    end
+    rests = rests_of(staffs)
+    assert rests.values.all?(&:positive?), "7人とも休める: #{rests}"
+    assert_operator rests.values.max - rests.values.min, :<=, 1, "7人の休憩がそろう: #{rests}"
+    assert_no_double_booking
+
+    forecast = RestForecast.new(Post.for_rotation.active_on(@day), Staff.attending_on(@day), WorkDay.for(@day).assignments, date: @day)
+    assert_same forecast.for_post(office), forecast.for_post(cycle.first), "見込みも1つのまとまり"
+  end
+
+  test "交代間隔が同じでもコマの区切りがずれる(8:00 始まりと 8:15 始まりの30分交代)ときは共有せず、知らせる" do
+    rotation("東園", start: "08:15")
+    %w[東1 東2 東3].each { |name| post(name, code: "東園") }
+    post("東園本部", type: "single_post")
+    6.times { |i| attend("区切り#{i + 1}") }
+
+    DailyPlanBuilder.new(date: @day).call
+
+    assert_empty SharedReliefScheduler.shared_records(Current.site.id, @day)
+    groups = RotationGroup.where(name: %w[東園 東園本部]).to_a
+    assert_equal groups.map(&:id).sort, SharedReliefScheduler.unshared_groups(groups, @day).map(&:id).sort
+    slots.group_by(&:staff_id).each_value { |list| assert_equal 1, list.map(&:rotation_group_id).uniq.size, "1人は1つの中だけ" }
+  end
+
+  test "夜勤でも、始業のずれる交代ありの配置と共有し、日をまたいで休憩がそろう。昼のローテーションとは共有しない" do
+    rotation("夜間巡回", minutes: 60, start: "22:00", finish: "06:00")
+    night_cycle = %w[夜1 夜2 夜3].map { |name| post(name, code: "夜間巡回") }
+    gate = post("夜間通用口", type: "single_post")
+    solo_hours(gate, minutes: 60, start: "21:00", finish: "06:00")
+    rotation("昼巡回", minutes: 60, start: "08:00", finish: "17:00")
+    %w[昼1 昼2].each { |name| post(name, code: "昼巡回") }
+    staffs = 8.times.map { |i| attend("夜勤#{i + 1}") }
+
+    DailyPlanBuilder.new(date: @day).call
+
+    night_ids = RotationGroup.where(name: %w[夜間巡回 夜間通用口]).ids.sort
+    record = SharedReliefScheduler.shared_records(Current.site.id, @day).sole
+    assert_equal night_ids, record["group_ids"].sort, "夜勤の2つで共有し、昼のローテーションは入らない"
+    night_slots = slots.where(rotation_group_id: night_ids)
+    first = night_slots.select { |slot| slot.start_minute == 21 * 60 }
+    assert_equal [ [ gate.id, "duty" ] ], first.map { |slot| [ slot.post_id, slot.slot_type ] }, "21:00〜22:00 は夜間通用口の人だけ"
+    night_slots.select { |slot| slot.start_minute >= 22 * 60 }.group_by(&:start_minute).each do |minute, list|
+      assert_equal (night_cycle + [ gate ]).map(&:id).sort, list.select(&:duty?).map(&:post_id).sort, "#{ShiftClock.label(minute)} が埋まる"
+    end
+    people = staffs.select { |staff| night_slots.any? { |slot| slot.staff_id == staff.id } }
+    rests = rests_of(people)
+    assert rests.values.all?(&:positive?), "夜勤の全員が休める: #{rests}"
+    assert_operator rests.values.max - rests.values.min, :<=, 1, "夜勤の休憩がそろう: #{rests}"
+    assert_no_double_booking
+  end
 end

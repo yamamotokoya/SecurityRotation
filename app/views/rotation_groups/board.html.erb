@@ -107,10 +107,11 @@
     <% overview = capture do %>休憩: いちばん少ない人 <strong><%= extremes.least_minutes %>分</strong>（<%= extremes.least_staffs.first(3).map { |staff| "#{staff.name}さん" }.join("、") %><%= "ほか#{extremes.least_staffs.size - 3}名" if extremes.least_staffs.size > 3 %>）／いちばん多い人 <strong><%= extremes.most_minutes %>分</strong><% end %>
     <% page_notices << notice_item(overview, "rest-overview") %>
   <% end %>
-  <%# 交代間隔や時間がそろわず、休憩回しを共有できていない班を知らせる(そろえると休憩が均等になる) %>
+  <%# 勤務時間が重なるのに、交代間隔が違う・コマの区切りがずれるため、休憩回しを共有できていない班を知らせる
+      (そろえると休憩がそろいやすくなる。SharedReliefScheduler.unshared_groups) %>
   <% if @unshared_groups.present? %>
     <% unshared = capture do %>
-      <p>次のローテーションは、交代間隔（コマごとに変えた分も含む）か始業・終業がほかと違うため、休憩回しを共有していません。休憩がローテーションごとに偏ることがあります。</p>
+      <p>次のローテーションは、交代間隔（コマごとに変えた分も含む）がほかと違うか、コマの区切りの時刻がずれているため（例: 8:00 始まりと 8:15 始まりの30分交代）、休憩回しを共有していません。休憩がローテーションごとに偏ることがあります。</p>
       <ul>
         <% @unshared_groups.each do |group| %>
           <li>
@@ -119,7 +120,7 @@
           </li>
         <% end %>
       </ul>
-      <p>交代間隔と始業・終業をそろえると、ほかのローテーションと休憩回しを共有できます。そろえたあと、配置の画面で時間割を作り直してください。</p>
+      <p>交代間隔とコマの区切りの時刻をそろえると、ほかのローテーションと休憩回しを共有できます（始業・終業は違っていてもかまいません）。そろえたあと、配置の画面で時間割を作り直してください。</p>
     <% end %>
     <% page_notices << notice_item(unshared, "rest-warning rest-unshared") %>
   <% end %>

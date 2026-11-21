@@ -6,13 +6,25 @@
 # を置き、余った人を「休憩回し」として班をまたいで動かす。
 #
 # ■ 休憩回しの範囲(現場の設定 Site#shared_relief。ROADMAP 2-16)
-# - 入(標準): 現場全体で休憩をそろえる。余った人は休憩回しになり、コマの刻み(交代間隔・始業・終業)が
-#   そろうローテーションと交代ありの配置の休憩に入る。交代ありの配置には専属の休憩回しを付けない
+# - 入(標準): 現場全体で休憩をそろえる。余った人は休憩回しになり、コマの長さ(交代間隔)が同じで
+#   コマの区切りがそろうローテーションと交代ありの配置の休憩に入る。交代ありの配置には専属の休憩回しを付けない
 #   (交代ありの配置の人は持ち場の人で、どこかの休憩回しが休憩に入る)
 # - 切: ローテーションの中だけ。余った人をローテーションごと(交代ありの配置ごと)に配り、その中で順番に休む
 #   (RotationScheduleGenerator)
-# 入のとき、コマの刻みが違うローテーションどうしは休憩回しを共有しない(作り手の決め)。刻みごとに
+# 入のとき、コマの長さが違うローテーションどうしは休憩回しを共有しない(作り手の決め)。共有できるものどうしで
 # 「まとまり」を作り(shared_bundles。2つ以上そろうものだけ)、まとまりごとに休憩回しを回す。
+# ■ 共有できる(shareable?。作り手の決め 2026-11-21)
+# - 勤務時間が重なり、重なっている間のコマの区切りがどちらも同じ(=コマの長さが同じで、区切りの時刻がそろう)。
+#   始業・終業はずれていてよい(交代ありの配置の時間は、作ったときの既定 8:00〜17:00 のままのことが多いため)
+# - 30分コマで 8:00 始まりと 8:15 始まりのように、区切りがずれるものは共有しない
+# - 夜勤は勤務日の0時からの分(翌2:00 は 26:00)で比べる(ShiftClock の先頭)
+# ■ 始業・終業がずれるまとまりの時間割
+# コマの並びは、まとまりの全部の班のコマを合わせたもの。それぞれのコマでは、その時間に動いている班の席だけを埋める。
+# 持ち場の人は自分の班の勤務時間だけ時間割に入る。休憩回しの人は、2つ以上の班が動いている時間(重なっている間)だけ
+# 入る。たとえば ローテーション 8:30〜17:00 と交代ありの配置 8:00〜17:00 なら、8:00〜8:30 は交代ありの配置の人だけが
+# 働き(始業直後で休憩は要らない時間)、8:30〜17:00 は休憩回しが両方の休憩に入る。
+# 自動配置の画面の休憩の見込み(RestForecast)は、まとまり全体の「(人数 − 必要人数) ÷ 人数」で出す
+# (重なっていない時間の分だけ、実際の時間割とは少しずれる)。
 # 余った人をどのまとまりに何人付けるかは、まとまり(と、どこともそろわないローテーション・交代ありの配置)ごとの
 # 「人数 ÷ 必要人数」がいちばん小さい所へ1人ずつ足して決める(RotationScheduleGenerator.distribute_relievers!)。
 # 休憩の割合は (人数 − 必要人数) ÷ 人数 なので、こうすると休憩の割合がまとまりどうしでもなるべくそろう
@@ -33,7 +45,7 @@
 # 例外で抜けた持ち場の人の席は休憩回しの人で埋めるが、「空けたまま」の例外(ScheduleOverride#keep_open?)の席は
 # 埋めない(そのコマはその席が要らない。休ませる人がその分増える)。
 #
-# 共有するのは、固定配置でなく、コマの刻みが同じ班だけ(shared_bundles で束ねる)。
+# 共有するのは、固定配置でなく、上の「共有できる」班どうしだけ(shared_bundles で束ねる)。
 # 巡回順序に「休憩」の印がある班も共有する。共有する日は休憩の位置を自動で決めるので、
 # 巡回順序の休憩の印は使わず、持ち場を回る順番だけを使う。
 #
@@ -83,9 +95,45 @@ class SharedReliefScheduler
 
       # 「配置場所は固定」の班は、ここでは共有しない(stay_bundles で別に束ねる)
       eligible = groups.reject { |group| group.fixed? || group.stays_put? }.uniq
-      by_grid = eligible.group_by { |group| grid(group, date) }
-      by_grid.delete([])
-      by_grid.values.select { |bundle| bundle.size >= 2 }.sort_by { |bundle| [ -bundle.size, bundle.map(&:id).compact.min.to_i ] }
+      bundle_shareable(eligible, date).select { |bundle| bundle.size >= 2 }.sort_by { |bundle| [ -bundle.size, bundle.map(&:id).compact.min.to_i ] }
+    end
+
+    # 班を、共有できる(shareable?)ものどうしのまとまりに分ける(1班だけのまとまりも返す。コマが作れない班は入れない)。
+    # 新しい班は、共有できる班のいるまとまりへ入る。いくつものまとまりと共有できれば、それらを1つにまとめる
+    # (8:00〜12:00 と 13:00〜17:00 の班も、8:00〜17:00 の班を通して1つになる)。
+    # ただし、まとまりの中で勤務時間が重なる班どうしは、どれも共有できる(区切りのそろわない班どうしは入れない)
+    def bundle_shareable(groups, date)
+      slots = groups.to_h { |group| [ group, minute_slots(group, date) ] }.reject { |_, list| list.empty? }
+      fits = ->(a, b) { !hours_cross?(slots[a], slots[b]) || shareable?(slots[a], slots[b]) }
+      bundles = []
+      slots.each_key do |group|
+        joined = [ group ]
+        bundles.select { |bundle| bundle.any? { |other| shareable?(slots[group], slots[other]) } }.each do |bundle|
+          next unless bundle.all? { |other| joined.all? { |member| fits.(member, other) } }
+
+          joined.concat(bundle)
+          bundles.delete(bundle)
+        end
+        bundles << joined
+      end
+      bundles
+    end
+
+    # 班のコマを、勤務日の0時からの分で([[開始, 終了], ...]。夜勤の翌日の分は 24時間を足した分)
+    def minute_slots(group, date) = RotationScheduleGenerator.new(group, date:).time_slots.map { |a, b| [ ShiftClock.slot_minute(a), ShiftClock.slot_minute(b) ] }
+
+    # 2つの班のコマ(minute_slots)で、勤務時間が重なるか
+    def hours_cross?(a, b) = [ a.first.first, b.first.first ].max < [ a.last.last, b.last.last ].min
+
+    # 休憩回しを共有できるか: 勤務時間が重なり、重なっている間のコマの区切りがどちらも同じ(先頭の「共有できる」)
+    def shareable?(a, b)
+      return false if a.empty? || b.empty? || !hours_cross?(a, b)
+
+      from = [ a.first.first, b.first.first ].max
+      to = [ a.last.last, b.last.last ].min
+      inside = ->(list) { list.select { |start, finish| start >= from && finish <= to } }
+      shared = inside.(a)
+      shared.any? && shared == inside.(b) && shared.first.first == from && shared.last.last == to
     end
 
     # 休憩回しを共有する班(まとまりを問わず)
@@ -267,9 +315,13 @@ class SharedReliefScheduler
       return [] if candidates.size < 2
 
       shared_ids = shared_records(candidates.first.site_id, date).flat_map { |record| Array(record["group_ids"]) }
+      slots = candidates.to_h { |group| [ group, minute_slots(group, date) ] }
+      # 出すのは、勤務時間が重なるのに、コマの長さが違う・区切りがずれるため共有できない班だけ。
       # 勤務時間がほかのどの班とも重ならない班(昼の班がある日の夜勤の班など)は、時間をそろえる話ではないので出さない
-      candidates.reject do |group|
-        shared_ids.include?(group.id) || candidates.none? { |other| other != group && other.hours_overlap?(group) }
+      candidates.select do |group|
+        next false if shared_ids.include?(group.id) || slots[group].empty?
+
+        candidates.any? { |other| other != group && slots[other].any? && hours_cross?(slots[group], slots[other]) && !shareable?(slots[group], slots[other]) }
       end
     end
 
@@ -360,7 +412,7 @@ class SharedReliefScheduler
   end
 
   def call
-    @time_slots = RotationScheduleGenerator.new(@groups.first, date: @date).time_slots
+    prepare_time_slots
     return false if @time_slots.empty?
 
     prepare_people
@@ -383,6 +435,25 @@ class SharedReliefScheduler
   end
 
   private
+
+  # まとまりの全部の班のコマを合わせて並べる(先頭の「始業・終業がずれるまとまりの時間割」)。
+  # @active_groups[コマの番号] = そのコマに動いている班
+  def prepare_time_slots
+    by_group = @groups.to_h { |group| [ group, RotationScheduleGenerator.new(group, date: @date).time_slots ] }
+    @time_slots = by_group.values.flatten(1).uniq { |a, b| [ ShiftClock.slot_minute(a), ShiftClock.slot_minute(b) ] }.sort_by { |a, _| ShiftClock.slot_minute(a) }
+    @active_groups = @time_slots.map do |slot|
+      key = slot.map { |time| ShiftClock.slot_minute(time) }
+      @groups.select { |group| by_group[group].any? { |pair| pair.map { |time| ShiftClock.slot_minute(time) } == key } }
+    end
+  end
+
+  # そのコマに時間割に入る人。持ち場の人は自分の班が動いている時間だけ、休憩回しの人は2つ以上の班が動いている時間だけ
+  # (1班だけのまとまりでは、その班の時間ずっと)
+  def present_at(t)
+    active = @active_groups[t]
+    floaters_in = active.size >= [ 2, @groups.size ].min
+    @people.select { |staff| (group = @home_group[staff.id]) ? active.include?(group) : floaters_in }
+  end
 
   def prepare_people
     @seats_by_group = @groups.to_h { |group| [ group, seats_for(group) ] }
@@ -506,7 +577,9 @@ class SharedReliefScheduler
     # 1. 例外配置で決めた分を先に入れる。
     # 「空けたまま」の例外(ScheduleOverride#keep_open?)で抜けた持ち場の人の席は、このコマは要らないので埋めない
     @closed_seats = Set.new
-    @people.each do |staff|
+    @active_seats = @active_groups[t].flat_map { |group| @seats_by_group[group] }
+    present = present_at(t)
+    present.each do |staff|
       override = @overrides[[ staff.id, time_key ]]
       next unless override
 
@@ -525,7 +598,7 @@ class SharedReliefScheduler
     end
 
     # 2. 休ませる人を決める(休憩が少ない人、続けて長く働いている人から)
-    available = @people.reject { |staff| busy.key?(staff) }
+    available = present.reject { |staff| busy.key?(staff) }
     seats_to_fill = free_seats(t, filled)
     # 「配置場所は固定」では、資格・NGペアで誰も入れない席は空くので、休ませる人数に数えない
     seats_to_fill = seats_to_fill.select { |seat| available.any? { |staff| home_seat(staff, t) == seat || can_cover?(staff, seat, filled) } } if @stay
@@ -679,7 +752,8 @@ class SharedReliefScheduler
   end
 
   # 空いている席(「空けたまま」の例外で、このコマは要らない席は数えない)
-  def free_seats(_t, filled) = @seats_by_group.values.flatten.reject { |seat| filled.key?(seat) || @closed_seats&.include?(seat) }
+  # (そのコマに動いている班の席だけ)
+  def free_seats(_t, filled) = @active_seats.reject { |seat| filled.key?(seat) || @closed_seats&.include?(seat) }
 
   # 「配置場所は固定」: 休ませる人を、休憩の少ない順(order)に選ぶ。持ち場の人は、その席に入れる
   # 休憩回しの人が残るときだけ休ませる(入れる人がいなければ、その人は持ち場に残り、次の人を見る)
