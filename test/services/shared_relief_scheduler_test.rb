@@ -43,7 +43,7 @@ class SharedReliefSchedulerTest < ActiveSupport::TestCase
     assert_operator counts.max - counts.min, :<=, 1, "休憩の差がコマ1つ以内: #{rest_counts}"
     assert_every_seat_filled_once
 
-    record = SharedReliefScheduler.saved(@a.site_id, @date)
+    record = SharedReliefScheduler.shared_records(@a.site_id, @date).first
     assert_equal 3, record["group_ids"].size
     assert_equal 3, record["reliever_ids"].size
   end
@@ -89,7 +89,7 @@ class SharedReliefSchedulerTest < ActiveSupport::TestCase
 
     generate!
 
-    record = SharedReliefScheduler.saved(@a.site_id, @date)
+    record = SharedReliefScheduler.shared_records(@a.site_id, @date).first
     assert_equal [ RotationGroup.find_by!(name: @a.name).id, cycle_group.id ].sort, record["group_ids"].sort,
       "休憩の印がある循環の班は共有し、交代間隔の違う単独Bは外す"
     assert_empty slots.where(post: monitor).where(slot_type: %w[rest standby]).to_a, "固定配置には休憩を入れない"
@@ -103,7 +103,7 @@ class SharedReliefSchedulerTest < ActiveSupport::TestCase
 
     RotationScheduleGenerator.new(group_b, date: @date).call
 
-    record = SharedReliefScheduler.saved(@a.site_id, @date)
+    record = SharedReliefScheduler.shared_records(@a.site_id, @date).first
     assert_not_includes record["group_ids"], group_b.id
     assert_equal 2, record["group_ids"].size
     assert group_b.slots_on(@date).where(post: @b, slot_type: :duty).exists?

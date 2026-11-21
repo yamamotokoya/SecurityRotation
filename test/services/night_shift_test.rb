@@ -166,7 +166,7 @@ class NightShiftTest < ActiveSupport::TestCase
     groups = RotationGroup.where(name: %w[昼巡回 夜間A 夜間B]).to_a
     night_ids = groups.reject { |g| g.name == "昼巡回" }.map(&:id)
 
-    assert_equal night_ids.sort, SharedReliefScheduler.saved(groups.first.site_id, @date)["group_ids"].sort, "夜勤の2班で休憩回しを共有する"
+    assert_equal night_ids.sort, SharedReliefScheduler.shared_records(groups.first.site_id, @date).first["group_ids"].sort, "夜勤の2班で休憩回しを共有する"
     assert_empty SharedReliefScheduler.unshared_groups(groups, @date), "昼の班と夜勤の班は勤務時間が重ならないので知らせない"
     night_slots = ScheduleSlot.where(work_date: @date, rotation_group_id: night_ids).includes(:rotation_group).to_a
     assert night_slots.any?(&:rest?), "夜勤の休憩回しが入る"

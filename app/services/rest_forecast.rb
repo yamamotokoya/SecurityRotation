@@ -8,6 +8,10 @@
 # 「配置場所は固定」の班(RotationGroup#stays_put?)は、コマの刻みがそろう班どうしを1つのまとまり
 # (SharedReliefScheduler.stay_bundles)として見込みを出す。待機の人はそのまとまりの休憩回しになる
 # (Unit#stay・Destination#stay が true。行き先の kind は班をまたぐ休憩回しと同じ :shared)。
+#
+# 休憩回しを共有するまとまり(現場の設定 Site#shared_relief が入=標準の日。コマの刻みごとに分かれる。
+# SharedReliefScheduler.shared_bundles)は、まとまりごとに1つの見込み([:shared, まとまりの番号])にする。
+# 待機の人をどのまとまりへ回すかは、時間割を作るときと同じ振り分け(RotationScheduleGenerator.distribute_relievers!)で決める。
 class RestForecast
   # 提案するのは、休憩の割合の差がこれ以上縮まるときだけ
   MIN_IMPROVEMENT = 5
@@ -40,7 +44,8 @@ class RestForecast
     @date = date
     @score_book = ScoreBook.new(@staffs, date)
     @key_by_post = @posts.to_h { |post| [ post.id, RotationScheduleGenerator.group_key_for(post, date) ] }
-    @shared_keys, @stay_bundles = find_shared_keys
+    @shared_bundles, @stay_bundles = find_shared_keys
+    @shared_keys = @shared_bundles.flatten(1)
     shared_ids = (@shared_keys + @stay_bundles.flatten(1)).map { |key| RotationScheduleGenerator.cluster_id(key) }
     @standby = (standby || {}).reject { |cluster, _| shared_ids.include?(cluster) }.transform_values { |ids| Array(ids).map(&:to_i) }
     @destinations = {}
@@ -180,7 +185,8 @@ class RestForecast
                                                                          date: @date, hold_surplus: true, standby:)
     surplus_ids = surplus.map(&:id)
     stay_bundles = @stay_bundles.map { |keys| keys & cluster_data.keys }
-    relievers, stay_relievers = RotationScheduleGenerator.distribute_relievers!(cluster_data, surplus, shared_keys: @shared_keys & cluster_data.keys,
+    shared_bundles = @shared_bundles.map { |keys| keys & cluster_data.keys }
+    relievers, stay_relievers = RotationScheduleGenerator.distribute_relievers!(cluster_data, surplus, shared_bundles:,
                                                                                 stay_bundles:, qualifications: qualification_context)
     [ cluster_data, surplus_ids, relievers, stay_relievers ]
   end
@@ -192,10 +198,16 @@ class RestForecast
 
       result[key] = Unit.new(label: label_for(key, data), people: data[:staffs].size, seats: data[:required_count], fixed: data[:type] == "fixed", shared: false)
     end
-    shared_data = cluster_data.values_at(*(@shared_keys & cluster_data.keys))
-    if shared_data.any?
-      units[:shared] = Unit.new(label: "休憩回しを共有するローテーション", people: shared_data.sum { |d| d[:staffs].size } + relievers.size,
-                                seats: shared_data.sum { |d| d[:required_count] }, fixed: false, shared: true)
+    @shared_bundles.each_with_index do |keys, i|
+      keys &= cluster_data.keys
+      next if keys.empty?
+
+      bundle_data = cluster_data.values_at(*keys)
+      # まとまりが2つ以上の日は、どのまとまりかが分かるように名前を足す
+      label = "休憩回しを共有するまとまり"
+      label += "（#{keys.map { |key| label_for(key, cluster_data[key]) }.join('・')}）" if @shared_bundles.size >= 2
+      units[[ :shared, i ]] = Unit.new(label:, people: bundle_data.sum { |d| d[:staffs].size } + relievers[i].size,
+                                       seats: bundle_data.sum { |d| d[:required_count] }, fixed: false, shared: true)
     end
     stay_bundles.each_with_index do |keys, i|
       bundle_data = cluster_data.values_at(*keys)
@@ -210,7 +222,8 @@ class RestForecast
 
   # 振り分けたあと、その人がどの見込み(@units のキー)に入るか。どこにも入らなければ nil
   def landed_unit(staff_id, cluster_data, relievers, stay_relievers)
-    return :shared if relievers.any? { |staff| staff.id == staff_id }
+    i = relievers.index { |list| list.any? { |staff| staff.id == staff_id } }
+    return [ :shared, i ] if i
 
     i = stay_relievers.index { |list| list.any? { |staff| staff.id == staff_id } }
     return [ :stay, i ] if i
@@ -225,7 +238,13 @@ class RestForecast
     [ :stay, i ] if i
   end
 
-  def unit_key(key) = (@shared_keys.include?(key) ? :shared : stay_unit_key(key) || key)
+  # 休憩回しを共有するまとまりの見込みのキー(そのまとまりに入っていなければ nil)
+  def shared_unit_key(key)
+    i = @shared_bundles.index { |keys| keys.include?(key) }
+    [ :shared, i ] if i
+  end
+
+  def unit_key(key) = shared_unit_key(key) || stay_unit_key(key) || key
 
   # 班に入る待機の人のうち、席の不足を埋める人を :fill、残りを :rest(休憩要員)とする
   def track_destinations(cluster_data, _surplus_ids, relievers, assignments, stay_relievers = [])
@@ -239,9 +258,11 @@ class RestForecast
         @destinations[staff.id] = Destination.new(label: label_for(key, data), kind: i < missing ? :fill : :rest)
       end
     end
-    relievers.each do |staff|
-      @destination_keys[staff.id] = :shared
-      @destinations[staff.id] = Destination.new(label: "休憩回し", kind: :shared)
+    relievers.each_with_index do |bundle_relievers, i|
+      bundle_relievers.each do |staff|
+        @destination_keys[staff.id] = [ :shared, i ]
+        @destinations[staff.id] = Destination.new(label: "休憩回し", kind: :shared)
+      end
     end
     # 「配置場所は固定」の休憩回しは、どのまとまりに入るかを [:stay, まとまりの番号] で覚える
     stay_relievers.each_with_index do |bundle_relievers, i|
@@ -265,11 +286,11 @@ class RestForecast
       group.rotation_type = post.rotation_type_on(@date) if group.new_record?
       [ key, group ]
     end
-    shared = SharedReliefScheduler.shared_groups(groups.values, @date)
+    shared = SharedReliefScheduler.shared_bundles(groups.values, @date).map { |bundle| groups.select { |_, group| bundle.include?(group) }.keys }
     # 単独で使う日の配置場所は、同じ名前の班でも「配置場所は固定」で回さない
     stay_groups = groups.select { |key, _| key.first == "multi_post" }.values
     bundles = SharedReliefScheduler.stay_bundles(stay_groups, @date).map { |bundle| groups.select { |_, group| bundle.include?(group) }.keys }
-    [ groups.select { |_, group| shared.include?(group) }.keys, bundles ]
+    [ shared, bundles ]
   end
 
   def spread(units)
@@ -368,7 +389,7 @@ class RestForecast
   def fixed_key?(key) = @posts.find { |post| @key_by_post[post.id] == key }&.rotation_type_on(@date) == "fixed"
 
   # 班をまたぐ休憩回し・「配置場所は固定」のまとまり(「待機（休憩を回す人）」の欄から回る先)か
-  def pool_unit?(unit) = unit == :shared || (unit.is_a?(Array) && unit.first == :stay)
+  def pool_unit?(unit) = unit.is_a?(Array) && unit.first.in?(%i[shared stay])
 
   # 待機の人が今入っている見込みのキー(どこにも入らなければ nil)
   def standby_unit(staff_id)
@@ -387,7 +408,7 @@ class RestForecast
 
   # その見込み(共有するまとまり全体)に重要な配置場所があるか
   def important_unit?(unit)
-    keys = if unit == :shared then @shared_keys
+    keys = if pool_unit?(unit) && unit.first == :shared then @shared_bundles[unit.last]
     elsif pool_unit?(unit) then @stay_bundles[unit.last]
     else [ unit ]
     end
@@ -408,14 +429,14 @@ class RestForecast
     book = qualification_context.book
     people = Hash.new { |h, k| h[k] = [] }
     cluster_data.each { |key, data| people[unit_key(key)].concat(data[:staffs]) }
-    people[:shared].concat(relievers)
+    relievers.each_with_index { |list, i| people[[ :shared, i ]].concat(list) }
     stay_relievers.each_with_index { |list, i| people[[ :stay, i ]].concat(list) }
     needed = Hash.new(0)
     @posts.each do |post|
       requirements.fetch(post.id, []).each { |req| needed[[ unit_key(@key_by_post[post.id]), req.qualification_id ]] += req.required_count }
     end
     needed.to_h do |(unit, qid), count|
-      count += 1 if pool_unit?(unit) && unit != :shared
+      count += 1 if pool_unit?(unit) && unit.first == :stay
       [ [ unit, qid ], [ people[unit].count { |staff| book.qualified?(staff, qid) }, count ].min ]
     end
   end

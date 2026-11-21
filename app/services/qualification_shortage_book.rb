@@ -102,8 +102,8 @@ class QualificationShortageBook
   def relievers_by_group(date)
     return {} unless Current.site
 
-    record = SharedReliefScheduler.saved(Current.site.id, date)
-    records = [ record, *Array(record["stay"]) ].select { |r| r["group_ids"].present? }
+    records = [ *SharedReliefScheduler.shared_records(Current.site.id, date),
+                *SharedReliefScheduler.stay_records(Current.site.id, date) ].select { |r| r["group_ids"].present? }
     records.each_with_object(Hash.new { |h, k| h[k] = [] }) do |r, result|
       Array(r["group_ids"]).each { |group_id| result[group_id.to_i].concat(Array(r["reliever_ids"]).map(&:to_i)) }
     end

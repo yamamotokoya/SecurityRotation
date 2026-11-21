@@ -7,6 +7,9 @@ require "test_helper"
 #   - data-drag-swap="hover" の欄では、空いたところへ落とせば、入れ替えずに移すだけ
 class RestSuggestionDragTest < ActionDispatch::IntegrationTest
   setup do
+    # ここでは「ローテーションの中だけ」(Site#shared_relief 切)の現場として確かめる(標準の「現場全体」は shared_relief_standard_test)
+    Site.update_all(shared_relief: false)
+    sites(:one).reload
     sign_in_as users(:one)
     @date = Date.current
   end

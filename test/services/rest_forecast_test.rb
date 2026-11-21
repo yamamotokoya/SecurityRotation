@@ -3,6 +3,9 @@ require "test_helper"
 # 自動配置画面で、時間割を作る前に班ごとの休憩の見込みと、偏りを縮める提案を出す
 class RestForecastTest < ActiveSupport::TestCase
   setup do
+    # ここでは「ローテーションの中だけ」(Site#shared_relief 切)の現場として確かめる(標準の「現場全体」は shared_relief_standard_test)
+    Site.update_all(shared_relief: false)
+    sites(:one).reload
     @date = Date.current
     @a = make_post("単独A", "single_post")
     @b = make_post("単独B", "single_post")

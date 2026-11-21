@@ -200,10 +200,7 @@ module RotationGroupsHelper
   # 共有しない日は空
   def shared_reliever_ids_on(site_id, date)
     @shared_reliever_ids ||= {}
-    @shared_reliever_ids[[ site_id, date ]] ||= begin
-      record = SharedReliefScheduler.saved(site_id, date)
-      record["group_ids"].present? ? Array(record["reliever_ids"]).map(&:to_i).to_set : Set.new
-    end
+    @shared_reliever_ids[[ site_id, date ]] ||= SharedReliefScheduler.shared_reliever_ids(site_id, date)
   end
 
   # 「ローテーション順」のボタンを出すか。「配置場所は固定」の班は持ち場の人が回らず、休憩回しの人が

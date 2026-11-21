@@ -24,7 +24,7 @@ class SharedRelieversOnBoardTest < ActionDispatch::IntegrationTest
     RotationGroup.find_by!(name: "正門")
   end
 
-  def relievers(group) = Staff.where(id: SharedReliefScheduler.saved(group.site_id, @date)["reliever_ids"]).to_a
+  def relievers(group) = Staff.where(id: SharedReliefScheduler.shared_reliever_ids(group.site_id, @date).to_a).to_a
 
   test "全体の休憩回しの人は「この班の人」に出さず、マスに印「回」を付け、班の表の前の「全体の休憩回し」に1日の流れを出す" do
     group = make_day!(shared: true)

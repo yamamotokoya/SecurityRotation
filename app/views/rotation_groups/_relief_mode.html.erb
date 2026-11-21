@@ -1,29 +1,31 @@
-<%# 班をまたぐ休憩回し(現場ごと)。休憩回しの人が自分の班の中だけで入るか、ほかの班の休憩にも入るか。
-    広い現場では移動の時間で休憩が短くなるので、自分のローテーションの中だけが標準 %>
+<%# 休憩回しの範囲(現場ごと。Site#shared_relief。ROADMAP 2-16)。余った人(休憩回し)がどこまで休憩に入るか。
+    標準は「現場全体でそろえる」: 休憩回しは、コマの刻み(交代間隔・始業・終業)がそろうローテーション・交代ありの配置の
+    休憩に入る(交代ありの配置に専属の休憩回しは付けない。刻みがそろわないものどうしは共有しない)。
+    広くて移動に時間がかかる現場では「ローテーションの中だけ」も選べる %>
 <section class="form-card relief-mode-card" id="relief-mode" aria-labelledby="relief-mode-heading">
-  <h3 id="relief-mode-heading">ローテーションをまたぐ休憩回し</h3>
-  <p class="relief-mode-lead">「複数の配置場所を回る」ローテーションどうしで、休憩回しの人がどこまで休憩に入るかを決めます。</p>
+  <h3 id="relief-mode-heading">休憩回しの範囲</h3>
+  <p class="relief-mode-lead">余っている人（休憩回し）が、どこまで休憩に入るかを決めます。</p>
   <%= form_with url: relief_mode_rotation_groups_path, method: :patch, class: "relief-mode-form" do %>
-    <label class="type-radio-card">
-      <%= radio_button_tag :shared_relief, "0", !Current.site.shared_relief?, class: "type-radio-input", onchange: "this.form.requestSubmit()" %>
-      <div class="type-radio-content">
-        <span class="type-title">休憩回しは、自分のローテーションの中だけで入る（標準）</span>
-        <%= relief_mode_diagram(:own) %>
-        <span class="type-desc">ローテーションごとに、余っている人が順番に休憩に入ります（例: 3カ所を5人で回す）。</span>
-      </div>
-    </label>
     <label class="type-radio-card">
       <%= radio_button_tag :shared_relief, "1", Current.site.shared_relief?, class: "type-radio-input", onchange: "this.form.requestSubmit()" %>
       <div class="type-radio-content">
-        <span class="type-title">休憩回しは、ほかのローテーションの休憩にも入る</span>
+        <span class="type-title">現場全体でそろえる（標準）</span>
         <%= relief_mode_diagram(:cross) %>
-        <span class="type-desc">小さい現場向け。全員の休憩がそろいやすくなります。広い現場では移動の時間で休憩が短くなるので、標準がおすすめです。</span>
+        <span class="type-desc">休憩回しが、ほかのローテーションや交代ありの配置の休憩にも入ります。全員の休憩がそろいやすくなります。交代ありの配置に専属の休憩回しは付けません。</span>
+      </div>
+    </label>
+    <label class="type-radio-card">
+      <%= radio_button_tag :shared_relief, "0", !Current.site.shared_relief?, class: "type-radio-input", onchange: "this.form.requestSubmit()" %>
+      <div class="type-radio-content">
+        <span class="type-title">ローテーションの中だけ</span>
+        <%= relief_mode_diagram(:own) %>
+        <span class="type-desc">ローテーションごと（交代ありの配置ごと）に余っている人を付け、その中で順番に休憩に入ります。広くて移動に時間がかかる現場では、こちらも選べます。</span>
       </div>
     </label>
     <noscript><%= submit_tag "保存する", class: "btn btn-primary btn-sm" %></noscript>
   <% end %>
   <ul class="relief-mode-notes">
-    <li>始業・終業と交代間隔がそろうローテーションどうしで回します（交代ありの配置場所も1つのローテーションと数えます）。</li>
+    <li>休憩回しは、交代間隔と始業・終業がそろうローテーション・交代ありの配置どうしで回します（そろわないものは、それぞれの中で回します）。</li>
     <li>変えると、次に時間割を作るときから使います。</li>
   </ul>
 </section>

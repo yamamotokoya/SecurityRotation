@@ -107,6 +107,8 @@ class NightShiftScreensTest < ActionDispatch::IntegrationTest
   end
 
   test "自動配置画面: 昼の班と夜勤の班が同じ日にあっても、それぞれの休憩の見込みが出る" do
+    # ローテーションの中だけで回す現場として確かめる(標準の現場全体では、刻みのそろう所どうしで1つの見込みになる)
+    Site.update_all(shared_relief: false)
     day_post = Post.create!(name: "昼の正門", rotation_type: "single_post").tap { |p| p.post_activations.create!(active_date: @date) }
     @post.post_activations.create!(active_date: @date)
     staffs = 4.times.map { |i| Staff.create!(name: "見込み#{i + 1}").tap { |s| s.work_histories.create!(work_date: @date) } }

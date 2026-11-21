@@ -49,7 +49,7 @@ class PersonBoardReliefTest < ActionDispatch::IntegrationTest
     8.times { |i| staff("共有#{i + 1}") }
 
     RotationScheduleGenerator.call_grouped_by_code(date: @date)
-    record = SharedReliefScheduler.saved(sites(:one).id, @date)
+    record = SharedReliefScheduler.shared_records(sites(:one).id, @date).first
     assert_equal 3, record["group_ids"].size, "3つの班で休憩回しを共有している"
     # 休憩回しの人は、自分の班ではないほかの班の表にもコマがある
     reliever_groups = slots.select { |s| record["reliever_ids"].include?(s.staff_id) }.group_by(&:staff_id).values.map { |l| l.map(&:rotation_group_id).uniq.size }

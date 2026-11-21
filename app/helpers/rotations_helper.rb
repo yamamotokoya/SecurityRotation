@@ -166,7 +166,7 @@ module RotationsHelper
         .select { |staff| (destination = forecast.destination_for(staff)) && destination.kind == :shared && !destination.stay }
       names = caution_names(relievers)
       if shared_important.any? && names
-        texts << "休憩回しを共有するローテーションには重要な配置場所「#{shared_important.map(&:name).join('」「')}」があり、要注意（D）の#{names}が休憩回しで入ります。"
+        texts << "休憩回しを共有するまとまりには重要な配置場所「#{shared_important.map(&:name).join('」「')}」があり、要注意（D）の#{names}が休憩回しで入ります。"
       end
     end
     # 「配置場所は固定」の班の休憩回しに D の人が入るとき
@@ -183,12 +183,27 @@ module RotationsHelper
   # まとまりが2つ以上あるときは「か」で並べる。班が多いときは「ほかN班」と縮める
   #   bundles: [["D", "E", "F"], ["G", "H"]] (まとまりごとの班名)
   def stay_relief_destination(bundles)
-    words = bundles.reject(&:empty?).map do |names|
-      shown = names.size > 3 ? names.first(2) : names
-      shown.map { |name| "「#{name}」" }.join + (names.size > 3 ? "ほか#{names.size - 2}つ" : "")
-    end
+    words = relief_bundle_words(bundles)
     return "休憩回し（配置場所は固定のローテーション）" if words.empty?
 
     "休憩回し（#{words.join("か")}に順に入る）"
+  end
+
+  # 休憩回しを共有するまとまり(現場全体でそろえる日)の休憩回しの人の行き先。まとまりはコマの刻みごとに
+  # 分かれることがあり、どのまとまりに入るかは見込みに出ないので、2つ以上あるときは「か」で並べる
+  #   bundles: [["A", "B", "正門"], ["C", "D"]] (まとまりごとのローテーション名・交代ありの配置の配置場所名)
+  def shared_relief_destination(bundles)
+    words = relief_bundle_words(bundles)
+    return "休憩回し" if words.empty?
+
+    "休憩回し（#{words.join("か")}の休憩に入る）"
+  end
+
+  # まとまりごとの名前を「「A」「B」」の形に。4つ以上は「「A」「B」ほかNつ」と縮める
+  def relief_bundle_words(bundles)
+    bundles.reject(&:empty?).map do |names|
+      shown = names.size > 3 ? names.first(2) : names
+      shown.map { |name| "「#{name}」" }.join + (names.size > 3 ? "ほか#{names.size - 2}つ" : "")
+    end
   end
 end

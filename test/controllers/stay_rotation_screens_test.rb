@@ -35,7 +35,7 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
     assert_select ".standby-pool li", text: /回し1/ do
       assert_select ".standby-destination", text: "休憩回し（「固定西」に順に入る）"
     end
-    assert_no_match "休憩回し（全部の持ち場）", response.body
+    assert_no_match "の休憩に入る）", response.body
   end
 
   test "自動配置画面: ②の班が2まとまりあると、行き先は「か」で並べる" do
@@ -45,7 +45,13 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
                  ApplicationController.helpers.stay_relief_destination([ %w[A B C D] ])
   end
 
-  test "①の班の休憩回しの行き先は今までどおり" do
+  test "休憩回しを共有するまとまりが2つあると、行き先は「か」で並べる" do
+    assert_equal "休憩回し（「A」「B」か「正門」「C」の休憩に入る）",
+                 ApplicationController.helpers.shared_relief_destination([ %w[A B], %w[正門 C] ])
+    assert_equal "休憩回し", ApplicationController.helpers.shared_relief_destination([])
+  end
+
+  test "①の班の休憩回しの行き先は、休憩回しを共有するまとまりの名前で出す" do
     sites(:one).update!(shared_relief: true)
     a, b = %w[単独A 単独B].map { |name| Post.create!(name:, rotation_type: "single_post").tap { |p| p.post_activations.create!(active_date: @date) } }
     staffs = [ staff("回る1"), staff("回る2"), staff("回る3") ]
@@ -53,7 +59,7 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
                     unassigned_staff_ids: [ staffs[2].id ])
 
     get rotation_url
-    assert_select ".standby-destination", text: "休憩回し（全部の持ち場）"
+    assert_select ".standby-destination", text: "休憩回し（「単独A」「単独B」の休憩に入る）"
     assert_select ".pill-stay", 0
   end
 

@@ -152,12 +152,18 @@
           # 休憩回しを分け合う②の班のまとまりごとの班名(見込みの Unit が同じなら同じまとまり)
           stay_bundles = group_codes.select { |code| stay_group_names.include?(code) && posts_by_group[code].present? }
                                     .group_by { |code| @rest_forecast&.for_post(posts_by_group[code].first).object_id }.values
+          # 休憩回しを共有するまとまり(現場全体でそろえる日)ごとの名前(ローテーション名・交代ありの配置の配置場所名)。
+          # コマの刻みごとに分かれるので、見込みの Unit が同じなら同じまとまり
+          shared_bundles = (group_codes.filter_map { |code| [ code, posts_by_group[code].first ] if posts_by_group[code].present? } +
+                            single_posts.map { |post| [ post.name, post ] })
+                           .select { |_, post| (unit = @rest_forecast&.for_post(post)) && unit.shared && !unit.stay }
+                           .group_by { |_, post| @rest_forecast.for_post(post).object_id }.values.map { |pairs| pairs.map(&:first) }
         %>
 
         <%= grade_legend %>
 
         <p class="relief-mode-note">
-          ローテーションをまたぐ休憩回し: <strong><%= Current.site.shared_relief? ? "ほかのローテーションにも入る" : "自分のローテーションの中だけ" %></strong>
+          休憩回しの範囲: <strong><%= Current.site.shared_relief? ? "現場全体でそろえる" : "ローテーションの中だけ" %></strong>
           <%= link_to "変更", rotation_groups_path(anchor: "relief-mode") %>
         </p>
 
@@ -213,7 +219,7 @@
             </section>
           <% end %>
 
-          <%# 待機の人は、時間割を作るときに班の休憩要員(または班をまたぐ休憩回し)になる。
+          <%# 待機の人は、時間割を作るときに班の休憩要員(または休憩回しを共有するまとまりの休憩回し)になる。
               どこへ回るかを名札に出し、行き先ごとに並べる(ドラッグで移せるよう、1つの一覧のまま) %>
           <% unassigned_ids = @work_day.unassigned_staff_ids %>
           <% unassigned_staffs = unassigned_ids.filter_map { |id| @staffs_by_id[id.to_i] } %>
@@ -221,7 +227,7 @@
           <% kind_order = { fill: 0, rest: 1, shared: 2 } %>
           <% unassigned_staffs = unassigned_staffs.sort_by { |staff| d = destinations[staff]; [ d ? kind_order[d.kind] : 3, d&.label.to_s ] } %>
           <%# 班の中で休憩を回す人は各班のカードの待機の欄に出したので、ここにはそれ以外の人を出す
-              (ローテーションをまたぐ休憩回し・「配置場所は固定」の休憩回し、それらのローテーションや固定配置で必要人数が足りないところに入る人、どのローテーションにも入らない人) %>
+              (休憩回しを共有するまとまりの休憩回し・「配置場所は固定」の休憩回し、それらのローテーションや固定配置で必要人数が足りないところに入る人、どのローテーションにも入らない人) %>
           <% unassigned_staffs = unassigned_staffs.reject { |staff| @rest_forecast&.card_standby?(staff) } %>
           <%# 「配置場所は固定」の班の休憩回しへ入れるときも、この欄へ落とすので、0人でも出す %>
           <% if unassigned_staffs.any? || @rest_forecast&.shared? || @rest_forecast&.stay? %>
@@ -230,7 +236,7 @@
               <p class="standby-pool-count"><%= unassigned_staffs.size %>人</p>
               <p class="form-help standby-pool-help">
                 <% if @rest_forecast&.shared? %>
-                  時間割を作るとき、待機の人は<strong>休憩回し</strong>としてローテーションをまたいで全部の持ち場を回り、みんなの休憩を回します。
+                  時間割を作るとき、待機の人は<strong>休憩回し</strong>になり、名札に出ている所の休憩に入ります（ローテーションごとに決めたいときは、休憩回しの範囲を「ローテーションの中だけ」に<%= link_to "変更", rotation_groups_path(anchor: "relief-mode") %>）。
                 <% else %>
                   時間割を作るとき、待機の人は名札に出ているローテーションへ入り、そのローテーションの<strong>休憩要員</strong>として順番に交代します。
                 <% end %>
@@ -249,7 +255,7 @@
                     <strong><%= staff.name %></strong>
                     <% case destination&.kind %>
                     <% when :shared %>
-                      <span class="standby-destination standby-destination-shared"><%= destination.stay ? stay_relief_destination(stay_bundles) : "休憩回し（全部の持ち場）" %></span>
+                      <span class="standby-destination standby-destination-shared"><%= destination.stay ? stay_relief_destination(stay_bundles) : shared_relief_destination(shared_bundles) %></span>
                     <% when :rest %>
                       <span class="standby-destination">「<%= destination.label %>」の休憩要員</span>
                     <% when :fill %>

@@ -2,7 +2,12 @@ require "test_helper"
 
 # 自動配置画面に、班ごとの休憩の見込みと、偏りを縮める提案が出る
 class RestForecastDisplayTest < ActionDispatch::IntegrationTest
-  setup { sign_in_as users(:one) }
+  setup do
+    sign_in_as users(:one)
+    # ここでは「ローテーションの中だけ」(Site#shared_relief 切)の現場として確かめる(標準の「現場全体」は shared_relief_standard_test)
+    Site.update_all(shared_relief: false)
+    sites(:one).reload
+  end
 
   test "見込みが各カードに出て、交代の無い班があれば提案が出る" do
     date = Date.current
@@ -37,7 +42,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     assert_select "[data-post-card='#{a.id}'] ul[data-drag-id='#{standby_id(a)}'] li", text: /待機3/
     assert_select "[data-post-card='#{b.id}'] ul[data-drag-id='#{standby_id(b)}'] li", text: /待機4/
     assert_select ".standby-pool", count: 0
-    assert_select ".relief-mode-note", text: /ローテーションをまたぐ休憩回し:\s*自分のローテーションの中だけ/
+    assert_select ".relief-mode-note", text: /休憩回しの範囲:\s*ローテーションの中だけ/
     assert_select ".relief-mode-note a[href=?]", rotation_groups_path(anchor: "relief-mode"), text: "変更"
 
     # 実際に時間割を作っても、カードに出た班へ入る
@@ -85,7 +90,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     assert_equal({}, WorkDay.find_by!(date:).standby_groups)
   end
 
-  test "班をまたいで回す現場では、待機の人が休憩回しとして全部の持ち場を回ると分かる" do
+  test "現場全体でそろえる現場では、待機の人が休憩回しとして、まとまりの休憩に入ると分かる" do
     sites(:one).update!(shared_relief: true)
     date = Date.current
     a, b = %w[単独A 単独B].map { |name| Post.create!(name:, rotation_type: "single_post").tap { |p| p.post_activations.create!(active_date: date) } }
@@ -94,8 +99,10 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
                     unassigned_staff_ids: [ staffs[2].id ])
 
     get rotation_url
-    assert_select ".standby-pool-help", text: /休憩回し.*ローテーションをまたいで全部の持ち場/
+    assert_select ".standby-pool-help", text: /休憩回し.*名札に出ている所の休憩に入ります/
+    assert_select ".standby-pool-help a[href=?]", rotation_groups_path(anchor: "relief-mode"), text: "変更"
     assert_select ".standby-pool-list li", text: /回し3.*休憩回し/
+    assert_select ".standby-destination", text: "休憩回し（「単独A」「単独B」の休憩に入る）"
   end
 
   test "班をまたいで回す現場で、休憩回しに D の人がいて、重要な配置場所があれば知らせる" do
@@ -109,7 +116,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
                     unassigned_staff_ids: [ staffs[2].id ])
 
     get rotation_url
-    assert_select ".caution-list", text: /休憩回しを共有するローテーションには重要な配置場所「単独A」があり、要注意（D）の回し3さんが休憩回しで入ります。/
+    assert_select ".caution-list", text: /休憩回しを共有するまとまりには重要な配置場所「単独A」があり、要注意（D）の回し3さんが休憩回しで入ります。/
   end
 
   test "重要な配置場所を含む班に D の人がいれば、班の名前と重要な配置場所を出して知らせる" do

@@ -130,7 +130,7 @@ class OverrideFillOriginalTest < ActiveSupport::TestCase
 
   test "共有の班: 既定と「埋める」は休憩回しの人で埋め、「空けたまま」は空けて、その分ほかの人を休ませる" do
     setup_shared
-    regular = SharedReliefScheduler.saved(@group.site_id, @date)["regulars"][@group.id.to_s].first
+    regular = SharedReliefScheduler.shared_records(@group.site_id, @date).first["regulars"][@group.id.to_s].first
     person = Staff.find(regular)
     [ nil, true ].each do |fill|
       @group.schedule_overrides.where(staff: person).destroy_all

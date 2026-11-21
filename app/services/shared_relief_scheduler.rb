@@ -1,9 +1,26 @@
-# 休憩回しを班をまたいで共有して、その日の時間割を作る。
+# 休憩回しをローテーションをまたいで共有して、その日の時間割を作る。
 #
 # これまでは班ごとに人数を振り分け、班の中だけで交代していたので、休憩の割合が
 # 班の人数で決まってしまい、「1人で回す交代ありの配置の班は交代なし」「3カ所を5人で
 # 回す班は40%休憩」のように偏っていた。ここでは、各班に必要人数ぶんの「持ち場の人」
 # を置き、余った人を「休憩回し」として班をまたいで動かす。
+#
+# ■ 休憩回しの範囲(現場の設定 Site#shared_relief。ROADMAP 2-16)
+# - 入(標準): 現場全体で休憩をそろえる。余った人は休憩回しになり、コマの刻み(交代間隔・始業・終業)が
+#   そろうローテーションと交代ありの配置の休憩に入る。交代ありの配置には専属の休憩回しを付けない
+#   (交代ありの配置の人は持ち場の人で、どこかの休憩回しが休憩に入る)
+# - 切: ローテーションの中だけ。余った人をローテーションごと(交代ありの配置ごと)に配り、その中で順番に休む
+#   (RotationScheduleGenerator)
+# 入のとき、コマの刻みが違うローテーションどうしは休憩回しを共有しない(作り手の決め)。刻みごとに
+# 「まとまり」を作り(shared_bundles。2つ以上そろうものだけ)、まとまりごとに休憩回しを回す。
+# 余った人をどのまとまりに何人付けるかは、まとまり(と、どこともそろわないローテーション・交代ありの配置)ごとの
+# 「人数 ÷ 必要人数」がいちばん小さい所へ1人ずつ足して決める(RotationScheduleGenerator.distribute_relievers!)。
+# 休憩の割合は (人数 − 必要人数) ÷ 人数 なので、こうすると休憩の割合がまとまりどうしでもなるべくそろう
+# (休憩はコマの数で数えるが、コマの長さが違っても、割合がそろえば1日の休憩の時間もそろう)。
+# どことも刻みがそろわない交代ありの配置は、共有する相手がいないので、今までどおりその配置場所の中で回す
+# (余った人が付けば、その人と交代で休む)。
+# 次の段階(ROADMAP 2-16 の2)で、交代ありの配置ごとに「休憩に入る休憩回し」(現場全体/◯◯ローテーション)を
+# 選べるようにする。そのときは shared_bundles の束ね方を、配置場所ごとの選び方で分ければよい。
 #
 # コマごとに
 #   1. これまでの休憩がいちばん少ない人から休ませる(全員の休憩がコマ1つ分の差以内にそろう)
@@ -16,7 +33,7 @@
 # 例外で抜けた持ち場の人の席は休憩回しの人で埋めるが、「空けたまま」の例外(ScheduleOverride#keep_open?)の席は
 # 埋めない(そのコマはその席が要らない。休ませる人がその分増える)。
 #
-# 共有するのは、固定配置でなく、コマの刻みが同じ班だけ(shared_groups で選ぶ)。
+# 共有するのは、固定配置でなく、コマの刻みが同じ班だけ(shared_bundles で束ねる)。
 # 巡回順序に「休憩」の印がある班も共有する。共有する日は休憩の位置を自動で決めるので、
 # 巡回順序の休憩の印は使わず、持ち場を回る順番だけを使う。
 #
@@ -58,19 +75,21 @@ class SharedReliefScheduler
   attr_reader :warnings
 
   class << self
-    # 時間割を作る班のうち、休憩回しを共有する班を選ぶ。固定配置でない班を、
-    # コマの刻みが同じものどうしで束ね、いちばん多い束を使う。
-    # 現場の設定で共有を使っていないとき(初め)や、2班以上そろわなければ共有しない(空の配列)
-    def shared_groups(groups, date)
+    # 時間割を作る班のうち、休憩回しを共有するまとまり([[班, ...], ...])。固定配置でない班を、
+    # コマの刻みが同じものどうしで束ねる(2つ以上そろうものだけ。大きいまとまりから)。
+    # 現場の設定で「ローテーションの中だけ」にしているときは共有しない(空の配列)
+    def shared_bundles(groups, date)
       return [] unless enabled?(groups)
 
       # 「配置場所は固定」の班は、ここでは共有しない(stay_bundles で別に束ねる)
-      eligible = groups.reject { |group| group.fixed? || group.stays_put? }
+      eligible = groups.reject { |group| group.fixed? || group.stays_put? }.uniq
       by_grid = eligible.group_by { |group| grid(group, date) }
       by_grid.delete([])
-      best = by_grid.values.max_by(&:size) || []
-      best.size >= 2 ? best : []
+      by_grid.values.select { |bundle| bundle.size >= 2 }.sort_by { |bundle| [ -bundle.size, bundle.map(&:id).compact.min.to_i ] }
     end
+
+    # 休憩回しを共有する班(まとまりを問わず)
+    def shared_groups(groups, date) = shared_bundles(groups, date).flatten
 
     # 班のコマの刻み([[開始, 終了], ...] を "HH:MM" で)
     def grid(group, date) = RotationScheduleGenerator.new(group, date:).time_slots.map { |a, b| [ a.strftime("%H:%M"), b.strftime("%H:%M") ] }
@@ -83,7 +102,7 @@ class SharedReliefScheduler
       by_grid.values.sort_by { |bundle| [ -bundle.size, bundle.map(&:id).min ] }
     end
 
-    # 現場の設定(Site#shared_relief)。小さい現場向けで、初めは班の中だけで回す
+    # 現場の設定(Site#shared_relief)。入(標準)なら現場全体で休憩をそろえる。切ならローテーションの中だけで回す
     def enabled?(groups) = (groups.filter_map(&:site).first || Current.site)&.shared_relief? || false
 
     # その日の共有の記録(WorkDay#shared_relief)
@@ -93,12 +112,35 @@ class SharedReliefScheduler
       WorkDay.unscoped.find_or_create_by!(site_id:, date:).update!(shared_relief: value)
     end
 
-    def shared_on?(group, date) = Array(saved(group.site_id, date)["group_ids"]).include?(group.id) || stay_record_for(group, date).present?
+    def shared_on?(group, date) = shared_record_for(group, date).present? || stay_record_for(group, date).present?
 
-    # 「複数の配置場所を回る」班の共有の記録を書く。「配置場所は固定」の記録("stay")は残す
+    # 休憩回しを共有したまとまりごとの記録("shared" => [{ group_ids・regulars・reliever_ids }, ...])。
+    # まとまりが1つだけだった頃の記録(group_ids などを直接持つ)も、1つのまとまりとして読む
+    LEGACY_KEYS = %w[group_ids regulars reliever_ids].freeze
+    def shared_records(site_id, date)
+      value = saved(site_id, date)
+      records = Array(value["shared"])
+      records = [ value.slice(*LEGACY_KEYS) ] if records.empty? && value["group_ids"].present?
+      records
+    end
+
+    def shared_record_for(group, date) = shared_records(group.site_id, date).find { |record| Array(record["group_ids"]).include?(group.id) }
+
+    # 休憩回しを共有した日の、休憩回しの人(全部のまとまり)。共有しない日は空
+    def shared_reliever_ids(site_id, date) = shared_records(site_id, date).flat_map { |record| Array(record["reliever_ids"]).map(&:to_i) }.to_set
+
+    # 「複数の配置場所を回る」班・交代ありの配置の共有の記録を書く(同じ班が入っている古い記録は置き換える)。
+    # 「配置場所は固定」の記録("stay")は残す
     def save_shared!(site_id, date, record)
-      stays = saved(site_id, date)["stay"].presence
-      save!(site_id, date, stays ? record.merge("stay" => stays) : record)
+      drop_shared!(site_id, date, record["group_ids"])
+      value = saved(site_id, date)
+      save!(site_id, date, value.merge("shared" => shared_records(site_id, date) + [ record ]))
+    end
+
+    def drop_shared!(site_id, date, group_ids)
+      records = shared_records(site_id, date).reject { |record| (Array(record["group_ids"]) & Array(group_ids)).any? }
+      value = saved(site_id, date).except(*LEGACY_KEYS, "shared")
+      save!(site_id, date, records.any? ? value.merge("shared" => records) : value)
     end
 
     # 「配置場所は固定」の班のまとまりごとの記録
@@ -224,47 +266,56 @@ class SharedReliefScheduler
       candidates = groups.reject { |group| group.fixed? || group.stays_put? }
       return [] if candidates.size < 2
 
-      shared_ids = Array(saved(candidates.first.site_id, date)["group_ids"])
+      shared_ids = shared_records(candidates.first.site_id, date).flat_map { |record| Array(record["group_ids"]) }
       # 勤務時間がほかのどの班とも重ならない班(昼の班がある日の夜勤の班など)は、時間をそろえる話ではないので出さない
       candidates.reject do |group|
         shared_ids.include?(group.id) || candidates.none? { |other| other != group && other.hours_overlap?(group) }
       end
     end
 
-    # 共有した班のどれか1つを作り直すときは、共有した班ごと作り直す(休憩回しが
+    # 共有した班のどれか1つを作り直すときは、共有したまとまりごと作り直す(休憩回しが
     # 班をまたぐので、1つだけ作り直すと二重配置になる)。コマの刻みを変えるなどして
-    # 共有から外れた班には、休憩回しの人を振り分け直して、班の中だけで回す
+    # まとまりが分かれた・共有から外れたときは、休憩回しの人を「人数 ÷ 必要人数」の小さい所へ
+    # 振り分け直す(一括で作るときと同じ考え方。先頭の「休憩回しの範囲」)。共有から外れた班は班の中だけで回す
     def regenerate!(group, date)
-      return regenerate_stay!(group, date) unless Array(saved(group.site_id, date)["group_ids"]).include?(group.id)
+      record = shared_record_for(group, date)
+      return regenerate_stay!(group, date) unless record
 
-      record = saved(group.site_id, date)
       groups = RotationGroup.where(id: record["group_ids"]).to_a
       regulars = Array(record["regulars"]).to_h { |gid, ids| [ gid.to_i, Staff.where(id: ids).index_by(&:id).values_at(*ids).compact ] }
       relievers = Staff.where(id: record["reliever_ids"]).to_a
 
-      shared = shared_groups(groups, date)
-      dropped = groups - shared
-      if dropped.any?
-        units = dropped.map { |g| { group: g, staffs: regulars.fetch(g.id, []).dup, required: g.posts.sum { |p| p.required_count.presence || 1 } } }
-        units << { group: nil, staffs: shared.flat_map { |g| regulars.fetch(g.id, []) }, required: shared.sum { |g| g.posts.sum { |p| p.required_count.presence || 1 } } } if shared.any?
-        pool = relievers.dup
-        relievers = []
-        while (staff = pool.shift)
-          unit = units.min_by { |u| u[:staffs].size.to_f / [ u[:required], 1 ].max }
-          unit[:staffs] << staff
-          relievers << staff if unit[:group].nil?
-        end
-        save!(group.site_id, date, shared.any? ? record.merge("group_ids" => shared.map(&:id), "reliever_ids" => relievers.map(&:id)) : record.slice("stay"))
-        units.each do |unit|
-          next unless unit[:group]
-
-          unit[:group].set_staffs_on!(date, unit[:staffs].map(&:id))
-          RotationScheduleGenerator.new(unit[:group], date:).call
-        end
+      bundles = shared_bundles(groups, date)
+      if bundles.size == 1 && bundles.first.size == groups.size
+        return new(bundles.first, regulars: regulars.slice(*groups.map(&:id)), relievers:, date:).call
       end
-      return dropped.include?(group) if shared.empty?
 
-      new(shared, regulars: regulars.slice(*shared.map(&:id)), relievers:, date:).call
+      required = ->(gs) { gs.sum { |g| g.posts.sum { |p| p.required_count.presence || 1 } } }
+      dropped = groups - bundles.flatten
+      units = dropped.map { |g| { groups: [ g ], staffs: regulars.fetch(g.id, []).dup, relievers: [], required: required.([ g ]) } }
+      units += bundles.map { |gs| { groups: gs, staffs: gs.flat_map { |g| regulars.fetch(g.id, []) }, relievers: [], required: required.(gs), bundle: true } }
+      relievers.each do |staff|
+        unit = units.min_by { |u| (u[:staffs].size + u[:relievers].size).to_f / [ u[:required], 1 ].max }
+        unit[:relievers] << staff
+      end
+
+      # 作り直しに失敗したら(コマが作れない・例外)、記録も時間割も元に戻す
+      results = {}
+      ScheduleSlot.transaction(requires_new: true) do
+        drop_shared!(group.site_id, date, record["group_ids"])
+        units.each do |unit|
+          if unit[:bundle]
+            success = new(unit[:groups], regulars: regulars.slice(*unit[:groups].map(&:id)), relievers: unit[:relievers], date:).call
+            unit[:groups].each { |g| results[g.id] = success }
+          else
+            g = unit[:groups].first
+            g.set_staffs_on!(date, (unit[:staffs] + unit[:relievers]).map(&:id))
+            results[g.id] = RotationScheduleGenerator.new(g, date:).call
+          end
+        end
+        raise ActiveRecord::Rollback unless results.fetch(group.id, false)
+      end
+      results.fetch(group.id, false)
     end
 
     # 「配置場所は固定」のまとまりの1班を作り直すときは、まとまりごと作り直す。
@@ -357,7 +408,6 @@ class SharedReliefScheduler
     @floaters = (@relievers + extras).uniq
     @people = (@regulars.values.flatten + @floaters).uniq
 
-    @home_group = @regulars.flat_map { |group, staffs| staffs.map { |staff| [ staff.id, group ] } }.to_h
     @rests = Hash.new(0)
     @streak = Hash.new(0)
     @previous_seat = {}
@@ -369,6 +419,35 @@ class SharedReliefScheduler
     @requirements = QualificationBook.requirements_by_post(@seats_by_group.values.flatten.map { |seat| seat.post.id }.uniq)
     @qualification_book = QualificationBook.new(@people)
     @ng_pairs = NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set
+    swap_caution_relievers! unless @stay
+    @home_group = @regulars.flat_map { |group, staffs| staffs.map { |staff| [ staff.id, group ] } }.to_h
+  end
+
+  # 休憩回しに評価 D(要注意人物)の人がいて、まとまりに重要な配置場所を含むローテーション(guarded?)があれば、
+  # D の人を、重要な配置場所の無いローテーション・交代ありの配置の持ち場の人(D でない人)と入れ替える。
+  # 休憩回しの人は、持ち場の人が休むコマにまとまりのどの席へも入るので、そのままだと D の人が重要な配置場所に入る
+  # (StaffAllocator の「重要な配置場所に D の人を入れない」を、休憩回しでも守る)。
+  # 入れ替えた人は休憩回しになる。資格者が減る入れ替え・NGペアの相手がいるローテーションへの入れ替えはしない。
+  # 入れ替える相手がいなければそのまま(自動配置の画面で知らせる。RotationsHelper の重要な配置場所の知らせ)
+  def swap_caution_relievers!
+    open_groups = @groups.reject { |group| @seats_by_group[group].any? { |seat| guarded?(seat) } }
+    return if open_groups.size == @groups.size || open_groups.empty?
+
+    @floaters.select(&:caution?).each do |staff|
+      open_groups.each do |group|
+        regulars = @regulars[group]
+        requirements = @seats_by_group[group].flat_map { |seat| requirement_for(seat.post) }
+        i = regulars.index do |regular|
+          !regular.caution? && requirements.all? { |req| qualified?(staff, req) || !qualified?(regular, req) } &&
+            (regulars - [ regular ]).none? { |other| @ng_pairs.include?([ staff.id, other.id ]) }
+        end
+        next unless i
+
+        @floaters[@floaters.index(staff)] = regulars[i]
+        regulars[i] = staff
+        break
+      end
+    end
   end
 
   # 「配置場所は固定」: 持ち場の人を、自動配置で入った配置場所の席へ置く(homes)。
@@ -488,6 +567,7 @@ class SharedReliefScheduler
     resting.concat(floaters) # 席が足りずに余った人は休憩
     # 「配置場所は固定」では持ち場の人を動かさない(資格は 2・4 で守っている)
     satisfy_qualifications!(filled, resting, busy) unless @stay
+    keep_caution_off_important!(filled, resting, busy, t) unless @stay
 
     filled.each { |seat, staff| record(staff, seat.group, seat.post, :duty, start_time, end_time, seat) }
     busy.each do |staff, (group, post, slot_type)|
@@ -543,6 +623,51 @@ class SharedReliefScheduler
     resting << out
     filled[target] = stand_in
     true
+  end
+
+  # 休憩回しで入った評価 D(要注意人物)の人が重要な配置場所の席にいれば、ほかの人と入れ替える
+  # (StaffAllocator の「重要な配置場所に D の人を入れない」を、休憩回しの人にも守る。標準が現場全体になり、
+  # 休憩回しの人が重要な配置場所へ入ることが増えたため)。
+  # 1. 重要でない配置場所に休憩回しで入っている、D でない人と席を入れ替える
+  # 2. それでもだめなら、休憩中の D でない人と入れ替える(その人のこれまでの休憩が D の人と同じか多いときだけ。
+  #    資格者の入れ替え swap_in_qualified! と同じく、休憩の差を広げない)
+  # 重要な配置場所は StaffAllocator と同じく、重要な配置場所を1つでも含むローテーションなら、その配置場所すべて(guarded?)。
+  # 持ち場の人(自分の席にいる人)と例外配置で決めた人は動かさない。資格者が減る入れ替え・NGペアが同じ持ち場になる
+  # 入れ替えはしない。入れ替えられなければそのまま(自動配置の画面で知らせる。RotationsHelper の重要な配置場所の知らせ)
+  def keep_caution_off_important!(filled, resting, busy, t)
+    filled.to_a.each do |seat, staff|
+      next unless filled[seat] == staff && staff.caution? && guarded?(seat)
+      next if busy.key?(staff) || home_seat(staff, t) == seat
+
+      donor = filled.find do |other_seat, other|
+        !guarded?(other_seat) && !other.caution? && !busy.key?(other) && home_seat(other, t) != other_seat &&
+          swappable?(other, staff, seat, filled) && swappable?(staff, other, other_seat, filled)
+      end
+      if donor
+        other_seat, other = donor
+        filled[seat] = other
+        filled[other_seat] = staff
+        next
+      end
+
+      stand_in = resting.select do |other|
+        !other.caution? && !busy.key?(other) && @rests[other.id] >= @rests[staff.id] && swappable?(other, staff, seat, filled)
+      end.max_by { |other| @rests[other.id] }
+      next unless stand_in
+
+      resting.delete(stand_in)
+      resting << staff
+      filled[seat] = stand_in
+    end
+  end
+
+  def guarded?(seat) = (@guarded ||= {}).fetch(seat.group.id) { @guarded[seat.group.id] = @seats_by_group[seat.group].any? { |s| s.post.important? } }
+
+  # staff を、今 out がいる席(seat)へ入れてよいか(NGペアの相手がいない・その持ち場の資格者が減らない)
+  def swappable?(staff, out, seat, filled)
+    return false if ng_at?(staff, seat.post, filled, except: out)
+
+    requirement_for(seat.post).all? { |req| qualified?(staff, req) || !qualified?(out, req) }
   end
 
   def qualified?(staff, req) = @qualification_book.qualified?(staff, req.qualification_id)

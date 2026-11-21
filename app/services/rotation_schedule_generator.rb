@@ -1,5 +1,7 @@
 # 班ごとの時間割(交代・休憩)を作る。班のメンバーが、ローテーション順(巡回順序)どおりに
 # 配置場所と休憩を順番に回る(班をまたいで休憩回しを共有する班・「配置場所は固定」の班は SharedReliefScheduler)。
+# ここで回すのは、現場の設定(Site#shared_relief)が「ローテーションの中だけ」の日の班と、標準(現場全体)の日でも
+# コマの刻みがほかとそろわず休憩回しを共有できない班・交代ありの配置(SharedReliefScheduler の先頭の「休憩回しの範囲」)。
 #
 # ■ 資格が要る配置場所(班の中だけで回す時間割。place_qualified!)
 # 順番どおりに回すだけだと、交代で資格の無い人が資格の要る配置場所に入る。コマごとに、同じコマの資格者と入れ替える
@@ -112,14 +114,15 @@ class RotationScheduleGenerator
       [ key, rotation_group ]
     end
 
-    # 休憩回しを班をまたいで共有する班(固定配置でなく、巡回順序に休憩の印が無く、
-    # コマの刻みが同じ班)。共有する班には余った人を足さず、「休憩回し」の人にする
-    shared = SharedReliefScheduler.shared_groups(groups.values.uniq, date)
-    shared_keys = groups.select { |_, group| shared.include?(group) }.keys
+    # 休憩回しを共有するまとまり(固定配置でなく、コマの刻みが同じ班・交代ありの配置どうし。
+    # 刻みごとに別のまとまり。SharedReliefScheduler の先頭)。共有する班には余った人を足さず、「休憩回し」の人にする
+    shared_bundles = SharedReliefScheduler.shared_bundles(groups.values.uniq, date)
+    shared_key_bundles = shared_bundles.map { |bundle| groups.select { |_, group| bundle.include?(group) }.keys }
+    shared_keys = shared_key_bundles.flatten(1)
     # 「配置場所は固定」の班は、コマの刻みがそろう班どうしで休憩回しの人を共有する(現場の設定に関係なく)
     stay_bundles = SharedReliefScheduler.stay_bundles(groups.values.uniq, date)
     stay_key_bundles = stay_bundles.map { |bundle| groups.select { |_, group| bundle.include?(group) }.keys }
-    relievers, stay_relievers = distribute_relievers!(cluster_data, surplus, shared_keys:, stay_bundles: stay_key_bundles)
+    relievers, stay_relievers = distribute_relievers!(cluster_data, surplus, shared_bundles: shared_key_bundles, stay_bundles: stay_key_bundles)
     clear_shared_relief!(groups.values.map(&:id), date)
 
     results = cluster_data.filter_map do |key, data|
@@ -130,10 +133,10 @@ class RotationScheduleGenerator
       { group: rotation_group, success: new(rotation_group, date: date).call }
     end
 
-    if shared.any?
-      regulars = shared_keys.to_h { |key| [ groups[key].id, cluster_data[key][:staffs] ] }
-      success = SharedReliefScheduler.new(shared, regulars:, relievers:, date:).call
-      results.concat(shared.map { |group| { group:, success: } })
+    shared_bundles.zip(shared_key_bundles, relievers).each do |bundle, keys, bundle_relievers|
+      regulars = keys.to_h { |key| [ groups[key].id, cluster_data[key][:staffs] ] }
+      success = SharedReliefScheduler.new(bundle, regulars:, relievers: bundle_relievers, date:).call
+      results.concat(bundle.map { |group| { group:, success: } })
     end
 
     homes = homes_from(assignments || {})
@@ -238,7 +241,7 @@ class RotationScheduleGenerator
     # 班を文字で表す(自動配置画面で待機の人を班に決めて保存するときに使う)
     def cluster_id(key) = key.join(":")
 
-    # その日に休憩回しを共有する班の cluster_id(現場の設定が off なら空)。
+    # その日に休憩回しを共有する班の cluster_id(現場の設定が「ローテーションの中だけ」なら空)。
     # 「配置場所は固定」の班も入れる(休憩回しの人は特定の班に入らない)
     def shared_cluster_ids(posts, date)
       groups = posts.group_by { |post| group_key_for(post, date) }.to_h do |key, group_posts|
@@ -311,20 +314,20 @@ class RotationScheduleGenerator
     end
 
     # Step 2: 残った余剰メンバーを各グループへ「均等」に休憩回し要員として分配する。
-    # shared_keys の班は1つのまとまりとして数え、そこへ回った人は班に足さずに
-    # 「休憩回し」の人として返す(班をまたいで動く)。
+    # 「人数 ÷ 必要人数」がいちばん小さい所へ1人ずつ足す(休憩の割合 (人数 − 必要人数) ÷ 人数 がなるべくそろう)。
     # ★ 追加: 固定配置(fixed)は終日同じ顔ぶれで固定するタイプで、休憩要員を
     # 回す仕組みが無い(role_idxが常にstaff_idx固定＝待機要員が一日中待機の
     # ままになるだけ)。分配先の候補から外し、必要人数ぶんだけで完結させる。
     # 休憩要員は交代で班の持ち場に入るので、評価 D(要注意人物)の人は、重要な配置場所の
     # ない班へ先に回す(どの班にも重要な配置場所があるときは、ほかの人と同じに回す)。
-    def distribute_surplus!(cluster_data, surplus, shared_keys: [])
-      distribute_relievers!(cluster_data, surplus, shared_keys:).first
+    def distribute_surplus!(cluster_data, surplus)
+      distribute_relievers!(cluster_data, surplus)
     end
 
-    # distribute_surplus! と同じ振り分けで、「配置場所は固定」のまとまり(stay_bundles: [[班のキー, ...], ...])も
+    # distribute_surplus! と同じ振り分けで、休憩回しを共有するまとまり(shared_bundles: [[班のキー, ...], ...]。
+    # コマの刻みごと)と「配置場所は固定」のまとまり(stay_bundles: [[班のキー, ...], ...])も、
     # 1つずつのまとまりとして数える。そこへ回った人は班に足さずに、そのまとまりの休憩回しにする。
-    # 戻り値: [班をまたぐ休憩回しの人, [まとまりごとの休憩回しの人, ...]]
+    # 戻り値: [[共有するまとまりごとの休憩回しの人, ...], [「配置場所は固定」のまとまりごとの休憩回しの人, ...]]
     # 「配置場所は固定」の班の重要な配置場所は、持ち場の人が動かないので、休憩回しの人が入るのと同じく
     # まとまりに重要な配置場所があれば D の人を後回しにする。
     # まとまりに資格が要る配置場所があれば、その資格を持つ人を先にそのまとまりの休憩回しにする
@@ -332,18 +335,20 @@ class RotationScheduleGenerator
     # 班の中だけで回す班に資格が要る配置場所があれば、その班へ回すときに資格者を先に選ぶ(qualified_stand_in。
     # 班ごとの人数は変えず、だれを回すかだけ変える)
     # qualifications: 資格の決まりと資格の帳面(qualification_context)。何度も試す呼び出し側(RestForecast)は1回だけ作って渡す
-    def distribute_relievers!(cluster_data, surplus, shared_keys: [], stay_bundles: [], qualifications: nil)
-      relievers = []
+    def distribute_relievers!(cluster_data, surplus, shared_bundles: [], stay_bundles: [], qualifications: nil)
       surplus = surplus.dup
       qualifications ||= qualification_context(cluster_data.values.flat_map { |data| data[:posts] }, cluster_data.values.flat_map { |data| data[:staffs] } + surplus)
       stay_relievers = stay_bundles.map { |keys| take_qualified_relievers!(cluster_data.values_at(*keys).compact, surplus, qualifications) }
-      stay_keys = stay_bundles.flatten(1)
-      shared_data = cluster_data.values_at(*shared_keys)
-      units = cluster_data.reject { |key, data| data[:type] == "fixed" || shared_keys.include?(key) || stay_keys.include?(key) }.values
+      relievers = shared_bundles.map { [] }
+      pooled_keys = shared_bundles.flatten(1) + stay_bundles.flatten(1)
+      units = cluster_data.reject { |key, data| data[:type] == "fixed" || pooled_keys.include?(key) }.values
         .map { |data| { data:, size: -> { data[:staffs].size }, required: data[:required_count], important: data[:posts].any?(&:important?) } }
-      if shared_keys.any?
-        units << { data: nil, size: -> { shared_data.sum { |d| d[:staffs].size } + relievers.size },
-                   required: shared_data.sum { |d| d[:required_count] }, important: shared_data.any? { |d| d[:posts].any?(&:important?) } }
+      shared_bundles.each_with_index do |keys, i|
+        bundle_data = cluster_data.values_at(*keys).compact
+        next if bundle_data.empty?
+
+        units << { data: nil, into: relievers[i], size: -> { bundle_data.sum { |d| d[:staffs].size } + relievers[i].size },
+                   required: bundle_data.sum { |d| d[:required_count] }, important: bundle_data.any? { |d| d[:posts].any?(&:important?) } }
       end
       stay_bundles.each_with_index do |keys, i|
         bundle_data = cluster_data.values_at(*keys).compact
@@ -368,7 +373,7 @@ class RotationScheduleGenerator
           surplus.unshift(staff)
           staff = holder
         end
-        target[:data] ? target[:data][:staffs] << staff : (target[:into] || relievers) << staff
+        target[:data] ? target[:data][:staffs] << staff : target[:into] << staff
       end
       [ relievers, stay_relievers ]
     end
