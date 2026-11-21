@@ -16,8 +16,8 @@
   # 線のチェックの印(ファーストビューの3点・作った人の箇条で使う)
   check_icon = '<svg class="lp-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>'.html_safe
 %>
-<% content_for :title, "ローテポン | 毎朝の配置決めと休憩回しを自動で" %>
-<% content_for :description, "交代制の現場に特化した、配置・休憩の時間割の自動作成サービス。出勤するスタッフが日によって変わっても、経験・能力・資格・一緒にできない組み合わせを考えて、配置と休憩の時間割を自動で作ります。スタッフはログインなしでスマホから自分の予定を見られます。まずは#{trial_label}無料。使ってみてのアンケートに答えると、さらに#{extension_label}お試しできます。" %>
+<% content_for :title, "ローテポン | シフト表の次の、毎朝の配置と休憩回しを自動で" %>
+<% content_for :description, "シフト表で決まったその日の出勤者を、配置場所と休憩に割り振る時間割を自動で作るサービスです。商業施設・病院・大型施設などの常駐警備のように、1日10〜30人ほどが交代で入る現場の班長の、毎朝の段取りを減らします。スタッフはアプリもログインもいらず、リンクを開くだけ。初期費用0円。班長が個人で月#{number_with_delimiter(Organization::MONTHLY_PRICE_YEN)}円から始められます（1日#{free_limit}人までは無料）。まずは#{trial_label}無料、アンケートに答えるとさらに#{extension_label}。" %>
 
 <%# 1. ファーストビュー(紺の背景。上のメニューもこの中に置く)。機能より先に「責任者の負担が減る」ことを言う %>
 <%# 見本(DemoSite の先頭)の時間が終わった・混み合っているときのお知らせ %>
@@ -30,16 +30,25 @@
   <section class="lp-hero">
     <div class="lp-wrap lp-hero-inner">
       <div class="lp-hero-text">
-        <%# スマホで「交代 / 制」の途中で折り返さないよう、句ごとに分ける %>
-        <p class="lp-industries"><span>警備・イベント・物流倉庫・商業施設・工場など、</span><span>交代制の現場に</span></p>
-        <%# 句ごとに折り返す(スマホで「休憩回し」の途中で切れないように) %>
-        <h1 class="lp-catch"><span>毎朝の配置決めも、</span><span>休憩回しも。</span><br><span>もう、頭を悩ませない。</span></h1>
-        <p class="lp-sub-lead">交代制の現場に特化した、配置・休憩の時間割の自動作成サービス。</p>
-        <p class="lp-sub">経験・能力・資格・一緒にできない組み合わせを考えて、スタッフの配置と休憩の時間割を自動で作ります。毎日の段取りにかかる時間を減らし、責任者が本来の仕事に集中できるようにします。</p>
+        <%# 狙う相手(ROADMAP「方針と期限」): 常駐の施設警備で1日10〜30人の現場の班長。ほかの交代制の現場は締め出さない。
+            スマホで言葉の途中で折り返さないよう、句ごとに分ける %>
+        <p class="lp-industries"><span>商業施設・病院・大型施設など、</span><span>1日10〜30人ほどの常駐警備の現場に。</span><span>交代で人を回す、ほかの現場にも。</span></p>
+        <%# 名乗るのは「シフト表の次にある、毎朝の配置と休憩回し」。シフト管理システム・管制システム・AI自動配置とは名乗らない %>
+        <h1 class="lp-catch"><span>シフト表ができたら、</span><br><span>配置と休憩回しは</span><span>自動で。</span></h1>
+        <p class="lp-sub-lead">班長の毎朝の段取りを減らす、配置と休憩回しの時間割づくり。</p>
+        <p class="lp-sub">その日の出勤者を選ぶと、班ごとのローテーション順に沿って、交代と休憩まで入った時間割を作ります。朝礼の前に配置表と休憩の順番を組み直していた時間を、現場を見る時間に回せます。</p>
+        <%# 他社との差として言う4つ(ROADMAP「方針と期限」の「差として言うこと」)。
+            NGペア・自動配置・評価や資格の考慮は他社にもあるので、ここには出さず「できること」の中で書く。
+            個人の申し込みが閉じているあいだ(本番で SIGNUP_ENABLED が無い)は、「その場で使い始められる」「個人で始められる」を出さない %>
         <ul class="lp-hero-checks">
-          <li><%= check_icon %><span>経験や評価に合わせて配置を自動で決める</span></li>
-          <li><%= check_icon %><span>休憩の偏りを事前にチェック</span></li>
-          <li><%= check_icon %><span>スタッフへの共有はリンクを送るだけ</span></li>
+          <li><%= check_icon %><span>交代と休憩まで入った時間割を、自動で作る</span></li>
+          <li><%= check_icon %><span>スタッフはアプリもログインもいらない。リンクを開くだけ</span></li>
+          <% if signup_enabled? %>
+            <li><%= check_icon %><span>初期費用0円。申し込んだその場で使い始められる</span></li>
+            <li><%= check_icon %><span>班長が個人で、月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円から始められる（1日<%= free_limit %>人までは無料）</span></li>
+          <% else %>
+            <li><%= check_icon %><span>初期費用0円。法人プランは請求書払いも選べる</span></li>
+          <% end %>
         </ul>
         <%= render "landing/cta" %>
       </div>
@@ -82,7 +91,7 @@
   <%# 2. こんな悩み %>
   <section class="lp-section">
     <div class="lp-wrap">
-      <h2 class="lp-h2">こんな悩み、毎日のようにありませんか？</h2>
+      <h2 class="lp-h2">班長の朝、こんなことはありませんか？</h2>
       <div class="lp-grid2">
         <div class="lp-pain">
           <svg class="lp-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -92,8 +101,8 @@
             <circle cx="19" cy="32" r="3"></circle><path d="M26 32h7"></path>
           </svg>
           <div class="lp-pain-text">
-            <h3>朝の配置決めに時間がかかる</h3>
-            <p>今日の出勤メンバーを確認して、経験や能力、資格を考えながら一人ずつ配置を決める。毎朝同じような作業を繰り返していませんか？</p>
+            <h3>シフト表はあっても、配置は毎朝組み直し</h3>
+            <p>誰が来るかはシフト表で分かっても、誰をどこに配置するかは当日の顔ぶれ次第。朝礼の前に、経験や資格を考えながら配置表を書き直していませんか？</p>
           </div>
         </div>
         <div class="lp-pain">
@@ -103,8 +112,8 @@
             <path d="M19 5h10"></path>
           </svg>
           <div class="lp-pain-text">
-            <h3>休憩の順番を考えるのが大変</h3>
-            <p>全員に満遍なく休憩を回したい。でも配置の都合もある。気づけば休憩の時間が偏ってしまうことも。</p>
+            <h3>休憩回しの順番を考えるのが大変</h3>
+            <p>全員に満遍なく休憩を回したい。でも持ち場は空けられない。気づけば休憩の時間が偏ってしまうことも。</p>
           </div>
         </div>
         <div class="lp-pain">
@@ -113,8 +122,8 @@
             <path d="M16 19h16"></path><path d="M16 25h10"></path>
           </svg>
           <div class="lp-pain-text">
-            <h3>スタッフへの説明に追われる</h3>
-            <p>「次はどこですか？」「何時から休憩ですか？」同じ質問に何度も答え、責任者が自分の仕事に集中できない。</p>
+            <h3>応援のスタッフへの説明に追われる</h3>
+            <p>「次はどこですか？」「何時から休憩ですか？」日ごとに顔が変わる応援の人に、同じ説明を何度も。班長が自分の仕事に集中できない。</p>
           </div>
         </div>
         <div class="lp-pain">
@@ -129,26 +138,27 @@
           </div>
         </div>
       </div>
-      <p class="lp-pain-close">その毎日の段取り、<br class="lp-br">ローテポンに任せてみませんか？</p>
+      <p class="lp-pain-close">その毎朝の段取り、<br class="lp-br">ローテポンに任せてみませんか？</p>
     </div>
   </section>
 
-  <%# 導入前と導入後(悩みの4つと同じ順で、何が変わるかを並べる)。時間が何分減るかなどの数字は、測っていないので書かない %>
+  <%# 導入前と導入後。他社との差として言うこと(休憩回しまで自動・スタッフはログイン不要)を先に、配置の条件はその後に並べる。
+    時間が何分減るかなどの数字は、測っていないので書かない %>
   <section class="lp-section lp-compare-section">
     <div class="lp-wrap">
-      <h2 class="lp-h2">毎日の段取りは、こう変わります。</h2>
+      <h2 class="lp-h2">毎朝の段取りは、こう変わります。</h2>
       <%# パソコン幅では列の見出しを上に1回だけ出す(行ごとの「導入前」「導入後」の札はスマホ幅で見せる) %>
       <div class="lp-compare-head" aria-hidden="true"><span>導入前</span><span>導入後</span></div>
       <ol class="lp-compare">
 <% [
-  [ "毎朝、スタッフの能力を確認する", "登録した評価をもとに、自動で配置",
-    "A・B・C は出勤の記録から自動で上がるので、毎日付け直す必要はありません。" ],
-  [ "誰をどこに配置するか、一人ずつ配置を考える", "条件に沿って、配置を自動で決める",
-    "資格や一緒にできない組み合わせを考えて割り振ります。結果は手動で入れ替えられます。" ],
-  [ "休憩の時間を手作業で調整する", "休憩の偏りを事前にチェック",
-    "班ごとの休憩の見込みを確かめ、偏りがあれば入れ替えの案を出します。" ],
+  [ "休憩回しの順番を、毎朝組み直す", "交代と休憩まで、時間割を自動で作る",
+    "班ごとのローテーション順に沿って組みます。休憩の見込みを確かめ、偏りがあれば入れ替えの案を出します。" ],
   [ "スタッフから「次はどこ？」と何度も聞かれる", "スタッフはリンクから各自で確認",
-    "共有リンクを開いて名前を選ぶだけ。ログインはいりません。" ]
+    "共有リンクを開いて名前を選ぶだけ。アプリもログインもいりません。" ],
+  [ "誰をどこに配置するか、一人ずつ考える", "条件に沿って、配置を自動で決める",
+    "資格や一緒にできない組み合わせを考えて割り振ります。結果は手動で入れ替えられます。" ],
+  [ "毎朝、スタッフの経験を思い出しながら組む", "登録した評価をもとに、自動で配置",
+    "A・B・C は出勤の記録から自動で上がるので、毎日付け直す必要はありません。" ]
 ].each do |before, after, detail| %>
         <li class="lp-compare-row">
           <div class="lp-compare-before">
@@ -172,11 +182,74 @@
     <div class="lp-wrap">
       <h2 class="lp-h2">ローテポンでできること</h2>
 
-      <%# いちばんの売り: スタッフの評価 S〜D を考えた自動配置。ほかの「できること」より大きく見せる %>
-      <div class="lp-feature lp-feature-main">
+      <%# 1番目: 休憩回しまで自動(他社との差として言うこと)。ほかの「できること」より大きく見せる。
+          「休憩が少なめの人」は期間限定で全部のプランに出している(Organization の先頭)。知らせるだけで、時間割は自動では変えない %>
+      <div class="lp-feature lp-feature-main lp-feature-rest">
         <div class="lp-feature-text">
-          <p class="lp-feature-head"><span class="lp-feature-flag">いちばん大事にしたこと</span></p>
-          <h3>人の経験や能力を考えて、<br>配置を自動で作る。</h3>
+          <p class="lp-feature-head"><span class="lp-feature-flag">毎朝の段取りの中心</span></p>
+          <h3>交代と休憩まで入った時間割を、<br>自動で作る。</h3>
+          <p class="lp-feature-lead">班ごとにローテーション順（たとえば 入口 → 受付 → 搬入口 → 休憩）を決めておけば、その日の出勤者に合わせて、交代と休憩の入った時間割を組みます。</p>
+          <p>班ごとの休憩の見込みを事前に確かめ、偏りがあれば入れ替えの案も出します。「配置場所は固定」の班なら、持ち場の人は動かず、休憩回しの人が順に入って休憩を回します。</p>
+          <p class="lp-feature-sub">時間割の画面の［休憩が少なめの人］で、直近5回の出勤で休憩が見込みより少なかった人を確かめられます。見られるのは責任者だけで、時間割は自動では変えません（今は全部のプランで使えます。期間限定）。</p>
+        </div>
+        <div class="lp-mock" aria-label="時間割と班ごとの休憩の見込みの見本(架空のデータ)" role="img">
+          <p class="lp-mock-title">正面ゲート・受付の班　時間割</p>
+          <div class="lp-sheet-grid">
+            <span class="lp-sheet-label">時刻</span>
+            <% sample_staffs.each do |name| %><span class="lp-sheet-name"><%= name %></span><% end %>
+            <% sample_times.first(4).each_with_index do |time, t| %>
+              <span class="lp-sheet-label"><%= time %></span>
+              <% sample_staffs.each_index do |s| %>
+                <% place = sample_cell.call(s, t) %>
+                <span class="lp-cell <%= sample_class[place] %>"><%= place %></span>
+              <% end %>
+            <% end %>
+          </div>
+          <p class="lp-mock-title lp-mock-title-sub">班ごとの休憩の見込み</p>
+          <ul class="lp-forecast">
+            <li><span>A班</span><span class="lp-bar"><i class="is-full"></i></span><span class="lp-badge-ok">偏りなし</span></li>
+            <li><span>B班</span><span class="lp-bar"><i class="is-full"></i></span><span class="lp-badge-ok">偏りなし</span></li>
+            <li><span>C班</span><span class="lp-bar"><i class="is-warn"></i></span><span class="lp-badge-warn">入れ替えの案あり</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="lp-feature">
+        <div class="lp-feature-text">
+          <h3>スタッフは、アプリもログインもいらない。</h3>
+          <p>作った時間割は共有リンクで配ります。LINE などで送ったリンクを開いて、自分の名前を選ぶだけで、その日の持ち場と休憩の時間を確かめられます。今日初めて来た応援の人にも、その場で渡せます。</p>
+          <p class="lp-feature-sub">印刷もできます。リンクを発行し直すと、古いリンクは見られなくなります。</p>
+        </div>
+        <div class="lp-share" aria-label="共有リンクを開いたときの見本(架空のデータ)" role="img">
+          <div class="lp-mock lp-share-names">
+            <p class="lp-mock-title">自分の名前を選んでください</p>
+            <div class="lp-names">
+              <% sample_staffs.each_with_index do |name, i| %>
+                <span class="<%= "is-on" if i == 1 %>"><%= name %></span>
+              <% end %>
+            </div>
+            <p class="lp-mock-note">
+              <svg class="lp-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"></path><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"></path></svg>
+              リンクを開いて、名前を選ぶだけ
+            </p>
+          </div>
+          <div class="lp-phone lp-phone-inline">
+            <span class="lp-phone-cap">スタッフのスマホ</span>
+            <span class="lp-phone-title"><%= sample_staffs[1] %>さんの1日</span>
+            <% sample_times.first(4).each_with_index do |time, t| %>
+              <% place = sample_cell.call(1, t) %>
+              <span class="lp-phone-row <%= sample_class[place] %>"><span><%= time %>〜</span><b><%= place %></b></span>
+            <% end %>
+            <span class="lp-phone-foot">ログイン不要・リンクを開くだけ</span>
+          </div>
+        </div>
+      </div>
+
+      <%# 3番目: スタッフの評価 S〜D・資格・一緒にできない組み合わせを考えた自動配置。
+          他社にもあるので、他社に無い売りとしては書かない(ROADMAP「方針と期限」)。詳しい決まりは開閉の中 %>
+      <div class="lp-feature lp-feature-assign">
+        <div class="lp-feature-text">
+          <h3>人の経験や資格を考えて、<br>配置を割り振る。</h3>
           <p class="lp-feature-lead">スタッフの評価（S〜D）・資格・一緒にできない組み合わせを考えて割り振ります。大切な持ち場には経験のある人を優先し、2人以上の配置場所が新人だけにならないように組みます。</p>
           <%# 評価の詳しい決まりは、知りたい人だけが開いて読む(閉じていても開けると分かる札にする) %>
           <details class="lp-detail">
@@ -253,69 +326,10 @@
         </div>
       </div>
 
-      <div class="lp-feature">
-        <div class="lp-feature-text">
-          <h3>偏りの少ない休憩の時間割を、<br>自動で作る。</h3>
-          <p>班ごとのローテーション順を決めておくだけ。休憩の見込みを事前に確かめ、偏りがあれば入れ替えの案も出します。</p>
-        </div>
-        <div class="lp-mock" aria-label="時間割と班ごとの休憩の見込みの見本(架空のデータ)" role="img">
-          <p class="lp-mock-title">正面ゲート・受付の班　時間割</p>
-          <div class="lp-sheet-grid">
-            <span class="lp-sheet-label">時刻</span>
-            <% sample_staffs.each do |name| %><span class="lp-sheet-name"><%= name %></span><% end %>
-            <% sample_times.first(4).each_with_index do |time, t| %>
-              <span class="lp-sheet-label"><%= time %></span>
-              <% sample_staffs.each_index do |s| %>
-                <% place = sample_cell.call(s, t) %>
-                <span class="lp-cell <%= sample_class[place] %>"><%= place %></span>
-              <% end %>
-            <% end %>
-          </div>
-          <p class="lp-mock-title lp-mock-title-sub">班ごとの休憩の見込み</p>
-          <ul class="lp-forecast">
-            <li><span>A班</span><span class="lp-bar"><i class="is-full"></i></span><span class="lp-badge-ok">偏りなし</span></li>
-            <li><span>B班</span><span class="lp-bar"><i class="is-full"></i></span><span class="lp-badge-ok">偏りなし</span></li>
-            <li><span>C班</span><span class="lp-bar"><i class="is-warn"></i></span><span class="lp-badge-warn">入れ替えの案あり</span></li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="lp-feature">
-        <div class="lp-feature-text">
-          <h3>スタッフへの連絡・説明の手間を減らす。</h3>
-          <p>作った時間割はリンクで共有。スタッフはログインもアプリのインストールも不要。自分の名前を選ぶだけで、その日の予定を確かめられます。</p>
-          <p class="lp-feature-sub">印刷もできます。リンクを発行し直すと、古いリンクは見られなくなります。</p>
-        </div>
-        <div class="lp-share" aria-label="共有リンクを開いたときの見本(架空のデータ)" role="img">
-          <div class="lp-mock lp-share-names">
-            <p class="lp-mock-title">自分の名前を選んでください</p>
-            <div class="lp-names">
-              <% sample_staffs.each_with_index do |name, i| %>
-                <span class="<%= "is-on" if i == 1 %>"><%= name %></span>
-              <% end %>
-            </div>
-            <p class="lp-mock-note">
-              <svg class="lp-icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"></path><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"></path></svg>
-              リンクを開いて、名前を選ぶだけ
-            </p>
-          </div>
-          <div class="lp-phone lp-phone-inline">
-            <span class="lp-phone-cap">スタッフのスマホ</span>
-            <span class="lp-phone-title"><%= sample_staffs[1] %>さんの1日</span>
-            <% sample_times.first(4).each_with_index do |time, t| %>
-              <% place = sample_cell.call(1, t) %>
-              <span class="lp-phone-row <%= sample_class[place] %>"><span><%= time %>〜</span><b><%= place %></b></span>
-            <% end %>
-            <span class="lp-phone-foot">ログイン不要・リンクを開くだけ</span>
-          </div>
-        </div>
-      </div>
-
       <ul class="lp-more">
         <li>前日のうちに、翌日の出勤と配置を準備できます</li>
         <li>よく使う配置場所の組み合わせを、ひな形として保存できます</li>
         <li>配置場所・班・ローテーション順は、自分の現場に合わせて名前を付けて登録します</li>
-        <li>「配置場所は固定」の班も作れます。持ち場の人は動かず、休憩回しの人が順に入って休憩を回します</li>
         <li>自動配置では、班ごとの休憩の偏りが小さくなるように組みます</li>
         <li>自動配置で人数などが足りないときは、どこが足りないかを画面で知らせます</li>
       </ul>
@@ -429,19 +443,19 @@
     <div class="lp-wrap lp-maker">
       <div class="lp-maker-side">
         <p class="lp-maker-years"><b>20</b>年</p>
-        <p class="lp-maker-caption">現場のリーダーとして、毎日の配置とスタッフの教育を受け持ってきました。</p>
+        <p class="lp-maker-caption">現場のリーダーとして、毎朝の配置と休憩回し、スタッフの教育を受け持ってきました。</p>
       </div>
       <div class="lp-maker-body">
         <h2 class="lp-h2">現場を知っているからこそ、<br class="lp-br">作れたサービス。</h2>
-        <p>ローテポンは、1日数万人が訪れる施設で20年間、現場のリーダーとして配置やスタッフ教育を担当してきた経験から生まれました。</p>
+        <p>ローテポンは、1日数万人が訪れる施設で20年間、現場のリーダーとして、日ごとに顔ぶれが変わる応援スタッフの配置と休憩回しに向き合ってきた経験から生まれました。</p>
         <p>現場では、単純に人数を割り振ればいいわけではありません。</p>
         <ul class="lp-maker-list">
+          <li><%= check_icon %><span>休憩は、全員にできるだけ同じように回したい</span></li>
+          <li><%= check_icon %><span>今日初めて来た応援の人にも、すぐ持ち場と休憩の時間を伝えたい</span></li>
           <li><%= check_icon %><span>重要な持ち場には、経験のあるスタッフを配置したい</span></li>
-          <li><%= check_icon %><span>新人だけの組み合わせは避けたい</span></li>
-          <li><%= check_icon %><span>資格が必要な場所には、有資格者を配置したい</span></li>
-          <li><%= check_icon %><span>一緒に配置できないスタッフの組み合わせも考えたい</span></li>
+          <li><%= check_icon %><span>資格や、一緒に配置できない組み合わせも考えたい</span></li>
         </ul>
-        <p>こうした現場ならではの判断を、毎日の配置に反映できるようにしました。</p>
+        <p>こうした現場ならではの判断を、毎朝の配置と休憩回しに反映できるようにしました。</p>
         <p class="lp-maker-message"><strong><span>現場の責任者が大切にしてきた判断を、</span><br class="lp-br"><span>誰でも使える仕組みに。</span><br>それがローテポンです。</strong></p>
       </div>
     </div>
@@ -451,12 +465,18 @@
   <section class="lp-section lp-section-alt" id="price">
     <div class="lp-wrap">
       <h2 class="lp-h2">まずは、1つの現場から<br class="lp-br">始めてみませんか？</h2>
-      <p class="lp-lead">大がかりなシステム導入も、面倒な初期設定も必要ありません。まずは個人で使ってみて、現場で役立つことを実感してから会社での導入を検討できます。料金はすべて税込です。</p>
+      <% if signup_enabled? %>
+        <p class="lp-lead">初期費用は0円。申し込んだその場から使えます。まずは班長が個人で使ってみて、自分の現場で役立つと分かってから、会社での導入を相談できます。料金はすべて税込です。</p>
+      <% else %>
+        <p class="lp-lead">初期費用は0円。大がかりなシステムの導入はいりません。料金はすべて税込です。</p>
+      <% end %>
 
       <div class="lp-plans">
         <div class="lp-plan">
           <h3>無料</h3>
           <p class="lp-price">0<small>円</small></p>
+          <%# 値段の下の添え書き(日割りなど)。3つのプランで2行分の高さをそろえる %>
+          <div class="lp-price-subs"><p class="lp-price-sub">お試しのあとも、ずっと0円</p></div>
           <p class="lp-plan-catch">1日の出勤が<%= free_limit %>人までの現場なら、お試しのあとも無料のまま。</p>
           <ul>
             <li>1日の出勤 <strong><%= free_limit %>人</strong>まで</li>
@@ -465,11 +485,11 @@
             <li>現場のルールと、スタッフからの報告<span class="lp-nowrap">（匿名可）</span></li>
           </ul>
         </div>
-        <div class="lp-plan lp-plan-main">
-          <span class="lp-plan-flag">おすすめ</span>
+        <div class="lp-plan">
           <h3>個人</h3>
           <p class="lp-price">月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %><small>円</small></p>
-          <p class="lp-plan-catch">毎日の配置決めと休憩回しを、わずかな費用で効率化。</p>
+          <div class="lp-price-subs"><p class="lp-price-sub">1日あたり約<%= daily_price_yen(Organization::MONTHLY_PRICE_YEN) %>円</p></div>
+          <p class="lp-plan-catch">班長が個人で、自分の現場から始められます。</p>
           <ul>
             <li>1日の出勤 <strong><%= personal_limit %>人</strong>まで</li>
             <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ・ログインは<%= Organization::PERSONAL_USER_LIMIT %>人</li>
@@ -482,11 +502,16 @@
             <p class="lp-soon">個人の申し込みは準備中です</p>
           <% end %>
         </div>
-        <div class="lp-plan lp-plan-corp">
+        <%# おすすめは法人(狙う相手は1日10〜30人の現場。20人を超えると個人プランでは足りない。2026-11-21 作り手の決め) %>
+        <div class="lp-plan lp-plan-main lp-plan-corp">
+          <span class="lp-plan-flag">おすすめ</span>
           <h3>法人</h3>
           <p class="lp-price">月<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %><small>円</small></p>
-          <p class="lp-price-sub">年払いは <%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円</p>
-          <p class="lp-plan-catch">現場数・出勤人数・ログイン人数の上限なし。事業所単位で導入できます。</p>
+          <div class="lp-price-subs">
+            <p class="lp-price-sub">1日あたり約<%= daily_price_yen(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円</p>
+            <p class="lp-price-sub">年払いは <%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円（1日あたり約<%= daily_price_yen(Organization::CORPORATE_YEARLY_PRICE_YEN, per: :year) %>円）</p>
+          </div>
+          <p class="lp-plan-catch">1日10〜30人の現場に。現場数・出勤人数・ログイン人数の上限なし。事業所単位で導入できます。</p>
           <ul>
             <li>1事業所（支社・営業所）ごとの契約</li>
             <li>現場・出勤の人数・ログインできる人の<strong>上限なし</strong></li>
@@ -498,7 +523,7 @@
           <%= link_to "法人プランの申し込み", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-outline lp-btn-block" %>
         </div>
       </div>
-      <p class="lp-note">出勤の人数は、1つの現場・1日あたりの人数です。お試し中は法人プランと同じく、現場・出勤の人数・ログインできる人に上限がなく、CSV の書き出しとトラブル報告も使えます。お試しが終わると、法人の機能は法人プランにするまで使えません（データは残ります）。</p>
+      <p class="lp-note">1日あたりの金額は、月払いを30日、年払いを365日で割った目安です。出勤の人数は、1つの現場・1日あたりの人数です。お試し中は法人プランと同じく、現場・出勤の人数・ログインできる人に上限がなく、CSV の書き出しとトラブル報告も使えます。お試しが終わると、法人の機能は法人プランにするまで使えません（データは残ります）。</p>
 
       <div class="lp-trial-box">
         <p class="lp-trial-main"><strong>まずは<%= trial_label %>無料。使ってみてのアンケートに答えると、さらに<%= extension_label %>（合計<%= extended_total_label %>）。</strong></p>
@@ -567,6 +592,11 @@
     <div class="lp-wrap lp-narrow">
       <h2 class="lp-h2">よくある質問</h2>
       <dl class="lp-faq">
+        <%# シフト管理システムとは名乗らない(ROADMAP「方針と期限」)。今のシフト表と並べて使うものだと先に答える %>
+        <div class="lp-faq-item">
+          <dt>今使っているシフト表は、そのままでいいですか？</dt>
+          <dd>はい。ローテポンには、誰が何日に出勤するかを決めるシフト表づくりの機能はありません。シフト表で決まったその日の出勤者を、配置場所と休憩に割り振る時間割を作るためのサービスです。出勤・休みは、その日の画面で切り替えます。</dd>
+        </div>
         <div class="lp-faq-item">
           <dt>スマホで使えますか？</dt>
           <dd>はい。ブラウザで動くので、アプリのインストールはいりません。配置や時間割の操作もスマホでできますが、表が大きくなるため、パソコンやタブレットのほうが見やすいです。最新版の Chrome・Safari・Edge でお使いください。</dd>
@@ -623,11 +653,24 @@
     </div>
   </section>
 
+  <%# 6-2. 申し込む前に読める・使えるもの(記事と、登録なしのひな形)。オレンジは使わない(ひな形の案内は白地に紺の枠) %>
+  <section class="lp-section lp-section-alt lp-resources" id="guide">
+    <div class="lp-wrap lp-narrow">
+      <h2 class="lp-h2">申し込む前に、読める・使えるもの</h2>
+      <p class="lp-lead">休憩回しの組み方や、応援で初めて来た人への教え方など、現場で役立つことを<%= link_to "現場の手引き（記事）", guides_path %>にまとめています。</p>
+      <%= render "guides/template_download", heading: "休憩回しの表のひな形（エクセル）を、登録なしで配っています" %>
+    </div>
+  </section>
+
   <%# 7. 最後にもう一度 %>
   <section class="lp-section lp-final">
     <div class="lp-wrap lp-narrow">
-      <h2 class="lp-h2">毎朝の配置決めに、<br>悩む時間を減らしませんか？</h2>
-      <p>スタッフの配置も、休憩の時間割も、ローテポンがサポートします。</p>
+      <h2 class="lp-h2">明日の朝の配置と休憩回し、<br>ローテポンで作ってみませんか？</h2>
+      <% if signup_enabled? %>
+        <p>初期費用0円。班長が個人で、月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円から始められます（1日<%= free_limit %>人までは無料）。</p>
+      <% else %>
+        <p>初期費用0円。スタッフはアプリもログインもいりません。</p>
+      <% end %>
       <p class="lp-final-trial"><strong>まずは<%= trial_label %>、無料で体験。アンケートに答えると、さらに<%= extension_label %>。</strong></p>
       <%= render "landing/cta" %>
     </div>

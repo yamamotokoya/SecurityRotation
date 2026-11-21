@@ -181,4 +181,18 @@ class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
     get billing_path
     assert_select "#corporate li", text: "切り替えのときに、個人プランの月額のお支払いは運営者が止めます（払い済みの月の日割りの返金はしません）"
   end
+
+  test "法人の料金を日割りでも見せ、シフト表の次の配置と休憩回しと名乗る(シフト管理・管制とは名乗らない)" do
+    visit
+    body = css_select("main").text
+    assert_includes body, "1日あたり約#{(Organization::CORPORATE_MONTHLY_PRICE_YEN.to_r / 30).round}円"
+    assert_includes body, "1日あたり約#{(Organization::CORPORATE_YEARLY_PRICE_YEN.to_r / 365).round}円"
+    assert_includes body, "月払いを30日、年払いを365日で割った目安です"
+    assert_includes body, "初期費用はかかりません"
+    assert_includes body, "シフト表で決まったその日の出勤者を"
+    assert_includes body, "スタッフはアプリもログインもいりません"
+    assert_includes body, "シフト表づくり（誰が何日に出勤するか）や、勤怠管理・給与計算の機能はありません"
+    %w[管制 シフト管理システム AI].each { |word| assert_not_includes body, word, word }
+    assert_equal %w[休憩回し 伝える 配置 記録], css_select(".lp-fc-ease dt").map(&:text)
+  end
 end
