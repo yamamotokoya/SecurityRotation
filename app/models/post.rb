@@ -30,11 +30,18 @@
 # 毎日使う配置場所の印。その日の「必要」をまだ決めていない日は、基本の配置場所を
 # 「必要」として扱う(書き込むのは、その日の必要の一覧を初めて読むとき。PostActivation の先頭)。
 # 例外専用の配置場所は対象にしない。
+#
+# ■ 休憩に入る休憩回し(relief_rotation_group。交代ありの配置だけ。空は「現場全体」。ROADMAP 2-16 の2)
+# この配置場所の休憩に、どの休憩回しが入るか。「現場全体」(空・既定)か、同じ現場のローテーション
+# (複数の配置場所を回るもの)から選ぶ。選ぶと、そのローテーションの休憩回しだけが入る
+# (計算の決まりは SharedReliefScheduler の先頭)。交代ありの配置でなくなったら空に戻す。
+# ローテーションを消すと空(現場全体)に戻る(RotationGroup の relief_posts。データベースでも on_delete: nullify)
 class Post < ApplicationRecord
   include SiteScoped
   include DemoLimited
   demo_limit 20, "配置場所", "か所"
   belongs_to :rotation_group, optional: true
+  belongs_to :relief_rotation_group, class_name: "RotationGroup", optional: true, inverse_of: :relief_posts
   # 消す前に、まだ記録になっていない日のコマを記録へ先に残す(ScheduleRecordDay の先頭)。
   # コマを消す dependent より先に動かす
   before_destroy :preserve_unrecorded_slots, prepend: true
@@ -131,6 +138,25 @@ class Post < ApplicationRecord
       self.rotation_group_code = nil
     end
   end
+
+  # 休憩に入る休憩回しは、交代ありの配置だけで使う(例外専用・ほかの型に変えたら空に戻す)
+  before_validation { self.relief_rotation_group_id = nil unless rotation_type == "single_post" && !exception_only? }
+  RELIEF_SCOPE_ERROR = "休憩に入る休憩回しは、この現場のローテーションから選んでください".freeze
+  validate do
+    next if relief_rotation_group_id.nil?
+
+    group = RotationGroup.unscoped.find_by(id: relief_rotation_group_id)
+    errors.add(:base, RELIEF_SCOPE_ERROR) unless group&.multi_post? && group.site_id == site_id
+  end
+
+  RELIEF_SITE_WIDE = "現場全体".freeze
+  # 休憩に入る休憩回しの選択肢([[表示, ローテーションID], ...]。先頭は「現場全体」(nil))。今の現場のローテーションだけ
+  def self.relief_rotation_choices
+    [ [ RELIEF_SITE_WIDE, nil ] ] + RotationGroup.multi_post.order(:name).map { |group| [ "#{group.name}ローテーション", group.id ] }
+  end
+
+  # 休憩に入る休憩回しの書き方(「現場全体」「西園ローテーション」)
+  def relief_label = relief_rotation_group ? "#{relief_rotation_group.name}ローテーション" : RELIEF_SITE_WIDE
 
   # 循環グループに入っているか。出し入れは循環グループの画面で行う。
   # 入っていても、日によっては交代ありの配置として使える(その日の PostActivation#solo)

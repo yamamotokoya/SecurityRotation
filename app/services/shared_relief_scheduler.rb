@@ -34,6 +34,22 @@
 # 次の段階(ROADMAP 2-16 の2)で、交代ありの配置ごとに「休憩に入る休憩回し」(現場全体/◯◯ローテーション)を
 # 選べるようにする。そのときは shared_bundles の束ね方を、配置場所ごとの選び方で分ければよい。
 #
+# ■ 休憩に入る休憩回しを選んだ交代ありの配置(Post#relief_rotation_group。ROADMAP 2-16 の2。作り手の決め 2026-11-21)
+# 交代ありの配置ごとに、休憩に入る休憩回しを「現場全体」(既定。選ばない)か「◯◯ローテーション」から選べる
+# (近いところどうし。移動が少なくなるように)。
+# - ローテーションを選んだ交代ありの配置は、そのローテーションと1つのまとまりになり、そのローテーションの休憩回しだけが入る。
+#   選ばれたローテーションも、選んだ交代ありの配置とだけ休憩回しを共有する(現場全体のまとまりから外れる。
+#   ほかのまとまりの休憩回しは、そのローテーションにも選んだ配置場所にも入らない)
+# - 選んだローテーションと共有できない(交代間隔が違う・区切りの時刻がずれる)日は、その交代ありの配置の中だけで回す
+#   (選んだことを守り、ほかの休憩回しは入れない。余った人の振り分けで、ほかと同じく人数に合わせて人が付く)。
+#   relief_choice_warnings で知らせる
+# - 選んだローテーションがその日動いていない(時間割を作らない)日は、選んでいないのと同じ(現場全体)に扱う。
+#   毎日の必要・不要で変わることなので、休憩が無くならないほうに倒す(relief_choice_warnings で知らせる)
+# - 現場の設定が「ローテーションの中だけ」でも、選んだローテーションとは1つのまとまりにする
+#   (選んだ交代ありの配置は、そのローテーションの中の配置場所として扱う)。選んでいない交代ありの配置は今までどおり
+#   その中だけで回す。選んだローテーションがその日動いていなければ、その中だけで回す
+# - 選べるのは、同じ現場の「複数の配置場所を回る」ローテーションだけ(Post の検証)。ローテーションを消すと「現場全体」に戻る
+#
 # コマごとに
 #   1. これまでの休憩がいちばん少ない人から休ませる(全員の休憩がコマ1つ分の差以内にそろう)
 #   2. 持ち場の人は自分の班の巡回順序どおりに回る
@@ -88,14 +104,73 @@ class SharedReliefScheduler
 
   class << self
     # 時間割を作る班のうち、休憩回しを共有するまとまり([[班, ...], ...])。固定配置でない班を、
-    # コマの刻みが同じものどうしで束ねる(2つ以上そろうものだけ。大きいまとまりから)。
-    # 現場の設定で「ローテーションの中だけ」にしているときは共有しない(空の配列)
+    # 共有できるものどうしで束ねる(2つ以上そろうものだけ。大きいまとまりから)。
+    # 交代ありの配置が「休憩に入る休憩回し」にローテーションを選んでいれば、そのローテーションと一緒の
+    # まとまりにする(先頭の「休憩に入る休憩回しを選んだ交代ありの配置」)。
+    # 現場の設定で「ローテーションの中だけ」にしているときは、その選んだ分のまとまりだけを返す
     def shared_bundles(groups, date)
-      return [] unless enabled?(groups)
-
       # 「配置場所は固定」の班は、ここでは共有しない(stay_bundles で別に束ねる)
       eligible = groups.reject { |group| group.fixed? || group.stays_put? }.uniq
-      bundle_shareable(eligible, date).select { |bundle| bundle.size >= 2 }.sort_by { |bundle| [ -bundle.size, bundle.map(&:id).compact.min.to_i ] }
+      slots = eligible.to_h { |group| [ group, minute_slots(group, date) ] }.reject { |_, list| list.empty? }
+      choices = relief_choices(slots.keys, slots)
+      local = choices[:joined].group_by(&:last).map { |rotation, pairs| [ rotation, *pairs.map(&:first) ] }
+      others = slots.keys - local.flatten - choices[:alone]
+      bundles = enabled?(groups) ? bundle_shareable(others, date) : []
+      (bundles + local).select { |bundle| bundle.size >= 2 }.sort_by { |bundle| [ -bundle.size, bundle.map(&:id).compact.min.to_i ] }
+    end
+
+    # 交代ありの配置の「休憩に入る休憩回し」(Post#relief_rotation_group)の、その日の扱い。
+    # groups: その日に時間割を作る班。slots: 班 => minute_slots
+    # 戻り値: { joined: [[交代ありの配置の班, ローテーション], ...](一緒のまとまりにする),
+    #          alone: [交代ありの配置の班, ...](選んだローテーションと共有できないので、その中だけで回す),
+    #          unmatched: [[交代ありの配置の班, ローテーション], ...](alone の理由),
+    #          idle: [[交代ありの配置の班, ローテーションID], ...](選んだローテーションがその日動いていない。現場全体の扱い) }
+    def relief_choices(groups, slots)
+      result = { joined: [], alone: [], unmatched: [], idle: [] }
+      groups.each do |group|
+        target_id = relief_target_id(group)
+        next unless target_id
+
+        rotation = groups.find { |other| other.id == target_id && other.multi_post? }
+        if rotation.nil?
+          result[:idle] << [ group, target_id ]
+        elsif shareable?(slots[group], slots[rotation])
+          result[:joined] << [ group, rotation ]
+        else
+          result[:alone] << group
+          result[:unmatched] << [ group, rotation ]
+        end
+      end
+      result
+    end
+
+    # 交代ありの配置の班が選んでいる「休憩に入る休憩回し」のローテーションID(選んでいなければ nil=現場全体)。
+    # 交代ありの配置の班は配置場所と同じ名前で作る(RotationGroup.for_post!)ので、まだ保存していない班
+    # (自動配置の画面の見込み RestForecast が使う)は名前で配置場所を引く
+    def relief_target_id(group)
+      return unless group.single_post?
+
+      post = group.persisted? ? group.posts.first : Post.for_rotation.find_by(name: group.name)
+      post&.relief_rotation_group_id
+    end
+
+    # 「休憩に入る休憩回し」の選び方のために、思ったとおりに回らない交代ありの配置の知らせ(時間割の画面で出す)。
+    # groups はその日の時間割に出ている班
+    def relief_choice_warnings(groups, date)
+      eligible = groups.reject { |group| group.fixed? || group.stays_put? }.uniq
+      slots = eligible.to_h { |group| [ group, minute_slots(group, date) ] }.reject { |_, list| list.empty? }
+      choices = relief_choices(slots.keys, slots)
+      warnings = choices[:unmatched].map do |group, rotation|
+        "「#{group.name}」は休憩に入る休憩回しに「#{rotation.name}」を選んでいますが、交代間隔かコマの区切りの時刻が違うため、" \
+          "「#{rotation.name}」の休憩回しが入れません。「#{group.name}」の中だけで休憩を回しています。交代間隔と区切りの時刻をそろえてください。"
+      end
+      names = RotationGroup.where(id: choices[:idle].map(&:last)).pluck(:id, :name).to_h
+      warnings + choices[:idle].filter_map do |group, target_id|
+        next unless names[target_id]
+
+        instead = enabled?(groups) ? "現場全体の休憩回しが入ります" : "「#{group.name}」の中だけで休憩を回しています"
+        "「#{group.name}」は休憩に入る休憩回しに「#{names[target_id]}」を選んでいますが、この日は「#{names[target_id]}」の時間割が無いため、#{instead}。"
+      end
     end
 
     # 班を、共有できる(shareable?)ものどうしのまとまりに分ける(1班だけのまとまりも返す。コマが作れない班は入れない)。

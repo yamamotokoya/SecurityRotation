@@ -47,6 +47,8 @@ class RotationGroup < ApplicationRecord
   accepts_nested_attributes_for :rotation_group_time_rules, allow_destroy: true, reject_if: :all_blank
 
   has_many :schedule_overrides, dependent: :destroy
+  # 休憩に入る休憩回しにこのローテーションを選んでいる交代ありの配置(Post の先頭)。消したら「現場全体」に戻す
+  has_many :relief_posts, class_name: "Post", foreign_key: :relief_rotation_group_id, inverse_of: :relief_rotation_group, dependent: :nullify
 
   validates :name, presence: true
   # 交代の間隔は5分以上(24時間の当務でも1日のコマが多くなりすぎないように)

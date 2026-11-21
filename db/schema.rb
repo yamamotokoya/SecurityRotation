@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_21_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_21_140000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -186,6 +186,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_130000) do
     t.integer "min_score"
     t.string "name"
     t.text "notes"
+    t.integer "relief_rotation_group_id"
     t.integer "required_count"
     t.string "rotation_group_code"
     t.string "rotation_type"
@@ -193,6 +194,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_130000) do
     t.integer "site_id", null: false
     t.text "staff_guide"
     t.datetime "updated_at", null: false
+    t.index ["relief_rotation_group_id"], name: "index_posts_on_relief_rotation_group_id"
     t.index ["site_id"], name: "index_posts_on_site_id"
   end
 
@@ -519,6 +521,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_130000) do
   add_foreign_key "post_activations", "posts"
   add_foreign_key "post_qualification_requirements", "posts"
   add_foreign_key "post_qualification_requirements", "qualifications"
+  add_foreign_key "posts", "rotation_groups", column: "relief_rotation_group_id", on_delete: :nullify
   add_foreign_key "posts", "sites"
   add_foreign_key "qualifications", "organizations"
   add_foreign_key "rotation_group_posts", "posts"
