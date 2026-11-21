@@ -1,7 +1,7 @@
 <%#
   その日に使う配置場所のスイッチの一覧(配置場所の画面と、自動配置の画面の［編集］で同じものを出す)。
   ローテーションごとにまとめ、見出しのスイッチでローテーションごと、行のスイッチで1カ所ずつ切り替える。
-  ローテーションに入っていない配置場所は「単独の配置場所」にまとめる。例外専用の配置場所は出さない(その日の必要/不要が無い)。
+  ローテーションに入っていない配置場所(交代あり・交代なし)は「ローテーションに入っていない配置場所」にまとめる。例外専用の配置場所は出さない(その日の必要/不要が無い)。
   ローテーションの配置場所をその日だけ交代ありの配置として使う切り替えは、いちばん下の畳んだ欄に置く(ふだんは使わない)。
   locals: posts(その現場の配置場所。post_activations を先に読み、PostActivation.fill_base_posts_on! を先に呼んでおく。
                 配置場所ごとに問い合わせない), return_to(切り替えたあとに戻る URL。nil なら押した画面へ戻る)
@@ -12,7 +12,7 @@
   cycle_posts = daily_posts.select(&:in_cycle?)
   posts_by_group = cycle_posts.group_by(&:rotation_group_code).sort_by(&:first)
   single_posts = daily_posts.reject(&:in_cycle?)
-  # ローテーションで回す日に「必要」か(その日だけ単独で使う配置場所は入れない)
+  # ローテーションで回す日に「必要」か(その日だけ交代ありの配置として使う配置場所は入れない)
   in_group = ->(post) { post.active_on?(date) && !post.solo_on?(date) }
   name_badges = lambda do |post|
     safe_join([
@@ -47,7 +47,7 @@
             <li class="switch-row" id="<%= dom_id(post) %>">
               <div class="switch-name">
                 <%= name_badges.(post) %>
-                <% if post.active_on?(date) && post.solo_on?(date) %><span class="switch-meta"><%= work_day_word %>は単独で使用中</span><% end %>
+                <% if post.active_on?(date) && post.solo_on?(date) %><span class="switch-meta"><%= work_day_word %>は交代ありの配置として使用</span><% end %>
               </div>
               <%= render "posts/switch", url: toggle_activation_post_path(post), fields: { solo: "0" },
                     state: in_group.(post) ? :on : :off, label: post.name, return_to: return_to %>
@@ -58,9 +58,9 @@
     <% end %>
 
     <% if single_posts.any? %>
-      <section class="switch-card switch-card-single" aria-label="単独の配置場所">
+      <section class="switch-card switch-card-single" aria-label="ローテーションに入っていない配置場所">
         <div class="switch-card-title">
-          <span class="switch-kind">単独の配置場所</span>
+          <span class="switch-kind">ローテーションに入っていない配置場所</span>
           <span class="switch-meta">必要 <%= single_posts.count { |post| post.active_on?(date) } %> / <%= single_posts.size %>カ所</span>
         </div>
         <ul class="switch-list">
@@ -78,7 +78,7 @@
     <% if cycle_posts.any? %>
       <% solo_used = cycle_posts.any? { |post| post.active_on?(date) && post.solo_on?(date) } %>
       <details class="switch-fold"<%= " open" if solo_used %>>
-        <summary>ローテーションの配置場所を、<%= work_day_word %>だけ単独で使う</summary>
+        <summary>ローテーションの配置場所を、<%= work_day_word %>だけ交代ありの配置として使う</summary>
         <p class="switch-fold-note">ここで「必要」にした配置場所は、<%= work_day_word %>はローテーションから外れ、その配置場所だけで交代します。ローテーションの残りの配置場所は、いつもどおり回ります。</p>
         <ul class="switch-list">
           <% cycle_posts.each do |post| %>
@@ -89,7 +89,7 @@
               </div>
               <%= render "posts/switch", url: toggle_activation_post_path(post), fields: { solo: "1" },
                     state: post.active_on?(date) && post.solo_on?(date) ? :on : :off,
-                    label: "#{post.name}（単独で使う）", return_to: return_to %>
+                    label: "#{post.name}（交代ありの配置として使う）", return_to: return_to %>
             </li>
           <% end %>
         </ul>

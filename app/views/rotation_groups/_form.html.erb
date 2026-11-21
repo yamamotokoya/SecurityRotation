@@ -64,8 +64,6 @@
     <%= hidden_field_tag "rotation_group[post_ids][]", "" %>
   </div>
 
-  <%= render "rotation_style_field", f: f %>
-
   <div class="form-actions">
     <%= f.submit rotation_group.persisted? ? "更新する" : "ローテーションを作る", class: "btn btn-primary btn-large" %>
     <%= link_to "キャンセル", rotation_groups_path, class: "btn btn-secondary" %>

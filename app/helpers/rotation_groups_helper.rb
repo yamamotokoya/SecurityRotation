@@ -188,13 +188,6 @@ module RotationGroupsHelper
     (@qualification_shortage_books[date] ||= QualificationShortageBook.new(date)).entries_for(group.id)
   end
 
-  # 班の回り方の札。「配置場所は固定」の班だけに出す(班の一覧・時間割・自動配置の見出し)
-  def rotation_style_pill(group)
-    return unless group&.multi_post? && group.stay?
-
-    tag.span("配置場所は固定", class: "pill pill-stay", title: "持ち場の人は動かず、休憩回しの人が順に入ります")
-  end
-
   # 「配置場所は固定」の班の休憩回しの人(その日の時間割を作ったときの記録から)
   def stay_reliever_ids_for(group, date)
     Array(SharedReliefScheduler.stay_record_for(group, date)&.dig("reliever_ids")).map(&:to_i).to_set
@@ -220,48 +213,6 @@ module RotationGroupsHelper
   # 自動配置画面は班を名前で並べるので、「配置場所は固定」の班の名前をまとめて引く
   def stay_rotation_group_names(names)
     RotationGroup.where(name: names, rotation_type: :multi_post, rotation_style: :stay).pluck(:name).to_set
-  end
-
-  # 班の回り方を選ぶカードの小さな図。配置場所の箱が3つ並ぶ。
-  #   :rotate … 人が矢印で箱を順に回る
-  #   :stay   … 人は箱に留まり、休憩回しの人(白抜き)から各箱へ点線の矢印が伸びる
-  # 意味は横の文章で伝えるので、読み上げでは飛ばす(aria-hidden)
-  def rotation_style_diagram(style)
-    marker = "rs-arrow-#{style}"
-    boxes = [ 8, 88, 168 ].zip(%w[A B C]).map do |x, name|
-      %(<rect class="rs-box" x="#{x}" y="24" width="64" height="48" rx="6"/>) +
-        %(<text class="rs-label" x="#{x + 7}" y="37">#{name}</text>)
-    end.join
-    people = [ 40, 120, 200 ].map { |cx| rotation_style_person(cx, 52) }.join
-
-    arrows =
-      if style.to_sym == :stay
-        # 休憩回しの人(下の真ん中)から、A・B・C のそれぞれへ点線の矢印を伸ばす(休む人の場所へ入る)
-        # 班をまたぐ休憩回しの図と同じ形: 点線の弧のあと短い実線、線は三角の底辺の真ん中に届く
-        [ [ 106, 110, 40 ], [ 120, 104, 120 ], [ 134, 110, 200 ] ].map do |sx, sy, ex|
-          %(<path class="rs-arrow rs-arrow-dashed" d="M#{sx} #{sy} Q#{ex} #{sy} #{ex} 92"/>) +
-            %(<path class="rs-arrow" d="M#{ex} 92 L#{ex} 86" marker-end="url(##{marker})"/>)
-        end.join +
-          rotation_style_person(120, 118, relief: true) +
-          %(<text class="rs-caption" x="120" y="146" text-anchor="middle">休憩回し</text>) +
-          %(<text class="rs-note" x="120" y="14" text-anchor="middle">持ち場の人は動かない</text>)
-      else
-        %(<path class="rs-arrow" d="M48 19 Q80 2 112 19" marker-end="url(##{marker})"/>) +
-          %(<path class="rs-arrow" d="M128 19 Q160 2 192 19" marker-end="url(##{marker})"/>) +
-          %(<path class="rs-arrow" d="M196 78 Q120 104 44 78" marker-end="url(##{marker})"/>) +
-          %(<text class="rs-note" x="120" y="118" text-anchor="middle">全員が順に回る</text>)
-      end
-
-    <<~SVG.html_safe
-      <svg class="rotation-style-diagram" viewBox="0 0 240 #{style.to_sym == :stay ? 150 : 126}" aria-hidden="true" focusable="false">
-        <defs>
-          <marker id="#{marker}" viewBox="0 0 10 10" refX="#{style.to_sym == :stay ? 0 : 8}" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path class="rs-arrow-head" d="M0 0 L10 5 L0 10 z"/>
-          </marker>
-        </defs>
-        #{boxes}#{people}#{arrows}
-      </svg>
-    SVG
   end
 
   # 班をまたぐ休憩回しを選ぶカードの小さな図。班が2つ(配置場所2つずつ)並ぶ。

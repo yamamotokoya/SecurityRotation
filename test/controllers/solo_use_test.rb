@@ -57,7 +57,7 @@ class SoloUseTest < ActionDispatch::IntegrationTest
     assert_not @a.reload.active_on?(@today)
   end
 
-  test "配置場所一覧では、ローテーションの配置場所が「その日だけ単独で使う」の欄にも出て、単独で必要な日はグループの欄では不要に見える" do
+  test "配置場所一覧では、ローテーションの配置場所が「その日だけ交代ありの配置として使う」の欄にも出て、そう使う日はグループの欄では不要に見える" do
     PostActivation.set!(@a, @today, solo: true)
 
     get posts_url
@@ -65,7 +65,7 @@ class SoloUseTest < ActionDispatch::IntegrationTest
     assert_select "li#post_#{@a.id}-solo", text: /「正門エリア」に入っています/
     assert_select "li#post_#{@a.id}-solo .day-switch-on"
     assert_select "li#post_#{@a.id} .day-switch-off"
-    assert_select "li#post_#{@a.id} .switch-meta", text: /単独で使用中/
+    assert_select "li#post_#{@a.id} .switch-meta", text: /交代ありの配置として使用/
   end
 
   test "グループ全体を必要にすると、単独で使う指定の配置場所もグループで回すよう揃う" do

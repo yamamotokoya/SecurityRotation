@@ -21,7 +21,7 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
     Staff.create!(name:, grade_override: grade).tap { |s| s.work_histories.create!(work_date: @date) }
   end
 
-  test "自動配置画面: ②の班に札と「休憩回しが順に入る」が出て、休憩回しの人の行き先に班名が出る" do
+  test "自動配置画面: ②の班に「休憩回しが順に入る」が出て、休憩回しの人の行き先に班名が出る" do
     gate, lot = stay_group("固定西", %w[正面ゲート 駐車場])
     keepers = [ staff("持ち場1"), staff("持ち場2") ]
     reliever = staff("回し1")
@@ -30,7 +30,7 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
 
     get rotation_url
     assert_response :success
-    assert_select ".cluster-card .cluster-header .pill-stay", text: "配置場所は固定"
+    assert_select ".cluster-card .cluster-header .pill-stay", 0
     assert_select ".cluster-card .cluster-status", text: /2カ所に休憩回しが順に入る/
     assert_select ".standby-pool li", text: /回し1/ do
       assert_select ".standby-destination", text: "休憩回し（「固定西」に順に入る）"
@@ -167,7 +167,7 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
     assert_select "a", text: "ローテーション順"
   end
 
-  test "自動配置画面: ②の班は「配置場所は固定」の札だけで、「班で回す」は出さない" do
+  test "自動配置画面: 回り方の札は出さず、どのローテーションも「ローテーションで回す」の札" do
     gate, lot = stay_group("固定西", %w[正面ゲート 駐車場])
     door, dock = stay_group("回る東", %w[東門 搬入口], style: :rotate)
     people = [ gate, lot, door, dock ].to_h { |post| [ post.id.to_s, [ staff("持ち場#{post.name}").id ] ] }
@@ -175,8 +175,9 @@ class StayRotationScreensTest < ActionDispatch::IntegrationTest
 
     get rotation_url
     assert_select "section.cluster-card[aria-label=?]", "ローテーション「固定西」" do
-      assert_select ".pill-stay", text: "配置場所は固定"
-      assert_select ".pill-group", 0
+      assert_select ".pill-group", text: "ローテーションで回す"
+      assert_select ".pill-stay", 0
+      assert_select ".cluster-status", text: /休憩回しが順に入る/
     end
     assert_select "section.cluster-card[aria-label=?]", "ローテーション「回る東」" do
       assert_select ".pill-group", text: "ローテーションで回す"

@@ -8,24 +8,13 @@ class RotationGroupsHelperTest < ActionView::TestCase
                                     start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("10:00"), slot_duration_minutes: 30)
   end
 
-  test "自動配置画面の札は「配置場所は固定」の班の名前だけに付く" do
+  test "自動配置画面で見分ける「配置場所は固定」の班の名前は、その班だけ" do
     assert_equal Set.new([ "検証固定班" ]), stay_rotation_group_names([ "検証固定班", "検証回る班" ])
   end
 
-  test "札は「配置場所は固定」の班だけに出る" do
-    assert_dom_equal %(<span class="pill pill-stay" title="持ち場の人は動かず、休憩回しの人が順に入ります">配置場所は固定</span>),
-                     rotation_style_pill(@stay)
-    assert_nil rotation_style_pill(@rotate)
-  end
-
-  test "図は2種類で、読み上げでは飛ばす" do
-    %i[rotate stay].each do |style|
-      svg = rotation_style_diagram(style)
-      assert_includes svg, %(aria-hidden="true")
-      assert_equal 3, svg.scan("rs-box").size
-    end
-    assert_includes rotation_style_diagram(:stay), "rs-person-relief"
-    assert_not_includes rotation_style_diagram(:rotate), "rs-person-relief"
+  test "回り方の札と図は出さない(「配置場所は固定」は画面から選べない)" do
+    assert_not respond_to?(:rotation_style_pill)
+    assert_not respond_to?(:rotation_style_diagram)
   end
 
   test "班をまたぐ休憩回しの図: 自分の班だけなら休憩回しは班ごとに2人、ほかの班にも入るなら1人から4か所へ矢印" do

@@ -152,11 +152,7 @@ class RotationGroupsController < ApplicationController
     return redirect_to(edit_settings_rotation_group_path(@rotation_group)) unless @rotation_group.multi_post?
 
     @rotation_group.assign_attributes(cycle_params)
-    style_changed = @rotation_group.rotation_style_changed?
     save_cycle(:edit, "ローテーション「%s」を更新しました。")
-    # 回り方を変えたら、その日の時間割も作り直す(札と中身を合わせる。時間割の設定の保存と同じ)。
-    # 配置場所を入れ直すときにも作り直されるが、回り方だけ変えたときも確実に合わせる
-    regenerate_schedule if style_changed && response.redirect?
   end
 
   def destroy
@@ -563,17 +559,17 @@ class RotationGroupsController < ApplicationController
     @rotation_group = RotationGroup.find(params[:id])
   end
 
-  # 班の回り方(rotation_style)も受け取る。一覧にない値はモデルの検証で弾く(RotationGroup の先頭)
+  # 班の回り方(rotation_style)は画面から選ばない(いつも rotate。「配置場所は固定」は 2026-11-21 に画面から外した)。
+  # 今ある stay の班はそのまま動く(計算は RotationGroup#stays_put? を見る)
   def cycle_params
-    params.require(:rotation_group).permit(:name, :start_time, :end_time, :slot_duration_minutes, :rotation_style)
+    params.require(:rotation_group).permit(:name, :start_time, :end_time, :slot_duration_minutes)
   end
 
   def rotation_group_settings_params
     params.require(:rotation_group).permit(
       :start_time,
       :end_time,
-      :slot_duration_minutes,
-      :rotation_style
+      :slot_duration_minutes
     )
   end
 end

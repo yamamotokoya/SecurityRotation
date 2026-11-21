@@ -143,7 +143,7 @@
         </div>
       <% else %>
         <%
-          # その日に回る班で分ける(班に入っていても、単独で使う日は単独のカード)
+          # その日に回る班で分ける(班に入っていても、交代ありの配置として使う日は1カ所ずつのカード)
           group_codes = @posts.map { |p| p.cycle_code_on(Current.work_date) }.compact.uniq
           posts_by_group = @posts.group_by { |p| p.cycle_code_on(Current.work_date) }
           single_posts = posts_by_group.delete(nil) || []
@@ -182,12 +182,7 @@
             <section class="cluster-card" aria-label="ローテーション「<%= group_code %>」">
               <div class="cluster-header">
                 <div class="cluster-header-left">
-                  <%# 「配置場所は固定」の班は「班で回す」と並べると矛盾して見えるので、札は1つだけ %>
-                  <% if stay_group_names.include?(group_code) %>
-                    <span class="pill pill-stay">配置場所は固定</span>
-                  <% else %>
-                    <span class="pill pill-group">ローテーションで回す</span>
-                  <% end %>
+                  <span class="pill pill-group">ローテーションで回す</span>
                   <h2 class="cluster-title"><%= group_code %></h2>
                 </div>
                 <span class="cluster-status">
@@ -210,7 +205,7 @@
           <% end %>
 
           <% if single_posts.any? %>
-            <section aria-label="単独で配置する場所">
+            <section aria-label="交代ありの配置・交代なしの配置">
               <h2 class="cluster-section-title">交代ありの配置・交代なしの配置</h2>
               <div class="post-card-grid">
                 <%= render partial: "post_card", collection: single_posts, as: :post, locals: { show_rest_forecast: true } %>
@@ -240,7 +235,7 @@
                   時間割を作るとき、待機の人は名札に出ているローテーションへ入り、そのローテーションの<strong>休憩要員</strong>として順番に交代します。
                 <% end %>
                 <% if @rest_forecast&.stay? %>
-                  「配置場所は固定」のローテーションの休憩回しは、名札に出ているローテーションの持ち場に順に入って休憩を回します。
+                  名札に「〜に順に入る」と出ている休憩回しの人は、そのローテーションの持ち場に順に入って休憩を回します。
                 <% end %>
                 ほかのローテーションへ入れたいときは、名札をそのローテーションの待機の欄へドラッグしてください（配置場所の名札に重ねると入れ替わります）。
               </p>
@@ -274,7 +269,7 @@
       <aside class="rotation-aside" aria-label="時間割づくり">
         <div class="aside-card" id="step4">
           <h2>配置が決まったら</h2>
-          <p>この配置（ドラッグで動かした分も含む）をもとに、ローテーションごとに交代と休憩の時間割を作ります。単独の配置場所は、場所ごとに1つの時間割になります。</p>
+          <p>この配置（ドラッグで動かした分も含む）をもとに、ローテーションごとに交代と休憩の時間割を作ります。ローテーションに入っていない配置場所は、場所ごとに1つの時間割になります。</p>
           <%# 出勤者が必要人数の合計より少ないときは、作る前にもう一度そのことを伝える(作ることはできる) %>
           <% if @staff_shortage %>
             <p class="alert alert-warning shortage-note"><%= shortage_message(@staff_shortage) %></p>

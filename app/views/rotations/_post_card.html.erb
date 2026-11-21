@@ -1,4 +1,4 @@
-<%# 配置場所ごとの枠。班のカードの中に並べる。単独・固定の配置場所(show_rest_forecast: true)は、それ自体が1枚のカード %>
+<%# 配置場所ごとの枠。班のカードの中に並べる。ローテーションに入っていない配置場所(交代あり・交代なし。show_rest_forecast: true)は、それ自体が1枚のカード %>
 <% check = post_assignment_check(post) %>
 <% post_notes = @assignment_notes[post.id.to_s] || {} %>
 <% solo = local_assigns[:show_rest_forecast] %>
@@ -13,7 +13,7 @@
 
   <div class="post-card-header">
     <div class="post-card-title">
-      <% if solo %><span class="pill pill-solo"><%= fixed ? "交代なし" : "単独" %></span><% end %>
+      <% if solo %><span class="pill pill-solo"><%= fixed ? "交代なし" : "交代あり" %></span><% end %>
       <h3><%= render "posts/staff_guide", post: post %></h3>
       <%= burden_skulls(post) %>
       <% if post.important? %><span class="pill pill-warn" title="要注意の人は自動では入れません">重要</span><% end %>

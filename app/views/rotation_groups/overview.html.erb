@@ -5,10 +5,9 @@
 
   <div class="page-header">
     <div>
-      <h1 class="page-title"><%= @rotation_group.name %> <%= rotation_style_pill(@rotation_group) %></h1>
+      <h1 class="page-title"><%= @rotation_group.name %></h1>
       <p class="page-subtitle">
-        <%# 「配置場所は固定」の班は見出しの札で分かるので、「班で回す」は出さない %>
-        <% unless @rotation_group.stays_put? %><%= @rotation_group.rotation_type_text %>／<% end %>
+        <%= @rotation_group.rotation_type_text %>／
         <%= @rotation_group.hours_label %>
         （基本<%= @rotation_group.slot_duration_minutes %>分交代）
       </p>
@@ -52,7 +51,7 @@
                 <td class="text-center"><%= post.condition_text || "—" %></td>
                 <td class="text-center">
                   <% if post.active_on?(Current.work_date) && post.solo_on?(Current.work_date) %>
-                    <span class="badge badge-secondary" title="この日はローテーションで回さず、交代ありの配置として使います"><%= work_day_word %>は単独で使用</span>
+                    <span class="badge badge-secondary" title="この日はローテーションで回さず、交代ありの配置として使います"><%= work_day_word %>は交代ありの配置として使用</span>
                   <% elsif post.active_on?(Current.work_date) %>
                     <span class="badge badge-success"><%= work_day_word %>必要</span>
                   <% else %>

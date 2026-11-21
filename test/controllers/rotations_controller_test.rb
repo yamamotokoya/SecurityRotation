@@ -40,7 +40,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     assert_select ".cluster-title", text: "東園エリア", count: 0
-    assert_select "[data-post-card='#{post.id}'] .pill", text: "単独"
+    assert_select "[data-post-card='#{post.id}'] .pill", text: "交代あり"
   end
 
   test "自動配置の理由を保存し、手動で動かした人は「手動で変更」になる" do

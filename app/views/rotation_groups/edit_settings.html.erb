@@ -59,8 +59,6 @@
       <p class="form-help">終了時刻が開始時刻より前なら、翌日の終了時刻として扱います（夜勤。例: 22:00〜6:00 は翌6:00まで）。同じ時刻なら24時間の勤務です。日付は始まった日の時間割になります。</p>
     </div>
 
-    <%= render "rotation_style_field", f: f if @rotation_group.multi_post? %>
-
     <div class="form-actions">
       <%= f.submit "保存する", class: "btn btn-primary btn-large" %>
       <%= link_to "キャンセル", safe_return_path(rotation_group_path(@rotation_group)), class: "btn btn-secondary" %>
