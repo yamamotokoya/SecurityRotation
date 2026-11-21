@@ -59,6 +59,24 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "個人の申し込みは準備中です"
   end
 
+  test "料金の欄のボタンは、3つのプランの下に「無料で試す」1つだけ。法人の申し込みは小さなリンクで残す" do
+    get root_url
+    assert_select ".lp-plan a.lp-btn", count: 0
+    assert_select ".lp-plans-cta a.lp-btn-primary[href='#{signup_path}']", text: "#{Organization.trial_label}無料で試す"
+    assert_select ".lp-plans-cta-note", text: /お試しのあとに、プランを選べます/
+    assert_select ".lp-plans-cta-corp a[href='#{apply_path(type: "corporate")}']", text: /請求書払いで、すぐに法人プランを申し込みたい方/
+    assert_select ".lp-plan-corp a[href='#corporate']", text: "導入するときのことを読む"
+  end
+
+  test "個人の申し込みを閉じているあいだは、料金の下のボタンを法人の申し込みにする" do
+    Rails.env.stub(:production?, true) do
+      ENV.delete("SIGNUP_ENABLED")
+      get root_url
+    end
+    assert_select ".lp-plans-cta a.lp-btn-primary[href='#{apply_path(type: "corporate")}']", text: "法人プランの申し込み"
+    assert_select ".lp-plans-cta a[href='#{signup_path}']", count: 0
+  end
+
   test "本番でも個人の申し込みを開けたら(SIGNUP_ENABLED)、紹介ページに「無料で試す」が出る" do
     Rails.env.stub(:production?, true) do
       ENV["SIGNUP_ENABLED"] = "1"

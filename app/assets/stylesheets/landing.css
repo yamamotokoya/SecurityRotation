@@ -619,7 +619,12 @@
   padding: 12px; border-radius: 10px; background: var(--lp-bg-alt);
   text-align: center; font-size: 14px; color: var(--lp-muted);
 }
-.lp .lp-plans + .lp-note { margin-top: 16px; }
+.lp .lp-plans-cta + .lp-note { margin-top: 16px; }
+/* 料金の3つのカードの下に、ボタンを1つだけ(どのプランもお試しから始まる) */
+.lp .lp-plans-cta { margin-top: 28px; text-align: center; }
+.lp .lp-plans-cta .lp-btn { min-width: min(100%, 360px); }
+.lp .lp-plans-cta-note { margin: 10px 0 0; font-size: 14px; color: var(--lp-muted, #5B6478); }
+.lp .lp-plans-cta-corp { margin: 8px 0 0; font-size: 14px; }
 /* 「（匿名可）」のような短い添え書きを、途中で折り返さない */
 .lp .lp-nowrap { white-space: nowrap; }
 /* お試しの約束(表の下) */

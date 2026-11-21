@@ -496,11 +496,6 @@
             <li>クレジットカード払い・いつでも解約できます</li>
             <li>現場のルールと、スタッフからの報告<span class="lp-nowrap">（匿名可）</span></li>
           </ul>
-          <% if signup_enabled? %>
-            <%= link_to "#{trial_label}無料で試す", signup_path(utm_source: carried_utm_source), class: "lp-btn lp-btn-primary lp-btn-block" %>
-          <% else %>
-            <p class="lp-soon">個人の申し込みは準備中です</p>
-          <% end %>
         </div>
         <%# おすすめは法人(狙う相手は1日10〜30人の現場。20人を超えると個人プランでは足りない。2026-11-21 作り手の決め) %>
         <div class="lp-plan lp-plan-main lp-plan-corp">
@@ -520,8 +515,21 @@
             <li>クレジットカードか請求書で払えます</li>
           </ul>
           <a href="#corporate" class="lp-plan-more">導入するときのことを読む</a>
-          <%= link_to "法人プランの申し込み", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-outline lp-btn-block" %>
         </div>
+      </div>
+      <%# どのプランも、まずお試しから始まる(プランは、お試しが終わったときに選ぶ。PlanChoicesController)。
+          なのでボタンはプランごとに置かず、3つの下に1つだけ。請求書払いですぐ法人で契約したい会社のために、
+          法人の申し込みは小さなリンクで残す(2026-11-21 作り手の決め)。
+          個人の申し込みを閉じているあいだ(SIGNUP_ENABLED が無い本番)は、法人の申し込みをボタンにする %>
+      <div class="lp-plans-cta">
+        <% if signup_enabled? %>
+          <%= link_to "#{trial_label}無料で試す", signup_path(utm_source: carried_utm_source), class: "lp-btn lp-btn-primary" %>
+          <p class="lp-plans-cta-note">お試しのあとに、プランを選べます。選ばなければ、そのまま無料プランで使えます。</p>
+          <p class="lp-plans-cta-corp"><%= link_to "請求書払いで、すぐに法人プランを申し込みたい方はこちら", apply_path(type: "corporate", utm_source: carried_utm_source) %></p>
+        <% else %>
+          <%= link_to "法人プランの申し込み", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-primary" %>
+          <p class="lp-plans-cta-note">個人の申し込みは準備中です。</p>
+        <% end %>
       </div>
       <p class="lp-note">1日あたりの金額は、月払いを30日、年払いを365日で割った目安です。出勤の人数は、1つの現場・1日あたりの人数です。お試し中は法人プランと同じく、現場・出勤の人数・ログインできる人に上限がなく、CSV の書き出しとトラブル報告も使えます。お試しが終わると、法人の機能は法人プランにするまで使えません（データは残ります）。</p>
 
