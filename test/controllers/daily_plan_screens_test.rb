@@ -111,7 +111,7 @@ class DailyPlanScreensTest < ActionDispatch::IntegrationTest
     assert_select ".daily-plan-card", text: /出勤 2人 ／ 必要な配置場所 2カ所/
     assert_select ".daily-plan-card form[action=?] button.btn-primary", daily_plan_rotation_path, text: "配置から時間割まで作る"
     assert_select ".btn-primary", 1
-    assert_select "#bulk-attend-form button.btn-outline", text: /選んだ人を出勤にする/
+    assert_select "#bulk-attend-form button.btn-outline", text: /チェックをつけた人を出勤にする/
   end
 
   test "出勤登録の画面: 出勤者が足りない日は、押す前の確認に足りない人数を出す" do

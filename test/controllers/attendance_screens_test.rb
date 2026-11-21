@@ -78,7 +78,7 @@ class AttendanceScreensTest < ActionDispatch::IntegrationTest
     assert_select "details.nav-settings > summary", text: /設定/
     assert_select ".nav-settings-panel a[href=?]", manage_staffs_path, text: "スタッフの登録・編集"
     assert_select ".nav-settings-panel a[href=?]", manage_posts_path, text: "配置場所の登録・編集"
-    assert_select ".nav-settings-panel a[href=?]", rotation_groups_path, text: "ローテーション"
+    assert_select ".nav-settings-panel a[href=?]", rotation_groups_path, text: "ローテーションの登録・編集"
     assert_select ".nav-settings-panel a[href=?]", qualifications_path, text: "資格"
     assert_select ".nav-settings-panel a[href=?]", organization_path, text: "会社の設定"
     assert_select ".nav-settings-panel a", text: "お支払い", count: 0 # complimentary の会社

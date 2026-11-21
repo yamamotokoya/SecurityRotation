@@ -29,8 +29,9 @@ class OnboardingControllerTest < ActionDispatch::IntegrationTest
     # 毎日見る配置場所の画面は、説明を1行にして、ヒントの枠は出さない
     get posts_path
     assert_select ".onboarding-hint", count: 0
+    # 毎日見る出勤登録も、説明を1行にして、ヒントの枠は出さない
     get staffs_path
-    assert_select ".onboarding-hint", text: /まとめて出勤にもできます/
+    assert_select ".onboarding-hint", count: 0
     get day_templates_path
     assert_select ".onboarding-hint", text: /配置場所の画面の「ひな形・ほかの日からコピー」で保存し、当てはめます/
 

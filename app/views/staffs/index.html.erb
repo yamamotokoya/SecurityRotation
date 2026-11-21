@@ -16,9 +16,8 @@
       <% if @plan_shortage %><span class="attendance-short">あと<%= @plan_shortage[:short] %>人</span><% end %>
     </p>
   </div>
-  <p class="page-subtitle day-posts-lead"><%= work_day_word %>来る人のスイッチを押して「出勤」にします。</p>
-
-  <%= onboarding_hint(:attendance) %>
+  <%# 説明はこの1行だけ(「この画面でやること」の枠と同じことを2回書かない。配置場所の画面と同じ。2026-11-21 作り手の指摘) %>
+  <p class="page-subtitle day-posts-lead"><%= work_day_word %>来る人のスイッチを押して「出勤」にします。付け終わったら、下の［配置から時間割まで作る］を押します。</p>
 
   <% if @site_staff_count.zero? %>
     <div class="empty-state">
@@ -38,7 +37,7 @@
       <div class="switch-card-title attendance-card-head">
         <label class="attendance-pick-all">
           <input type="checkbox" data-bulk-select-target="all" data-action="bulk-select#toggleAll">
-          休みの人をすべて選ぶ
+          休みの人を全て出勤にする
         </label>
         <span class="switch-meta"><%= @filter.active? ? "#{@site_staff_count}名中 #{@staffs.size}名" : "#{@staffs.size}名" %></span>
       </div>
@@ -53,7 +52,7 @@
           長い一覧の途中でも押せるよう、一覧を見ている間は画面の下に付いてくる %>
       <%= form_with url: attend_staffs_path, id: "bulk-attend-form", class: "bulk-attend-bar" do |f| %>
         <span class="form-help">チェックした人をまとめて出勤にします。休みに戻すときは、その人のスイッチを押してください。</span>
-        <button type="submit" class="btn btn-outline btn-sm" data-bulk-select-target="submit">選んだ人を出勤にする<span data-bulk-select-target="count"></span></button>
+        <button type="submit" class="btn btn-outline btn-sm" data-bulk-select-target="submit">チェックをつけた人を出勤にする<span data-bulk-select-target="count"></span></button>
       <% end %>
     </div>
 
