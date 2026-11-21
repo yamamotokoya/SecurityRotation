@@ -14,6 +14,9 @@
   --navy: #14213D;          /* 見出し・上の帯 */
   --navy-2: #2D4A80;        /* リンク・選択中 */
   --navy-soft: #3B4F78;
+  --switch-on: #2F6FDB;      /* 出勤・必要のスイッチの ON(明るめの青) */
+  --switch-on-text: #1F56B8;
+  --switch-mixed: #9DBDF0;
   --on-navy: #C7D2E6;       /* 紺地の上の文字 */
   --accent: #F28C28;        /* 一番押してほしいボタンだけ。文字は紺 */
   --accent-hover: #E07A16;
@@ -4262,12 +4265,12 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   box-shadow: 0 1px 3px rgba(20, 33, 61, .35);
   transition: transform .15s ease;
 }
-/* ON(出勤・必要)は、ひと目で分かる明るい緑にする(紺だと暗く見える。2026-11-21 作り手の声)。一部だけ ON は薄い緑 */
-.day-switch-on .day-switch-text { color: var(--ok-text); }
-.day-switch-on .day-switch-track { background: var(--ok); }
+/* ON(出勤・必要)は、紺のテーマに合う明るめの青にする(紺だと暗く見える。2026-11-21 作り手の声)。一部だけ ON は薄い青 */
+.day-switch-on .day-switch-text { color: var(--switch-on-text); }
+.day-switch-on .day-switch-track { background: var(--switch-on); }
 .day-switch-on .day-switch-knob { transform: translateX(24px); }
-.day-switch-mixed .day-switch-text { color: var(--ok-text); }
-.day-switch-mixed .day-switch-track { background: #8CC7AA; }
+.day-switch-mixed .day-switch-text { color: var(--switch-on-text); }
+.day-switch-mixed .day-switch-track { background: var(--switch-mixed); }
 .day-switch-mixed .day-switch-knob { transform: translateX(12px); }
 .day-switch:hover .day-switch-track { box-shadow: 0 0 0 2px var(--line-strong); }
 .day-switch:focus-visible { outline: none; }
