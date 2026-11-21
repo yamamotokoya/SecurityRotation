@@ -78,7 +78,7 @@
     <div class="notice-card notice-card-warning" role="status">
       読み取れた人がいません。上の「列の割り当て」で、名前の列を選んで読み直してください。
     </div>
-    <p><%= link_to "やめる", staffs_path, class: "btn btn-outline" %></p>
+    <p><%= link_to "やめる", manage_staffs_path, class: "btn btn-outline" %></p>
   <% else %>
   <%= form_with url: paste ? paste_save_staffs_path : photo_save_staffs_path, method: :post do %>
     <% if paste %>
@@ -177,7 +177,7 @@
       </label>
       <div class="roster-confirm-buttons">
         <%= submit_tag paste ? "チェックした人を登録する" : "この内容でスタッフ台帳に取り込む", class: "btn btn-primary btn-large" %>
-        <%= link_to "やめる", staffs_path, class: "btn btn-outline" %>
+        <%= link_to "やめる", manage_staffs_path, class: "btn btn-outline" %>
       </div>
     </div>
   <% end %>

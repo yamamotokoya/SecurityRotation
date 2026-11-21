@@ -1,0 +1,155 @@
+<% content_for :title, "スタッフの登録・編集" %>
+
+<div class="page-container">
+  <%= link_to staffs_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %><%= work_day_word %>の出勤登録へ<% end %>
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">スタッフの登録・編集</h1>
+      <p class="page-subtitle">現場のスタッフを登録し、評価や資格を決めます。最初に登録しておけば、毎日は<%= link_to "出勤登録の画面", staffs_path %>で出勤・休みを切り替えるだけです。</p>
+    </div>
+    <div class="header-actions">
+      <%= link_to "資格", qualifications_path, class: "btn btn-outline" %>
+      <%= link_to "＋ スタッフを登録", new_staff_path, class: "btn btn-primary" %>
+    </div>
+  </div>
+
+  <%= onboarding_hint(:staffs) %>
+
+  <%# 会社の名簿にいて、この現場にはまだいない人を加える(別の現場の応援スタッフなど)。
+      まだ誰もいないときは開いておく %>
+  <details class="help-card" <%= "open" if @site_staff_count.to_i.zero? %>>
+    <%# 見本(DemoSite の先頭)では CSV の取り込み・写真の読み取りを使えないので出さない %>
+    <% roster_import = !demo_organization %>
+    <summary><%= icon(:plus) %>スタッフを増やす（エクセルから貼り付け・会社の名簿<% if roster_import %>・CSV<%= "・写真" if StaffPhotoExtractor.enabled? %><% end %>）</summary>
+    <div class="help-card-body">
+      <%# 確認画面の行がクッキーに入りきらないことがあるので、Turbo を使わずに送る(StaffsController#paste_confirm) %>
+      <h3 class="card-title">エクセルから貼り付けて登録</h3>
+      <p class="form-help">エクセルの名前の列（社員番号・所属先の列も一緒でよい）を選んでコピーし、ここに貼り付けてください。1行に1人。次の画面で確かめてから登録します。</p>
+      <%= form_with url: paste_confirm_staffs_path, data: { turbo: false }, class: "paste-roster-form" do |f| %>
+        <%= f.text_area :roster_text, rows: 6, required: true, class: "form-control paste-roster-textarea",
+              aria: { label: "エクセルからコピーした名簿" },
+              placeholder: "例:\n山田 太郎\n佐藤 花子\n\n社員番号・所属先の列も一緒なら:\n1001\t鈴木 一郎\t東京支社" %>
+        <%= f.submit "貼り付けた名簿を読み込む", class: "btn btn-outline btn-sm" %>
+      <% end %>
+
+      <h3 class="card-title">会社の名簿から加える</h3>
+      <% if @joinable_count > 0 %>
+        <p class="form-help">ほかの現場に登録されている人を、この現場のスタッフにも加えます。名前や資格は共通で、備考と評価は現場ごとに別です。</p>
+        <p><%= link_to "名簿から選んで加える（#{@joinable_count}名）", roster_staffs_path, class: "btn btn-outline" %></p>
+      <% else %>
+        <p class="form-help">会社の名簿の人は、全員この現場に入っています。新しい人は、上のエクセルからの貼り付けか「＋ スタッフを登録」<% if roster_import %>、CSV<%= "・写真" if StaffPhotoExtractor.enabled? %>の取り込み<% end %>で登録してください。</p>
+      <% end %>
+
+      <% if roster_import %>
+      <h3 class="card-title">名簿の CSV を取り込む</h3>
+      <p class="form-help">一度に<%= StaffPasteParser::MAX_ROWS %>人までです。次の画面で確かめてから登録します（見出しの言い方・列の並びは会社ごとに違ってよい）。エクセルのファイルは「CSV UTF-8（コンマ区切り）」で保存してから選んでください。</p>
+      <%# 確認画面をそのまま返すので、貼り付けと同じく Turbo を使わずに送る(StaffsController#import) %>
+      <%= form_with url: import_staffs_path, multipart: true, data: { turbo: false } do |f| %>
+        <div class="file-row">
+          <%= f.file_field :file, accept: ".csv,text/csv", required: true, aria: { label: "名簿の CSV ファイル" } %>
+          <%= f.submit "CSV を読み込む", class: "btn btn-outline btn-sm" %>
+        </div>
+      <% end %>
+
+      <% end %>
+
+      <% if roster_import && StaffPhotoExtractor.enabled? %>
+      <h3 class="card-title">名簿の写真から取り込む（AIで読み取り）</h3>
+      <p class="form-help">スマホで名簿を撮った写真を選ぶと、AIが氏名・社員番号・所属先を読み取ります。読み取った内容は、確かめて直してから保存します。</p>
+      <%= form_with url: photo_extract_staffs_path, multipart: true do |f| %>
+        <div class="file-row">
+          <%= f.file_field :image, accept: "image/*", required: true, aria: { label: "名簿の写真" } %>
+          <%= f.submit "写真を読み取る", class: "btn btn-outline btn-sm" %>
+        </div>
+      <% end %>
+      <% end %>
+    </div>
+  </details>
+
+  <%# 評価(S〜D)の目安。現場ごとの設定で、ふだんは畳んでおく %>
+  <% site = Current.site %>
+  <details class="help-card" id="grade-settings">
+    <summary>
+      <%= icon(:info) %>評価の目安（この現場）: B 出勤<%= site.grade_b_days %>日・A 出勤<%= site.grade_a_days %>日
+      <span class="summary-toggle"><span class="when-closed">目安を変える</span><span class="when-open">閉じる</span></span>
+    </summary>
+    <div class="help-card-body">
+      <p class="form-help">
+        スタッフの評価は S〜D の5つです。A・B・C は出勤日数で自動で決まります。初めは全員 C で、この現場での出勤<%= site.grade_b_days %>日で B、<%= site.grade_a_days %>日で A になります（日数は例で、現場ごとに自由に決められます。社員かどうかは関係ありません）。
+        S（リーダーを任せられる）と D（要注意人物）は、スタッフの編集で責任者が付けます。どの評価にも手動で固定できます。
+        自動の人は、前の出勤から長くあいたら1段下げます。評価は責任者だけが見られます（スタッフには見えません）。
+      </p>
+      <%= form_with model: site, url: grade_settings_staffs_path, method: :patch, class: "grade-settings-form" do |f| %>
+        <div class="form-group">
+          <%= f.label :grade_b_days, "B（仕事にも慣れてきた）になる出勤日数", class: "form-label" %>
+          <%= f.number_field :grade_b_days, min: 1, max: 3650, required: true, class: "form-control form-control-narrow" %>
+        </div>
+        <div class="form-group">
+          <%= f.label :grade_a_days, "A（一人前）になる出勤日数", class: "form-label" %>
+          <%= f.number_field :grade_a_days, min: 2, max: 3650, required: true, class: "form-control form-control-narrow" %>
+        </div>
+        <div class="form-group">
+          <%= f.label :grade_drop_gap_days, "何日あいたら1段下げるか", class: "form-label" %>
+          <%= f.number_field :grade_drop_gap_days, min: 7, max: 3650, required: true, class: "form-control form-control-narrow" %>
+        </div>
+        <div class="form-group">
+          <%= f.submit "目安を保存する", class: "btn btn-outline btn-sm" %>
+        </div>
+      <% end %>
+    </div>
+  </details>
+
+  <!-- 一覧テーブル -->
+  <%= grade_legend %>
+  <% pagination = paginate_staffs(@staffs) %>
+  <div class="table-card staff-list-card">
+    <%= form_with url: manage_staffs_path, method: :get, class: "staff-filter-form", role: "search" do |f| %>
+      <%= hidden_field_tag :sort, @order.key %>
+      <%= f.select :branch, @filter.branch_options, { include_blank: "所属先：すべて", selected: @filter.branch }, { class: "form-control", aria: { label: "所属先" } } %>
+      <%= f.search_field :name, value: @filter.name, class: "form-control", placeholder: "名前（一部でも可）", aria: { label: "名前" } %>
+      <%= f.search_field :number, value: @filter.number, class: "form-control", placeholder: "社員番号（一部でも可）", aria: { label: "社員番号" } %>
+      <%= f.submit "絞り込む", name: nil, class: "btn btn-outline btn-sm" %>
+      <% if @filter.active? %>
+        <%= link_to "解除", manage_staffs_path(sort: @order.key), class: "btn btn-outline btn-sm" %>
+      <% end %>
+    <% end %>
+    <div class="staff-sort-bar">
+      <span class="text-muted"><%= @filter.active? ? "#{@site_staff_count} 名中 #{@staffs.size} 名" : "#{@staffs.size} 名" %></span>
+      <nav class="staff-sort-tabs" aria-label="並び順">
+        <% StaffListOrder::KEYS.each do |key, label| %>
+          <%= link_to manage_staffs_path(request.query_parameters.except("page").merge("sort" => key)), class: [ "staff-sort-tab", ("is-current" if key == @order.key) ], aria: { current: (key == @order.key ? "true" : nil) } do %>
+            <%= label %><%= "（既定）" if key == Current.site.staff_sort %>
+          <% end %>
+        <% end %>
+      </nav>
+      <% if @order.key != Current.site.staff_sort %>
+        <%= button_to "この並びを既定にする", default_sort_staffs_path, method: :patch, params: { sort: @order.key }, class: "btn btn-outline btn-sm", form: { class: "inline-form" } %>
+      <% end %>
+    </div>
+    <div class="table-wrapper">
+      <table class="data-table staff-table staff-list-table staff-manage-table">
+        <thead>
+          <tr>
+            <th>社員番号</th>
+            <th>氏名</th>
+            <th>区分</th>
+            <th>評価</th>
+            <th>資格</th>
+            <th><%= StaffListOrder::ATTENDANCE_DAYS %>日の出勤</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <%= render pagination[:items] %>
+          <% if @staffs.empty? && @filter.active? %>
+            <tr><td colspan="7" class="text-center text-muted">条件に当てはまるスタッフはいません。</td></tr>
+          <% elsif @staffs.empty? %>
+            <tr><td colspan="7" class="text-center text-muted">まだスタッフがいません。上の「スタッフを増やす」か「＋ スタッフを登録」から登録してください。</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <%= render "pagination", page: pagination[:page], total_pages: pagination[:total_pages] %>
+  </div>
+</div>

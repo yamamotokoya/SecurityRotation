@@ -16,14 +16,14 @@ class RosterJoinTest < ActionDispatch::IntegrationTest
   end
 
   test "the staff list shows how many roster people can be added, with a link to choose them" do
-    get staffs_url
+    get manage_staffs_url
     assert_select "a[href=?]", roster_staffs_path, text: /3名/
   end
 
   test "the staff list says so when everyone in the roster is already in this site" do
     SiteStaff.where(site: sites(:two)).find_each { |r| r.staff.site_staffs.find_or_create_by!(site: sites(:one)) }
 
-    get staffs_url
+    get manage_staffs_url
     assert_select "a[href=?]", roster_staffs_path, count: 0
     assert_match "会社の名簿の人は、全員この現場に入っています", response.body
   end
@@ -51,7 +51,7 @@ class RosterJoinTest < ActionDispatch::IntegrationTest
   test "adds several checked people at once" do
     post join_staffs_url, params: { staff_ids: [ @aoki.id, @kawa.id ] }
 
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     assert_equal "「青木 一郎」さん、「川口 次郎」さんをこの現場に加えました。", flash[:notice]
     assert SiteStaff.exists?(site: sites(:one), staff: @aoki)
     assert SiteStaff.exists?(site: sites(:one), staff: @kawa)

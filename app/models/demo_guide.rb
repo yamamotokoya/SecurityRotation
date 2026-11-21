@@ -16,7 +16,7 @@ class DemoGuide
   def steps
     @steps ||= [
       Step.new(key: :attendance, title: "出勤を選ぶ",
-        description: "スタッフの画面で、休みの「#{DemoSite.first_off_staff_name}」さんを出勤にしてみます（そのままでも次へ進めます）",
+        description: "出勤登録の画面で、休みの「#{DemoSite.first_off_staff_name}」さんを出勤にしてみます（そのままでも次へ進めます）",
         done: attendance_changed? || assigned?, path: [ :staffs_path ]),
       Step.new(key: :assignment, title: "自動で配置する",
         description: "「自動で配置する」を押すと、評価・資格・NGペアを見て配置します。配置場所のカードで、その人を選んだ理由も見られます",

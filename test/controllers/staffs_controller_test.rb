@@ -13,20 +13,22 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   def enable_photo_import = ENV["STAFF_PHOTO_IMPORT_ENABLED"] = "1"
 
   test "名簿写真の読み取りは止めてあり、画面に出さず、送っても使えない" do
-    get staffs_url
+    get manage_staffs_url
     assert_select "form[action='#{photo_extract_staffs_path}']", count: 0
     assert_no_match "名簿の写真から取り込む", response.body
 
     post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     get photo_confirm_staffs_url
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     post photo_save_staffs_url
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
   end
 
   test "should get index" do
     get staffs_url
+    assert_response :success
+    get manage_staffs_url
     assert_response :success
   end
 
@@ -41,7 +43,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
       post staffs_url, params: { staff: { branch_name: @staff.branch_name, employee_number: "NewString", name: @staff.name, notes: @staff.notes, grade_override: @staff.grade_override, staff_type: @staff.staff_type } }
     end
 
-    assert_redirected_to staff_url(Staff.last)
+    assert_redirected_to manage_staffs_url
     assert_equal "「#{@staff.name}」さんをスタッフに登録しました。", flash[:notice]
   end
 
@@ -52,7 +54,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
       post staffs_url, params: { staff: { employee_number: @staff.employee_number, name: "My String", notes: "腰痛あり", grade_override: "A" } }
     end
 
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     record = SiteStaff.find_by!(site: sites(:two), staff: @staff)
     assert_equal "腰痛あり", record.notes
     assert_equal "A", record.grade_override
@@ -92,7 +94,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
   test "should update staff" do
     patch staff_url(@staff), params: { staff: { branch_name: @staff.branch_name, employee_number: @staff.employee_number, name: @staff.name, notes: @staff.notes, grade_override: @staff.grade_override, staff_type: @staff.staff_type } }
-    assert_redirected_to staff_url(@staff)
+    assert_redirected_to manage_staffs_url
     assert_equal "「#{@staff.name}」さんの情報を更新しました。", flash[:notice]
   end
 
@@ -101,7 +103,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
       assert_difference("SiteStaff.count", -1) { delete staff_url(@staff) }
     end
 
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     assert_not @staff.reload.in_current_site?
   end
 
@@ -148,19 +150,24 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     @staff.work_histories.create!(work_date: Current.work_date - 120)
     WorkHistory.where(staff: @staff).where("work_date > ?", Current.work_date - 120).where("work_date < ?", Current.work_date).delete_all
     @staff.work_histories.find_or_create_by!(work_date: Current.work_date)
-    get staffs_url
+    get manage_staffs_url
 
     assert_response :success
     assert_select "td[data-label=評価] .grade-badge-d", 1
-    assert_select "td[data-label=評価] .return-badge", text: "久しぶり（120日ぶり）"
     assert_select ".grade-legend", text: /S\s*リーダーを任せられる.*D\s*要注意人物/m
     assert_no_match(/\d+点/, css_select("table.staff-table").text)
+
+    # 出勤登録では、名前の横に小さく評価の札と「久しぶり」を出す
+    get staffs_url
+    assert_select "#staff_#{@staff.id} .grade-badge-d", 1
+    assert_select "#staff_#{@staff.id} .return-badge", text: "久しぶり（120日ぶり）"
+    assert_no_match(/\d+点/, response.body)
   end
 
   test "評価の目安を、この現場の設定として変えられる" do
     patch grade_settings_staffs_url, params: { site: { grade_b_days: 20, grade_a_days: 60, grade_drop_gap_days: 45 } }
 
-    assert_redirected_to staffs_url(anchor: "grade-settings")
+    assert_redirected_to manage_staffs_url(anchor: "grade-settings")
     site = sites(:one).reload
     assert_equal [ 20, 60, 45 ], [ site.grade_b_days, site.grade_a_days, site.grade_drop_gap_days ]
     assert_equal [ 30, 90, 90 ], sites(:two).reload.then { |s| [ s.grade_b_days, s.grade_a_days, s.grade_drop_gap_days ] }, "ほかの現場は変わらない"
@@ -203,8 +210,8 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_select "table.data-table tbody tr", text: /応援 太郎/
 
     post join_staffs_url, params: { staff_id: other.id }
-    assert_redirected_to staffs_url
-    get staffs_url
+    assert_redirected_to manage_staffs_url
+    get manage_staffs_url
     assert_match "応援 太郎", response.body
 
     patch staff_url(other), params: { staff: { notes: "現場1のメモ" } }
@@ -223,7 +230,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   test "photo_extract requires an image" do
     enable_photo_import
     post photo_extract_staffs_url
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     assert_equal "名簿の写真を選んでください。", flash[:alert]
   end
 
@@ -254,7 +261,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
       post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
     end
 
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     assert_match(/対応していない画像形式/, flash[:alert])
   end
 
@@ -282,7 +289,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   test "photo_confirm redirects back with an alert when there is nothing to review" do
     enable_photo_import
     get photo_confirm_staffs_url
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     assert_match(/読み取り結果が見つかりませんでした/, flash[:alert])
   end
 
@@ -297,7 +304,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     staff = Staff.find_by(employee_number: "9002")
     assert_equal "写真太郎", staff.name
     assert staff.work_histories.exists?(work_date: Date.current)
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
   end
 
   test "photo_save skips unchecked rows" do
@@ -312,7 +319,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   # ===== エクセルからの貼り付け =====
 
   test "スタッフの画面に、エクセルから貼り付ける欄がある(Turbo を使わずに送る)" do
-    get staffs_url
+    get manage_staffs_url
     assert_select "form[action='#{paste_confirm_staffs_path}'][data-turbo='false'] textarea[name='roster_text']"
   end
 
@@ -367,7 +374,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
   test "貼り付けた文字が長すぎるときは、お知らせを出して戻す" do
     post paste_confirm_staffs_url, params: { roster_text: "あ" * 70_000 }
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     assert_match "長すぎます。何回かに分けて貼り付けて", flash[:alert]
   end
 
@@ -399,13 +406,13 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
   test "空の貼り付けは、お知らせを出して戻す" do
     post paste_confirm_staffs_url, params: { roster_text: " \n " }
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     assert_match "名前を読み取れませんでした", flash[:alert]
   end
 
   test "多すぎる貼り付けは、お知らせを出して戻す" do
     post paste_confirm_staffs_url, params: { roster_text: (1..501).map { |i| "人#{i}" }.join("\n") }
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     assert_match "500人まで", flash[:alert]
   end
 
@@ -420,7 +427,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
         }
       }
     end
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     assert_match "2人をスタッフに登録しました", flash[:notice]
 
     taro = Staff.find_by(name: "貼付 太郎")
@@ -542,9 +549,9 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
   test "割り当てを直して読み直しても、長さ・行数の上限は同じ" do
     post paste_confirm_staffs_url, params: { roster_text: "あ" * 70_000, header: "0", columns: %w[name] }
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     post paste_confirm_staffs_url, params: { roster_text: (1..501).map { |i| "人#{i}" }.join("\n"), header: "0", columns: %w[name] }
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     assert_match "500人まで", flash[:alert]
   end
 
@@ -691,7 +698,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
   def roster_csv(content, name = "roster.csv") = Rack::Test::UploadedFile.new(StringIO.new(content), "text/csv", original_filename: name)
 
   test "スタッフの画面の CSV の取り込みは、Turbo を使わずに送る" do
-    get staffs_url
+    get manage_staffs_url
     assert_select "form[action='#{import_staffs_path}'][data-turbo='false'] input[type=file][name='file']"
   end
 
@@ -731,7 +738,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
   test "CSV: エクセルのファイル・空・大きすぎる・多すぎるときは、お知らせを出して戻す" do
     post import_staffs_url, params: { file: roster_csv("PK", "名簿.xlsx") }
-    assert_redirected_to staffs_url
+    assert_redirected_to manage_staffs_url
     assert_match "CSV UTF-8（コンマ区切り）", flash[:alert]
 
     post import_staffs_url, params: { file: roster_csv("") }
@@ -780,7 +787,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
   test "写真の確認画面も同じ画面で出し、写真の文言のまま" do
     enable_photo_import
-    get staffs_url # セッションを作る
+    get manage_staffs_url # セッションを作る
     rows = [ { "employee_number" => "MyString1", "name" => "MyString", "branch_name" => "" } ]
     StaffPhotoExtractor.stub(:new, ->(_) { Struct.new(:call).new(rows) }) do
       post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }

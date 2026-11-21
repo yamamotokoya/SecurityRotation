@@ -31,7 +31,7 @@ class ApplicationController < ActionController::Base
     "day_templates" => :all, "schedule_slots" => :all, "work_dates" => :all, "current_sites" => :all,
     "share_links" => :all, "help" => :all, "rest_histories" => :all, "demos" => :all, "day_notes" => :all,
     # 名簿の写真の読み取り(AI。1回ごとに費用がかかる)と CSV の取り込みは止める。エクセルからの貼り付けは使える
-    "staffs" => %w[index show new create edit update destroy paste_confirm paste_save roster join default_sort
+    "staffs" => %w[index manage show new create edit update destroy paste_confirm paste_save roster join default_sort
                    grade_settings attend toggle_attendance],
     "sessions" => %w[destroy],
     "landing" => :all, "pages" => :all, "guides" => :all, "templates" => :all, "for_companies" => :all,

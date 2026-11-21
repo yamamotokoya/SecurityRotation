@@ -26,7 +26,7 @@
         <div class="help-flow-body">
           <strong>出勤者を選ぶ</strong>
           <p>来た人を「出勤」にします。チェックを付けて、まとめて出勤にもできます。</p>
-          <%= link_to "スタッフの画面へ", staffs_path %>
+          <%= link_to "出勤登録の画面へ", staffs_path %>
         </div>
       </li>
       <li class="help-flow-step">
@@ -99,8 +99,12 @@
         <dd>スタッフ1人ずつの1日の流れ（人ごとの表）。配置場所の名前を押すと、その配置場所の時間割。［編集する］での配置の変更・入れ替え、印刷・共有リンク・その日のメモ。</dd>
       </div>
       <div class="help-list-row">
-        <dt><%= link_to "スタッフ", staffs_path %></dt>
-        <dd>出勤・休みの切り替え、評価・資格・一緒にできない組み合わせの登録。名簿の写真を読み取って登録することもできます。</dd>
+        <dt><%= link_to "出勤登録", staffs_path %></dt>
+        <dd>その日の出勤・休みの切り替え。付け終わったら［配置から時間割まで作る］。</dd>
+      </div>
+      <div class="help-list-row">
+        <dt><%= link_to "スタッフの登録・編集", manage_staffs_path %></dt>
+        <dd>設定の中。スタッフの登録（エクセルからの貼り付け・CSV・会社の名簿から）、評価・資格・一緒にできない組み合わせ。</dd>
       </div>
       <div class="help-list-row">
         <dt><%= link_to "配置場所", posts_path %></dt>
@@ -137,7 +141,7 @@
       </tbody>
     </table>
     <p class="help-text">
-      A・B・C は、この現場での出勤日数で自動で決まります。上の日数は今の現場の設定で、例です。日数は現場ごとに、<%= link_to "スタッフの画面の「評価の目安」", staffs_path(anchor: "grade-settings") %>で自由に決められます。
+      A・B・C は、この現場での出勤日数で自動で決まります。上の日数は今の現場の設定で、例です。日数は現場ごとに、<%= link_to "スタッフの登録・編集の「評価の目安」", manage_staffs_path(anchor: "grade-settings") %>で自由に決められます。
       どの評価も、スタッフの編集で手動で固定できます。自動の人は、前の出勤から長くあいたら1段下げます。
     </p>
     <p class="help-text">自動配置では、重要な配置場所（それを含むローテーションも）に S → A → B → C の順に入れ、D の人は入れません。評価は責任者だけが見られます（共有リンクには出ません）。</p>

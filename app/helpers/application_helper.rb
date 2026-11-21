@@ -62,7 +62,8 @@ module ApplicationHelper
     end
   end
 
-  # 上の帯のメニューで、今いる画面の項目を光らせるための区分
+  # 上の帯のメニューで、今いる画面の項目を光らせるための区分。
+  # 毎日使う画面(出勤登録・配置場所など)と、最初に決める画面(設定▾の中。SETTINGS_SECTIONS)を分ける
   def nav_section
     case controller_name
     when "rotations", "ng_pairs" then :rotation
@@ -70,8 +71,11 @@ module ApplicationHelper
     when "staff_reports" then :board # スタッフからの報告も、時間割の画面(共有リンクのカード)からたどる
     when "rest_histories" then :board # 休憩が少なめの人も、時間割の画面のボタンから開く
     when "rotation_groups" then %w[board show].include?(action_name) ? :board : :groups
-    when "staffs" then :staffs
-    when "posts", "day_templates", "qualifications" then :posts
+    # 出勤の切り替えは出勤登録の画面。登録・編集・名簿の取り込みは設定の中
+    when "staffs" then action_name == "index" ? :attendance : :staff_manage
+    when "posts" then action_name == "index" ? :posts : :post_manage
+    when "day_templates" then :posts
+    when "qualifications" then :qualifications
     when "organizations" then :organization
     when "billing" then :billing
     when "funnels" then :funnel
@@ -81,9 +85,20 @@ module ApplicationHelper
     end
   end
 
+  # 設定▾の中の画面(開いているときは「設定」を今いる印にする)
+  SETTINGS_SECTIONS = %i[staff_manage post_manage groups qualifications organization billing].freeze
+
   def nav_link(label, path, section)
     active = nav_section == section
     link_to label, path, class: [ "nav-link", ("nav-link-active" if active) ], aria: { current: (active ? "page" : nil) }
+  end
+
+  def nav_settings_active? = SETTINGS_SECTIONS.include?(nav_section)
+
+  # 設定▾の中の1項目
+  def nav_settings_link(label, path, section)
+    active = nav_section == section
+    link_to label, path, class: [ "nav-settings-item", ("is-current" if active) ], aria: { current: (active ? "page" : nil) }
   end
 
   # お客さん向けの問い合わせ先のメールアドレス(config/application.rb)

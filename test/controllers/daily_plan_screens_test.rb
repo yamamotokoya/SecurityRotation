@@ -103,17 +103,18 @@ class DailyPlanScreensTest < ActionDispatch::IntegrationTest
                   "配置から時間割まで作る", daily_plan_rotation_path, "作り直します"
   end
 
-  test "スタッフの画面に［配置から時間割まで作る］を出す(オレンジは「選んだ人を出勤にする」のまま)" do
+  test "出勤登録の画面に［配置から時間割まで作る］を出す(毎朝の仕上げなので、この画面のオレンジはこれだけ)" do
     base_posts!
     attend!(2)
     get staffs_url
 
     assert_select ".daily-plan-card", text: /出勤 2人 ／ 必要な配置場所 2カ所/
-    assert_select ".daily-plan-card form[action=?] button.btn-outline", daily_plan_rotation_path, text: "配置から時間割まで作る"
+    assert_select ".daily-plan-card form[action=?] button.btn-primary", daily_plan_rotation_path, text: "配置から時間割まで作る"
     assert_select ".btn-primary", 1
+    assert_select "#bulk-attend-form button.btn-outline", text: /選んだ人を出勤にする/
   end
 
-  test "スタッフの画面: 出勤者が足りない日は、押す前の確認に足りない人数を出す" do
+  test "出勤登録の画面: 出勤者が足りない日は、押す前の確認に足りない人数を出す" do
     base_posts!
     attend!(1)
     get staffs_url

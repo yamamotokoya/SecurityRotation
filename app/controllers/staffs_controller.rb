@@ -3,18 +3,33 @@ class StaffsController < ApplicationController
   before_action :require_photo_import_enabled, only: %i[ photo_extract photo_confirm photo_save ]
 
   # GET /staffs or /staffs.json
+  # 出勤登録(毎日の画面)。1人1行のスイッチで出勤・休みを切り替え、終わったら［配置から時間割まで作る］。
+  # 登録・編集は manage(スタッフの登録・編集)に分ける。人数が多くても1ページに全員を出す
   def index
     staffs = Staff.in_current_site.includes(:site_staffs).to_a
-    # 会社の名簿にいて、この現場にはまだいない人(ほかの現場の応援隊員など)の人数
-    @joinable_count = joinable_staffs.count
+    @site_staff_count = staffs.size
     # 一覧の各行で出勤状況・評価を1人ずつ問い合わせないよう、まとめて読み込む
     @attending_ids = Staff.attending_on(Current.work_date).ids.to_set
     # 出勤を付け終わったら、この画面から［配置から時間割まで作る］を押せるようにする(ROADMAP 2-14)
     plan_posts = Post.for_rotation.active_on(Current.work_date).to_a
     @plan_posts_count = plan_posts.size
+    # 必要人数は、その日の必要な配置場所の必要人数の合計(DailyPlanBuilder.staff_shortage と同じ数え方)
+    @plan_required = plan_posts.sum { |post| post.required_count.to_i }
     # 出勤者が足りないときは、押す前の確認に自動配置の画面と同じ一文を出す
     @plan_shortage = DailyPlanBuilder.staff_shortage(plan_posts, @attending_ids.size)
     @plan_redo = Current.work_day.assignments.present? || ScheduleSlot.where(work_date: Current.work_date).exists?
+    # 毎朝使うのは名前で探すことだけ。並び順は現場の既定のまま
+    @filter = StaffListFilter.new(staffs, params.permit(:name))
+    staffs = @filter.filtered
+    @score_book = ScoreBook.new(staffs, Current.work_date)
+    @staffs = StaffListOrder.new(staffs, key: Current.site.staff_sort, score_book: @score_book).sorted
+  end
+
+  # スタッフの登録・編集(最初に登録するとき・人が増えたときの画面)。出勤の切り替えは出さない
+  def manage
+    staffs = Staff.in_current_site.includes(:site_staffs, :qualifications).to_a
+    # 会社の名簿にいて、この現場にはまだいない人(ほかの現場の応援隊員など)の人数
+    @joinable_count = joinable_staffs.count
     @filter = StaffListFilter.new(staffs, params)
     @site_staff_count = staffs.size
     staffs = @filter.filtered
@@ -27,9 +42,9 @@ class StaffsController < ApplicationController
   # 今の並び順を、この現場のスタッフ一覧の既定にする
   def default_sort
     if Current.site.update(staff_sort: params[:sort])
-      redirect_to staffs_path(sort: params[:sort]), notice: "スタッフ一覧の並び順の既定を「#{StaffListOrder::KEYS[params[:sort]]}」にしました。この現場を見る人みんなに効きます。"
+      redirect_to manage_staffs_path(sort: params[:sort]), notice: "スタッフ一覧の並び順の既定を「#{StaffListOrder::KEYS[params[:sort]]}」にしました。この現場を見る人みんなに効きます。"
     else
-      redirect_to staffs_path, alert: "並び順を選んでください。"
+      redirect_to manage_staffs_path, alert: "並び順を選んでください。"
     end
   end
 
@@ -37,11 +52,11 @@ class StaffsController < ApplicationController
   def grade_settings
     site = Current.site
     if site.update(params.expect(site: [ :grade_b_days, :grade_a_days, :grade_drop_gap_days ]))
-      redirect_to staffs_path(anchor: "grade-settings"),
+      redirect_to manage_staffs_path(anchor: "grade-settings"),
         notice: "評価の目安を「B 出勤#{site.grade_b_days}日・A 出勤#{site.grade_a_days}日・" \
                 "#{site.grade_drop_gap_days}日あいたら1段下げる」にしました。"
     else
-      redirect_to staffs_path(anchor: "grade-settings"), alert: site.errors.full_messages.join("。")
+      redirect_to manage_staffs_path(anchor: "grade-settings"), alert: site.errors.full_messages.join("。")
     end
   end
 
@@ -66,7 +81,7 @@ class StaffsController < ApplicationController
 
     respond_to do |format|
       if @staff.save
-        format.html { redirect_to @staff, notice: "「#{@staff.name}」さんをスタッフに登録しました。" }
+        format.html { redirect_to manage_staffs_path, notice: "「#{@staff.name}」さんをスタッフに登録しました。" }
         format.json { render :show, status: :created, location: @staff }
       else
         format.html { render :new, status: :unprocessable_content }
@@ -79,7 +94,7 @@ class StaffsController < ApplicationController
   def update
     respond_to do |format|
       if @staff.update(staff_params)
-        format.html { redirect_to @staff, notice: "「#{@staff.name}」さんの情報を更新しました。", status: :see_other }
+        format.html { redirect_to manage_staffs_path, notice: "「#{@staff.name}」さんの情報を更新しました。", status: :see_other }
         format.json { render :show, status: :ok, location: @staff }
       else
         format.html do
@@ -97,7 +112,7 @@ class StaffsController < ApplicationController
     @staff.leave_current_site!
 
     respond_to do |format|
-      format.html { redirect_to staffs_path, notice: "「#{@staff.name}」さんをこの現場のスタッフ一覧から削除しました（会社の名簿には残っています）。", status: :see_other }
+      format.html { redirect_to manage_staffs_path, notice: "「#{@staff.name}」さんをこの現場のスタッフ一覧から削除しました（会社の名簿には残っています）。", status: :see_other }
       format.json { head :no_content }
     end
   end
@@ -120,7 +135,7 @@ class StaffsController < ApplicationController
     else
       staffs.each(&:join_current_site!)
       names = staffs.map { |staff| "「#{staff.name}」さん" }
-      redirect_to staffs_path, notice: "#{names.first(3).join('、')}#{"ほか#{names.size - 3}名" if names.size > 3}をこの現場に加えました。"
+      redirect_to manage_staffs_path, notice: "#{names.first(3).join('、')}#{"ほか#{names.size - 3}名" if names.size > 3}をこの現場に加えました。"
     end
   end
 
@@ -129,7 +144,7 @@ class StaffsController < ApplicationController
   def import
     render_roster_confirm(StaffCsvReader.call(params[:file]), source: :csv)
   rescue StaffCsvReader::Error => e
-    redirect_to staffs_path, alert: e.message
+    redirect_to manage_staffs_path, alert: e.message
   end
 
   # ★ 追加：名簿の写真をAIに読み取らせる
@@ -138,21 +153,21 @@ class StaffsController < ApplicationController
   # 確認画面(GET)へ必ずリダイレクトする。
   def photo_extract
     if params[:image].blank?
-      return redirect_to staffs_path, alert: "名簿の写真を選んでください。"
+      return redirect_to manage_staffs_path, alert: "名簿の写真を選んでください。"
     end
 
     rows = StaffPhotoExtractor.new(params[:image]).call
 
     if rows.blank?
-      return redirect_to staffs_path, alert: "写真から名簿を読み取れませんでした。別の写真で試してください。"
+      return redirect_to manage_staffs_path, alert: "写真から名簿を読み取れませんでした。別の写真で試してください。"
     end
 
     session[:photo_extracted_rows] = rows
     redirect_to photo_confirm_staffs_path
   rescue StaffPhotoExtractor::UnsupportedImageError
-    redirect_to staffs_path, alert: "対応していない画像形式です。JPEG・PNG・WebPのいずれかで撮影しなおしてください。"
+    redirect_to manage_staffs_path, alert: "対応していない画像形式です。JPEG・PNG・WebPのいずれかで撮影しなおしてください。"
   rescue StandardError => e
-    redirect_to staffs_path, alert: "写真を読み取れませんでした: #{e.message}"
+    redirect_to manage_staffs_path, alert: "写真を読み取れませんでした: #{e.message}"
   end
 
   # ★ 追加：写真からの読み取り結果を確認・修正する画面
@@ -160,7 +175,7 @@ class StaffsController < ApplicationController
     @rows = session[:photo_extracted_rows]
 
     if @rows.blank?
-      return redirect_to staffs_path, alert: "読み取り結果が見つかりませんでした。もう一度写真を読み取ってください。"
+      return redirect_to manage_staffs_path, alert: "読み取り結果が見つかりませんでした。もう一度写真を読み取ってください。"
     end
 
     # 社員番号が誤読されていると「既存スタッフの更新」のつもりが別人として
@@ -181,13 +196,13 @@ class StaffsController < ApplicationController
     if count > 0
       # 保存できて、上限で出勤にしなかった人がいるときだけ、上限の案内を付ける
       flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE if skipped > 0
-      redirect_to staffs_path, notice: "#{count}件の名簿を写真から取り込み、#{attend_param? ? '出勤履歴を更新しました！' : 'スタッフ一覧に入れました（出勤にはしていません）。'}"
+      redirect_to manage_staffs_path, notice: "#{count}件の名簿を写真から取り込み、#{attend_param? ? '出勤履歴を更新しました！' : 'スタッフ一覧に入れました（出勤にはしていません）。'}"
     else
-      redirect_to staffs_path, alert: "取り込む行がありませんでした（チェックが外れているか、社員番号が空欄です）。"
+      redirect_to manage_staffs_path, alert: "取り込む行がありませんでした（チェックが外れているか、社員番号が空欄です）。"
     end
   rescue StandardError => e
     flash.delete(:plan_guide)
-    redirect_to staffs_path, alert: "保存できませんでした: #{e.message}"
+    redirect_to manage_staffs_path, alert: "保存できませんでした: #{e.message}"
   end
 
   # エクセルの名簿の列をコピーして貼り付けた文字を読み、確認画面を出す(AIは使わない)。
@@ -221,14 +236,14 @@ class StaffsController < ApplicationController
         else
           "#{count}人をスタッフに登録しました（#{attend_param? ? "#{helpers.work_day_word}の出勤にもしました" : '出勤にはしていません'}）。"
         end
-      redirect_to staffs_path, notice:
+      redirect_to manage_staffs_path, notice:
     elsif failures.any?
-      redirect_to staffs_path
+      redirect_to manage_staffs_path
     else
-      redirect_to staffs_path, alert: "登録する人がいませんでした（チェックが外れているか、名前が空欄です）。"
+      redirect_to manage_staffs_path, alert: "登録する人がいませんでした（チェックが外れているか、名前が空欄です）。"
     end
   rescue StandardError => e
-    redirect_to staffs_path, alert: "登録できませんでした: #{e.message}"
+    redirect_to manage_staffs_path, alert: "登録できませんでした: #{e.message}"
   end
 
   # ★ 追加：本日の出勤/休み切り替えアクション
@@ -279,7 +294,7 @@ class StaffsController < ApplicationController
       end
     end
 
-    # 元のページ（スタッフ一覧画面）に戻る
+    # 元のページ（出勤登録の画面）に戻る
     redirect_back fallback_location: staffs_path, notice: flash_msg
   end
 
@@ -370,15 +385,15 @@ class StaffsController < ApplicationController
       parser = StaffPasteParser.new(text, columns: columns, header: (params[:header] == "1" if remap), csv: source == :csv)
       verb = source == :csv ? "取り込んで" : "貼り付けて"
       if parser.too_long?
-        return redirect_to staffs_path, alert: "名簿が長すぎます。何回かに分けて#{verb}ください。"
+        return redirect_to manage_staffs_path, alert: "名簿が長すぎます。何回かに分けて#{verb}ください。"
       elsif parser.too_many?
-        return redirect_to staffs_path, alert: "一度に読めるのは#{StaffPasteParser::MAX_ROWS}人までです。何回かに分けて#{verb}ください。"
+        return redirect_to manage_staffs_path, alert: "一度に読めるのは#{StaffPasteParser::MAX_ROWS}人までです。何回かに分けて#{verb}ください。"
       elsif parser.blank? || (parser.empty? && !remap)
         empty_message =
           if source == :csv then "名簿のファイルから名前を読み取れませんでした。名前の列があるか、中身が空でないか確かめてください。"
           else "貼り付けた名簿から名前を読み取れませんでした。エクセルの名前の列を選んでコピーし、貼り付けてください。"
           end
-        return redirect_to staffs_path, alert: empty_message
+        return redirect_to manage_staffs_path, alert: empty_message
       end
 
       @rows = parser.rows
@@ -457,7 +472,7 @@ class StaffsController < ApplicationController
         existing.join_current_site!
         site_params = staff_params.slice(:notes, :grade_override).compact_blank
         if site_params.blank? || existing.update(site_params)
-          redirect_to staffs_path, notice: "「#{existing.name}」さんはほかの現場で登録済みだったので、会社の名簿からこの現場に加えました。"
+          redirect_to manage_staffs_path, notice: "「#{existing.name}」さんはほかの現場で登録済みだったので、会社の名簿からこの現場に加えました。"
           return true
         end
 
@@ -481,6 +496,6 @@ class StaffsController < ApplicationController
     def require_photo_import_enabled
       return if StaffPhotoExtractor.enabled?
 
-      redirect_to staffs_path, alert: "名簿の写真の読み取りは、今は使えません。CSV の取り込みか「＋ スタッフを登録」から登録してください。"
+      redirect_to manage_staffs_path, alert: "名簿の写真の読み取りは、今は使えません。CSV の取り込みか「＋ スタッフを登録」から登録してください。"
     end
 end

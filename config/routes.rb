@@ -90,6 +90,7 @@ Rails.application.routes.draw do
   end
   resources :staffs do
     collection do
+      get :manage # スタッフの登録・編集(最初・人が増えたときの画面。一覧(index)は毎日の出勤登録)
       post :import # /staffs/import へのPOSTリクエストを許可
       post :photo_extract # 名簿の写真をAIで読み取り、確認画面へリダイレクト
       get  :photo_confirm # 読み取り結果の確認・修正画面を表示

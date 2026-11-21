@@ -1,32 +1,20 @@
-<% is_working = @attending_ids ? @attending_ids.include?(staff.id) : staff.work_histories.exists?(work_date: Current.work_date) %>
-
+<%# スタッフの登録・編集(manage)の一覧の1行。出勤の切り替えは出勤登録(index)で行う %>
 <tr>
-  <%# 出勤中の人は選べない(休みに戻すのは1人ずつ)。スマホで空の欄を隠せるよう、中に空白を入れない %>
-  <td class="staff-pick-cell"><% unless is_working %><%= check_box_tag "staff_ids[]", staff.id, false, id: "pick_staff_#{staff.id}", form: "bulk-attend-form",
-        data: { bulk_select_target: "item", action: "bulk-select#update" }, aria: { label: "#{staff.name}さんを選ぶ" } %><% end %></td>
   <td class="staff-number" data-label="社員番号"><%= staff.employee_number %></td>
   <td class="staff-name-cell">
-    <label for="pick_staff_<%= staff.id %>" class="staff-name"><%= staff.name %></label>
+    <span class="staff-name"><%= staff.name %></span>
     <% if staff.name_kana %><span class="staff-kana"><%= staff.name_kana %></span><% end %>
   </td>
   <td class="staff-meta"><%= staff.staff_type %></td>
   <% book = @score_book || ScoreBook.new([ staff ], Current.work_date) %>
-  <td class="staff-meta" data-label="評価"><%= grade_badge(book, staff) %><% if is_working %> <%= returning_badge(book, staff) %><% end %></td>
+  <td class="staff-meta" data-label="評価"><%= grade_badge(book, staff) %></td>
+  <td class="staff-meta staff-qualifications"<% if staff.qualifications.any? %> data-label="資格"<% end %>><%= staff.qualifications.map(&:name).join("・") %></td>
   <% if @order %><td class="staff-meta" data-label="<%= StaffListOrder::ATTENDANCE_DAYS %>日の出勤"><%= @order.attendance_count(staff) %>日</td><% end %>
-
-  <td class="text-center staff-attendance-cell">
-    <%# 今の状態を大きく、押したらどうなるかを小さく出す %>
-    <%= button_to toggle_attendance_staff_path(staff), method: :post,
-          class: [ "attendance-toggle", (is_working ? "is-on" : "is-off") ] do %>
-      <span class="attendance-toggle-state"><% if is_working %><span class="dot"></span><% end %><%= is_working ? "出勤" : "休み" %></span>
-      <span class="attendance-toggle-hint"><%= is_working ? "押すと休みに" : "押すと出勤に" %></span>
-    <% end %>
-  </td>
 
   <td class="staff-actions-cell">
     <div class="staff-row-actions">
-      <%= link_to "編集", edit_staff_path(staff), class: "btn btn-outline btn-sm" %>
-      <%= link_to "削除", staff_path(staff), data: { turbo_method: :delete, turbo_confirm: "「#{staff.name}」さんをこの現場のスタッフ一覧から削除します。\n会社の名簿には残るので、あとで「名簿から選んで加える」で戻せます。よろしいですか？" }, class: "btn btn-outline-danger btn-sm" %>
+      <%= link_to "編集", edit_staff_path(staff), class: "btn btn-outline btn-sm", aria: { label: "「#{staff.name}」さんを編集" } %>
+      <%= link_to "削除", staff_path(staff), data: { turbo_method: :delete, turbo_confirm: "「#{staff.name}」さんをこの現場のスタッフ一覧から削除します。\n会社の名簿には残るので、あとで「名簿から選んで加える」で戻せます。よろしいですか？" }, class: "btn btn-outline-danger btn-sm", aria: { label: "「#{staff.name}」さんをこの現場から削除" } %>
     </div>
   </td>
 </tr>

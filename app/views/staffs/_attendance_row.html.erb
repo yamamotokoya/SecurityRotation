@@ -1,0 +1,32 @@
+<%#
+  出勤登録の1人1行。名前(と小さく評価の札)と、右に出勤・休みのスイッチ(配置場所のスイッチと同じ見た目)。
+  休みの人だけチェック欄を出し、下の「選んだ人を出勤にする」でまとめて出勤にできる(休みに戻すのは1人ずつ)
+  locals: staff。@attending_ids・@score_book を先に用意しておく(1人ずつ問い合わせない)
+%>
+<% is_working = @attending_ids.include?(staff.id) %>
+<li class="switch-row attendance-row<%= " is-working" if is_working %>" id="<%= dom_id(staff) %>">
+  <span class="attendance-pick">
+    <% unless is_working %>
+      <%= check_box_tag "staff_ids[]", staff.id, false, id: "pick_staff_#{staff.id}", form: "bulk-attend-form",
+            data: { bulk_select_target: "item", action: "bulk-select#update" }, aria: { label: "#{staff.name}さんを選ぶ" } %>
+    <% end %>
+  </span>
+  <div class="switch-name attendance-name">
+    <% if is_working %>
+      <span class="staff-name"><%= staff.name %></span>
+    <% else %>
+      <label for="pick_staff_<%= staff.id %>" class="staff-name"><%= staff.name %></label>
+    <% end %>
+    <%= grade_badge(@score_book, staff) %>
+    <% if is_working %><%= returning_badge(@score_book, staff) %><% end %>
+    <% if staff.name_kana %><span class="staff-kana"><%= staff.name_kana %></span><% end %>
+  </div>
+  <%= button_to toggle_attendance_staff_path(staff), method: :post,
+        form: { class: "day-switch-form", data: { turbo_frame: "_top" } },
+        class: "day-switch day-switch-#{is_working ? 'on' : 'off'} attendance-switch", role: "switch",
+        aria: { checked: is_working.to_s, label: "#{staff.name}さんの出勤" },
+        title: is_working ? "押すと休みにします" : "押すと出勤にします" do %>
+    <span class="day-switch-text" aria-hidden="true"><%= is_working ? "出勤" : "休み" %></span>
+    <span class="day-switch-track" aria-hidden="true"><span class="day-switch-knob"></span></span>
+  <% end %>
+</li>

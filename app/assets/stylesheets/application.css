@@ -224,15 +224,20 @@ table { font-family: inherit; }
 }
 .navbar-brand:hover { color: #FFFFFF; }
 
-.navbar-links {
+/* 毎日の画面(.navbar-links)と設定▾(.nav-settings)。使い方・ログアウト(.nav-account)は右端 */
+.navbar-menu {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 4px;
 }
-
-.nav-spacer { flex: 1; }
+.navbar-links {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 
 .nav-link {
   display: inline-flex;
@@ -261,13 +266,10 @@ table { font-family: inherit; }
 /* 使い方・ログアウトは button_to(フォーム)なので、リンクと同じ見た目に揃える */
 .nav-logout-form { margin: 0; display: inline-flex; }
 
-/* 狭い画面: ロゴの下にメニューを出し、全部が見えるよう折り返す。
-   よく使う画面(配置〜班)と、会社の設定・お支払い・使い方・ログアウトの段に分ける */
+/* 狭い画面: ロゴの段の右に使い方・ログアウト、その下の段に毎日の画面と設定▾ */
 @media (max-width: 960px) {
   .navbar { position: static; }
   .navbar-inner { flex-wrap: wrap; padding: 6px 12px 8px; }
-  .navbar-links { flex-basis: 100%; flex-wrap: wrap; gap: 2px; }
-  .nav-spacer { flex: 0 0 100%; height: 1px; margin: 4px 0; background: rgba(255, 255, 255, 0.12); }
   .nav-link { min-height: var(--tap); padding: 0 10px; }
 }
 
@@ -2177,6 +2179,11 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   .bulk-attend-bar .form-help { font-size: 12px; }
   .bulk-attend-bar .btn { flex: 1; }
 }
+/* スタッフの登録・編集の一覧(スマホ): 名前を1段目に、社員番号・評価などは2段目に並べる。空の欄は出さない */
+@media (max-width: 640px) {
+  .staff-manage-table .staff-name-cell { flex-basis: 100%; }
+  .staff-manage-table td:empty { display: none; }
+}
 
 /* 取り込み(CSV・写真)のフォームの1行 */
 .file-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -3148,12 +3155,61 @@ input[type="radio"]:focus-visible,
 }
 
 /* ---- 上の帯 ---- */
-.nav-account { display: flex; align-items: center; gap: 4px; }
+.nav-account { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+
+/* 設定▾(details)。開くと、白いカードで最初に決める画面と会社の設定を出す */
+.nav-settings { position: relative; flex: none; }
+.nav-settings > summary { list-style: none; gap: 4px; user-select: none; }
+.nav-settings > summary::-webkit-details-marker { display: none; }
+.nav-settings[open] > summary { color: #FFFFFF; background-color: rgba(255, 255, 255, 0.14); }
+.nav-settings-caret { width: 14px; height: 14px; flex: none; transition: transform .15s ease; }
+.nav-settings[open] .nav-settings-caret { transform: rotate(180deg); }
+.nav-settings-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 232px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 28px rgba(20, 33, 61, 0.18);
+}
+.nav-settings-item {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  color: var(--navy);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nav-settings-item:hover { background: var(--group-bg); color: var(--navy); }
+.nav-settings-item.is-current { background: var(--group-bg); font-weight: 700; box-shadow: inset 3px 0 0 var(--navy); }
+.navbar .nav-settings-item:focus-visible { outline: 2px solid var(--navy-2); outline-offset: -2px; }
+.nav-settings-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+@media (prefers-reduced-motion: reduce) {
+  .nav-settings-caret { transition: none; }
+}
 
 @media (max-width: 960px) {
   .navbar-inner { padding: 4px 0 6px 12px; column-gap: 8px; }
-  /* 1列のまま横にスクロール。右端を薄くして、続きがあることを見せる */
+  /* ロゴの段の右に、使い方・ログアウト */
+  .nav-account { order: 2; flex-wrap: nowrap; gap: 2px; flex-shrink: 0; padding-right: 8px; }
+  .nav-account .nav-link, .nav-account .nav-logout-form { flex-shrink: 0; white-space: nowrap; }
+  /* 下の段: 毎日の画面は1列のまま横にスクロール(右端を薄くして続きがあることを見せる)。
+     設定▾はスクロールの外の右端に固定し、開いた中身が切れないようにする */
+  .navbar-menu { order: 3; flex: 0 0 100%; gap: 0; }
   .navbar-links {
+    flex: 1 1 auto;
+    gap: 2px;
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
@@ -3162,9 +3218,9 @@ input[type="radio"]:focus-visible,
     mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
   .navbar-links::-webkit-scrollbar { display: none; }
-  .navbar-links .nav-link, .navbar-links .nav-logout-form { flex-shrink: 0; white-space: nowrap; }
-  .nav-spacer { flex: 0 0 8px; }
-  .nav-account { flex-wrap: nowrap; gap: 2px; flex-shrink: 0; }
+  .navbar-links .nav-link { flex-shrink: 0; white-space: nowrap; }
+  .nav-settings { padding: 0 8px 0 4px; border-left: 1px solid rgba(255, 255, 255, 0.16); }
+  .nav-settings-panel { left: auto; right: 8px; }
 }
 @media (max-width: 400px) {
   .nav-link { padding: 0 8px; }
@@ -4251,6 +4307,49 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   .switch-row { padding-right: 8px; }
   .switch-card .switch-list .switch-row { padding-left: 20px; }
   .switch-card-single .switch-list .switch-row { padding-left: 16px; }
+}
+
+/* ==================================================================
+   出勤登録(毎日の画面)。配置場所のスイッチと同じ見た目で、1人1行。
+   左に休みの人だけのチェック、名前と小さな評価の札、右に出勤・休みのスイッチ
+================================================================== */
+.attendance-total { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
+.attendance-total-sep { color: var(--line-strong); }
+.attendance-short {
+  align-self: center;
+  margin-left: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 13px;
+}
+.attendance-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.attendance-search .form-control { flex: 1 1 200px; width: auto; min-width: 0; }
+
+/* 下に付いてくる「選んだ人を出勤にする」(sticky)が効くよう、角丸のはみ出しは clip で切る */
+.switch-card.attendance-card { overflow: clip; }
+.attendance-card-head { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.attendance-pick-all { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; margin: 0; color: var(--navy); font-size: 14px; font-weight: 700; cursor: pointer; }
+.attendance-card .switch-list .switch-row { padding-left: 16px; }
+.attendance-card .switch-list .switch-row:first-child { border-top: 0; }
+.attendance-row { justify-content: flex-start; }
+.attendance-pick { flex: none; width: 22px; line-height: 0; }
+.attendance-pick-all input,
+.attendance-pick input { width: 22px; height: 22px; margin: 0; cursor: pointer; }
+.attendance-name { flex: 1 1 auto; }
+.attendance-name .staff-name { display: inline; font-size: 16px; overflow-wrap: anywhere; }
+.attendance-name label.staff-name { cursor: pointer; }
+.attendance-name .staff-kana { flex-basis: 100%; margin-top: -2px; }
+.attendance-row .day-switch-form { margin-left: auto; }
+.attendance-row.is-working { background: var(--gray-25); }
+.attendance-empty { margin: 0; padding: 16px; color: var(--muted); }
+.attendance-card .bulk-attend-bar { border-radius: 0; }
+.attendance-page .daily-plan-card { margin: 16px 0 0; }
+@media (max-width: 640px) {
+  .attendance-total strong { font-size: 26px; }
+  .attendance-card .switch-list .switch-row { padding-left: 12px; gap: 10px; }
+  .attendance-card-head { padding: 10px 12px; }
 }
 
 /* 自動配置の画面の上の1行。［編集］で、その場でスイッチの一覧が開く */

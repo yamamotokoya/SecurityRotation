@@ -387,7 +387,7 @@ class DemosTest < ActionDispatch::IntegrationTest
 
   test "見本では、使えない画面へのボタン(CSV・写真・現場のルール・報告の受け付け・記録)を出さない" do
     start_demo
-    get staffs_url
+    get manage_staffs_url
     assert_select "form[action=?]", import_staffs_path, 0
     assert_select "form[action=?]", photo_extract_staffs_path, 0
     assert_select "form[action=?]", paste_confirm_staffs_path, 1
@@ -400,7 +400,7 @@ class DemosTest < ActionDispatch::IntegrationTest
 
   test "本物のアカウントでは、CSV・現場のルールのボタンはそのまま出る" do
     sign_in_as users(:one)
-    get staffs_url
+    get manage_staffs_url
     assert_select "form[action=?]", import_staffs_path, 1
     get board_rotation_groups_url
     assert_select "a[href=?]", edit_site_rule_path, 1

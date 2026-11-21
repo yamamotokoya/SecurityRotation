@@ -43,31 +43,48 @@
           <span>ローテポン</span>
         <% end %>
         <% if authenticated? %>
-        <%# スマホでは1列に並べて横にスクロールする。開いている画面の名前は見える位置まで送る(nav-scroll) %>
-        <div class="navbar-links" data-controller="nav-scroll">
-          <%# 「配置場所」と紛らわしくないよう、配置を決める画面は「自動配置」と呼ぶ %>
-          <%= nav_link "自動配置", rotation_path, :rotation %>
-          <%= nav_link "時間割", board_rotation_groups_path, :board %>
-          <%= nav_link "スタッフ", staffs_path, :staffs %>
-          <%= nav_link "配置場所", posts_path, :posts %>
-          <%= nav_link "ローテーション", rotation_groups_path, :groups %>
-          <%# 見本(DemoSite の先頭)では、使えない画面(記録・トラブル報告・会社の設定・お支払い)を出さない %>
-          <% unless demo_organization %>
-          <%= nav_link "記録", records_path, :records %>
-          <%# 法人プランだけ。個人プランの人が押すと、法人プランの案内だけが出る(TroubleReport の先頭) %>
-          <%= nav_link "トラブル報告", trouble_reports_path, :trouble_reports %>
-          <% end %>
-          <span class="nav-spacer" aria-hidden="true"></span>
-          <div class="nav-account" id="nav-account">
+        <%# 毎日使う画面を左から、最初に決める画面は「設定▾」にまとめる。
+            スマホでは、毎日の画面を1列に並べて横にスクロールし、設定▾はその右に固定する
+            (スクロールする枠の中に置くと、開いた中身が切れて見えるため)。使い方・ログアウトはロゴの段の右 %>
+        <div class="navbar-menu">
+          <%# 開いている画面の名前は見える位置まで送る(nav-scroll) %>
+          <div class="navbar-links" data-controller="nav-scroll">
+            <%= nav_link "出勤登録", staffs_path, :attendance %>
+            <%= nav_link "配置場所", posts_path, :posts %>
+            <%# 「配置場所」と紛らわしくないよう、配置を決める画面は「自動配置」と呼ぶ %>
+            <%= nav_link "自動配置", rotation_path, :rotation %>
+            <%= nav_link "時間割", board_rotation_groups_path, :board %>
+            <%# 見本(DemoSite の先頭)では、使えない画面(記録・トラブル報告・会社の設定・お支払い)を出さない %>
+            <% unless demo_organization %>
+            <%= nav_link "記録", records_path, :records %>
+            <%# 法人プランだけ。個人プランの人が押すと、法人プランの案内だけが出る(TroubleReport の先頭) %>
+            <%= nav_link "トラブル報告", trouble_reports_path, :trouble_reports %>
+            <% end %>
+          </div>
+          <%# JavaScript が無くても開け閉めできるよう details にする(nav-settings は外を押したら閉じるだけ) %>
+          <details class="nav-settings" data-controller="nav-settings" data-action="click@window->nav-settings#closeOutside keydown.esc@window->nav-settings#close turbo:before-cache@document->nav-settings#reset">
+            <summary class="nav-link nav-settings-toggle<%= " nav-link-active" if nav_settings_active? %>"<%= ' aria-current="page"'.html_safe if nav_settings_active? %>>
+              設定<svg class="nav-settings-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+            </summary>
+            <div class="nav-settings-panel">
+              <%= nav_settings_link "スタッフの登録・編集", manage_staffs_path, :staff_manage %>
+              <%= nav_settings_link "配置場所の登録・編集", manage_posts_path, :post_manage %>
+              <%= nav_settings_link "ローテーション", rotation_groups_path, :groups %>
+              <%= nav_settings_link "資格", qualifications_path, :qualifications %>
+              <% if Current.user&.admin? && !demo_organization %>
+                <span class="nav-settings-sep" role="separator"></span>
+                <%= nav_settings_link "会社の設定", organization_path, :organization %>
+                <% unless Current.user.organization.complimentary? %>
+                  <%= nav_settings_link "お支払い", billing_path, :billing %>
+                <% end %>
+              <% end %>
+            </div>
+          </details>
+        </div>
+        <div class="nav-account" id="nav-account">
           <%# 運営者(サービスの持ち主)だけ。LP を見た人から支払いまでの数(FunnelsController) %>
           <% if Current.user&.operator? %>
             <%= nav_link "数字", funnel_path, :funnel %>
-          <% end %>
-          <% if Current.user&.admin? && !demo_organization %>
-            <%= nav_link "会社の設定", organization_path, :organization %>
-            <% unless Current.user.organization.complimentary? %>
-              <%= nav_link "お支払い", billing_path, :billing %>
-            <% end %>
           <% end %>
           <%= nav_link "使い方", help_path, :help %>
           <% if demo_organization %>
@@ -75,7 +92,6 @@
           <% else %>
             <%= button_to "ログアウト", session_path, method: :delete, class: "nav-link", form_class: "nav-logout-form" %>
           <% end %>
-          </div>
         </div>
         <% end %>
       </div>
