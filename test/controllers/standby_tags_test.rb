@@ -4,7 +4,7 @@ require "test_helper"
 # どこかに1回だけ出る。名札をドラッグで動かしても(drag_controller.js と同じパラメータで PATCH)、消えたり二重に出たりしない
 class StandbyTagsTest < ActionDispatch::IntegrationTest
   setup do
-    # ここでは「ローテーションの中だけ」(Site#shared_relief 切)の現場として確かめる(標準の「現場全体」は shared_relief_standard_test)
+    # ここでは「ローテーションごと・配置場所ごとに付ける」(Site#shared_relief 切)の現場として確かめる(標準の「現場全体」は shared_relief_standard_test)
     Site.update_all(shared_relief: false)
     sites(:one).reload
     sign_in_as users(:one)

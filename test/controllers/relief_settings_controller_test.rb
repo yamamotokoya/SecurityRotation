@@ -26,12 +26,12 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "summary.nav-settings-toggle.nav-link-active"
     assert_select ".nav-settings-panel a.is-current", text: "休憩回しの登録"
 
-    # 休憩回しの範囲(標準は現場全体でそろえる。ROADMAP 2-16)
+    # 休憩回しの範囲(標準はすべての配置場所に入る。ROADMAP 2-16)
     assert_select "#relief-mode h3", text: "休憩回しの範囲"
     assert_select "#relief-mode form[action=?]", relief_setting_path
     assert_select "#relief-mode input[name=shared_relief][value='1'][checked]"
-    assert_select "#relief-mode .type-radio-card:first-of-type .type-title", text: "現場全体でそろえる（標準）"
-    assert_select "#relief-mode .type-title", text: "ローテーションの中だけ"
+    assert_select "#relief-mode .type-radio-card:first-of-type .type-title", text: "すべての配置場所に入る（標準）"
+    assert_select "#relief-mode .type-title", text: "ローテーションごと・配置場所ごとに付ける"
 
     # 交代ありの配置だけ(ローテーションの中の配置場所・例外専用・交代なしの配置は出さない)
     names = css_select(".relief-post-name strong").map { |node| node.text.strip }
@@ -51,12 +51,12 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
   test "休憩回しの範囲を切り替えると、今の現場だけ保存して休憩回しの登録へ戻る" do
     patch relief_setting_url, params: { shared_relief: "0" }
     assert_redirected_to relief_setting_url(anchor: "relief-mode")
-    assert_match "休憩回しの範囲を「ローテーションの中だけ」にしました。次に時間割を作るときから使います。", flash[:notice]
+    assert_match "休憩回しの範囲を「ローテーションごと・配置場所ごとに付ける」にしました。次に時間割を作るときから使います。", flash[:notice]
     assert_not sites(:one).reload.shared_relief?
     assert sites(:two).reload.shared_relief?, "ほかの現場の設定は変わらない"
 
     patch relief_setting_url, params: { shared_relief: "1" }
-    assert_match "休憩回しの範囲を「現場全体でそろえる」にしました", flash[:notice]
+    assert_match "休憩回しの範囲を「すべての配置場所に入る」にしました", flash[:notice]
     assert sites(:one).reload.shared_relief?
   end
 

@@ -1,6 +1,6 @@
 # 班ごとの時間割(交代・休憩)を作る。班のメンバーが、ローテーション順(巡回順序)どおりに
 # 配置場所と休憩を順番に回る(班をまたいで休憩回しを共有する班・「配置場所は固定」の班は SharedReliefScheduler)。
-# ここで回すのは、現場の設定(Site#shared_relief)が「ローテーションの中だけ」の日の班と、標準(現場全体)の日でも
+# ここで回すのは、現場の設定(Site#shared_relief)が「ローテーションごと・配置場所ごとに付ける」の日の班と、標準(現場全体)の日でも
 # コマの刻みがほかとそろわず休憩回しを共有できない班・交代ありの配置(SharedReliefScheduler の先頭の「休憩回しの範囲」)。
 #
 # ■ 資格が要る配置場所(班の中だけで回す時間割。place_qualified!)
@@ -241,7 +241,7 @@ class RotationScheduleGenerator
     # 班を文字で表す(自動配置画面で待機の人を班に決めて保存するときに使う)
     def cluster_id(key) = key.join(":")
 
-    # その日に休憩回しを共有する班の cluster_id(現場の設定が「ローテーションの中だけ」なら空)。
+    # その日に休憩回しを共有する班の cluster_id(現場の設定が「ローテーションごと・配置場所ごとに付ける」なら空)。
     # 「配置場所は固定」の班も入れる(休憩回しの人は特定の班に入らない)
     def shared_cluster_ids(posts, date)
       groups = posts.group_by { |post| group_key_for(post, date) }.to_h do |key, group_posts|

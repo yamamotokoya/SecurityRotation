@@ -4,7 +4,7 @@ require "test_helper"
 class RestForecastDisplayTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as users(:one)
-    # ここでは「ローテーションの中だけ」(Site#shared_relief 切)の現場として確かめる(標準の「現場全体」は shared_relief_standard_test)
+    # ここでは「ローテーションごと・配置場所ごとに付ける」(Site#shared_relief 切)の現場として確かめる(標準の「現場全体」は shared_relief_standard_test)
     Site.update_all(shared_relief: false)
     sites(:one).reload
   end
@@ -42,7 +42,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     assert_select "[data-post-card='#{a.id}'] ul[data-drag-id='#{standby_id(a)}'] li", text: /待機3/
     assert_select "[data-post-card='#{b.id}'] ul[data-drag-id='#{standby_id(b)}'] li", text: /待機4/
     assert_select ".standby-pool", count: 0
-    assert_select ".relief-mode-note", text: /休憩回しの範囲:\s*ローテーションの中だけ/
+    assert_select ".relief-mode-note", text: /休憩回しの範囲:\s*ローテーションごと・配置場所ごとに付ける/
     assert_select ".relief-mode-note a[href=?]", relief_setting_path, text: "変更"
 
     # 実際に時間割を作っても、カードに出た班へ入る
@@ -90,7 +90,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     assert_equal({}, WorkDay.find_by!(date:).standby_groups)
   end
 
-  test "現場全体でそろえる現場では、待機の人が休憩回しとして、まとまりの休憩に入ると分かる" do
+  test "すべての配置場所に入る現場では、待機の人が休憩回しとして、まとまりの休憩に入ると分かる" do
     sites(:one).update!(shared_relief: true)
     date = Date.current
     a, b = %w[単独A 単独B].map { |name| Post.create!(name:, rotation_type: "single_post").tap { |p| p.post_activations.create!(active_date: date) } }

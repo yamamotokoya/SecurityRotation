@@ -4,7 +4,7 @@ require "test_helper"
 # 押すと開いて一覧が出る。強い知らせ(休憩0分など)があるときはボタンを目立たせる。知らせが無ければボタンも出さない
 class NoticeBoxTest < ActionDispatch::IntegrationTest
   setup do
-    # ここでは「ローテーションの中だけ」(Site#shared_relief 切)の現場として確かめる(標準の「現場全体」は shared_relief_standard_test)
+    # ここでは「ローテーションごと・配置場所ごとに付ける」(Site#shared_relief 切)の現場として確かめる(標準の「現場全体」は shared_relief_standard_test)
     Site.update_all(shared_relief: false)
     sites(:one).reload
     sign_in_as users(:one)

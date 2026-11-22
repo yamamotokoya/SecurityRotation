@@ -1,5 +1,5 @@
 # 休憩回しの登録(設定▾の中。ROADMAP 2-16)。休憩回しは現場全体のきまりなので、ローテーションの画面から分けた。
-# - 休憩回しの範囲(Site#shared_relief): 現場全体でそろえる(標準)/ローテーションの中だけ。選ぶとすぐ保存する
+# - 休憩回しの範囲(Site#shared_relief): すべての配置場所に入る(標準)/ローテーションごと・配置場所ごとに付ける。選ぶとすぐ保存する
 # - 交代ありの配置ごとの、休憩に入る休憩回し(Post#relief_rotation_group): 一覧を1つのフォームでまとめて保存する
 # どちらも次に時間割を作るときから使う(作った時間割は変えない)。計算の決まりは SharedReliefScheduler の先頭。
 # 配置場所・ローテーションは今の現場(Current.site)の分だけを読み書きする(ほかの現場の ID を送られても保存しない)
@@ -8,11 +8,11 @@ class ReliefSettingsController < ApplicationController
     load_relief_posts
   end
 
-  # 休憩回しの範囲(現場ごと)。現場全体でそろえるか(標準)、ローテーションの中だけか
+  # 休憩回しの範囲(現場ごと)。すべての配置場所に入るか(標準)、ローテーションごと・配置場所ごとに付けるか
   def update
     shared = params[:shared_relief] == "1"
     Current.site.update!(shared_relief: shared)
-    mode = shared ? "現場全体でそろえる" : "ローテーションの中だけ"
+    mode = shared ? "すべての配置場所に入る" : "ローテーションごと・配置場所ごとに付ける"
     redirect_to relief_setting_path(anchor: "relief-mode"), notice: "休憩回しの範囲を「#{mode}」にしました。次に時間割を作るときから使います。"
   end
 

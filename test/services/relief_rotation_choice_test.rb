@@ -94,7 +94,7 @@ class ReliefRotationChoiceTest < ActiveSupport::TestCase
     assert_match "この日は「西園」の時間割が無いため、現場全体の休憩回しが入ります", SharedReliefScheduler.relief_choice_warnings(groups, @day).sole
   end
 
-  test "「ローテーションの中だけ」の現場でも、選んだローテーションとは休憩回しを共有し、選んでいない所はその中だけで回す" do
+  test "「ローテーションごと・配置場所ごとに付ける」の現場でも、選んだローテーションとは休憩回しを共有し、選んでいない所はその中だけで回す" do
     Current.site.update!(shared_relief: false)
     @office.update!(relief_rotation_group: @west)
     build!

@@ -44,7 +44,7 @@ class SharedReliefStandardTest < ActiveSupport::TestCase
     @staffs = %w[佐藤 鈴木 高橋 田中 伊藤 渡辺 山本].map { |name| attend(name) }
   end
 
-  test "新しい現場の休憩回しは、標準で「現場全体でそろえる」" do
+  test "新しい現場の休憩回しは、標準で「すべての配置場所に入る」" do
     assert Site.new.shared_relief?
   end
 
@@ -85,7 +85,7 @@ class SharedReliefStandardTest < ActiveSupport::TestCase
     assert_nil forecast.suggestion
   end
 
-  test "「ローテーションの中だけ」を選んだ現場は、今までどおり余った人をローテーションか交代ありの配置に配り、その中だけで回す" do
+  test "「ローテーションごと・配置場所ごとに付ける」を選んだ現場は、今までどおり余った人をローテーションか交代ありの配置に配り、その中だけで回す" do
     Current.site.update!(shared_relief: false)
     five_and_one
     DailyPlanBuilder.new(date: @day).call

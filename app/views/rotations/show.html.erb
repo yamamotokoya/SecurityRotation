@@ -152,7 +152,7 @@
           # 休憩回しを分け合う②の班のまとまりごとの班名(見込みの Unit が同じなら同じまとまり)
           stay_bundles = group_codes.select { |code| stay_group_names.include?(code) && posts_by_group[code].present? }
                                     .group_by { |code| @rest_forecast&.for_post(posts_by_group[code].first).object_id }.values
-          # 休憩回しを共有するまとまり(現場全体でそろえる日)ごとの名前(ローテーション名・交代ありの配置の配置場所名)。
+          # 休憩回しを共有するまとまり(すべての配置場所に入る日)ごとの名前(ローテーション名・交代ありの配置の配置場所名)。
           # コマの刻みごとに分かれるので、見込みの Unit が同じなら同じまとまり
           shared_bundles = (group_codes.filter_map { |code| [ code, posts_by_group[code].first ] if posts_by_group[code].present? } +
                             single_posts.map { |post| [ post.name, post ] })
@@ -163,7 +163,7 @@
         <%= grade_legend %>
 
         <p class="relief-mode-note">
-          休憩回しの範囲: <strong><%= Current.site.shared_relief? ? "現場全体でそろえる" : "ローテーションの中だけ" %></strong>
+          休憩回しの範囲: <strong><%= Current.site.shared_relief? ? "すべての配置場所に入る" : "ローテーションごと・配置場所ごとに付ける" %></strong>
           <%= link_to "変更", relief_setting_path %>
         </p>
 
@@ -236,7 +236,7 @@
               <p class="standby-pool-count"><%= unassigned_staffs.size %>人</p>
               <p class="form-help standby-pool-help">
                 <% if @rest_forecast&.shared? %>
-                  時間割を作るとき、待機の人は<strong>休憩回し</strong>になり、名札に出ている所の休憩に入ります（ローテーションごとに決めたいときは、休憩回しの範囲を「ローテーションの中だけ」に<%= link_to "変更", relief_setting_path %>）。
+                  時間割を作るとき、待機の人は<strong>休憩回し</strong>になり、名札に出ている所の休憩に入ります（休憩回しをローテーションごと・配置場所ごとに付けたいときは、休憩回しの範囲を<%= link_to "変更", relief_setting_path %>）。
                 <% else %>
                   時間割を作るとき、待機の人は名札に出ているローテーションへ入り、そのローテーションの<strong>休憩要員</strong>として順番に交代します。
                 <% end %>
