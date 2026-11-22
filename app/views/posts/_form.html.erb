@@ -125,8 +125,8 @@
           </p>
           <%# 休憩に入る休憩回し(Post#relief_rotation_group)は、休憩回しの登録の画面だけで選ぶ(入口を1つにする) %>
           <p class="form-help relief-choice-help">
-            交代ありの配置の休憩に、どの休憩回しが入るかは<%= link_to "休憩回しの登録", relief_setting_path(anchor: "relief-posts") %>で選びます。
-            <% if post.persisted? && post.rotation_type_was == "single_post" && !post.exception_only_was %>今は「<%= post.relief_label %>」です。<% end %>
+            交代ありの配置の休憩に、どのローテーションの休憩回しが入るかは<%= link_to "休憩回しの登録", relief_setting_path(anchor: "relief-posts") %>で決めます（ふだんは決めなくてかまいません）。
+            <% if post.persisted? && post.rotation_type_was == "single_post" && !post.exception_only_was %><%= post.relief_rotation_group ? "今は「#{post.relief_rotation_group.name}」ローテーションの休憩回しが入ります。" : "今は決めていません（現場全体）。" %><% end %>
           </p>
         </div>
       <% end %>

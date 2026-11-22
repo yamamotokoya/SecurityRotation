@@ -80,7 +80,7 @@ class ReliefRotationChoiceTest < ActiveSupport::TestCase
     slots.where(staff_id: office_people).each { |slot| assert_equal office_group.id, slot.rotation_group_id }
     warnings = SharedReliefScheduler.relief_choice_warnings(RotationGroup.where(name: %w[西園 東園 西園本部 東口]).to_a, @day)
     assert_equal 1, warnings.size
-    assert_match "「西園本部」は休憩に入る休憩回しに「西園」を選んでいますが、交代間隔かコマの区切りの時刻が違うため", warnings.first
+    assert_match "「西園本部」は「西園」ローテーションの休憩回しが入る配置場所にしていますが、交代間隔かコマの区切りの時刻が違うため", warnings.first
     assert_no_double_booking
   end
 

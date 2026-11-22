@@ -161,7 +161,7 @@ class SharedReliefScheduler
       slots = eligible.to_h { |group| [ group, minute_slots(group, date) ] }.reject { |_, list| list.empty? }
       choices = relief_choices(slots.keys, slots)
       warnings = choices[:unmatched].map do |group, rotation|
-        "「#{group.name}」は休憩に入る休憩回しに「#{rotation.name}」を選んでいますが、交代間隔かコマの区切りの時刻が違うため、" \
+        "「#{group.name}」は「#{rotation.name}」ローテーションの休憩回しが入る配置場所にしていますが、交代間隔かコマの区切りの時刻が違うため、" \
           "「#{rotation.name}」の休憩回しが入れません。「#{group.name}」の中だけで休憩を回しています。交代間隔と区切りの時刻をそろえてください。"
       end
       names = RotationGroup.where(id: choices[:idle].map(&:last)).pluck(:id, :name).to_h
@@ -169,7 +169,7 @@ class SharedReliefScheduler
         next unless names[target_id]
 
         instead = enabled?(groups) ? "現場全体の休憩回しが入ります" : "「#{group.name}」の中だけで休憩を回しています"
-        "「#{group.name}」は休憩に入る休憩回しに「#{names[target_id]}」を選んでいますが、この日は「#{names[target_id]}」の時間割が無いため、#{instead}。"
+        "「#{group.name}」は「#{names[target_id]}」ローテーションの休憩回しが入る配置場所にしていますが、この日は「#{names[target_id]}」の時間割が無いため、#{instead}。"
       end
     end
 

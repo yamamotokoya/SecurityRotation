@@ -1,7 +1,7 @@
 <% content_for :title, "休憩回しの登録" %>
 
 <%# 休憩回しの登録(設定▾の中。ReliefSettingsController の先頭)。上は休憩回しの範囲(選ぶとすぐ保存)、
-    下は交代ありの配置ごとの休憩に入る休憩回し(まとめて保存) %>
+    下はローテーションの休憩回しが入る配置場所(ふだんは畳む。まとめて保存) %>
 <div class="page-container relief-setting-page">
   <div class="page-header">
     <div>
@@ -12,47 +12,81 @@
 
   <%= render "relief_mode" %>
 
-  <section class="form-card" id="relief-posts" aria-labelledby="relief-posts-heading">
-    <h3 id="relief-posts-heading">交代ありの配置ごとの、休憩に入る休憩回し</h3>
-    <p class="relief-mode-lead">近い配置場所どうしで回したいときは、交代ありの配置ごとにローテーションを選びます。選んだローテーションの休憩回しだけが、その配置場所の休憩に入ります。</p>
+  <%# ローテーションの休憩回しが入る配置場所(Post#relief_rotation_group)。ローテーションの側から、近い交代ありの配置をチェックする。
+      どこにもチェックしない配置場所は現場全体。ふだんは使わないので畳んでおき、1つでも設定があれば最初から開く。
+      1つの配置場所に付けられるローテーションは1つ(ほかでチェック済みなら「◯◯で担当」と出し、チェックすると移る。relief_posts_controller) %>
+  <% assigned = @relief_posts.count(&:relief_rotation_group_id) %>
+  <% relief_open = assigned.positive? || @relief_posts.any? { |post| post.errors.any? } || flash[:relief_posts_open] %>
+  <details class="form-card relief-posts-card" id="relief-posts" <%= "open" if relief_open %>>
+    <summary class="relief-posts-summary">
+      <span class="relief-posts-title" id="relief-posts-heading">近い配置場所どうしで休憩回しを回したいとき</span>
+      <span class="relief-posts-state"><%= assigned.positive? ? "#{assigned}か所を決めています" : "ふだんは使わなくてよい設定です" %></span>
+    </summary>
+    <div class="relief-posts-body">
+      <p class="relief-mode-lead">ふだんは「すべての配置場所に入る」だけで足ります。移動を少なくしたいとき、休憩回しが入る配置場所をローテーションごとに決めます。<%= Current.site.shared_relief? ? "チェックしていない配置場所には、どの休憩回しでも入ります。" : "チェックしていない交代ありの配置は、その配置場所の中だけで休憩を回します（休憩回しの範囲が「ローテーションごと・配置場所ごとに付ける」のため）。" %></p>
 
-    <% if @relief_posts.empty? %>
-      <p class="relief-posts-empty">
-        交代ありの配置はまだありません。<%= link_to "配置場所の登録・編集", manage_posts_path %>で「交代ありの配置」として登録すると、ここで選べます。
-      </p>
-    <% else %>
-      <%= form_with url: relief_setting_posts_path, method: :patch, class: "relief-posts-form" do %>
-        <ul class="relief-post-list">
+      <% if @relief_posts.empty? %>
+        <p class="relief-posts-empty">
+          交代ありの配置はまだありません。<%= link_to "配置場所の登録・編集", manage_posts_path %>で「交代ありの配置」として登録すると、ここで決められます。
+        </p>
+      <% elsif @relief_rotations.empty? %>
+        <p class="relief-posts-empty">
+          ローテーションがまだ無いため、決めることはありません。<%= link_to "ローテーションの登録・編集", rotation_groups_path %>で作ると、ここで決められます。
+        </p>
+      <% else %>
+        <% checked = @relief_checked || @relief_posts.to_h { |post| [ post.id, Array(post.relief_rotation_group_id) ] } %>
+        <% names = @relief_rotations.to_h { |group| [ group.id, group.name ] } %>
+        <%= form_with url: relief_setting_posts_path, method: :patch, class: "relief-posts-form", data: { controller: "relief-posts" } do %>
+          <%# チェックを全部外した配置場所も「現場全体」として送るための空の値(チェックより先に置く) %>
           <% @relief_posts.each do |post| %>
-            <% group = @post_groups[post.name] %>
-            <% field_id = "relief_#{post.id}" %>
-            <li class="relief-post-row<%= " has-error" if post.errors.any? %>">
-              <label class="relief-post-name" for="<%= field_id %>">
-                <strong><%= post.name %></strong>
-                <% if group %>
-                  <span class="relief-post-meta"><%= group.slot_duration_minutes %>分交代・<%= group.hours_label %></span>
-                <% end %>
-              </label>
-              <%= select_tag "relief[#{post.id}]", options_for_select(@relief_choices, post.relief_rotation_group_id),
-                             id: field_id, class: "form-control relief-post-select" %>
-              <% if post.errors.any? %>
-                <p class="relief-post-error"><%= post.errors.full_messages.to_sentence %></p>
-              <% end %>
-            </li>
+            <%= hidden_field_tag "relief[#{post.id}][]", "", id: nil %>
           <% end %>
-        </ul>
+          <% @relief_rotations.each do |group| %>
+            <fieldset class="relief-rotation">
+              <legend class="relief-rotation-head">
+                <strong><%= group.name %>ローテーションの休憩回しが入る配置場所</strong>
+                <span class="relief-post-meta"><%= group.slot_duration_minutes %>分交代・<%= group.hours_label %></span>
+              </legend>
+              <ul class="relief-post-list">
+                <% @relief_posts.each do |post| %>
+                  <% post_group = @post_groups[post.name] %>
+                  <% mine = checked[post.id].to_a.include?(group.id) %>
+                  <% others = checked[post.id].to_a - [ group.id ] %>
+                  <% show_error = post.errors.any? && (mine || (checked[post.id].to_a.none? { |id| names.key?(id) } && group == @relief_rotations.first)) %>
+                  <li class="relief-post-row<%= " has-error" if show_error %>">
+                    <label class="relief-post-check">
+                      <%= check_box_tag "relief[#{post.id}][]", group.id, mine, id: "relief_#{group.id}_#{post.id}",
+                                        data: { relief_posts_target: "check", post_id: post.id, rotation: group.name, action: "relief-posts#move" } %>
+                      <span class="relief-post-name">
+                        <strong><%= post.name %></strong>
+                        <% if post_group %>
+                          <span class="relief-post-meta"><%= post_group.slot_duration_minutes %>分交代・<%= post_group.hours_label %></span>
+                        <% end %>
+                        <span class="relief-post-owner" data-relief-posts-target="owner" data-post-id="<%= post.id %>" data-rotation="<%= group.name %>"<%= " hidden" if others.empty? %>><%= others.filter_map { |id| names[id] }.join("・") %>で担当</span>
+                      </span>
+                    </label>
+                    <% if post_group && post_group.slot_duration_minutes != group.slot_duration_minutes %>
+                      <p class="relief-post-note">交代間隔が違うため、チェックしても、この配置場所の中だけで休憩を回します。</p>
+                    <% end %>
+                    <% if show_error %>
+                      <p class="relief-post-error"><%= post.errors.full_messages.to_sentence %></p>
+                    <% end %>
+                  </li>
+                <% end %>
+              </ul>
+            </fieldset>
+          <% end %>
 
-        <% if @relief_choices.size == 1 %>
-          <p class="form-help">ローテーションがまだ無いため、「現場全体」だけ選べます。<%= link_to "ローテーションの登録・編集", rotation_groups_path %>で作ると、ここで選べます。</p>
+          <ul class="relief-mode-notes">
+            <li>1つの配置場所に入れるのは、1つのローテーションの休憩回しだけです。「◯◯で担当」と出ている配置場所にチェックすると、こちらへ移ります。</li>
+            <li>チェックしたローテーションと交代間隔やコマの区切りの時刻が違う日は、その配置場所の中だけで休憩を回します。チェックしたローテーションの時間割が無い日は、チェックしていないときと同じに扱います。どちらも時間割の画面のお知らせに出ます。</li>
+            <li>保存すると、次に時間割を作るときから使います。</li>
+          </ul>
+          <div class="relief-posts-actions">
+            <%= submit_tag "保存する", class: "btn btn-navy" %>
+          </div>
         <% end %>
-        <ul class="relief-mode-notes">
-          <li>選んだローテーションと交代間隔やコマの区切りの時刻が違う日は、その配置場所の中だけで休憩を回します。選んだローテーションの時間割が無い日は、選んでいないときと同じに扱います。どちらも時間割の画面のお知らせに出ます。</li>
-          <li>保存すると、次に時間割を作るときから使います。</li>
-        </ul>
-        <div class="relief-posts-actions">
-          <%= submit_tag "保存する", class: "btn btn-navy" %>
-        </div>
       <% end %>
-    <% end %>
-  </section>
+    </div>
+  </details>
 </div>

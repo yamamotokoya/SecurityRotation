@@ -1,7 +1,7 @@
 require "test_helper"
 
 # 休憩回しの登録(設定▾の中。ReliefSettingsController の先頭)。
-# 休憩回しの範囲(Site#shared_relief)と、交代ありの配置ごとの休憩に入る休憩回し(Post#relief_rotation_group)
+# 休憩回しの範囲(Site#shared_relief)と、ローテーションの休憩回しが入る配置場所(Post#relief_rotation_group。ふだんは畳む欄)
 class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as users(:one)
@@ -33,16 +33,23 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#relief-mode .type-radio-card:first-of-type .type-title", text: "すべての配置場所に入る（標準）"
     assert_select "#relief-mode .type-title", text: "ローテーションごと・配置場所ごとに付ける"
 
-    # 交代ありの配置だけ(ローテーションの中の配置場所・例外専用・交代なしの配置は出さない)
-    names = css_select(".relief-post-name strong").map { |node| node.text.strip }
+    # ふだんは畳んでおく(設定が1つも無いとき)
+    assert_select "details#relief-posts:not([open])"
+    assert_select "details#relief-posts summary .relief-posts-title", text: "近い配置場所どうしで休憩回しを回したいとき"
+    assert_select "details#relief-posts summary .relief-posts-state", text: "ふだんは使わなくてよい設定です"
+
+    # ローテーションごとに、交代ありの配置だけのチェック(ローテーションの中の配置場所・例外専用・交代なしの配置は出さない)
+    assert_select "#relief-posts .relief-rotation-head strong", text: "西園ローテーションの休憩回しが入る配置場所"
+    assert_select "#relief-posts .relief-rotation-head strong", text: "東園ローテーションの休憩回しが入る配置場所"
+    names = css_select(".relief-post-name strong").map { |node| node.text.strip }.uniq
     assert_includes names, "東口"
     assert_includes names, "西園本部"
     assert_empty names & %w[西1 臨時 救護室]
-    assert_select "select[name=?]", "relief[#{@office.id}]" do
-      assert_select "option", text: "現場全体"
-      assert_select "option[value=?]", @west.id.to_s, text: "西園ローテーション"
-      assert_select "option[value=?]", @east.id.to_s, text: "東園ローテーション"
-    end
+    assert_select "input[type=checkbox][name=?][value=?]", "relief[#{@office.id}][]", @west.id.to_s
+    assert_select "input[type=checkbox][name=?][value=?]", "relief[#{@office.id}][]", @east.id.to_s
+    assert_select "input[type=checkbox][checked]", count: 0
+    assert_select "input[type=hidden][name=?][value='']", "relief[#{@office.id}][]", count: 1
+    assert_select ".relief-post-owner:not([hidden])", count: 0
     assert_select "#relief-posts input[type=submit][value=?]", "保存する"
     assert_select ".btn-primary", count: 0, text: "保存する"
     assert_no_match(/置き場所|席|班(?!長)/, css_select("main").text)
@@ -60,24 +67,54 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     assert sites(:one).reload.shared_relief?
   end
 
-  test "交代ありの配置ごとの休憩に入る休憩回しを、まとめて保存できる(戻すのも同じ画面)" do
-    patch relief_setting_posts_url, params: { relief: { @office.id => @west.id, @gate.id => @east.id } }
+  test "ローテーションごとにチェックして、まとめて保存できる(外すと現場全体。保存のあとは開いたまま)" do
+    patch relief_setting_posts_url, params: { relief: { @office.id => [ "", @west.id ], @gate.id => [ "", @east.id ] } }
     assert_redirected_to relief_setting_url(anchor: "relief-posts")
-    assert_match "休憩に入る休憩回しを保存しました", flash[:notice]
+    assert_match "休憩回しが入る配置場所を保存しました", flash[:notice]
     assert_equal @west, @office.reload.relief_rotation_group
     assert_equal @east, @gate.reload.relief_rotation_group
 
     follow_redirect!
-    assert_select "select[name=?] option[selected][value=?]", "relief[#{@office.id}]", @west.id.to_s
+    assert_select "details#relief-posts[open]"
+    assert_select "details#relief-posts .relief-posts-state", text: "2か所を決めています"
+    assert_select "input[type=checkbox][name=?][value=?][checked]", "relief[#{@office.id}][]", @west.id.to_s
+    assert_select "input[type=checkbox][name=?][value=?]:not([checked])", "relief[#{@office.id}][]", @east.id.to_s
+    # ほかのローテーションでチェック済みの配置場所には「◯◯で担当」
+    assert_select "#relief_#{@east.id}_#{@office.id} + .relief-post-name .relief-post-owner:not([hidden])", text: "西園で担当"
+    assert_select "#relief_#{@west.id}_#{@office.id} + .relief-post-name .relief-post-owner[hidden]"
 
-    patch relief_setting_posts_url, params: { relief: { @office.id => "", @gate.id => @east.id } }
-    assert_nil @office.reload.relief_rotation_group_id, "「現場全体」に戻せる"
+    # チェックを外す(空の値だけ届く)と現場全体に戻る。ほかはそのまま
+    patch relief_setting_posts_url, params: { relief: { @office.id => [ "" ], @gate.id => [ "", @east.id ] } }
+    assert_nil @office.reload.relief_rotation_group_id, "チェックを外すと現場全体に戻る"
     assert_equal @east, @gate.reload.relief_rotation_group
+
+    # 全部外して保存しても、保存のあとは開いたまま。次に開いたときは畳む
+    patch relief_setting_posts_url, params: { relief: { @office.id => [ "" ], @gate.id => [ "" ] } }
+    assert_nil @gate.reload.relief_rotation_group_id
+    follow_redirect!
+    assert_select "details#relief-posts[open]"
+    get relief_setting_url
+    assert_select "details#relief-posts:not([open])"
+  end
+
+  test "1つの配置場所を2つのローテーションで同時にチェックしたら、何も保存せずにその行に知らせる" do
+    patch relief_setting_posts_url, params: { relief: { @office.id => [ "", @west.id, @east.id ], @gate.id => [ "", @east.id ] } }
+    assert_response :unprocessable_entity
+    assert_equal ReliefSettingsController::RELIEF_ONE_ROTATION_ERROR, flash[:alert]
+    assert_nil @office.reload.relief_rotation_group_id
+    assert_nil @gate.reload.relief_rotation_group_id, "ほかの配置場所も保存しない"
+
+    assert_select "details#relief-posts[open]"
+    assert_select ".relief-post-row.has-error", count: 2
+    assert_select "#relief_#{@west.id}_#{@office.id}[checked]"
+    assert_select "#relief_#{@east.id}_#{@office.id}[checked]"
+    assert_select "#relief_#{@east.id}_#{@gate.id}[checked]", 1, "送ったチェックは残す"
+    assert_select ".relief-post-row.has-error .relief-post-error", text: ReliefSettingsController::RELIEF_ONE_ROTATION_ERROR
   end
 
   test "ほかの現場・会社のローテーションは選べず、1つでも選べないものがあれば何も保存しない" do
     other_group = Current.set(site: sites(:other)) { rotation("よその園") }
-    patch relief_setting_posts_url, params: { relief: { @office.id => @west.id, @gate.id => other_group.id } }
+    patch relief_setting_posts_url, params: { relief: { @office.id => [ "", @west.id ], @gate.id => [ "", other_group.id ] } }
     assert_response :unprocessable_entity
     assert_select ".relief-post-row.has-error .relief-post-error", text: Post::RELIEF_SCOPE_ERROR
     assert_nil @office.reload.relief_rotation_group_id
@@ -86,7 +123,7 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     # 交代ありの配置でないもの(1つの班のローテーション・同じ現場の交代ありの配置の班)も選べない
     single = RotationGroup.create!(name: "単独の班", rotation_type: "single_post", start_time: Time.zone.parse("08:00"),
                                    end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
-    patch relief_setting_posts_url, params: { relief: { @office.id => single.id } }
+    patch relief_setting_posts_url, params: { relief: { @office.id => [ "", single.id ] } }
     assert_response :unprocessable_entity
     assert_nil @office.reload.relief_rotation_group_id
   end
@@ -94,13 +131,31 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
   test "ほかの現場・会社の配置場所や、交代ありの配置でない配置場所を送っても保存しない" do
     other_post = Current.set(site: sites(:two)) { Post.create!(name: "現場2の配置", rotation_type: "single_post") }
     outsider = Current.set(site: sites(:other)) { Post.create!(name: "よその配置", rotation_type: "single_post") }
-    patch relief_setting_posts_url, params: { relief: { other_post.id => @west.id, outsider.id => @west.id, @in_west.id => @east.id,
-                                                        @fixed.id => @west.id, @exception.id => @west.id } }
+    patch relief_setting_posts_url, params: { relief: { other_post.id => [ @west.id ], outsider.id => [ @west.id ], @in_west.id => [ @east.id ],
+                                                        @fixed.id => [ @west.id ], @exception.id => [ @west.id ] } }
     assert_redirected_to relief_setting_url(anchor: "relief-posts")
     assert_match "変更はありませんでした", flash[:notice]
     assert_nil Post.unscoped.find(other_post.id).relief_rotation_group_id
     assert_nil Post.unscoped.find(outsider.id).relief_rotation_group_id
     [ @in_west, @fixed, @exception ].each { |post| assert_nil post.reload.relief_rotation_group_id }
+  end
+
+  test "1つでも決めていれば、最初から開き、交代間隔が違う配置場所には小さく知らせる" do
+    @office.update!(relief_rotation_group: @east)
+    @west.update!(slot_duration_minutes: 60)
+    get relief_setting_url
+    assert_select "details#relief-posts[open]"
+    assert_select "details#relief-posts .relief-posts-state", text: "1か所を決めています"
+    assert_select "#relief_#{@east.id}_#{@office.id}[checked]"
+
+    # 西園本部(30分交代)と、60分交代の西園は合わない
+    RotationGroup.for_post!(@office)
+    get relief_setting_url
+    note = "交代間隔が違うため、チェックしても、この配置場所の中だけで休憩を回します。"
+    west_rows = css_select(".relief-rotation").find { |set| set.text.include?("西園ローテーション") }.css(".relief-post-row")
+    east_rows = css_select(".relief-rotation").find { |set| set.text.include?("東園ローテーション") }.css(".relief-post-row")
+    assert_includes west_rows.find { |row| row.text.include?("西園本部") }.text, note
+    assert_not_includes east_rows.find { |row| row.text.include?("西園本部") }.text, note
   end
 
   test "交代ありの配置が無ければ、配置場所の登録・編集へ案内する" do
@@ -110,12 +165,12 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#relief-posts form", count: 0
   end
 
-  test "ローテーションが無ければ「現場全体」だけで、ローテーションの登録・編集へ案内する" do
+  test "ローテーションが無ければ、チェックは出さずにローテーションの登録・編集へ案内する" do
     @in_west.destroy!
     RotationGroup.multi_post.find_each(&:destroy!)
     get relief_setting_url
-    assert_select "select[name=?] option", "relief[#{@office.id}]", count: 1
-    assert_select "#relief-posts a[href=?]", rotation_groups_path, text: "ローテーションの登録・編集"
+    assert_select "#relief-posts input[type=checkbox]", count: 0
+    assert_select "#relief-posts .relief-posts-empty a[href=?]", rotation_groups_path, text: "ローテーションの登録・編集"
   end
 
   test "ローテーションの画面からは休憩回しの範囲の設定を外し、休憩回しの登録へのリンクだけにする" do
@@ -129,7 +184,10 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     @office.update!(relief_rotation_group: @west)
     get edit_post_url(@office)
     assert_select ".relief-choice-help a[href=?]", relief_setting_path(anchor: "relief-posts")
-    assert_select ".relief-choice-help", text: /今は「西園ローテーション」です/
+    assert_select ".relief-choice-help", text: /今は「西園」ローテーションの休憩回しが入ります/
+    @office.update!(relief_rotation_group: nil)
+    get edit_post_url(@office)
+    assert_select ".relief-choice-help", text: /今は決めていません（現場全体）/
     assert_select "select[name*=relief_rotation_group_id]", count: 0
   end
 
@@ -149,13 +207,13 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
 
     get board_rotation_groups_url
     assert_response :success
-    assert_select ".rest-relief-choice", text: /「西園本部」は休憩に入る休憩回しに「西園」を選んでいますが/
+    assert_select ".rest-relief-choice", text: /「西園本部」は「西園」ローテーションの休憩回しが入る配置場所にしていますが/
     assert_select ".rest-relief-choice a[href=?]", relief_setting_path(anchor: "relief-posts")
 
     token = WorkDay.for(date).tap(&:issue_share_token!).share_token
     get shared_schedule_url(token)
     assert_response :success
-    assert_no_match "休憩に入る休憩回し", response.body
-    assert_no_match "西園」を選んでいますが", response.body
+    assert_no_match "休憩回しが入る配置場所", response.body
+    assert_no_match "西園」ローテーションの休憩回しが入る", response.body
   end
 end

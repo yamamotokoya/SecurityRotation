@@ -124,10 +124,10 @@
     <% end %>
     <% page_notices << notice_item(unshared, "rest-warning rest-unshared") %>
   <% end %>
-  <%# 交代ありの配置ごとに選んだ「休憩に入る休憩回し」が、この日は思ったとおりに入らない知らせ
+  <%# ローテーションごとに決めた「休憩回しが入る配置場所」が、この日は思ったとおりに入らない知らせ
       (SharedReliefScheduler.relief_choice_warnings。選び直しは休憩回しの登録の画面) %>
   <% Array(@relief_choice_warnings).each do |warning| %>
-    <% choice = capture do %><strong>休憩に入る休憩回し: </strong><%= warning %> <%= link_to "休憩回しの登録", relief_setting_path(anchor: "relief-posts") %><% end %>
+    <% choice = capture do %><strong>休憩回しが入る配置場所: </strong><%= warning %> <%= link_to "休憩回しの登録", relief_setting_path(anchor: "relief-posts") %><% end %>
     <% page_notices << notice_item(choice, "rest-warning rest-unshared rest-relief-choice") %>
   <% end %>
   <% page_notices.concat(stay_warning_notices(@stay_warnings)) %>
