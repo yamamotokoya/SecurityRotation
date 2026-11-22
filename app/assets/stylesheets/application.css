@@ -4403,3 +4403,6 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   .manage-label { display: inline; margin-right: 6px; }
   .manage-label::after { content: "："; }
 }
+
+/* 休憩回しの範囲の選択肢の名前は1行に収める(スマホでは字を少し小さくする。2026-11-22 作り手の声) */
+.relief-mode-card .type-title { white-space: nowrap; font-size: clamp(12px, 3.3vw, 17px); }
