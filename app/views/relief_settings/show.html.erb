@@ -23,7 +23,8 @@
       <span class="relief-posts-state"><%= assigned.positive? ? "#{assigned}か所を決めています" : "ふだんは使わなくてよい設定です" %></span>
     </summary>
     <div class="relief-posts-body">
-      <p class="relief-mode-lead">ふだんは「すべての配置場所に入る」だけで足ります。移動を少なくしたいとき、休憩回しが入る配置場所をローテーションごとに決めます。<%= Current.site.shared_relief? ? "チェックしていない配置場所には、どの休憩回しでも入ります。" : "チェックしていない交代ありの配置は、その配置場所の中だけで休憩を回します（休憩回しの範囲が「ローテーションごと・配置場所ごとに付ける」のため）。" %></p>
+      <%# チェックは「専属の休憩回しを作る」ものではない(休憩回しの人は増えない)。どの休憩回しが交代に入るかを決めるだけ %>
+      <p class="relief-mode-lead">チェックした配置場所の人が休憩に行くとき、そのローテーションの休憩回しが交代に入ります。移動を少なくしたいとき、近い配置場所にチェックします。<%= Current.site.shared_relief? ? "チェックしていない配置場所には、どの休憩回しでも入ります。" : "チェックしていない交代ありの配置は、その配置場所の中だけで休憩を回します（休憩回しの範囲が「ローテーションごと・配置場所ごとに付ける」のため）。" %>チェックしても、休憩回しの人は増えません。</p>
 
       <% if @relief_posts.empty? %>
         <p class="relief-posts-empty">
@@ -41,45 +42,45 @@
           <% @relief_posts.each do |post| %>
             <%= hidden_field_tag "relief[#{post.id}][]", "", id: nil %>
           <% end %>
+          <%# 勤務時間が重ならない・交代間隔が違う配置場所(@relief_misfits)には、そのローテーションの休憩回しは入れないので、
+              チェックできないようにして下に畳む(選べるものが先に目に入るように)。前に保存した分は外せるように上に残す %>
           <% @relief_rotations.each do |group| %>
+            <% rows = @relief_posts.map do |post|
+                 mine = checked[post.id].to_a.include?(group.id)
+                 { post:, mine:, misfit: @relief_misfits[[ group.id, post.id ]] }
+               end %>
+            <% usable, unfit = rows.partition { |row| row[:misfit].nil? || row[:mine] } %>
             <fieldset class="relief-rotation">
               <legend class="relief-rotation-head">
-                <strong><%= group.name %>ローテーションの休憩回しが入る配置場所</strong>
+                <strong><%= group.name %>ローテーションの休憩回しが交代に入る配置場所</strong>
                 <span class="relief-post-meta"><%= group.slot_duration_minutes %>分交代・<%= group.hours_label %></span>
               </legend>
-              <ul class="relief-post-list">
-                <% @relief_posts.each do |post| %>
-                  <% post_group = @post_groups[post.name] %>
-                  <% mine = checked[post.id].to_a.include?(group.id) %>
-                  <% others = checked[post.id].to_a - [ group.id ] %>
-                  <% show_error = post.errors.any? && (mine || (checked[post.id].to_a.none? { |id| names.key?(id) } && group == @relief_rotations.first)) %>
-                  <li class="relief-post-row<%= " has-error" if show_error %>">
-                    <label class="relief-post-check">
-                      <%= check_box_tag "relief[#{post.id}][]", group.id, mine, id: "relief_#{group.id}_#{post.id}",
-                                        data: { relief_posts_target: "check", post_id: post.id, rotation: group.name, action: "relief-posts#move" } %>
-                      <span class="relief-post-name">
-                        <strong><%= post.name %></strong>
-                        <% if post_group %>
-                          <span class="relief-post-meta"><%= post_group.slot_duration_minutes %>分交代・<%= post_group.hours_label %></span>
-                        <% end %>
-                        <span class="relief-post-owner" data-relief-posts-target="owner" data-post-id="<%= post.id %>" data-rotation="<%= group.name %>"<%= " hidden" if others.empty? %>><%= others.filter_map { |id| names[id] }.join("・") %>で担当</span>
-                      </span>
-                    </label>
-                    <% if post_group && post_group.slot_duration_minutes != group.slot_duration_minutes %>
-                      <p class="relief-post-note">交代間隔が違うため、チェックしても、この配置場所の中だけで休憩を回します。</p>
+              <% if usable.any? %>
+                <ul class="relief-post-list">
+                  <% usable.each do |row| %>
+                    <%= render "relief_post_row", group:, checked:, names:, **row %>
+                  <% end %>
+                </ul>
+              <% else %>
+                <p class="relief-post-none">チェックできる配置場所はありません。</p>
+              <% end %>
+              <% if unfit.any? %>
+                <details class="relief-unfit">
+                  <summary>入れない配置場所（<%= unfit.size %>か所）</summary>
+                  <p class="relief-unfit-lead">勤務時間が重ならない・交代間隔が違うため、<%= group.name %>ローテーションの休憩回しは入れません。チェックできません。</p>
+                  <ul class="relief-post-list">
+                    <% unfit.each do |row| %>
+                      <%= render "relief_post_row", group:, checked:, names:, **row %>
                     <% end %>
-                    <% if show_error %>
-                      <p class="relief-post-error"><%= post.errors.full_messages.to_sentence %></p>
-                    <% end %>
-                  </li>
-                <% end %>
-              </ul>
+                  </ul>
+                </details>
+              <% end %>
             </fieldset>
           <% end %>
 
           <ul class="relief-mode-notes">
             <li>1つの配置場所に入れるのは、1つのローテーションの休憩回しだけです。「◯◯で担当」と出ている配置場所にチェックすると、こちらへ移ります。</li>
-            <li>チェックしたローテーションと交代間隔やコマの区切りの時刻が違う日は、その配置場所の中だけで休憩を回します。チェックしたローテーションの時間割が無い日は、チェックしていないときと同じに扱います。どちらも時間割の画面のお知らせに出ます。</li>
+            <li>チェックしたローテーションの時間割が無い日は、チェックしていないときと同じに扱います（時間割の画面のお知らせに出ます）。</li>
             <li>保存すると、次に時間割を作るときから使います。</li>
           </ul>
           <div class="relief-posts-actions">

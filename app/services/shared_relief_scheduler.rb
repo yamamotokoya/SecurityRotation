@@ -211,6 +211,18 @@ class SharedReliefScheduler
       shared.any? && shared == inside.(b) && shared.first.first == from && shared.last.last == to
     end
 
+    # 休憩回しの登録の画面(ReliefSettingsController)で、ローテーションの休憩回しが交代ありの配置に入れるか。
+    # rotation・post: [班, minute_slots]。relief_choices と同じ shareable? で見る(画面と時間割の結果をそろえる)。
+    # 入れれば nil。入れなければ :hours(勤務時間が重ならない)・:interval(交代間隔が違う)・:grid(区切りの時刻がずれる)。
+    # コマが作れない班は決められないので nil
+    def relief_misfit(rotation, post)
+      (rotation_group, a), (post_group, b) = rotation, post
+      return if a.empty? || b.empty? || shareable?(a, b)
+      return :hours unless hours_cross?(a, b)
+
+      rotation_group.slot_duration_minutes == post_group.slot_duration_minutes ? :grid : :interval
+    end
+
     # 休憩回しを共有する班(まとまりを問わず)
     def shared_groups(groups, date) = shared_bundles(groups, date).flatten
 

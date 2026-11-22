@@ -39,8 +39,8 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "details#relief-posts summary .relief-posts-state", text: "ふだんは使わなくてよい設定です"
 
     # ローテーションごとに、交代ありの配置だけのチェック(ローテーションの中の配置場所・例外専用・交代なしの配置は出さない)
-    assert_select "#relief-posts .relief-rotation-head strong", text: "西園ローテーションの休憩回しが入る配置場所"
-    assert_select "#relief-posts .relief-rotation-head strong", text: "東園ローテーションの休憩回しが入る配置場所"
+    assert_select "#relief-posts .relief-rotation-head strong", text: "西園ローテーションの休憩回しが交代に入る配置場所"
+    assert_select "#relief-posts .relief-rotation-head strong", text: "東園ローテーションの休憩回しが交代に入る配置場所"
     names = css_select(".relief-post-name strong").map { |node| node.text.strip }.uniq
     assert_includes names, "東口"
     assert_includes names, "西園本部"
@@ -50,6 +50,13 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=checkbox][checked]", count: 0
     assert_select "input[type=hidden][name=?][value='']", "relief[#{@office.id}][]", count: 1
     assert_select ".relief-post-owner:not([hidden])", count: 0
+    # 説明: チェック=どの休憩回しが交代に入るか(専属の休憩回しを作るのではない)
+    assert_select "#relief-posts .relief-mode-lead", text: /チェックした配置場所の人が休憩に行くとき、そのローテーションの休憩回しが交代に入ります。/
+    assert_select "#relief-posts .relief-mode-lead", text: /チェックしていない配置場所には、どの休憩回しでも入ります。/
+    assert_select "#relief-posts .relief-mode-lead", text: /チェックしても、休憩回しの人は増えません。/
+    # どれも 8:00〜17:00・30分交代なので、入れない配置場所は無い
+    assert_select "input[type=checkbox][disabled]", count: 0
+    assert_select ".relief-unfit", count: 0
     assert_select "#relief-posts input[type=submit][value=?]", "保存する"
     assert_select ".btn-primary", count: 0, text: "保存する"
     assert_no_match(/置き場所|席|班(?!長)/, css_select("main").text)
@@ -140,22 +147,114 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     [ @in_west, @fixed, @exception ].each { |post| assert_nil post.reload.relief_rotation_group_id }
   end
 
-  test "1つでも決めていれば、最初から開き、交代間隔が違う配置場所には小さく知らせる" do
+  test "1つでも決めていれば、最初から開く" do
     @office.update!(relief_rotation_group: @east)
-    @west.update!(slot_duration_minutes: 60)
     get relief_setting_url
     assert_select "details#relief-posts[open]"
     assert_select "details#relief-posts .relief-posts-state", text: "1か所を決めています"
     assert_select "#relief_#{@east.id}_#{@office.id}[checked]"
+  end
 
-    # 西園本部(30分交代)と、60分交代の西園は合わない
-    RotationGroup.for_post!(@office)
+  test "ローテーションごと・配置場所ごとに付けるときは、チェックしていない交代ありの配置はその中だけで回すと説明する" do
+    sites(:one).update!(shared_relief: false)
     get relief_setting_url
-    note = "交代間隔が違うため、チェックしても、この配置場所の中だけで休憩を回します。"
-    west_rows = css_select(".relief-rotation").find { |set| set.text.include?("西園ローテーション") }.css(".relief-post-row")
-    east_rows = css_select(".relief-rotation").find { |set| set.text.include?("東園ローテーション") }.css(".relief-post-row")
-    assert_includes west_rows.find { |row| row.text.include?("西園本部") }.text, note
-    assert_not_includes east_rows.find { |row| row.text.include?("西園本部") }.text, note
+    assert_select "#relief-posts .relief-mode-lead", text: /チェックしていない交代ありの配置は、その配置場所の中だけで休憩を回します/
+    assert_select "#relief-posts .relief-mode-lead", text: /どの休憩回しでも入ります/, count: 0
+  end
+
+  # ローテーションごとの一覧の1行(fieldset の中の配置場所の行)
+  def relief_row(rotation_name, post_name)
+    set = css_select(".relief-rotation").find { |node| node.at_css(".relief-rotation-head strong").text.start_with?(rotation_name) }
+    set.css(".relief-post-row").find { |row| row.at_css(".relief-post-name strong").text == post_name }
+  end
+
+  test "勤務時間が重ならない交代ありの配置(夜勤)はチェックできず、入れない配置場所として畳む" do
+    night = RotationGroup.for_post!(@gate)
+    night.update!(start_time: Time.zone.parse("18:00"), end_time: Time.zone.parse("09:00"))
+    @west.update!(start_time: Time.zone.parse("08:30"), end_time: Time.zone.parse("17:00"))
+    get relief_setting_url
+
+    # 西園(08:30〜17:00)と東園(08:00〜17:00)のどちらとも重ならない(翌朝の 8:00〜9:00 は次の勤務日の分)
+    %w[西園 東園].each do |name|
+      row = relief_row(name, "東口")
+      assert row.at_css("input[type=checkbox][disabled]"), "#{name}: 時間が重ならない配置場所はチェックできない"
+      assert_includes row.text, "時間が重ならないため、この休憩回しは入れません（18:00〜翌09:00）"
+      assert_not_includes row.text, "チェックを外して"
+      assert row.ancestors(".relief-unfit").any?, "#{name}: 入れない配置場所として畳む"
+    end
+    # どのローテーションとも重ならないので、ローテーションごとに畳む
+    assert_select "details.relief-unfit:not([open]) > summary", text: "入れない配置場所（1か所）", count: css_select(".relief-rotation").size
+    # 重なる西園本部は、ふだんどおりチェックできる(畳んだ欄の外)
+    office = relief_row("西園", "西園本部")
+    assert_nil office.at_css("input[disabled]")
+    assert_empty office.ancestors(".relief-unfit")
+    assert_no_match(/置き場所|席|班(?!長)/, css_select("main").text)
+  end
+
+  test "交代間隔が違う・区切りの時刻がずれる配置場所もチェックできない" do
+    RotationGroup.for_post!(@office).update!(slot_duration_minutes: 60)
+    RotationGroup.for_post!(@gate).update!(start_time: Time.zone.parse("08:15"))
+    get relief_setting_url
+
+    office = relief_row("西園", "西園本部")
+    assert office.at_css("input[type=checkbox][disabled]")
+    assert_includes office.text, "交代間隔が違うため、この休憩回しは入れません（60分交代）"
+    gate = relief_row("西園", "東口")
+    assert gate.at_css("input[type=checkbox][disabled]")
+    assert_includes gate.text, "コマの区切りの時刻がずれるため、この休憩回しは入れません"
+    rotations = css_select(".relief-rotation").size
+    assert_select "details.relief-unfit > summary", text: "入れない配置場所（2か所）", count: rotations
+    # 前の文言(チェックしても、その中だけで回す)は出さない
+    assert_no_match "チェックしても、この配置場所の中だけで休憩を回します", response.body
+  end
+
+  test "入れない組み合わせを新しく選んで送っても保存せず、その行に知らせる(ほかも保存しない)" do
+    night = RotationGroup.for_post!(@gate)
+    night.update!(start_time: Time.zone.parse("18:00"), end_time: Time.zone.parse("09:00"))
+    patch relief_setting_posts_url, params: { relief: { @office.id => [ "", @west.id ], @gate.id => [ "", @west.id ] } }
+    assert_response :unprocessable_entity
+    assert_equal ReliefSettingsController::RELIEF_MISFIT_ERROR, flash[:alert]
+    assert_nil @gate.reload.relief_rotation_group_id
+    assert_nil @office.reload.relief_rotation_group_id, "ほかの配置場所も保存しない"
+
+    row = relief_row("西園", "東口")
+    assert_includes row["class"], "has-error"
+    assert row.at_css("input[checked]:not([disabled])"), "送ったチェックは外せる形で残す"
+    assert_includes row.at_css(".relief-post-error").text, ReliefSettingsController::RELIEF_MISFIT_ERROR
+  end
+
+  test "前に保存した、入れない組み合わせは外せるようにして知らせ、そのままでも保存できる" do
+    @gate.update!(relief_rotation_group: @west)
+    night = RotationGroup.for_post!(@gate)
+    night.update!(start_time: Time.zone.parse("18:00"), end_time: Time.zone.parse("09:00"))
+    get relief_setting_url
+    row = relief_row("西園", "東口")
+    assert row.at_css("input[type=checkbox][checked]:not([disabled])")
+    assert_empty row.ancestors(".relief-unfit"), "外せるように上に残す"
+    assert_includes row.at_css(".relief-post-note.is-warn").text, "時間が重ならないため、この休憩回しは入れません（18:00〜翌09:00）。チェックを外して保存してください。"
+
+    # ほかを変えて保存しても、前の分はそのまま残る(作り手の設定を消さない)
+    patch relief_setting_posts_url, params: { relief: { @office.id => [ "", @east.id ], @gate.id => [ "", @west.id ] } }
+    assert_redirected_to relief_setting_url(anchor: "relief-posts")
+    assert_equal @west, @gate.reload.relief_rotation_group
+    # 外すと現場全体に戻る
+    patch relief_setting_posts_url, params: { relief: { @office.id => [ "", @east.id ], @gate.id => [ "" ] } }
+    assert_nil @gate.reload.relief_rotation_group_id
+  end
+
+  test "画面の入れない判定は、時間割の計算(SharedReliefScheduler.relief_choices)と同じ" do
+    night = RotationGroup.for_post!(@gate)
+    night.update!(start_time: Time.zone.parse("18:00"), end_time: Time.zone.parse("09:00"))
+    office = RotationGroup.for_post!(@office)
+    date = Current.work_date
+    [ [ night, true ], [ office, false ] ].each do |group, unfit|
+      slots = [ group, @west ].to_h { |g| [ g, SharedReliefScheduler.minute_slots(g, date) ] }
+      Post.find_by(name: group.name).update_column(:relief_rotation_group_id, @west.id)
+      group.reload
+      choices = SharedReliefScheduler.relief_choices(slots.keys, slots)
+      assert_equal unfit, choices[:alone].include?(group)
+      assert_equal unfit, SharedReliefScheduler.relief_misfit([ @west, slots[@west] ], [ group, slots[group] ]).present?
+    end
   end
 
   test "交代ありの配置が無ければ、配置場所の登録・編集へ案内する" do
