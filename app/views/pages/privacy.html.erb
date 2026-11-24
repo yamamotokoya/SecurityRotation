@@ -70,6 +70,9 @@
 
   <h2>10. お問い合わせ</h2>
   <p>RotePon（山本紘也）　<%= mail_to support_email %></p>
+  <% if (address = Rails.application.config.x.sender_address.presence) %>
+    <p>住所: <%= address %></p>
+  <% end %>
 
-  <p class="text-muted">制定日: 2026年11月6日　改定日: 2026年11月20日</p>
+  <p class="text-muted">制定日: 2026年11月6日　改定日: 2026年11月24日</p>
 </div>

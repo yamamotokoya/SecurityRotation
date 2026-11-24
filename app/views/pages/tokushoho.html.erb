@@ -10,7 +10,7 @@
       <tbody>
         <tr><th>販売事業者</th><td>山本紘也（屋号: RotePon）</td></tr>
         <tr><th>運営責任者</th><td>山本紘也</td></tr>
-        <tr><th>所在地</th><td>ご請求があれば、遅滞なく開示します（下のメールアドレスへご連絡ください）</td></tr>
+        <tr><th>所在地</th><td><%= Rails.application.config.x.sender_address.presence || "ご請求があれば、遅滞なく開示します（下のメールアドレスへご連絡ください）" %></td></tr>
         <tr><th>電話番号</th><td>ご請求があれば、遅滞なく開示します（お問い合わせはメールでお願いします）</td></tr>
         <tr><th>メールアドレス</th><td><%= mail_to support_email %></td></tr>
         <tr><th>販売価格</th><td>
