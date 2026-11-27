@@ -41,6 +41,14 @@ class StandbyTagsTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # 1人で待機へ移すと必要人数を割る配置場所は移せない(RotationsController)ので、移す前に応援を1人足しておく
+  def add_helper!(post)
+    helper = staff("応援#{post.name}")
+    work_day = WorkDay.find_by!(site: sites(:one), date: @date)
+    work_day.update!(assignments: work_day.assignments.merge(post.id.to_s => work_day.assignments[post.id.to_s] + [ helper.id ]))
+    @everyone << helper
+  end
+
   def standby_list_of(post) = page.at_css("[data-post-card='#{post.id}']").ancestors(".cluster-card, .post-card-solo").first
     .at_css("ul[data-drag-id^='standby:']")["data-drag-id"]
 
@@ -62,6 +70,7 @@ class StandbyTagsTest < ActionDispatch::IntegrationTest
     [ @east.first, @solo, @fixed ].each do |post|
       get rotation_url
       mover = @keepers[post]
+      add_helper!(post)
       drag!(mover, post.id.to_s, standby_list_of(@west.first))
       assert_every_tag_once(@everyone)
     end
@@ -70,6 +79,7 @@ class StandbyTagsTest < ActionDispatch::IntegrationTest
   test "班をまたぐ休憩回し(Site#shared_relief オン)の日も、配置場所が空いたとき名札は消えない" do
     sites(:one).update!(shared_relief: true)
     setup_day
+    add_helper!(@east.first)
     get rotation_url
     mover = @keepers[@east.first]
     drag!(mover, @east.first.id.to_s, "unassigned")

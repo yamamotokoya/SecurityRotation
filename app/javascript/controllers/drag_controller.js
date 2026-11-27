@@ -88,6 +88,10 @@ export default class extends Controller {
         // 必要人数に足りない配置場所で離したときは、離した点に名札があるときだけ入れ替える(無ければ加わる)
         const roomList = hoverList || this.pointerSwapSelector() ? null : this.roomListAt(this.dropPoint(evt), evt)
         const roomTarget = roomList ? this.itemAt(roomList, this.dropPoint(evt)) : null
+        const mustSwap = this.mustSwap
+        // 離した点の下にある配置場所のカード(欄のすき間や、カードの外で離したかを見る)
+        const dropPt = this.dropPoint(evt)
+        const dropCard = dropPt ? document.elementFromPoint(dropPt.x, dropPt.y)?.closest("[data-post-card]") : null
         this.stopPointerTracking()
 
         document.querySelectorAll(".drop-target-highlight").forEach(el => {
@@ -126,9 +130,30 @@ export default class extends Controller {
         if (hoverList) {
           this.putBack(evt)
           if (hoverList === evt.from && !swappedItem) return
+          // 必要人数ちょうど(以下)の配置場所からは、休憩回しに加われない。入れ替えだけ(サーバーでも断る)
+          if (!swappedItem && mustSwap) {
+            alert("この配置場所は必要人数より少なくなるので、休憩回しには移せません。休憩回しの人の名札に重ねると、入れ替えられます。")
+            return
+          }
         }
         // 足りない配置場所の欄で離したときも、名札はもとの欄に置いたまま(画面は送ったあと読み直す)
         if (roomList) this.putBack(evt)
+        // 配置場所の欄では、つかんだ欄に戻して離したら何もしない(同じ配置場所の中の並びは変えない)。
+        // 途中でほかの欄を通ったときに覚えた相手と入れ替わらないようにする(2026-11-27)
+        if (!hoverList && !roomList && evt.from === evt.to) {
+          this.putBack(evt)
+          return
+        }
+        // 配置場所の欄へは、そのカードの上で離したときだけ動かす。カードの外(すき間など)で離したのに、
+        // 途中で通った配置場所の人と入れ替わっていた(2026-11-27)
+        if (!hoverList && !roomList && this.modeValue === "rotation" && evt.to.closest("[data-post-card]") &&
+            (!dropCard || !dropCard.contains(evt.to))) {
+          this.putBack(evt)
+          return
+        }
+        // 入れ替える相手は、離した欄の中の人だけ
+        const dropList = hoverList || roomList || evt.to
+        if (swappedItem && !dropList.contains(swappedItem)) swappedItem = null
 
         // 💡 補正: ドロップ先の配置場所が必要人数で埋まっているときだけ、枠内の人を自動的に交換の相手にする。
         // 必要人数に足りない配置場所(2人必要で1人など)は、名札に重ねずに離せば加わる
@@ -304,6 +329,10 @@ export default class extends Controller {
   startPointerTracking(item) {
     this.stopPointerTracking()
     this.draggedItem = item
+    // 必要人数ちょうど(以下)の配置場所からつかんだか(休憩回しへは入れ替えだけ。帯に「加われません」を出す)
+    const fromPost = item.closest("ul[data-drag-capacity]")
+    const capacity = parseInt(fromPost?.dataset.dragCapacity || "0", 10)
+    this.mustSwap = Boolean(capacity) && fromPost.querySelectorAll("li[data-slot-id]").length <= capacity
     this.lastPoint = null
     this.hoverShown = undefined
     this.hoverShownList = null
@@ -332,8 +361,9 @@ export default class extends Controller {
     }
     if (this.pointerTimer) clearTimeout(this.pointerTimer)
     this.pointerTimer = null
-    document.querySelectorAll(".is-drop-add").forEach(el => el.classList.remove("is-drop-add"))
+    document.querySelectorAll(".is-drop-add, .is-drop-blocked").forEach(el => el.classList.remove("is-drop-add", "is-drop-blocked"))
     this.pointerHandler = null
+    this.mustSwap = false
     this.draggedItem = null
   }
 
@@ -347,8 +377,8 @@ export default class extends Controller {
       return
     }
     const list = this.hoverListAt(this.lastPoint)
-    document.querySelectorAll(".is-drop-add").forEach(el => {
-      if (el !== list) el.classList.remove("is-drop-add")
+    document.querySelectorAll(".is-drop-add, .is-drop-blocked").forEach(el => {
+      if (el !== list) el.classList.remove("is-drop-add", "is-drop-blocked")
     })
     if (!this.isHoverList(list)) {
       this.hoverShown = undefined
@@ -379,7 +409,8 @@ export default class extends Controller {
     this.targetSlotItem = null
     this.hoverShown = target
     this.hoverShownList = list
-    list.classList.toggle("is-drop-add", !target)
+    list.classList.toggle("is-drop-add", !target && !this.mustSwap)
+    list.classList.toggle("is-drop-blocked", !target && this.mustSwap)
   }
 
   // 欄の中で、点が真ん中あたりにはっきり乗っている名札(動かしている名札は除く)。

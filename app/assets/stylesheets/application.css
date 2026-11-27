@@ -1341,6 +1341,16 @@ textarea.form-control { min-height: 0; }
   border: 2px solid var(--navy);
   line-height: 52px;
 }
+/* 必要人数ちょうどの配置場所からつかんだときは、加われないことを帯で知らせる(入れ替えだけできる) */
+.standby-group-list.is-drop-blocked::before,
+.standby-pool-list.is-drop-blocked::before {
+  content: "人数が減るので加われません。名札に重ねると入れ替え";
+  color: var(--warn-text);
+  font-weight: 700;
+  background: var(--warn-bg);
+  border: 2px solid var(--warn);
+  line-height: 52px;
+}
 ul[data-drag-swap="hover"] > li.drop-target-highlight { position: relative; }
 ul[data-drag-swap="hover"] > li.drop-target-highlight::after {
   content: "ここで離すと入れ替え";

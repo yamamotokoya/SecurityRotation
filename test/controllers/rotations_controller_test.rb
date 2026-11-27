@@ -59,13 +59,43 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     holder = work_day.assignments[target.id.to_s].first
     assert work_day.assignment_notes.dig(target.id.to_s, "reasons", holder.to_s).present?
 
-    patch rotation_path, params: { staff_id: holder, from_id: target.id.to_s, to_id: "unassigned" }, as: :json
-    patch rotation_path, params: { staff_id: holder, from_id: "unassigned", to_id: target.id.to_s }, as: :json
+    # 休憩回しの人と入れ替えて、また入れ替えて戻す(1人だけ休憩回しへ移すと必要人数を割るので、入れ替えで動かす)
+    other = Staff.create!(name: "理由検証二郎", staff_type: "アルバイト")
+    other.work_histories.create!(work_date: Date.current)
+    work_day.update!(unassigned_staff_ids: work_day.unassigned_staff_ids + [ other.id ])
+    patch rotation_path, params: { staff_id: holder, target_slot_id: other.id, from_id: target.id.to_s, to_id: "unassigned" }, as: :json
+    patch rotation_path, params: { staff_id: holder, target_slot_id: other.id, from_id: "unassigned", to_id: target.id.to_s }, as: :json
     assert_equal [ "手動で変更" ], work_day.reload.assignment_notes.dig(target.id.to_s, "reasons", holder.to_s)
 
     get rotation_path
     assert_response :success
     assert_match "手動で変更", response.body
+  end
+
+  test "配置場所から休憩回しへ1人で移すと必要人数を割るときは移さず、入れ替えならできる" do
+    gate = Post.create!(name: "南口", required_count: 2, rotation_type: "single_post")
+    a, b, c = %w[秋山 馬場 千葉].map { |n| Staff.create!(name: n, staff_type: "アルバイト").tap { |s| s.work_histories.create!(work_date: Date.current) } }
+    work_day = WorkDay.find_or_create_by!(date: Date.current)
+    work_day.update!(assignments: { gate.id.to_s => [ a.id, b.id ] }, unassigned_staff_ids: [ c.id ])
+
+    patch rotation_path, params: { staff_id: b.id, from_id: gate.id.to_s, to_id: "unassigned" }, as: :json
+    assert_response :unprocessable_entity
+    assert_match "「南口」は必要人数が2人なので、休憩回しには移せません", response.parsed_body["message"]
+    assert_equal [ a.id, b.id ], work_day.reload.assignments[gate.id.to_s]
+
+    patch rotation_path, params: { staff_id: b.id, from_id: gate.id.to_s, to_id: "standby:#{gate.id}" }, as: :json
+    assert_response :unprocessable_entity
+
+    patch rotation_path, params: { staff_id: b.id, target_slot_id: c.id, from_id: gate.id.to_s, to_id: "unassigned" }, as: :json
+    assert_response :success
+    assert_equal [ a.id, c.id ], work_day.reload.assignments[gate.id.to_s]
+    assert_includes work_day.unassigned_staff_ids.map(&:to_i), b.id
+
+    # 必要人数より多く入っている配置場所からは、1人で休憩回しへ移せる
+    work_day.update!(assignments: { gate.id.to_s => [ a.id, b.id, c.id ] }, unassigned_staff_ids: [])
+    patch rotation_path, params: { staff_id: c.id, from_id: gate.id.to_s, to_id: "unassigned" }, as: :json
+    assert_response :success
+    assert_equal [ a.id, b.id ], work_day.reload.assignments[gate.id.to_s]
   end
 
   test "配置のカードに、点数の代わりに評価の札と配置場所の条件を出す" do

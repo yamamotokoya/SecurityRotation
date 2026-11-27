@@ -122,6 +122,13 @@ class RotationsController < ApplicationController
       assignments[post_id] = Array(staff_ids).map(&:to_i)
     end
 
+    # 配置場所から休憩回し(待機)へ1人だけ移して、その配置場所が必要人数より少なくなるときは移さない。
+    # 休憩回しの人の名札に重ねて入れ替えるのはよい(人数は減らない)。2026-11-27
+    if (message = short_after_standby_move(assignments, staff_id, target_staff_id, from_id, to_id))
+      render json: { status: "error", message: message }, status: :unprocessable_entity
+      return
+    end
+
     # 削除用ヘルパー関数
     remove_staff = lambda do |s_id, p_id|
       if (cluster = standby_key.(p_id))
@@ -185,6 +192,18 @@ class RotationsController < ApplicationController
   end
 
   private
+
+  def short_after_standby_move(assignments, staff_id, target_staff_id, from_id, to_id)
+    return if target_staff_id.present? && target_staff_id != staff_id
+    return unless to_id == "unassigned" || to_id.blank? || to_id.start_with?("standby:")
+    return unless (from_staff = assignments[from_id])&.include?(staff_id)
+
+    post = Post.find_by(id: from_id)
+    return unless post && from_staff.size <= post.required_count.to_i
+
+    "「#{post.name}」は必要人数が#{post.required_count}人なので、休憩回しには移せません。" \
+      "休憩回しの人の名札に重ねると、入れ替えられます。"
+  end
 
   def pin_current_standby!(work_day, assignments, standby)
     forecast = RestForecast.new(Post.active_on(Current.work_date).includes(:post_activations),
