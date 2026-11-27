@@ -297,6 +297,53 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_nil flash[:alert]
   end
 
+  test "配置場所の画面から開いた編集は、保存・キャンセル・戻るで配置場所の画面へ戻る" do
+    posts = %w[検証正門 検証東口].map { |name| Post.create!(name:, rotation_type: "multi_post", rotation_group_code: "検証回り") }
+    group = posts.map { |post| RotationGroup.for_post!(post) }.first
+
+    get edit_rotation_group_url(group, return_to: posts_path)
+    assert_select "input[name=return_to][value=?]", posts_path
+    assert_select "a[href=?]", posts_path, text: "キャンセル"
+    assert_select "a.back-link[href=?]", posts_path
+    assert_match "ここで加えた配置場所は、明日以降もずっとこのローテーションで回ります。", response.body
+
+    patch rotation_group_url(group), params: {
+      return_to: posts_path,
+      rotation_group: { name: "検証回り", start_time: "08:00", end_time: "17:00", slot_duration_minutes: 30, post_ids: posts.map(&:id) }
+    }
+    assert_redirected_to posts_path
+
+    # 外のサイトへは戻さない(一覧へ)
+    patch rotation_group_url(group), params: {
+      return_to: "https://evil.example.com/",
+      rotation_group: { name: "検証回り", start_time: "08:00", end_time: "17:00", slot_duration_minutes: 30, post_ids: posts.map(&:id) }
+    }
+    assert_redirected_to rotation_groups_url
+  end
+
+  test "編集の「回る配置場所」は、このローテーションの配置場所 → どこにも入っていない配置場所 → ほかのローテーションの配置場所の順" do
+    own = %w[検証ん東口 検証あ正門].map { |name| Post.create!(name:, rotation_type: "multi_post", rotation_group_code: "検証回り") }
+    group = own.map { |post| RotationGroup.for_post!(post) }.first
+    free = Post.create!(name: "検証い搬入口", rotation_type: "single_post")
+    taken = Post.create!(name: "検証あ西口", rotation_type: "multi_post", rotation_group_code: "検証西")
+    RotationGroup.for_post!(taken)
+
+    get edit_rotation_group_url(group, return_to: posts_path)
+    ids = css_select(".checkbox-grid input[type=checkbox]").map { |input| input["value"].to_i }
+    expected_head = own.sort_by(&:name).map(&:id)
+    assert_equal expected_head, ids.first(2), "このローテーションの配置場所が先頭"
+    assert ids.index(free.id) < ids.index(taken.id), "どこにも入っていない配置場所は、ほかのローテーションの配置場所より前"
+    assert_equal taken.id, ids.last
+    singles = ids.drop(2).take_while { |id| id != taken.id }
+    assert singles.all? { |id| !Post.find(id).in_cycle? }, "真ん中はどこにも入っていない配置場所だけ"
+
+    # 選び方の決まりは今のまま(このローテーションの分は選んだ状態、ほかのローテーションの分は選べない)
+    own.each { |post| assert_select "input#cycle_post_#{post.id}[checked]" }
+    assert_select "input#cycle_post_#{free.id}:not([checked]):not([disabled])"
+    assert_select "input#cycle_post_#{taken.id}[disabled]"
+    assert_match "「検証西」で使用中", response.body
+  end
+
   test "作成画面では、ほかのグループの配置場所は選べず、交代なしの配置は出ない" do
     Post.create!(name: "モニター室", rotation_type: "fixed")
     taken = Post.create!(name: "西口", rotation_type: "multi_post", rotation_group_code: "西エリア")

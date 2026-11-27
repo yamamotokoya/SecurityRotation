@@ -103,4 +103,20 @@ class DayPostsScreensTest < ActionDispatch::IntegrationTest
                                              headers: { "HTTP_REFERER" => posts_url }
     assert_redirected_to posts_url
   end
+  test "ローテーションのカードの見出しに［ローテーションを編集］があり、編集のあとこの画面へ戻る(済んだ日も出す)" do
+    group = RotationGroup.multi_post.find_by!(name: "検証正面")
+    edit_link = edit_rotation_group_path(group, return_to: posts_path)
+
+    get posts_path
+    assert_select "section.switch-card[aria-label=?] .switch-row-head a.btn-outline[href=?]",
+                  "ローテーション「検証正面」", edit_link, text: "ローテーションを編集"
+    # ローテーションに入っていない配置場所のカードには出さない
+    assert_select "section.switch-card-single a", text: "ローテーションを編集", count: 0
+    assert_select ".btn-primary", 0
+
+    # 済んだ日も出す(編集の画面は設定の保存だけになり、その日の時間割は作り直さない)
+    patch work_date_path, params: { date: (@today - 2).iso8601 }
+    get posts_path
+    assert_select "a[href=?]", edit_link, text: "ローテーションを編集"
+  end
 end

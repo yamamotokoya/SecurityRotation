@@ -432,8 +432,10 @@ class RotationGroupsController < ApplicationController
   def load_cycle_post_choices
     own_name = @rotation_group.name_in_database
     posts = Post.where(rotation_type: %w[single_post multi_post]).order(:name).to_a
-    # 選べるものを先に、ほかのグループで使っているものは後ろに並べる
-    @cycle_posts = posts.sort_by.with_index { |post, i| [ post.in_cycle? && post.rotation_group_code != own_name ? 1 : 0, i ] }
+    # 並び: このグループに入っている配置場所 → どのグループにも入っていない配置場所(選びやすいように) →
+    # ほかのグループで使っている配置場所(選べない)。それぞれの中は名前の順
+    rank = ->(post) { (own_name && post.in_cycle? && post.rotation_group_code == own_name) ? 0 : (post.in_cycle? ? 2 : 1) }
+    @cycle_posts = posts.sort_by.with_index { |post, i| [ rank.(post), i ] }
     @chosen_post_ids = (@rotation_group.chosen_posts ||
       @cycle_posts.select { |post| own_name && post.rotation_group_code == own_name }).map(&:id)
   end
