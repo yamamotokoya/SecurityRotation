@@ -256,4 +256,21 @@ class NightShiftTest < ActiveSupport::TestCase
 
     assert_nil RotationGroup.running_night_shift(Time.zone.local(2026, 11, 14, 7, 30))
   end
+
+  test "当務明け(17:00〜翌9:00)の人を、次の日の朝8:00のコマへ入れ替えようとすると止める" do
+    evening = group("当務班", "17:00", "09:00", type: "single_post")
+    morning_group = group("朝班", "08:00", "17:00", type: "single_post")
+    noon_group = group("昼班", "08:00", "17:00", type: "single_post")
+    worker = staff("当務の人")
+    other = staff("朝の人")
+    record_slot(evening, worker, "08:00", "09:00", date: @date, next_day: true) # 当務の最後のコマ(翌08:00〜翌09:00)
+    morning = record_slot(morning_group, other, "08:00", "09:00", date: @date + 1)
+    record_slot(noon_group, worker, "13:00", "14:00", date: @date + 1)
+
+    error = assert_raises(StaffDaySwap::Error) do
+      StaffDaySwap.new(date: @date + 1, staff_a_id: other.id, group_a: morning_group, staff_b_id: worker.id, group_b: noon_group).call
+    end
+    assert_match(/重なる/, error.message)
+    assert_equal other, morning.reload.staff
+  end
 end

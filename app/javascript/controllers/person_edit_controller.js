@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { showEditHint } from "controllers/tap_swap_controller"
+import { showEditHint, clearStaffPick } from "controllers/tap_swap_controller"
 import { openSlotMenu, closeSlotMenu } from "controllers/slot_menu"
 
 // 人ごとの表の［編集する］(rotation_groups/_person_board・PersonEditHelper)。
@@ -24,6 +24,8 @@ export default class extends Controller {
     }
     // 編集しているときは、配置場所の名前を押してもページを移らず、マスを選ぶ
     if (onLink) event.preventDefault()
+    // 列の見出しの名前(2人の1日の入れ替え)を選んでいたら、その選びはやめる
+    clearStaffPick()
 
     // ［編集を終える］で選びが外れていたら、選んでいないことにする
     if (this.selected && !this.selected.classList.contains("tap-swap-selected")) this.selected = null

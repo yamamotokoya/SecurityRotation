@@ -142,6 +142,7 @@ Rails.application.routes.draw do
       post :generate_schedule # 時間割の自動生成アクション
       patch :update_time_slot # 時間割の特定のコマだけ交代時間を変更
       post :add_staff # 未配属の出勤メンバーをドラッグ&ドロップでこのグループに加入させる
+      patch :swap_staff_schedules # 名前を2人押す(ドラッグで重ねる)と、2人の1日の担当を丸ごと入れ替える(StaffDaySwap)
       get :edit_sequence   # 循環の並び順（休憩を挟んだ巡回順）編集画面
       patch :update_sequence
     end

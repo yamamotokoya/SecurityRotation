@@ -20,7 +20,7 @@
   end
   person_return_to = board_rotation_groups_path(view: "person")
 %>
-<section class="person-board" aria-label="人ごとの時間割" data-controller="person-edit">
+<section class="person-board" aria-label="人ごとの時間割" data-controller="person-edit tap-swap">
   <%# この日全体の知らせ・班ごとの知らせ・時間の重なりを、表の上に並べず「お知らせ（◯件）」に1つにまとめる(押すと開く) %>
   <%
     overlap_notices = Array(board&.overlaps).map do |overlap|
@@ -65,7 +65,11 @@
               <tr class="person-staff-row">
                 <% board.columns.each_with_index do |column, i| %>
                   <% group_start = i.zero? || board.columns[i - 1].group != column.group %>
-                  <th class="person-staff<%= ' group-start' if group_start %>" scope="col" data-staff-id="<%= column.staff.id %>">
+                  <%# 名前を2人押すと、2人の1日の担当を丸ごと入れ替える(班の人だけ。全体の休憩回しの人は、入っている班で入れ替える) %>
+                  <% swap_group = column.group.is_a?(RotationGroup) ? column.group : person_board_home_group(column.staff, boards) %>
+                  <th class="person-staff<%= ' group-start' if group_start %><%= ' person-staff-swappable' if swap_group %>" scope="col" data-staff-id="<%= column.staff.id %>"
+                      <% if swap_group %>data-staff-name="<%= column.staff.name %>" data-rotation-group-id="<%= swap_group.id %>" data-action="click->tap-swap#pickStaff"
+                      title="［編集する］のとき: 押して、もう1人の名前を押すと、2人の1日の担当を丸ごと入れ替えます"<% end %>>
                     <span class="person-staff-name"><%= column.staff.name %></span>
                     <%= arrival_tag(column.staff, column.group) %>
                     <% if column.reliever %>

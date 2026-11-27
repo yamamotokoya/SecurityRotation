@@ -6,7 +6,7 @@
   色は少なく: マスと名札は白地に紺の文字、休憩の列は薄い灰色、待機の列は白地に点線の名札。今の行は紺の帯。
   ほかのローテーションに入っている時間はこの表には出さない(人ごとの表で見る)。
   入れ替えは［編集する］のときだけ: 名札を押して相手の名札を押す／長押しで相手の名札に重ねる(コマどうしの入れ替え)。
-  「このローテーションの人」は名前と休憩の合計を見るだけ(押しても入れ替えない)
+  「このローテーションの人」の名前を2人押す(ドラッグで重ねる)と、2人の1日の担当を丸ごと入れ替える(ローテーションをまたいでも。StaffDaySwap)
 %>
 <%
   custom_starts = custom_duration_starts(time_slots, rotation_group.slot_duration_minutes)
@@ -89,14 +89,23 @@
       <p><%= link_to "配置の画面", rotation_path %>で「配置から時間割まで作る」を押すと作られます。</p>
     </div>
   <% else %>
-    <%# この班の人と休憩の合計(見るだけ) %>
+    <%# この班の人と休憩の合計。名前を2人押すと(ドラッグで重ねても)、2人の1日を丸ごと入れ替える %>
     <section class="matrix-people" aria-label="<%= rotation_group.name %>の人と休憩の合計">
       <p class="matrix-people-lead">
         <span class="matrix-people-title">このローテーションの人</span>
+        <span class="matrix-people-note edit-only">2人の名前を順に押すと、その2人の1日の担当が丸ごと入れ替わります（ほかのローテーションの人とも）。</span>
       </p>
-      <ul class="matrix-people-list">
+      <ul class="matrix-people-list"
+          data-controller="drag"
+          data-drag-group="rotation-people"
+          data-rotation-group-id="<%= rotation_group.id %>"
+          data-drag-mode-value="swap_staff">
         <% staff_list.each do |staff| %>
-          <li class="matrix-person" data-staff-id="<%= staff.id %>">
+          <li class="matrix-person"
+              data-staff-id="<%= staff.id %>"
+              data-staff-name="<%= staff.name %>"
+              data-action="click->tap-swap#pickStaff"
+              title="［編集する］のとき: 押して、もう1人の名前を押すと、2人の1日の担当を丸ごと入れ替えます">
             <span class="matrix-person-name"><%= staff.name %></span>
             <%= arrival_tag(staff, rotation_group) %>
             <% if @rest_summary %>

@@ -4,7 +4,7 @@ require "application_system_test_case"
 # 編集は人ごとの表が基本: マスを押すと小さな選択(slot_menu.js)が出る。「ほかの人と入れ替える」から同じ時刻の2人の入れ替え・
 # 休憩にする・時刻のマスの分数。「見る」のときの案内・配置場所の時間割へのリンク。
 # 班ごとの画面(場所ごとの表)の名札の入れ替えも1回。
-# (✎ の例外配置と、名前を2人押す1日の丸ごと入れ替えは 2026-11-26 に外した)
+# 名前(列の見出し)を2人押すと、2人の1日を丸ごと入れ替える(2026-11-27 に戻した)
 # 見た目(クラス名・入れ子)を変えたときに、操作が黙って届かなくなるのを防ぐ
 class ScheduleEditingTest < ApplicationSystemTestCase
   setup do
@@ -172,5 +172,19 @@ class ScheduleEditingTest < ApplicationSystemTestCase
     assert_selector "li.place-tag-changed .place-change-mark", text: "変更"
     assert_selector ".post-board-closed", text: "（休憩で空き）"
     assert ScheduleOverride.find_by!(staff: gate8.staff).rest?
+  end
+
+  test "人ごとの表で、名前を2人押すと2人の1日の担当が丸ごと入れ替わる" do
+    gate8 = slot_at("08:00", post: @gate)
+    a = gate8.staff
+    b = slot_at("08:00", post: @desk).staff
+    visit board_rotation_groups_path
+    start_editing
+
+    find("th.person-staff[data-staff-id='#{a.id}']").click
+    accept_confirm { find("th.person-staff[data-staff-id='#{b.id}']").click }
+
+    assert_selector "td[data-edit-slot-id='#{gate8.id}'][data-edit-staff-id='#{b.id}']"
+    assert_equal b.id, gate8.reload.staff_id
   end
 end

@@ -99,4 +99,16 @@ class ScheduleChangeLogsTest < ActionDispatch::IntegrationTest
     assert_equal "スタッフを会社の名簿から削除", log.summary
     assert_includes log.details, "10:00〜11:00 正面ゲート: 鈴木 が外れる"
   end
+
+  test "2人の担当を丸ごと入れ替えた変更も残る" do
+    record_slot(@group, @suzuki, "10:00", "11:00", date: Date.current, post: @gate)
+    record_slot(@group, @tanaka, "10:00", "11:00", date: Date.current, post: @east)
+    @group.set_staffs_on!(Date.current, [ @suzuki.id, @tanaka.id ])
+
+    patch swap_staff_schedules_rotation_group_path(@group), params: { staff_a_id: @suzuki.id, staff_b_id: @tanaka.id }, as: :json
+    assert_response :success
+    log = ScheduleChangeLog.sole
+    assert_equal "2人の担当を丸ごと入れ替え", log.summary
+    assert_includes log.details, "10:00〜11:00 正面ゲート: 鈴木 → 田中"
+  end
 end

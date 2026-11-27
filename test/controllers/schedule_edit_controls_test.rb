@@ -27,9 +27,9 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
     assert_select "#rotation-board-#{group.id}[data-controller~=tap-swap]"
     assert_select "ul[data-controller=drag][data-drag-mode-value=schedule_slot][data-rotation-group-id='#{group.id}']", minimum: 1
     assert_select "ul[data-drag-mode-value=schedule_slot] > li.place-tag[data-slot-id][data-staff-id][data-action='click->tap-swap#pickSlot']", 4
-    # 「このローテーションの人」は見るだけ(2人の1日を丸ごと入れ替える道具は 2026-11-26 に外した)。✎(例外配置)も無い
-    assert_select "#rotation-board-#{group.id} li.matrix-person", 2
-    assert_select "[data-drag-mode-value=swap_staff], [data-action*=pickStaff], .override-editor", 0
+    # 2人の1日の入れ替え(「このローテーションの人」の名前を押す・ドラッグで重ねる)。✎(例外配置)は無い
+    assert_select "ul[data-controller=drag][data-drag-mode-value=swap_staff] > li.matrix-person[data-staff-id][data-staff-name][data-action='click->tap-swap#pickStaff']", 2
+    assert_select ".override-editor", 0
     # 時刻のマスの分数(交代時間)の変更
     assert_select "form.time-slot-edit-form[action='#{update_time_slot_rotation_group_path(group)}']", 2 do
       assert_select "input[name=slot_duration_minutes]"
@@ -63,8 +63,8 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
         assert_select ".person-edit-hint", text: /同じ時刻のほかの人のマスを押すと、2人の担当を入れ替えます/
         assert_select "form", 0
       end
-      # 名前(列の見出し)は押しても入れ替えない
-      assert_select "th.person-staff[data-action]", 0
+      # 名前(列の見出し)を2人押すと、2人の1日を丸ごと入れ替える(マスの選択は出さない)
+      assert_select "th.person-staff[data-action='click->tap-swap#pickStaff'][data-rotation-group-id='#{@group.id}'][data-staff-name]", 2
     end
   end
 

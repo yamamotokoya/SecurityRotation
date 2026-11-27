@@ -117,6 +117,14 @@ module PersonBoardHelper
                    aria: { current: ("time" if now_range?(range)) })
   end
 
+  # 全体の休憩回しの人の列の名前を押したときに使うローテーション(その人のコマがいちばん多いローテーション)。
+  # 2人の1日の入れ替え(StaffDaySwap)は、2人が入っているローテーションを全部入れ替えるので、どれを渡してもよい
+  def person_board_home_group(staff, boards)
+    counts = boards.to_h { |board| [ board[:rotation_group], board[:schedule_slots].count { |slot| slot.staff_id == staff.id } ] }
+    group, count = counts.max_by(&:last)
+    group if count.to_i.positive?
+  end
+
   private
 
   def now_slot_date?(date) = date.present? && date.between?(Date.current - 1, Date.current)

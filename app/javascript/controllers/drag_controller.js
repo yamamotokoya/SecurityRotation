@@ -1,9 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
 import Sortable from "sortablejs"
+import { swapStaffDays } from "controllers/tap_swap_controller"
 
 export default class extends Controller {
   // mode: "rotation"（配置の画面：セッション上の割当を更新）
   //       "schedule_slot"（時間割マトリクス画面：ScheduleSlot同士を直接入れ替え）
+  //       "swap_staff"（場所ごとの表の「このローテーションの人」の名前：重ねた2人の1日を丸ごと入れ替え。確かめてから）
   static values = { mode: { type: String, default: "rotation" } }
 
   isViewing() {
@@ -48,7 +50,7 @@ export default class extends Controller {
         // 指(マウス)の下の名札だけで決める(表の並びがずれず、横に動かしても縦に動かしても同じに効く)
         if (this.pointerSwapSelector()) return false
         const related = evt.related
-        const itemSelector = "li[data-slot-id]"
+        const itemSelector = this.modeValue === "swap_staff" ? ".matrix-person" : "li[data-slot-id]"
         // 待機の欄(data-drag-swap="hover")には、動かしている名札を入れない。入れ替えか加わるかは
         // 指(マウス)の位置だけで決める(startPointerTracking)。名札を欄に入れると、元の欄が縮んで
         // 待機の欄が指の下へずれ、帯で離したつもりでも名札に重なって入れ替え(=待機の人が持ち場へ移る)
@@ -84,6 +86,15 @@ export default class extends Controller {
         document.querySelectorAll(".drop-target-highlight").forEach(el => {
           el.classList.remove("drop-target-highlight")
         })
+
+        // 「このローテーションの人」の名前: 重ねた相手と、2人の1日を丸ごと入れ替える(名前の無いところでは何もしない)
+        if (this.modeValue === "swap_staff") {
+          this.putBack(evt)
+          this.targetSlotItem = null
+          this.lastHighlighted = null
+          if (pointerTarget) await swapStaffDays(evt.item, pointerTarget)
+          return
+        }
 
         const staffId = evt.item.dataset.staffId
         const slotId  = evt.item.dataset.slotId
@@ -165,6 +176,9 @@ export default class extends Controller {
       }
     }
 
+    // 「このローテーションの人」の欄では、名前(.matrix-person)だけを動かす
+    if (this.modeValue === "swap_staff") sortableOptions.draggable = ".matrix-person"
+
     this.sortable = new Sortable(this.element, sortableOptions)
 
     this.checkNgPairsAllPosts()
@@ -180,6 +194,7 @@ export default class extends Controller {
   // 時間割の表で、入れ替える相手になる名札(指・マウスの下で探す)。ほかの画面では null
   pointerSwapSelector() {
     if (this.modeValue === "schedule_slot") return 'ul[data-drag-mode-value="schedule_slot"] > li[data-slot-id]'
+    if (this.modeValue === "swap_staff") return 'ul[data-drag-mode-value="swap_staff"] > li.matrix-person'
     return null
   }
 

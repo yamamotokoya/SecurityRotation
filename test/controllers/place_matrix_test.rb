@@ -94,11 +94,12 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     assert_select "ul.place-slot-list[data-drag-id='#{@gate.id}'][data-drag-swap]", 0
     assert_select "ul.place-slot-list[data-drag-id='standby:rest'][data-drag-swap=hover]", count: 2
     assert_select "ul.place-slot-list[data-drag-id='standby:standby'][data-drag-swap=hover]", count: 2
-    # 「この班の人」は名前と休憩の合計を見るだけ(2人の1日を丸ごと入れ替えるのは 2026-11-26 に外した)
-    assert_select "ul.matrix-people-list:not([data-controller]) li.matrix-person[data-staff-id='#{@ito.id}']:not([data-action])"
-    # ドラッグの相手は、指(マウス)の下の名札を drag_controller.js の pointerSwapSelector で探す
-    assert_select "ul[data-drag-mode-value='schedule_slot'] > li[data-slot-id]", count: 6
-    assert_select "[data-drag-mode-value='swap_staff'], .override-editor", count: 0
+    # 「この班の人」の名前は、押す・ドラッグで重ねると2人の1日を丸ごと入れ替える(2026-11-27 に戻した)
+    assert_select "ul.matrix-people-list[data-controller=drag][data-drag-mode-value=swap_staff][data-rotation-group-id='#{@group.id}']" do
+      assert_select "li.matrix-person[data-staff-id='#{@ito.id}'][data-staff-name='伊藤'][data-action='click->tap-swap#pickStaff']"
+    end
+    assert_select ".matrix-people-note.edit-only", text: /2人の名前を順に押すと/
+    assert_select ".override-editor", count: 0
   end
 
   test "マスの名札どうし・休憩の名札との入れ替えが保存され、表に出る" do
@@ -250,5 +251,29 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
       assert_select "td.place-repeat-name", text: "正面ゲート"
     end
     assert_select "tr[data-now-row]", count: 10
+  end
+
+  test "「この班の人」の2人を選ぶと、2人の1日の担当が丸ごと入れ替わる(もう一度で元に戻る)" do
+    three_people_two_posts
+    patch swap_staff_schedules_rotation_group_path(@group), params: { staff_a_id: @ito.id, staff_b_id: @suzuki.id }, as: :json
+    assert_response :success
+
+    get rotation_group_url(@group)
+    assert_equal %w[鈴木], names_in("08:00", @gate.id.to_s)
+    assert_equal %w[伊藤], names_in("08:00", @desk.id.to_s)
+    assert_equal %w[鈴木], names_in("09:00", @desk.id.to_s)
+    assert_equal %w[伊藤], names_in("09:00", "standby:standby")
+
+    patch swap_staff_schedules_rotation_group_path(@group), params: { staff_a_id: @ito.id, staff_b_id: @suzuki.id }, as: :json
+    get rotation_group_url(@group)
+    assert_equal %w[伊藤], names_in("08:00", @gate.id.to_s)
+  end
+
+  test "1日の丸ごと入れ替えで、来る時刻より前のコマを受け持つ人が出るなら、入れ替えずに案内する" do
+    three_people_two_posts
+    @group.rotation_group_staffs.find_or_create_by!(staff: @suzuki, work_date: @date).update!(arrival_minute: 9 * 60)
+    patch swap_staff_schedules_rotation_group_path(@group), params: { staff_a_id: @ito.id, staff_b_id: @suzuki.id }, as: :json
+    assert_response :unprocessable_entity
+    assert_match "09:00から来るため、入れ替えられません", response.parsed_body["message"]
   end
 end

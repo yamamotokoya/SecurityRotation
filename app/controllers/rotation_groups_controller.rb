@@ -1,5 +1,5 @@
 class RotationGroupsController < ApplicationController
-  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule update_time_slot add_staff edit_sequence update_sequence]
+  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule update_time_slot add_staff swap_staff_schedules edit_sequence update_sequence]
 
   # 時間割のコマを変える操作は、変更の記録に残す(ScheduleChangeRecording)
   include ScheduleChangeRecording
@@ -12,6 +12,7 @@ class RotationGroupsController < ApplicationController
   record_schedule_changes(only: :generate_by_code, always: true) { "時間割の一括作成" }
   record_schedule_changes(only: :update_time_slot) { "ローテーション「#{@rotation_group.name}」のコマの交代時間の変更" }
   record_schedule_changes(only: :update_sequence) { "ローテーション「#{@rotation_group.name}」のローテーション順の変更" }
+  record_schedule_changes(only: :swap_staff_schedules) { "2人の担当を丸ごと入れ替え" }
   record_schedule_changes(only: :add_staff) { "ローテーション「#{@rotation_group.name}」にスタッフを追加" }
   # 交代ありの配置(single_post)の編集は、時刻と交代の間隔だけを変える
   record_schedule_changes(only: :update) do
@@ -134,6 +135,19 @@ class RotationGroupsController < ApplicationController
     else
       render json: { status: "success" }
     end
+  end
+
+  # 名前(場所ごとの表の「このローテーションの人」・人ごとの表の列の見出し)を2人押すか、名前をドラッグして重ねると、
+  # 2人のその日の担当を丸ごと入れ替える。staff_a はこのローテーション、staff_b は target_group_id のローテーション
+  # (省略時は同じ)の人。ローテーションをまたいでもよい(休憩回しの人と交代ありの配置の人など)。中身は StaffDaySwap
+  def swap_staff_schedules
+    target_group = params[:target_group_id].present? ? RotationGroup.find(params[:target_group_id]) : @rotation_group
+    StaffDaySwap.new(date: Current.work_date, staff_a_id: params[:staff_a_id], group_a: @rotation_group,
+                     staff_b_id: params[:staff_b_id], group_b: target_group).call
+
+    render json: { status: "success" }
+  rescue StaffDaySwap::Error, ActiveRecord::RecordInvalid => e
+    render json: { status: "error", message: e.message }, status: :unprocessable_entity
   end
 
   # 循環グループの作成・編集。交代ありの配置場所を2カ所以上選んで組み合わせる。
