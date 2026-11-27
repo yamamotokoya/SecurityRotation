@@ -284,7 +284,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     get rotation_url
     assert_select ".shortage-note", text: /出勤者が1人足りません/
     assert_select "form[action=?] [data-turbo-confirm^=?]", generate_by_code_rotation_groups_path,
-                  "出勤者が1人足りません（必要 3人 ／ 出勤 2人）。人が入らない配置場所があります。この配置で本日の時間割を作り直します。"
+                  "出勤者が1人足りません（必要 3人 ／ 出勤 2人）。人が入らない配置場所があります。この配置（ドラッグで直した分も含む）で、本日の時間割を作り直します。"
   end
 
   test "人数が足りていれば、人数の警告は出さない" do

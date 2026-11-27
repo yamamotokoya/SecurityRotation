@@ -192,7 +192,7 @@ class PostsController < ApplicationController
 
     if orphaned_staffs.any?
       parts << "次のスタッフはどのローテーションにも所属しなくなりました：#{orphaned_staffs.map(&:name).join('、')}。" \
-        "配置の画面で「この配置で時間割を作り直す」を押すか、ローテーションの編集から配置先を割り当ててください。"
+        "配置の画面で「この配置で時間割を再作成する」を押すか、ローテーションの編集から配置先を割り当ててください。"
     end
 
     parts.join

@@ -27,18 +27,21 @@
   </details>
 
   <%# 手順。1・2 は別の画面で行い、終わったらこの画面に戻ってくる(各一覧の上に「配置に戻る」がある)。
-      3 は［配置から時間割まで作る］の1回(自動配置と時間割の作成を続けて行う。DailyPlanBuilder#call) %>
+      3 は［配置から時間割まで作る］の1回(自動配置と時間割の作成を続けて行う。DailyPlanBuilder#call)。
+      配置をもう作った日は、カードの下の［この配置で時間割を作る／再作成する］(RotationGroupsController#generate_by_code) %>
   <%
     step1_done = @total_posts_for_rotation.positive? && @posts.count.positive?
     step2_done = @today_staffs.count.positive?
     step3_done = @schedule_exists && @assignments.present? && !@assignments_stale
+    # 配置をもう作った日は、カードの下の［この配置で時間割を作る／再作成する］へ
+    step3_href = @assignments.present? && !@assignments_stale ? "#make-schedule" : "#step3"
     step3_count = if step3_done then "作成済み"
                   elsif @assignments_stale then "作り直しが必要"
                   end
     steps = [
       { title: "配置場所を選ぶ", count: "必要 #{@posts.count} ／ 登録 #{@total_posts_for_rotation}カ所", href: posts_path, done: step1_done, key: "posts" },
       { title: "出勤者を選ぶ", count: "出勤 #{@today_staffs.count} ／ 登録 #{@total_staffs}名", href: staffs_path, done: step2_done, key: "staffs" },
-      { title: "配置から時間割まで作る", count: step3_count, href: "#step3", done: step3_done }
+      { title: "配置から時間割まで作る", count: step3_count, href: step3_href, done: step3_done }
     ]
     current_index = steps.index { |step| !step[:done] }
   %>
@@ -79,46 +82,58 @@
 
       <%# 毎朝押すのは［配置から時間割まで作る］の1つ(ROADMAP 2-14。自動配置と時間割の作成を続けて行う)。
           まだ配置していない日(か配置が古い日)は、これが一番押してほしいボタン。
-          配置はあるのに時間割がまだの日は、右の［この配置で時間割を作る］をオレンジにする(手動で動かした配置を、うっかり作り直さないように)。
-          以前の［自動で配置する］(配置だけ)は 2026-11-26 に外した。配置を直すときは、作ったあとにこの画面で動かして、右のボタンで時間割を作り直す %>
+          配置をもう作った日は、名札を動かして直す画面なので、一番押してほしいのはカードの下の
+          ［この配置で時間割を再作成する］(配置だけの日は［この配置で時間割を作る］)。
+          自動の配置からやり直す［配置を自動で組み直す］は、手動で直した配置が消えるので、白い枠の小さなボタンにして方針と一緒に畳む
+          (2026-11-27 作り手の声。直した配置で作り直すつもりで［配置から時間割まで作る］を押し、直す前の配置に戻ってしまっていた) %>
       <% plan_first = @assignments.blank? || @assignments_stale %>
-      <%
-        plan_confirm = nil
-        if @assignments.present? || @schedule_exists
-          plan_confirm = "#{work_day_word}の配置と時間割を作り直します。手動で動かした配置や、時間割で手動で変えた分は元に戻ります。よろしいですか？"
-        end
-        plan_confirm = "#{shortage_message(@staff_shortage)}#{plan_confirm || "このまま配置と時間割を作りますか？"}" if @staff_shortage
-      %>
-      <div class="policy-card" id="step3">
-        <h2>配置と時間割を作る</h2>
-        <%= form_with url: daily_plan_rotation_path, method: :post, local: true do |f| %>
-          <div class="policy-form-row">
-            <div class="policy-select-col">
-              <label for="policy_select" class="form-label">方針</label>
-              <%# 方針の説明はふだん畳んでおく(JS が無くても開ける)。選んだ方針の説明だけを出す %>
-              <details class="policy-description-card">
-                <summary>方針の説明を見る</summary>
-                <% selected_policy = StaffAllocator.normalize_policy(@work_day.policy) %>
-                <% policy_descriptions.each do |key, html| %>
-                  <p class="policy-description-text" data-policy="<%= key %>"<%= " hidden" if key != selected_policy %>><%= html %></p>
-                <% end %>
-              </details>
-              <div class="policy-select-row">
-                <%= f.select :policy, StaffAllocator::POLICIES.invert.to_a,
-                      { selected: StaffAllocator.normalize_policy(@work_day.policy) }, { id: "policy_select", class: "form-control" } %>
-              </div>
+      <% if plan_first %>
+        <%
+          plan_confirm = nil
+          if @assignments.present? || @schedule_exists
+            plan_confirm = "#{work_day_word}の配置と時間割を作り直します。手動で動かした配置や、時間割で手動で変えた分は元に戻ります。よろしいですか？"
+          end
+          plan_confirm = "#{shortage_message(@staff_shortage)}#{plan_confirm || "このまま配置と時間割を作りますか？"}" if @staff_shortage
+        %>
+        <div class="policy-card" id="step3">
+          <h2>配置と時間割を作る</h2>
+          <%= form_with url: daily_plan_rotation_path, method: :post, local: true do |f| %>
+            <%= render "policy_fields", f: f %>
+            <div class="policy-actions">
+              <%= f.submit "配置から時間割まで作る", name: nil, class: "btn btn-large btn-primary",
+                    data: { turbo_confirm: plan_confirm }.compact %>
             </div>
+            <p class="form-help policy-actions-help">
+              出勤の人を配置場所に割り振り、ローテーションごとの時間割まで続けて作ります。できた配置は、この画面で名札をドラッグして直せます。
+            </p>
+          <% end %>
+        </div>
+      <% else %>
+        <%
+          redo_confirm = @schedule_exists ? "手動で直した配置と、時間割で変えたマスは消えて、自動の配置からやり直します。よろしいですか？" :
+                                            "手動で直した配置は消えて、自動の配置からやり直します。よろしいですか？"
+          redo_confirm = "#{shortage_message(@staff_shortage)}#{redo_confirm}" if @staff_shortage
+        %>
+        <details class="day-posts-bar redo-plan" id="step3">
+          <summary>
+            <span class="day-posts-bar-label">配置の方針</span>
+            <span class="redo-plan-policy"><%= StaffAllocator::POLICIES[StaffAllocator.normalize_policy(@work_day.policy)] %></span>
+            <span class="btn btn-outline btn-sm day-posts-bar-button"><span class="when-closed">配置を自動で組み直す</span><span class="when-open">閉じる</span></span>
+          </summary>
+          <div class="day-posts-bar-body">
+            <%= form_with url: daily_plan_rotation_path, method: :post, local: true do |f| %>
+              <%= render "policy_fields", f: f %>
+              <div class="policy-actions">
+                <%= f.submit "配置を自動で組み直す", name: nil, class: "btn btn-outline",
+                      data: { turbo_confirm: redo_confirm } %>
+              </div>
+              <p class="form-help policy-actions-help">
+                手動で直した配置は消えて、自動の配置からやり直します。直した配置のまま時間割を作るときは、カードの下のボタンを押します。
+              </p>
+            <% end %>
           </div>
-          <div class="policy-actions">
-            <%= f.submit "配置から時間割まで作る", name: nil,
-                  class: "btn btn-large #{plan_first ? 'btn-primary' : 'btn-outline'}",
-                  data: { turbo_confirm: plan_confirm }.compact %>
-          </div>
-          <p class="form-help policy-actions-help">
-            出勤の人を配置場所に割り振り、ローテーションごとの時間割まで続けて作ります。配置は、作ったあとにこの画面で確かめて、名札をドラッグして直せます（直したら「この配置で時間割を作り直す」を押します）。
-          </p>
-        <% end %>
-      </div>
+        </details>
+      <% end %>
 
       <script>
         // 方針を切り替えたら、畳んだ説明の中身もその方針のものにする
@@ -261,35 +276,40 @@
             </div>
           <% end %>
         </div>
+
+        <%# すべてのカードのあとに、この画面で組み直した配置(WorkDay に保存した、ドラッグで動かしたあとの配置)で時間割を作るボタン。
+            オレンジは1画面に1つ。配置が古い日は上の［配置から時間割まで作る］がオレンジなので、ここは白にする %>
+        <%
+          make_label = @schedule_exists ? "この配置で時間割を再作成する" : "この配置で時間割を作る"
+          make_confirm =
+            if @schedule_exists
+              "この配置（ドラッグで直した分も含む）で、#{work_day_word}の時間割を作り直します。時間割で変えたマスは残ります。よろしいですか？"
+            else
+              "この配置で、ローテーションごとに時間割を作ります。交代の間隔・始業と終業の時刻は、あとから時間割の画面の［時間の編集］で変えられます。よろしいですか？"
+            end
+          make_confirm = "#{shortage_message(@staff_shortage)}#{make_confirm}" if @staff_shortage
+        %>
+        <div class="make-schedule" id="make-schedule">
+          <%# 出勤者が必要人数の合計より少ないときは、作る前にもう一度そのことを伝える(作ることはできる) %>
+          <% if @staff_shortage %>
+            <p class="alert alert-warning shortage-note"><%= shortage_message(@staff_shortage) %></p>
+          <% end %>
+          <%= button_to make_label, generate_by_code_rotation_groups_path, method: :post,
+                        class: "btn btn-large #{@assignments_stale ? 'btn-outline' : 'btn-submit-schedule'}",
+                        data: { turbo_confirm: make_confirm } %>
+          <p class="form-help make-schedule-help">
+            上の配置（ドラッグで直した分も含む）で、ローテーションごとに交代と休憩の時間割を<%= @schedule_exists ? "作り直します。時間割で変えたマスは残ります" : "作ります" %>。
+          </p>
+        </div>
       <% end %>
     </div>
 
     <% if @assignments.present? %>
       <aside class="rotation-aside" aria-label="時間割づくり">
+        <%# 時間割を作るボタンは、配置のカードの下に1つだけ(ここには時間割へのリンクだけを出す) %>
         <div class="aside-card" id="step4">
-          <h2><%= @schedule_exists ? "配置を直したら" : "配置が決まったら" %></h2>
-          <p>この配置（ドラッグで動かした分も含む）をもとに、ローテーションごとに交代と休憩の時間割を<%= @schedule_exists ? "作り直します" : "作ります" %>。ローテーションに入っていない配置場所は、場所ごとに1つの時間割になります。</p>
-          <%# 出勤者が必要人数の合計より少ないときは、作る前にもう一度そのことを伝える(作ることはできる) %>
-          <% if @staff_shortage %>
-            <p class="alert alert-warning shortage-note"><%= shortage_message(@staff_shortage) %></p>
-          <% end %>
-          <%
-            confirm =
-              if @schedule_exists
-                "この配置で#{work_day_word}の時間割を作り直します。時間割の画面で手動で変えた分は元に戻ります。よろしいですか？"
-              else
-                "ローテーションごとに時間割を作ります。ローテーションごとの交代の間隔・始業と終業の時刻は、あとから時間割の画面の［時間の編集］で変えられます。よろしいですか？"
-              end
-            confirm = "#{shortage_message(@staff_shortage)}#{confirm}" if @staff_shortage
-            # オレンジは1画面に1つ。左の［配置から時間割まで作る］がオレンジの日(まだ配置していない・配置が古い)と、
-            # 時間割をもう作った日は、ここを白にする
-            generate_primary = !@assignments_stale && !@schedule_exists
-          %>
-          <%= button_to @schedule_exists ? "この配置で時間割を作り直す" : "この配置で時間割を作る",
-                        generate_by_code_rotation_groups_path,
-                        method: :post,
-                        class: "btn btn-large #{generate_primary ? 'btn-submit-schedule' : 'btn-outline'}",
-                        data: { turbo_confirm: confirm } %>
+          <h2>時間割</h2>
+          <p><%= @schedule_exists ? "配置を直したら、カードの下の［この配置で時間割を再作成する］を押します。" : "配置が決まったら、カードの下の［この配置で時間割を作る］を押します。" %></p>
           <div class="aside-links">
             <% if @schedule_exists %>
               <%= link_to "#{work_day_word}の時間割を見る", board_rotation_groups_path %>

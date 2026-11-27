@@ -339,6 +339,7 @@ class SharedReliefScheduler
     @qualification_book = QualificationBook.new(@people)
     @ng_pairs = NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set
     @changes = ScheduleOverride.by_staff_minute(@date, @people.map(&:id))
+    order_regulars_by_assignment!
     swap_caution_relievers!
     @home_group = @regulars.flat_map { |group, staffs| staffs.map { |staff| [ staff.id, group ] } }.to_h
   end
@@ -478,7 +479,8 @@ class SharedReliefScheduler
     out = filled[target]
     donor = filled.find do |seat, staff|
       seat.post.id != target.post.id && !@busy.key?(staff) && qualified?(staff, req) &&
-        requirement_for(seat.post).none? { |r| qualified?(staff, r) && qualified_count(filled, seat.post, r) <= r.required_count } &&
+        # 相手の持ち場の資格者が減る入れ替えはしない(入れ替わりに入る人がその資格を持っていれば減らない)
+        requirement_for(seat.post).none? { |r| qualified?(staff, r) && !qualified?(out, r) && qualified_count(filled, seat.post, r) <= r.required_count } &&
         !ng_at?(staff, target.post, filled, except: out) && !ng_at?(out, seat.post, filled, except: staff)
     end
     if donor
@@ -566,7 +568,37 @@ class SharedReliefScheduler
     return unless group
 
     seats = @seats_by_group[group]
-    seats[(t - @regulars[group].index(staff)) % seats.size]
+    index = @regulars[group].index(staff)
+    seats[(t - @start_offsets.fetch(group, []).fetch(index, index)) % seats.size]
+  end
+
+  # 持ち場の人が、班の最初のコマで配置の画面の配置(WorkDay#assignments)どおりの席に入るよう、回り始めの位置を決める
+  # (RotationScheduleGenerator の先頭の「配置どおりに始める」と同じ)。持ち場の人を、配置にいる人から順に並べ直し、
+  # @start_offsets[班][並びの番号] に回り始めの位置を入れる(席 = seats[(コマ - 位置) % 席の数])。
+  # 配置に無い持ち場の人は、残りの位置へ。配置が無ければ並んだ順(今までどおり)
+  def order_regulars_by_assignment!
+    @start_offsets = {}
+    source = WorkDay.find_by(date: @date)&.assignments || {}
+    by_post = source.to_h { |post_id, ids| [ post_id.to_s.to_i, Array(ids).map(&:to_i) ] }
+    return if by_post.empty?
+
+    @regulars.each do |group, regulars|
+      seats = @seats_by_group[group]
+      next if seats.empty? || regulars.empty?
+
+      first_t = @active_groups.index { |active| active.include?(group) } || 0
+      matched = {} # 持ち場の人 => 回り始めの位置
+      seats.each_with_index do |seat, seat_index|
+        staff = regulars.find { |r| !matched.key?(r) && by_post.fetch(seat.post.id, []).include?(r.id) }
+        matched[staff] = (first_t - seat_index) % seats.size if staff
+      end
+      next if matched.empty?
+
+      rest = regulars - matched.keys
+      free = (0...seats.size).reject { |offset| matched.value?(offset) }
+      @regulars[group] = matched.keys + rest
+      @start_offsets[group] = matched.values + free.first(rest.size)
+    end
   end
 
   # 同じ休憩数・同じ連続勤務の人どうしは、時間ごとに順番をずらして休ませる

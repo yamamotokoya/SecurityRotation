@@ -1104,6 +1104,26 @@ textarea.form-control { min-height: 0; }
 .policy-actions .btn { flex: 1 1 220px; white-space: normal; }
 .policy-actions-help { margin: 10px 0 0; }
 
+/* 配置をもう作った日の上の1行。自動の配置からやり直すときだけ開く(手動で直した配置が消えるので、畳んでおく) */
+.redo-plan { margin: 0; }
+.redo-plan-policy { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.redo-plan .day-posts-bar-button { white-space: nowrap; }
+
+/* すべてのカードのあとの［この配置で時間割を再作成する］(配置だけの日は［この配置で時間割を作る］) */
+.make-schedule {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.make-schedule form.button_to { margin: 0; }
+.make-schedule .btn { width: 100%; white-space: normal; }
+.make-schedule .shortage-note { margin: 0; }
+.make-schedule-help { margin: 0; }
+
 /* 方針の説明: 「方針」のすぐ下に「方針の説明を見る」の1行だけ。押すとその場で開き、選ぶ欄の上に出る */
 .policy-description-card { margin: -2px 0 8px; min-width: 0; }
 .policy-description-card[open] { padding: 8px 12px 10px; background: var(--bg); border-radius: var(--radius-sm); }

@@ -3,6 +3,12 @@
 # ここで回すのは、現場の設定(Site#shared_relief)が「ローテーションごと・配置場所ごとに付ける」の日の班と、標準(現場全体)の日でも
 # コマの刻みがほかとそろわず休憩回しを共有できない班・交代ありの配置(SharedReliefScheduler の先頭の「休憩回しの範囲」)。
 #
+# ■ 配置どおりに始める(作り手の声 2026-11-27)
+# 時間割の最初のコマは、配置の画面の配置(WorkDay#assignments。自動配置の結果か、名札を動かした結果)どおりの配置場所に
+# その人が入り、そこからローテーション順に回る(assigned_phases)。配置に無い人(待機から入った人)は残りの役割(休憩など)から。
+# 配置は自動配置(StaffAllocator)が資格・評価を見て決めたものなので、資格者を散らす並べ替え(spread_qualified)はしない
+# (手で動かした分は責任者の判断として尊重する)。資格が足りなくなるコマは、下の入れ替えと、時間割の画面の資格の知らせで扱う。
+# 配置が無い(自動配置をしていない)ときだけ、今までどおり評価の順に並べ、資格者を散らす。
 # ■ 資格が要る配置場所(班の中だけで回す時間割。place_qualified!)
 # 順番どおりに回すだけだと、交代で資格の無い人が資格の要る配置場所に入る。コマごとに、同じコマの資格者と入れ替える
 # (SharedReliefScheduler#satisfy_qualifications! と同じ考え方)。
@@ -594,9 +600,13 @@ class RotationScheduleGenerator
     # 作り直すのは first 番目のコマから(来た時刻から後だけ組み直すとき。クラスの先頭)
     first = @from_minute ? (time_slots.index { |start_time, _| ShiftClock.slot_minute(start_time) >= @from_minute } || time_slots.size) : 0
     if first.zero?
-      staffs = spread_qualified(staffs, posts, role_sequence, time_slots.size) unless type == "fixed"
-      # 一人ひとりが、ローテーション順のどこから回り始めるか(ふつうは並んだ順)
-      phases = staffs.each_with_index.to_h
+      # 一人ひとりが、ローテーション順のどこから回り始めるか。配置の画面の配置(WorkDay#assignments)があれば、
+      # 最初のコマはその配置どおり(クラスの先頭の「配置どおりに始める」)。無ければ並んだ順(資格者を散らして)
+      phases = assigned_phases(type, staffs, role_sequence)
+      unless phases
+        staffs = spread_qualified(staffs, posts, role_sequence, time_slots.size) unless type == "fixed"
+        phases = staffs.each_with_index.to_h
+      end
     else
       phases = type == "fixed" ? kept_seats(staffs, role_sequence) : continued_phases(staffs, role_sequence, seat_count, time_slots, first)
       staffs = staffs.select { |staff| phases.key?(staff) }
@@ -657,6 +667,28 @@ class RotationScheduleGenerator
     end
     # コマはまとめて書く(ScheduleSlot.insert_built!)
     ScheduleSlot.insert_built!(rows.compact)
+  end
+
+  # 配置の画面の配置(自動配置の結果か、名札を動かした結果。WorkDay#assignments)どおりに、最初のコマを始める回り始めの位置。
+  # 戻り値: { スタッフ => 位置 }(コマ t の役割は role_sequence[(t - 位置) % 役割の数]。固定配置は role_sequence[位置])。
+  # 配置場所ごとに、配置にいる人を、その配置場所の役割(必要人数ぶん)へ順に当てる。配置に無い人(待機から入った人など)は、
+  # 残りの役割(休憩など)へ評価の順に当てる。この班の配置場所に、配置にいる人が1人もいなければ nil(今までどおり並んだ順)
+  def assigned_phases(type, staffs, role_sequence)
+    source = @assignments.presence || WorkDay.find_by(date: @date)&.assignments || {}
+    by_post = source.to_h { |post_id, ids| [ post_id.to_s.to_i, Array(ids).map(&:to_i) ] }
+    starts = {} # スタッフ => 最初のコマの役割の番号
+    role_sequence.each_with_index do |role, index|
+      next unless role[:type] == :duty && role[:post]
+
+      staff = staffs.find { |s| !starts.key?(s) && by_post.fetch(role[:post].id, []).include?(s.id) }
+      starts[staff] = index if staff
+    end
+    return nil if starts.empty?
+
+    free = (0...role_sequence.size).reject { |index| starts.value?(index) }
+    (staffs - starts.keys).zip(free).each { |staff, index| starts[staff] = index if index }
+    total = role_sequence.size
+    starts.transform_values { |index| type == "fixed" ? index : (-index) % total }
   end
 
   # マスの変更で抜けて空いた配置場所を、変更の行に書く(表で「（休憩で空き）」と出すため。ScheduleOverride の先頭)

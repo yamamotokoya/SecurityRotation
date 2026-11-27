@@ -1,0 +1,18 @@
+<%# 方針の選択(［配置から時間割まで作る］と、作ったあとの［配置を自動で組み直す］で同じもの)。
+    方針の説明はふだん畳んでおく(JS が無くても開ける)。選んだ方針の説明だけを出す %>
+<% selected_policy = StaffAllocator.normalize_policy(@work_day.policy) %>
+<div class="policy-form-row">
+  <div class="policy-select-col">
+    <label for="policy_select" class="form-label">方針</label>
+    <details class="policy-description-card">
+      <summary>方針の説明を見る</summary>
+      <% policy_descriptions.each do |key, html| %>
+        <p class="policy-description-text" data-policy="<%= key %>"<%= " hidden" if key != selected_policy %>><%= html %></p>
+      <% end %>
+    </details>
+    <div class="policy-select-row">
+      <%= f.select :policy, StaffAllocator::POLICIES.invert.to_a,
+            { selected: selected_policy }, { id: "policy_select", class: "form-control" } %>
+    </div>
+  </div>
+</div>

@@ -75,7 +75,8 @@ class RotationsController < ApplicationController
 
   # 「配置から時間割まで作る」(ROADMAP 2-14)。自動配置と、班ごとの時間割の作成を続けて行う(DailyPlanBuilder#call)。
   # 毎朝押すのはこの1つ(以前の［自動で配置する］〈配置だけ〉は 2026-11-26 に外した。配置を直すときは、
-  # この画面で名札を動かし、［この配置で時間割を作り直す］〈RotationGroupsController#generate_by_code〉を押す)。
+  # この画面で名札を動かし、カードの下の［この配置で時間割を再作成する］〈RotationGroupsController#generate_by_code〉を押す)。
+  # 配置をもう作った日は、このボタンは［配置を自動で組み直す］(白・畳んだ欄の中)として出し、手動で直した配置が消えることを確かめる。
   # 止まったとき(上限・配置場所か出勤者が無い)は、配置の画面へ戻して、何が足りないかを知らせる。
   # 作れたら時間割の画面へ。知らせは［この配置で時間割を作る］(RotationGroupsController#generate_by_code)に合わせる
   def daily_plan

@@ -93,23 +93,31 @@ class DailyPlanScreensTest < ActionDispatch::IntegrationTest
     assert_select "ol.steps .step-title", text: "配置から時間割まで作る"
   end
 
-  test "配置の画面: 作ったあとは確かめて直す画面。オレンジは無く、直した配置で作り直すボタンと時間割へのリンクを出す" do
+  test "配置の画面: 作ったあとは、カードの下の［この配置で時間割を再作成する］だけがオレンジ。自動でやり直すボタンは白で畳む" do
     base_posts!
     attend!(2)
     post daily_plan_rotation_url, params: { policy: "standard" }
     assert_redirected_to board_rotation_groups_path
     get rotation_url
 
-    assert_select ".btn-primary, .btn-submit-schedule", 0
-    assert_select "form[action=?] .btn-outline[data-turbo-confirm*=?]", generate_by_code_rotation_groups_path, "時間割の画面で手動で変えた分は元に戻ります"
-    assert_select "form[action=?] button, form[action=?] input[type=submit]", generate_by_code_rotation_groups_path, generate_by_code_rotation_groups_path,
-                  text: "この配置で時間割を作り直す"
-    assert_select "input[type=submit].btn-outline[value=?][data-turbo-confirm*=?]", "配置から時間割まで作る", "作り直します"
+    assert_select ".btn-primary, .btn-submit-schedule", 1
+    # すべてのカードのあと(本体の一番下)に置く
+    assert_select ".rotation-main > #make-schedule:last-child form[action=?] button.btn-submit-schedule[data-turbo-confirm*=?]",
+                  generate_by_code_rotation_groups_path, "時間割で変えたマスは残ります", text: "この配置で時間割を再作成する"
+    # 右の欄には同じボタンを出さない(時間割へのリンクは残す)
+    assert_select "form[action=?]", generate_by_code_rotation_groups_path, 1
+    assert_select "#step4 form", 0
     assert_select "#step4 a[href=?]", board_rotation_groups_path
+    # 自動の配置からやり直すボタンは、方針と一緒に畳み、白い枠にして、押す前に消えるものを確かめる
+    assert_select "details#step3:not([open]) summary", text: /配置を自動で組み直す/
+    assert_select "details#step3 select#policy_select"
+    assert_select "details#step3 form[action=?] input[type=submit].btn-outline[value=?][data-turbo-confirm=?]", daily_plan_rotation_path,
+                  "配置を自動で組み直す", "手動で直した配置と、時間割で変えたマスは消えて、自動の配置からやり直します。よろしいですか？"
+    assert_select "input[type=submit][value=?]", "配置から時間割まで作る", 0
     assert_select ".step.is-done .step-title", text: "配置から時間割まで作る"
   end
 
-  test "配置の画面: 配置はあるのに時間割がまだの日は［この配置で時間割を作る］がオレンジ(手動で動かした配置を作り直さない)" do
+  test "配置の画面: 配置はあるのに時間割がまだの日は、カードの下の［この配置で時間割を作る］がオレンジ" do
     base_posts!
     attend!(2)
     post daily_plan_rotation_url, params: { policy: "standard" }
@@ -117,8 +125,51 @@ class DailyPlanScreensTest < ActionDispatch::IntegrationTest
     get rotation_url
 
     assert_select ".btn-primary, .btn-submit-schedule", 1
-    assert_select "form[action=?] .btn-submit-schedule", generate_by_code_rotation_groups_path
-    assert_select "input[type=submit].btn-outline[value=?][data-turbo-confirm*=?]", "配置から時間割まで作る", "作り直します"
+    assert_select "#make-schedule form[action=?] button.btn-submit-schedule", generate_by_code_rotation_groups_path, text: "この配置で時間割を作る"
+    assert_select "#step4 form", 0
+    assert_select "details#step3 input[type=submit].btn-outline[value=?][data-turbo-confirm=?]",
+                  "配置を自動で組み直す", "手動で直した配置は消えて、自動の配置からやり直します。よろしいですか？"
+    # 手順の3つめは、カードの下のボタンへ
+    assert_select "ol.steps a.step.is-current[href='#make-schedule']"
+  end
+
+  test "配置が古い日は、上の［配置から時間割まで作る］だけがオレンジで、カードの下のボタンは白" do
+    base_posts!
+    attend!(2)
+    post daily_plan_rotation_url, params: { policy: "standard" }
+    Post.create!(name: "西口", required_count: 1, rotation_type: "single_post").post_activations.create!(active_date: Date.current)
+    get rotation_url
+    assert_select ".step-count", text: "作り直しが必要"
+
+    assert_select ".btn-primary, .btn-submit-schedule", 1
+    assert_select "#step3 form[action=?] input[type=submit].btn-primary[value=?]", daily_plan_rotation_path, "配置から時間割まで作る"
+    assert_select "#make-schedule button.btn-outline", text: "この配置で時間割を再作成する"
+  end
+
+  test "名札をドラッグして直した配置で、［この配置で時間割を再作成する］が時間割を作り直す" do
+    gate = Post.create!(name: "正門", rotation_type: "single_post", base_post: true)
+    east = Post.create!(name: "東口", rotation_type: "single_post", base_post: true)
+    first, second = attend!(2)
+    post daily_plan_rotation_url, params: { policy: "standard" }
+    on_post = ->(post) { ScheduleSlot.where(work_date: Date.current, post:).where.not(staff_id: nil).distinct.pluck(:staff_id) }
+    at_gate = WorkDay.find_by!(date: Date.current).assignments[gate.id.to_s].map(&:to_i)
+    assert_equal 1, at_gate.size
+    gate_staff = at_gate.first
+    east_staff = ([ first.id, second.id ] - [ gate_staff ]).first
+    assert_equal [ gate_staff ], on_post.(gate)
+
+    # 配置の画面で、正門の人を東口の人に重ねて入れ替える(drag_controller が送るのと同じ形)
+    patch rotation_path, params: { slot_id: gate_staff, staff_id: gate_staff, target_slot_id: east_staff,
+                                   from_id: gate.id.to_s, to_id: east.id.to_s }, as: :json
+    assert_response :success
+    assert_equal [ east_staff ], WorkDay.find_by!(date: Date.current).assignments[gate.id.to_s].map(&:to_i)
+    assert_equal [ gate_staff ], on_post.(gate), "押すまでは前の時間割のまま"
+
+    post generate_by_code_rotation_groups_url
+    assert_redirected_to board_rotation_groups_path
+    assert_equal [ east_staff ], on_post.(gate), "直したあとの配置で作り直される"
+    assert_equal [ gate_staff ], on_post.(east)
+    assert_equal [ east_staff ], WorkDay.find_by!(date: Date.current).assignments[gate.id.to_s].map(&:to_i), "配置は直したまま"
   end
 
   test "出勤登録の画面に［配置から時間割まで作る］を出す(毎朝の仕上げなので、この画面のオレンジはこれだけ)" do
