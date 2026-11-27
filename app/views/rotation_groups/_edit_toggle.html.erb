@@ -2,6 +2,8 @@
     見つけやすいよう紺地に白い文字。JS が動くときだけ出す(動かないときは、編集の道具が初めから全部出ている)。
     locals: status … 「編集しています」の一言も出すか(画面の上の1つだけ) %>
 <%# locals: (status: true) -%>
+<%# 済んだ日(WorkDay.closed? の先頭)は見るだけなので出さない %>
+<% return if work_day_closed? %>
 <button type="button" class="btn btn-navy btn-sm schedule-edit-toggle no-print" hidden
         aria-pressed="false"
         data-schedule-edit-target="toggle"

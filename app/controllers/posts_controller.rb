@@ -1,4 +1,6 @@
 class PostsController < ApplicationController
+  # 済んだ日の「必要」は見るだけ(WorkDay.closed? の先頭)。配置場所の登録・編集そのものはできる
+  refuse_on_closed_day only: %i[toggle_activation toggle_group_activation]
   before_action :set_post, only: %i[show edit update destroy toggle_activation]
   # 配置場所を消すと、その日の時間割も作り直すので、変更の記録に残す
   include ScheduleChangeRecording
@@ -75,6 +77,9 @@ class PostsController < ApplicationController
     limit = AttendanceLimit.new
     skipped_names = []
 
+    # 済んだ日(WorkDay.closed? の先頭)を開いたまま消したときは、その日の時間割を作り直さない(見るだけの日なので)
+    closed = work_day_closed?
+
     groups.each do |group|
       if group.posts.reload.empty?
         disbanded_names << group.name
@@ -85,6 +90,8 @@ class PostsController < ApplicationController
         # 削除完了メッセージではっきり伝える。
         group.staffs_on(Current.work_date).to_a.each { |staff| orphaned_staffs << staff unless orphaned_staffs.include?(staff) }
         group.destroy
+      elsif closed
+        next
       elsif limit.blocks_new_schedule?(group, had_slots: had_slots[group.id])
         skipped_names << group.name
       else

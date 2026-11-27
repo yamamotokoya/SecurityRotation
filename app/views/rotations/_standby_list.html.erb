@@ -4,11 +4,11 @@
   locals: cluster_id(ローテーションのID), members([[スタッフ, kind], ...]。kind は :rest / :fill)
 %>
 <div class="standby-group">
-  <span class="standby-group-label"><strong>休憩回し</strong>（名札の真ん中に重ねると入れ替わります）</span>
-  <ul data-controller="drag" data-drag-id="standby:<%= cluster_id %>" data-drag-swap="hover" class="slot-list-container standby-group-list">
+  <span class="standby-group-label"><strong>休憩回し</strong><% unless work_day_closed? %>（名札の真ん中に重ねると入れ替わります）<% end %></span>
+  <ul<%= ' data-controller="drag"'.html_safe unless work_day_closed? %> data-drag-id="standby:<%= cluster_id %>" data-drag-swap="hover" class="slot-list-container standby-group-list">
     <% members.each do |staff, kind| %>
       <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item slot-item-rest person-row">
-        <span class="grip"><%= icon(:grip, small: true) %></span>
+        <% unless work_day_closed? %><span class="grip"><%= icon(:grip, small: true) %></span><% end %>
         <strong><%= staff.name %></strong>
         <% if kind == :fill %><span class="standby-destination standby-destination-fill">必要人数が足りないので配置につきます</span><% end %>
         <%= grade_badge(@score_book, staff) %> <%= returning_badge(@score_book, staff) %>

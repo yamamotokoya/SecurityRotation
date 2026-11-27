@@ -48,6 +48,31 @@ class WorkDay < ApplicationRecord
     day.update_column(:posts_decided, true) unless day.posts_decided?
   end
 
+  # ■ 済んだ日(見るだけの日。2026-11-27 作り手の決め)
+  # 今日より前の日の配置・時間割・その日の配置場所の必要は、見るだけにして変えさせない
+  # (記録・スタッフに配った時間割と食い違わないように)。出勤登録だけは付け忘れの直しのため、前の日も直せる。
+  # 日付は日本時間の勤務日(work_date)。夜勤は始まった日の時間割なので(ShiftClock の先頭)、
+  # 22:00〜翌6:00 の夜勤の日は、翌朝その夜勤が終わるまではまだ済んでいない。判定は:
+  # - 今日・明日以降 … 済んでいない
+  # - 昨日 … 夜勤がまだ続いていれば済んでいない。続いているかは、
+  #   日をまたぐローテーションの終わりの時刻(RotationGroup.running_night_shift。メンバーだけでコマがまだ無い日も)と、
+  #   その日のコマの終わりの時刻(設定を変えたあとでも、作ったコマのとおり)の遅い方で見る
+  # - おととい以前 … 済んでいる(夜勤は最長24時間なので、おとといの分は今日には続かない)
+  def self.closed?(date, now: Time.current)
+    today = now.to_date
+    return false if date >= today
+    return true if date < today - 1
+
+    return false if RotationGroup.running_night_shift(now)&.first == date
+
+    ScheduleSlot.where(work_date: date).none? { |slot| slot.real_range.end > now }
+  end
+
+  # 済んだ日の操作を断るときの一言(コントローラーの帯・JSON で同じ文を出す)
+  def self.closed_message(date)
+    "済んだ日（#{date.month}月#{date.day}日）の配置・時間割は変えられません。見るだけです。"
+  end
+
   # 指定日の WorkDay を返す。無ければ空の状態で作成する。
   def self.for(date)
     find_or_create_by!(date: date)

@@ -162,7 +162,11 @@ export default class extends Controller {
           })
 
           if (!response.ok) {
-            throw new Error("更新失敗")
+            // 断られた理由(済んだ日など)があれば、それを出す
+            const data = await response.json().catch(() => ({}))
+            const failure = new Error("更新失敗")
+            failure.userMessage = data.message
+            throw failure
           }
 
           // 連動結果を正しく反映するためにリロード同期
@@ -170,7 +174,7 @@ export default class extends Controller {
 
         } catch (error) {
           console.error("Rotation update error:", error)
-          alert("配置の入れ替えに失敗しました。")
+          alert(error.userMessage || "配置の入れ替えに失敗しました。")
           window.location.reload()
         }
       }

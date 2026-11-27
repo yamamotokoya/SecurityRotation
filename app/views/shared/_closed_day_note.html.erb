@@ -1,0 +1,5 @@
+<%# 済んだ日(WorkDay.closed? の先頭)の画面の上に出す短い知らせ。変える道具(ボタン・ドラッグの取っ手・スイッチ)は出さない。
+    locals: text … 知らせの続き(省略可。出勤登録の画面の「出勤の直しだけできます」など) %>
+<p class="closed-day-note no-print" role="status">
+  <%= icon(:info, small: true) %><span><strong>済んだ日は見るだけです</strong><% if local_assigns[:text] %><span class="closed-day-note-text"><%= local_assigns[:text] %></span><% end %></span>
+</p>

@@ -4,6 +4,14 @@
           label(読み上げで伝える名前), return_to(切り替えたあとに戻る URL。nil なら押した画面へ戻る)
 %>
 <% text = { on: "必要", off: "不要", mixed: "一部" }.fetch(state) %>
+<%# 済んだ日(WorkDay.closed? の先頭)は押せない札で出す(その日の必要は見るだけ) %>
+<% if work_day_closed? %>
+  <span class="day-switch day-switch-<%= state %> day-switch-readonly" role="img"
+        aria-label="<%= label %>: <%= text %>（済んだ日は変えられません）">
+    <span class="day-switch-text" aria-hidden="true"><%= text %></span>
+    <span class="day-switch-track" aria-hidden="true"><span class="day-switch-knob"></span></span>
+  </span>
+<% else %>
 <%= button_to url, method: :post, params: fields.merge(return_to: return_to).compact,
       form: { class: "day-switch-form", data: { turbo_frame: "_top" } },
       class: "day-switch day-switch-#{state}", role: "switch",
@@ -11,4 +19,5 @@
       title: state == :on ? "押すと不要にします" : "押すと必要にします" do %>
   <span class="day-switch-text" aria-hidden="true"><%= text %></span>
   <span class="day-switch-track" aria-hidden="true"><span class="day-switch-knob"></span></span>
+<% end %>
 <% end %>

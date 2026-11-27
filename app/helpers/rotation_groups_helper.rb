@@ -1,4 +1,15 @@
 module RotationGroupsHelper
+  # 時間割の画面の外枠(.schedule-page)の属性。ふだんは［編集する］で切り替える(schedule_edit_controller.js)。
+  # 済んだ日(WorkDay.closed? の先頭)は切り替えを付けず「見る」(.is-viewing)のまま固定する
+  # (編集の道具〈.edit-only〉は隠れ、名札の入れ替え・ドラッグ・マスの変更は .is-viewing を見て止まる)
+  def schedule_page_attributes
+    if work_day_closed?
+      tag.attributes(class: "schedule-page is-viewing", data: { closed_day: true })
+    else
+      tag.attributes(class: "schedule-page", data: { controller: "schedule-edit" })
+    end
+  end
+
   # 来る時刻の入力欄の範囲(ローテーションの1コマ目の始まり〜最後のコマの始まり)。いくつかのローテーションの表なら、
   # その全部を合わせた範囲。日をまたぐ(夜勤の)ローテーションがあると時刻の欄では表せないので付けない
   def arrival_input_range(groups)

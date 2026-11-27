@@ -4,7 +4,8 @@
     ［入れる］で、出勤登録の画面の追加の流れ(staffs?add=1)へ移る。
     交代なしの配置だけの日に余った人など、入れるローテーションが無いときは、配置の画面で作り直すよう案内する。
     locals: unassigned_staffs, groups … 入れられるローテーション(その日の時間割の表に出ているもの), return_to %>
-<% if unassigned_staffs.any? %>
+<%# 済んだ日(WorkDay.closed? の先頭)は、もう入れられないので出さない %>
+<% if unassigned_staffs.any? && !work_day_closed? %>
   <% groups = Array(local_assigns[:groups]).compact %>
   <% return_to = local_assigns[:return_to] || request.fullpath %>
   <div class="unassigned-pool-note no-print" id="unassigned-pool" role="status">

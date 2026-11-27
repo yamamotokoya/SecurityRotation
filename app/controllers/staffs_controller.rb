@@ -223,8 +223,10 @@ class StaffsController < ApplicationController
     # - 時間割の画面の［スタッフを追加する］から来たとき(add=1)は、上に手順を出し、追加したら時間割の画面(return_to)へ戻る。
     #   ［配置から時間割まで作る］(1日分を作り直す)は出さない
     # - その日にまだ時間割が無い日は、どちらも出さない(今までどおりの出勤登録)
+    # - 済んだ日(WorkDay.closed? の先頭)は、出勤の付け忘れを直すだけ。時間割へ足す案内も
+    #   ［配置から時間割まで作る］も出さない(出勤を付けたり外したりしても、時間割は作り直さない)
     def load_schedule_additions
-      slot_group_ids = ScheduleSlot.where(work_date: Current.work_date).distinct.pluck(:rotation_group_id)
+      slot_group_ids = work_day_closed? ? [] : ScheduleSlot.where(work_date: Current.work_date).distinct.pluck(:rotation_group_id)
       @add_groups = RotationGroup.where(id: slot_group_ids).order(:name).to_a
       @schedule_exists = @add_groups.any?
       @add_mode = params[:add].present? && @schedule_exists

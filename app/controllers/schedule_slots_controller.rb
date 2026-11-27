@@ -1,6 +1,8 @@
 class ScheduleSlotsController < ApplicationController
   include ScheduleChangeRecording
   before_action :set_schedule_slot, only: %i[update swap change]
+  # 済んだ日のマスは見るだけ(日付は、そのマスの日付で見る。WorkDay.closed? の先頭)
+  refuse_on_closed_day only: %i[update swap change]
   record_schedule_changes(only: :update) { "コマの担当の変更" }
   record_schedule_changes(only: :swap) { "名札の入れ替え" }
   record_schedule_changes(only: :change) { "コマの変更(#{@change_summary})" }
@@ -115,6 +117,9 @@ class ScheduleSlotsController < ApplicationController
 
   # 変更の記録は、動かしたコマの日付の時間割で比べる
   def schedule_change_date = @schedule_slot&.work_date || Current.work_date
+
+  # 済んだ日かどうかも、動かすコマの日付で見る
+  def closed_day_date = @schedule_slot&.work_date || Current.work_date
 
   def set_schedule_slot
     @schedule_slot = ScheduleSlot.find(params[:id])

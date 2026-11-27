@@ -9,6 +9,10 @@
 # 出勤が上限を超えた日(AttendanceLimit#exceeded?)は、時間割の有る班だけ作り直し、メンバーがいて時間割の無い班は
 # 一から作らない(時間割の見直しは止めず、新しく作ることだけ止める。AttendanceLimit の先頭)。
 # sync! は、そうして作らなかった班の名前を返す。呼び出し元(配置場所・班の画面)が上限の案内を出す
+#
+# 済んだ日(WorkDay.closed? の先頭)を開いたまま配置場所・ローテーションを編集したときは、入るグループ(リンク)だけを揃え、
+# その日の時間割は消さず・作り直さない(済んだ日の時間割は見るだけ。明日以降の日を開いて編集したときに今日の時間割を
+# 変えないのと同じく、ほかの日の時間割も変えない)
 class PostGroupMembership
   def self.sync!(post, date: Current.work_date) = new(post, date).sync!
 
@@ -22,18 +26,19 @@ class PostGroupMembership
     affected_groups = [ target_group ]
     # 作り直す前の時間割の有無(上限を超えた日に、一から作ることになるかの判定に使う)
     had_slots = { target_group.id => target_group.slots_on(@date).exists? }
+    closed = WorkDay.closed?(@date)
 
     # 入るべきグループ以外に残っている古いリンクは外す(グループから抜けた/移った)
     RotationGroupPost.where(post_id: @post.id).where.not(rotation_group_id: target_group.id).find_each do |stale_link|
       stale_group = stale_link.rotation_group
       had_slots[stale_group.id] = stale_group.slots_on(@date).exists?
       # 掃除するのは編集中の日付以降のコマだけ(過去の時間割は記録として残す)
-      preserve_and_destroy(stale_group.schedule_slots.where(post_id: @post.id, work_date: @date..))
+      preserve_and_destroy(stale_group.schedule_slots.where(post_id: @post.id, work_date: @date..)) unless closed
       stale_group.post_ids -= [ @post.id ]
 
       # 担当の配置場所が無くなったグループに残った休憩・待機のコマも、
       # 編集中の日付以降の分は消す
-      preserve_and_destroy(stale_group.schedule_slots.where(work_date: @date..)) if stale_group.posts.empty?
+      preserve_and_destroy(stale_group.schedule_slots.where(work_date: @date..)) if stale_group.posts.empty? && !closed
 
       # 循環グループは、空になっても交代時間・巡回順序などの設定ごと残す。
       # 交代ありの配置・固定配置の専用グループは、その配置場所1つと一体なので
@@ -51,6 +56,8 @@ class PostGroupMembership
     # ほかのグループの割り当てを見ずに時間割を作るため、同じ人が同じ時間に
     # 二重に配置される事故が実際に起きた)。関わるグループだけ作り直す。
     # スタッフがまだいないグループでは何もせず false が返るだけ
+    return [] if closed
+
     limit = AttendanceLimit.new(@date)
     skipped = []
     affected_groups.uniq.each do |group|

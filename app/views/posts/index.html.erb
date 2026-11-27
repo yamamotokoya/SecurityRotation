@@ -14,9 +14,13 @@
     </div>
     <p class="day-posts-total">必要 <strong><%= needed %></strong>カ所</p>
   </div>
+  <% if work_day_closed? %>
+    <%= render "shared/closed_day_note", text: "#{work_day_word}の必要な配置場所は変えられません。" %>
+  <% else %>
   <p class="page-subtitle day-posts-lead">
     <span class="badge badge-base">基本</span>の配置場所は、自動で<%= work_day_word %>の「必要な配置場所」に設定されます。<%= work_day_word %>だけ足す・外すときは、スイッチを押します。
   </p>
+  <% end %>
 
   <%= render "posts/day_switches", posts: @posts, return_to: nil %>
 

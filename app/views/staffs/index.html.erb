@@ -33,6 +33,9 @@
         <p class="schedule-add-guide-count">今、出勤していてどのローテーションにも入っていない人: <strong><%= @unplaced_ids.size %>人</strong></p>
       <% end %>
     </section>
+  <% elsif work_day_closed? %>
+    <%# 済んだ日(WorkDay.closed? の先頭)は、出勤の付け忘れを直すだけ。時間割は変わらない %>
+    <%= render "shared/closed_day_note", text: "出勤の付け忘れは直せます（時間割は変わりません）。" %>
   <% else %>
     <p class="page-subtitle day-posts-lead"><%= work_day_word %>来る人のスイッチを押して「出勤」にします。付け終わったら、下の［配置から時間割まで作る］を押します。</p>
     <% if @unplaced_ids.any? %>
@@ -84,7 +87,7 @@
     <%# 出勤を付け終わったら、ここから配置と時間割までまとめて作る(RotationsController#daily_plan)。
         毎朝の仕上げなので、この画面のオレンジはこのボタンだけにする。
         時間割に人を足しているとき(@add_mode)は、1日分を作り直すボタンなので出さない %>
-    <% unless @add_mode %>
+    <% unless @add_mode || work_day_closed? %>
     <div class="daily-plan-card">
       <div class="daily-plan-text">
         <strong>出勤を付け終わったら</strong>

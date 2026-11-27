@@ -1,4 +1,6 @@
 class RotationsController < ApplicationController
+  # 済んだ日は、配置も時間割も見るだけ(ドラッグでの名札の移動も断る。WorkDay.closed? の先頭)
+  refuse_on_closed_day only: %i[daily_plan update]
   # ［配置から時間割まで作る］は時間割のコマを変えるので、変更の記録に残す(ScheduleChangeRecording)。
   # 記録の言葉は「時間割の〜作成」の形にする(Funnel::SCHEDULE_CREATED_SUMMARY で「時間割を作った」と数える)
   include ScheduleChangeRecording

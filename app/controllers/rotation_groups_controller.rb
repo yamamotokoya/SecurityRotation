@@ -1,4 +1,7 @@
 class RotationGroupsController < ApplicationController
+  # 済んだ日の時間割は見るだけ(WorkDay.closed? の先頭)。ローテーションの設定(時刻・交代の間隔・ローテーション順)の
+  # 保存はできるが、済んだ日の時間割は作り直さない(regenerate_schedule)
+  refuse_on_closed_day only: %i[generate_schedule generate_by_code update_time_slot add_staff swap_staff_schedules]
   before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule update_time_slot add_staff swap_staff_schedules edit_sequence update_sequence]
 
   # 時間割のコマを変える操作は、変更の記録に残す(ScheduleChangeRecording)
@@ -307,6 +310,8 @@ class RotationGroupsController < ApplicationController
       case regenerate_schedule
       when false
         redirect_to redirect_target, alert: "ローテーション順は更新しましたが、時間割の再作成に失敗しました。"
+      when :closed
+        redirect_to redirect_target, notice: "ローテーション順を更新しました。#{closed_day_kept_note}"
       else
         redirect_to redirect_target, notice: "ローテーション順を更新しました。"
       end
@@ -366,9 +371,10 @@ class RotationGroupsController < ApplicationController
     if @rotation_group.update(rotation_group_settings_params)
       name = @rotation_group.name
       notice = case regenerate_schedule
-      when true  then "「#{name}」の時間を更新し、時間割に反映しました。"
-      when false then "「#{name}」の時間は更新しましたが、時間割の作り直しに失敗しました。"
-      else            "「#{name}」の時間を更新しました。"
+      when true    then "「#{name}」の時間を更新し、時間割に反映しました。"
+      when false   then "「#{name}」の時間は更新しましたが、時間割の作り直しに失敗しました。"
+      when :closed then "「#{name}」の時間を更新しました。#{closed_day_kept_note}"
+      else              "「#{name}」の時間を更新しました。"
       end
 
       redirect_to url_from(params[:return_to]) || @rotation_group, notice: notice, alert: (overnight_alert(@rotation_group) unless was_overnight)
@@ -411,7 +417,9 @@ class RotationGroupsController < ApplicationController
         flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE
       end
       message = format(notice, @rotation_group.name)
-      message = message.sub("を更新しました。", "を更新し、時間割に反映しました。") if form == :edit && @rotation_group.slots_on(Current.work_date).exists?
+      if form == :edit && @rotation_group.slots_on(Current.work_date).exists?
+        message = work_day_closed? ? message + closed_day_kept_note : message.sub("を更新しました。", "を更新し、時間割に反映しました。")
+      end
       redirect_to url_from(params[:return_to]) || rotation_groups_path, notice: message, alert: alerts.compact.join.presence
     else
       load_cycle_post_choices
@@ -483,11 +491,16 @@ class RotationGroupsController < ApplicationController
   # 時間割にすでにコマが作成済みの場合のみ、現在の基本設定で作り直す。
   # 戻り値: 再作成した場合は成功可否(true/false)、そもそも未作成の場合は nil
   # 出勤の上限(AttendanceLimit)では止めない: 新しく作るのではなく、すでにある時間割の見直しなので(generate_schedule の先頭)
+  # 済んだ日(WorkDay.closed? の先頭)は、時間割があっても作り直さず :closed を返す(設定の保存だけにする)
   def regenerate_schedule
     return nil unless @rotation_group.slots_on(Current.work_date).exists?
+    return :closed if work_day_closed?
 
     RotationScheduleGenerator.new(@rotation_group, assignments: Current.work_day.assignments).call
   end
+
+  # 済んだ日に設定を保存したときの一言(その日の時間割は作り直していない)
+  def closed_day_kept_note = "済んだ日（#{Current.work_date.month}月#{Current.work_date.day}日）の時間割は作り直していません。"
 
   def set_rotation_group
     # ［入れる］ボタンのフォームは、選んだローテーションを rotation_group_id で送る(add_staff_to_rotation_groups_path)

@@ -2,8 +2,9 @@
 
 <% person_view = @view == "person" %>
 <%# 場所ごと・人ごとの表とも、ふだんは「見る」状態。［編集する］を押したときだけ入れ替え・配置の変更の道具を出す
-    (schedule_edit_controller.js。JS が動かないときは全部出る) %>
-<div class="schedule-page" data-controller="schedule-edit">
+    (schedule_edit_controller.js。JS が動かないときは全部出る)。
+    済んだ日(WorkDay.closed? の先頭)は「見る」のまま固定し、［編集する］・［スタッフを追加する］を出さない %>
+<div <%= schedule_page_attributes %>>
 <div class="board-page">
   <div class="page-header">
     <div>
@@ -11,8 +12,12 @@
       <p class="page-subtitle">
         <% if @post %>
           「<%= @post.name %>」に入る人を、時刻の順に並べた表です。
+        <% elsif person_view && work_day_closed? %>
+          スタッフ1人ずつの1日の流れです。配置場所の名前を押すと、その配置場所の時間割が出ます。
         <% elsif person_view %>
           スタッフ1人ずつの1日の流れです。配置場所の名前を押すと、その配置場所の時間割が出ます。［編集する］を押すと、マスを押してそのコマの配置を変えたり、2人のマスを押して入れ替えたりできます。
+        <% elsif work_day_closed? %>
+          ローテーションごとに、横が配置場所・縦が時間の表です。
         <% else %>
           ローテーションごとに、横が配置場所・縦が時間の表です。入れ替えや時間の変更は［編集する］を押してから行います。
         <% end %>
@@ -29,7 +34,12 @@
     </div>
   </div>
 
-  <%= onboarding_hint(Current.work_day.share_token ? :board_shared : :board) %>
+  <%# 済んだ日は［編集する］を出さないので、編集を案内するひと言(はじめての人向け)も出さない %>
+  <% if work_day_closed? %>
+    <%= render "shared/closed_day_note" %>
+  <% else %>
+    <%= onboarding_hint(Current.work_day.share_token ? :board_shared : :board) %>
+  <% end %>
 
   <%# ★ 追加: スタッフ向けの閲覧専用リンク(ログイン不要)。LINEなどで送れるよう、
       URLをそのままコピーできるようにする %>

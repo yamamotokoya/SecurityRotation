@@ -48,9 +48,13 @@ export async function swapStaffDays(source, target) {
   }
 }
 
-// 「見る」状態で名札・マスを押したときの案内(画面の下に少しの間だけ出す)。人ごとの表(person_edit_controller.js)でも使う
+// 「見る」状態で名札・マスを押したときの案内(画面の下に少しの間だけ出す)。人ごとの表(person_edit_controller.js)でも使う。
+// 済んだ日(data-closed-day。RotationGroupsHelper#schedule_page_attributes)は［編集する］が無いので、見るだけと伝える
 let hintTimer = null
-export function showEditHint(message = "配置を変えたり入れ替えたりするには［編集する］を押してください") {
+export function showEditHint(message) {
+  if (!message) {
+    message = document.querySelector("[data-closed-day]") ? "済んだ日は見るだけです" : "配置を変えたり入れ替えたりするには［編集する］を押してください"
+  }
   document.querySelectorAll(".edit-hint-toast").forEach((el) => el.remove())
   const toast = document.createElement("div")
   toast.className = "tap-swap-guide edit-hint-toast"

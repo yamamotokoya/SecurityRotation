@@ -44,11 +44,11 @@
   <% end %>
 
   <div class="post-card-members">
-    <span class="sr-only">配置している人（ドラッグで移せます）</span>
-    <ul data-controller="drag" data-drag-id="<%= post.id %>" class="slot-list-container">
+    <span class="sr-only">配置している人<%= "（ドラッグで移せます）" unless work_day_closed? %></span>
+    <ul<%= ' data-controller="drag"'.html_safe unless work_day_closed? %> data-drag-id="<%= post.id %>" class="slot-list-container">
       <% check.staffs.each do |staff| %>
         <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item person-row">
-          <span class="grip"><%= icon(:grip, small: true) %></span>
+          <% unless work_day_closed? %><span class="grip"><%= icon(:grip, small: true) %></span><% end %>
           <strong><%= staff.name %></strong> <%= grade_badge(@score_book, staff) %> <%= returning_badge(@score_book, staff) %> <%= first_time_badge(@score_book, staff, post) %>
           <% if (qual_names = @qualification_book.names_for(staff)).any? %>
             <span class="qual-badge" title="<%= qual_names.join("、") %>">資格<%= qual_names.size %></span>

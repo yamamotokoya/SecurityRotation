@@ -4444,3 +4444,28 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .schedule-add-field:has(.schedule-add-select) { flex: 1 1 160px; }
 .schedule-add-submit { min-height: 40px; }
 .schedule-add-help { flex: 1 0 100%; margin: 0; color: var(--muted); font-size: 12px; }
+
+/* ==================================================================
+   済んだ日(見るだけ。WorkDay.closed? の先頭)
+================================================================== */
+.closed-day-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--solo-bg);
+  color: var(--solo-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.closed-day-note .icon { flex: none; margin-top: 3px; }
+.closed-day-note strong { color: var(--navy); }
+.closed-day-note-text { margin-left: 0.5em; }
+/* 済んだ日の「必要」は、押せない札で出す(スイッチの形のまま、押せる見た目にしない) */
+.day-switch-readonly { cursor: default; }
+.day-switch-readonly .day-switch-track { opacity: 0.55; }
+/* 済んだ日の配置の画面の「その日の配置場所」(数だけ。［編集］は出さない) */
+.day-posts-bar-static { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 56px; padding: 6px 12px 6px 16px; }

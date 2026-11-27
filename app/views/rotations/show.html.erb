@@ -1,4 +1,6 @@
 <% content_for :title, "#{work_day_word}の配置" %>
+<%# 済んだ日(WorkDay.closed? の先頭)は見るだけ。配置・時間割を作るボタン、必要の切り替え、名札のドラッグを出さない %>
+<% closed = work_day_closed? %>
 <div id="rotation-board" data-ng-pairs="<%= @ng_pairs_json %>" class="rotation-show-container">
 
   <div class="rotation-head">
@@ -10,8 +12,18 @@
     </div>
   </div>
 
+  <% if closed %>
+    <%= render "shared/closed_day_note" %>
+  <% end %>
+
   <%# その日の配置場所の数と［編集］。押すとその場でスイッチの一覧が開く(配置場所の画面と同じ部分テンプレート)。
-      切り替えると、開いたままこの画面に戻る(edit_posts) %>
+      切り替えると、開いたままこの画面に戻る(edit_posts)。済んだ日は数だけ出す %>
+  <% if closed %>
+    <div class="day-posts-bar day-posts-bar-static">
+      <span class="day-posts-bar-label"><%= work_day_word %>の配置場所</span>
+      <strong class="day-posts-bar-count"><%= @posts.count %>カ所</strong>
+    </div>
+  <% else %>
   <details class="day-posts-bar" id="day-posts"<%= " open" if params[:edit_posts].present? %>>
     <summary>
       <span class="day-posts-bar-label"><%= work_day_word %>の配置場所</span>
@@ -25,6 +37,7 @@
       </p>
     </div>
   </details>
+  <% end %>
 
   <%# 手順。1・2 は別の画面で行い、終わったらこの画面に戻ってくる(各一覧の上に「配置に戻る」がある)。
       3 は［配置から時間割まで作る］の1回(自動配置と時間割の作成を続けて行う。DailyPlanBuilder#call)。
@@ -35,9 +48,13 @@
     step3_done = @schedule_exists && @assignments.present? && !@assignments_stale
     # 配置をもう作った日は、カードの下の［この配置で時間割を作る／再作成する］へ
     step3_href = @assignments.present? && !@assignments_stale ? "#make-schedule" : "#step3"
+    # 済んだ日は作るボタンを出さないので、時間割を見に行く
+    step3_href = board_rotation_groups_path if closed
     step3_count = if step3_done then "作成済み"
                   elsif @assignments_stale then "作り直しが必要"
                   end
+    # 済んだ日は作り直さないので、「作り直しが必要」とは出さない
+    step3_count = (@schedule_exists ? "作成済み" : "作っていません") if closed
     steps = [
       { title: "配置場所を選ぶ", count: "必要 #{@posts.count} ／ 登録 #{@total_posts_for_rotation}カ所", href: posts_path, done: step1_done, key: "posts" },
       { title: "出勤者を選ぶ", count: "出勤 #{@today_staffs.count} ／ 登録 #{@total_staffs}名", href: staffs_path, done: step2_done, key: "staffs" },
@@ -74,7 +91,7 @@
   <div class="rotation-layout<%= ' rotation-layout-single' if @assignments.blank? %>">
     <div class="rotation-main">
 
-      <% if @assignments_stale %>
+      <% if @assignments_stale && !closed %>
         <div class="alert alert-warning">
           前回の配置のあとに、<%= work_day_word %>必要な配置場所か出勤の人が変わりました。下の配置は古いままなので、「配置から時間割まで作る」をもう一度押してください。
         </div>
@@ -87,7 +104,9 @@
           自動の配置からやり直す［配置を自動で組み直す］は、手動で直した配置が消えるので、白い枠の小さなボタンにして方針と一緒に畳む
           (2026-11-27 作り手の声。直した配置で作り直すつもりで［配置から時間割まで作る］を押し、直す前の配置に戻ってしまっていた) %>
       <% plan_first = @assignments.blank? || @assignments_stale %>
-      <% if plan_first %>
+      <% if closed %>
+        <%# 済んだ日は、配置も時間割も作り直さない %>
+      <% elsif plan_first %>
         <%
           plan_confirm = nil
           if @assignments.present? || @schedule_exists
@@ -155,7 +174,11 @@
       <% if @assignments.blank? %>
         <div class="empty-state">
           <h3>まだ配置していません</h3>
+          <% if closed %>
+          <p>この日は配置していません。</p>
+          <% else %>
           <p>出勤を付けたら「配置から時間割まで作る」を押すと、出勤の人を配置場所に割り振り、ローテーションごとの時間割まで作ります。できた配置は、ここで確かめて直せます。</p>
+          <% end %>
         </div>
       <% else %>
         <%
@@ -178,7 +201,7 @@
           <%= link_to "変更", relief_setting_path %>
         </p>
 
-        <% if (suggestion = @rest_forecast&.suggestion) %>
+        <% if !closed && (suggestion = @rest_forecast&.suggestion) %>
           <%# 配置場所のカードへ落とすと、そこの人と入れ替わるだけで人数は変わらないので、落とす待機の欄を書く %>
           <p class="rest-suggestion" data-staff-id="<%= suggestion.staff.id %>" data-drop-to="<%= suggestion.drop_to %>">
             「<%= suggestion.staff.name %>」さんを「<%= suggestion.from_label %>」から「<%= suggestion.to_label %>」へ移すと、
@@ -245,6 +268,7 @@
             <div class="standby-pool">
               <h3>休憩回し</h3>
               <p class="standby-pool-count"><%= unassigned_staffs.size %>人</p>
+              <% unless closed %>
               <p class="form-help standby-pool-help">
                 <% if @rest_forecast&.shared? %>
                   時間割を作るとき、休憩回しの人は、名札に出ている所の休憩に入ります（休憩回しをローテーションごと・配置場所ごとに付けたいときは、休憩回しの範囲を<%= link_to "変更", relief_setting_path %>）。
@@ -253,13 +277,14 @@
                 <% end %>
                 ほかのローテーションへ入れたいときは、名札をそのローテーションの休憩回しの欄へドラッグしてください（配置場所の名札に重ねると入れ替わります）。
               </p>
+              <% end %>
 
               <%# 上の帯(名札の外)で離せば人数が増え、名札の真ん中に重ねて離したときだけ入れ替わる(班の待機の欄と同じ) %>
-              <ul data-controller="drag" data-drag-id="unassigned" data-drag-swap="hover" class="slot-list-container standby-pool-list">
+              <ul<%= ' data-controller="drag"'.html_safe unless closed %> data-drag-id="unassigned" data-drag-swap="hover" class="slot-list-container standby-pool-list">
                 <% unassigned_staffs.each do |staff| %>
                   <% destination = destinations[staff] %>
                   <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item slot-item-rest person-row">
-                    <span class="grip"><%= icon(:grip, small: true) %></span>
+                    <% unless closed %><span class="grip"><%= icon(:grip, small: true) %></span><% end %>
                     <strong><%= staff.name %></strong>
                     <% case destination&.kind %>
                     <% when :shared %>
@@ -277,6 +302,7 @@
           <% end %>
         </div>
 
+        <% unless closed %>
         <%# すべてのカードのあとに、この画面で組み直した配置(WorkDay に保存した、ドラッグで動かしたあとの配置)で時間割を作るボタン。
             オレンジは1画面に1つ。配置が古い日は上の［配置から時間割まで作る］がオレンジなので、ここは白にする %>
         <%
@@ -301,6 +327,7 @@
             上の配置（ドラッグで直した分も含む）で、ローテーションごとに交代と休憩の時間割を<%= @schedule_exists ? "作り直します。時間割で変えたマスは残ります" : "作ります" %>。
           </p>
         </div>
+        <% end %>
       <% end %>
     </div>
 
@@ -309,7 +336,11 @@
         <%# 時間割を作るボタンは、配置のカードの下に1つだけ(ここには時間割へのリンクだけを出す) %>
         <div class="aside-card" id="step4">
           <h2>時間割</h2>
+          <% if closed %>
+          <p>済んだ日の配置・時間割は見るだけです。</p>
+          <% else %>
           <p><%= @schedule_exists ? "配置を直したら、カードの下の［この配置で時間割を再作成する］を押します。" : "配置が決まったら、カードの下の［この配置で時間割を作る］を押します。" %></p>
+          <% end %>
           <div class="aside-links">
             <% if @schedule_exists %>
               <%= link_to "#{work_day_word}の時間割を見る", board_rotation_groups_path %>

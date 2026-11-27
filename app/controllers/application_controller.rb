@@ -1,5 +1,7 @@
 class ApplicationController < ActionController::Base
   include Authentication
+  # 済んだ日の配置・時間割は見るだけ(WorkDay.closed? の先頭)。断る操作は各コントローラーで refuse_on_closed_day
+  include ClosedDayGuard
   # Only allow modern browsers supporting webp images, web push, badges, import maps, CSS nesting, and CSS :has.
   allow_browser versions: :modern, if: :modern_browser_required?
 
