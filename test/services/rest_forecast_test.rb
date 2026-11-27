@@ -129,7 +129,7 @@ class RestForecastTest < ActiveSupport::TestCase
     suggestion = forecast(assignments).suggestion
 
     assert_equal "standby:#{RotationScheduleGenerator.cluster_id([ "single_post", "SINGLE_POST_#{@a.id}" ])}", suggestion.drop_to
-    assert_equal "「単独A」の待機の欄", suggestion.drop_label
+    assert_equal "「単独A」の休憩回しの欄", suggestion.drop_label
     moved, standby = follow(forecast(assignments), assignments, {}, suggestion)
     after = RestForecast.new(posts, @staffs, moved, standby:, date: @date)
     assert_equal suggestion.after, [ rates_of(after, posts).max, rates_of(after, posts).min ]

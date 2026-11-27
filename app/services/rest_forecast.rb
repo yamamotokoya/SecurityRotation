@@ -302,7 +302,7 @@ class RestForecast
     Suggestion.new(staff: @staffs.find { |staff| staff.id == best[:staff_id] },
                    from_label: best[:from_unit] ? @units[best[:from_unit]]&.label : "待機",
                    to_label:, drop_to: best[:drop_to],
-                   drop_label: best[:drop_to] == "unassigned" ? "「待機（休憩を回す人）」の欄" : "「#{to_label}」の待機の欄",
+                   drop_label: best[:drop_to] == "unassigned" ? "「休憩回し」の欄" : "「#{to_label}」の休憩回しの欄",
                    before: extremes(@units), after: extremes(best[:units]))
   end
 

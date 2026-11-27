@@ -1286,7 +1286,7 @@ textarea.form-control { min-height: 0; }
 .standby-pool-list { padding: 64px 0 8px; min-height: 64px; }
 .standby-group-list::before,
 .standby-pool-list::before {
-  content: "ここに落とすと待機に加わります";
+  content: "ここに落とすと休憩回しに加わります";
   position: absolute;
   left: 0;
   right: 0;
@@ -1314,7 +1314,7 @@ textarea.form-control { min-height: 0; }
 /* 加わる位置にいる間は帯を、入れ替えになる名札の上にいる間はその名札を強調する */
 .standby-group-list.is-drop-add::before,
 .standby-pool-list.is-drop-add::before {
-  content: "ここで離すと待機に加わります";
+  content: "ここで離すと休憩回しに加わります";
   color: var(--navy);
   font-weight: 700;
   background: var(--group-bg);

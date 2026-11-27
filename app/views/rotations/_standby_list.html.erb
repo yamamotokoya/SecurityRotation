@@ -4,7 +4,7 @@
   locals: cluster_id(ローテーションのID), members([[スタッフ, kind], ...]。kind は :rest / :fill)
 %>
 <div class="standby-group">
-  <span class="standby-group-label"><strong>待機</strong>（休憩を回す人。名札の真ん中に重ねると入れ替わります）</span>
+  <span class="standby-group-label"><strong>休憩回し</strong>（名札の真ん中に重ねると入れ替わります）</span>
   <ul data-controller="drag" data-drag-id="standby:<%= cluster_id %>" data-drag-swap="hover" class="slot-list-container standby-group-list">
     <% members.each do |staff, kind| %>
       <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item slot-item-rest person-row">
@@ -15,5 +15,5 @@
       </li>
     <% end %>
   </ul>
-  <% if members.empty? %><p class="standby-group-empty">待機の人はいません。</p><% end %>
+  <% if members.empty? %><p class="standby-group-empty">休憩回しの人はいません。</p><% end %>
 </div>

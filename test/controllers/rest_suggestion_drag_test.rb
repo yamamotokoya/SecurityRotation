@@ -85,7 +85,7 @@ class RestSuggestionDragTest < ActionDispatch::IntegrationTest
     before, after = suggestion_numbers
     assert_equal [ 67, 0 ], before
     assert_match(/\Astandby:/, suggestion_node["data-drop-to"], "単独Aのカードの待機の欄へ落とす")
-    assert_match "「単独A」の待機の欄", suggestion_node.text
+    assert_match "「単独A」の休憩回しの欄", suggestion_node.text
 
     follow_suggestion!
     get rotation_url

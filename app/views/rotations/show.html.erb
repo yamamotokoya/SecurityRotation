@@ -168,7 +168,7 @@
           <p class="rest-suggestion" data-staff-id="<%= suggestion.staff.id %>" data-drop-to="<%= suggestion.drop_to %>">
             「<%= suggestion.staff.name %>」さんを「<%= suggestion.from_label %>」から「<%= suggestion.to_label %>」へ移すと、
             休憩の差が <%= suggestion.before.join("%↔") %>% から <%= suggestion.after.join("%↔") %>% に縮まります
-            （名札を<%= suggestion.drop_label %>の上の「ここに落とすと待機に加わります」へドラッグします）。
+            （名札を<%= suggestion.drop_label %>の上の「ここに落とすと休憩回しに加わります」へドラッグします）。
           </p>
         <% end %>
 
@@ -228,15 +228,15 @@
           <%# 休憩回しを共有するまとまりの休憩回しへ入れるときも、この欄へ落とすので、0人でも出す %>
           <% if unassigned_staffs.any? || @rest_forecast&.shared? %>
             <div class="standby-pool">
-              <h3>待機（休憩を回す人）</h3>
+              <h3>休憩回し</h3>
               <p class="standby-pool-count"><%= unassigned_staffs.size %>人</p>
               <p class="form-help standby-pool-help">
                 <% if @rest_forecast&.shared? %>
-                  時間割を作るとき、待機の人は<strong>休憩回し</strong>になり、名札に出ている所の休憩に入ります（休憩回しをローテーションごと・配置場所ごとに付けたいときは、休憩回しの範囲を<%= link_to "変更", relief_setting_path %>）。
+                  時間割を作るとき、休憩回しの人は、名札に出ている所の休憩に入ります（休憩回しをローテーションごと・配置場所ごとに付けたいときは、休憩回しの範囲を<%= link_to "変更", relief_setting_path %>）。
                 <% else %>
-                  時間割を作るとき、待機の人は名札に出ているローテーションへ入り、そのローテーションの<strong>休憩要員</strong>として順番に交代します。
+                  時間割を作るとき、休憩回しの人は名札に出ているローテーションへ入り、そのローテーションの休憩に順番に入ります。
                 <% end %>
-                ほかのローテーションへ入れたいときは、名札をそのローテーションの待機の欄へドラッグしてください（配置場所の名札に重ねると入れ替わります）。
+                ほかのローテーションへ入れたいときは、名札をそのローテーションの休憩回しの欄へドラッグしてください（配置場所の名札に重ねると入れ替わります）。
               </p>
 
               <%# 上の帯(名札の外)で離せば人数が増え、名札の真ん中に重ねて離したときだけ入れ替わる(班の待機の欄と同じ) %>
