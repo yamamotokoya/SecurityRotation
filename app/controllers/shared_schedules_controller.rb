@@ -2,7 +2,7 @@
 # 時間割を見るだけ。日替わりの応援隊員にもアカウントを作らずに送れる。
 # 表示するのは氏名と持ち場だけで、社員番号・評価(S〜D)・NG理由などは出さない。
 class SharedSchedulesController < ApplicationController
-  # 表(班・配置場所)は、自動配置の画面・時間割の画面と同じ順に並べる
+  # 表(班・配置場所)は、配置の画面・時間割の画面と同じ順に並べる
   include RotationDisplayOrder
   allow_unauthenticated_access
   skip_before_action :set_work_date, :follow_running_night_shift

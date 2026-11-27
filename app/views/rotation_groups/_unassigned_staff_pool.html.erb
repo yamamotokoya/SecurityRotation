@@ -1,23 +1,25 @@
+<%# 出勤しているのに、どのローテーションにも入っていない人の知らせ(時間割の表の上)。
+    以前はここで名前ごとにローテーションを選んで入れていたが、［スタッフを追加する］の流れ(出勤登録の画面で、
+    来る時刻とローテーションを選んで［追加する］)と重なるので、2026-11-26 に小さな知らせにした。
+    ［入れる］で、出勤登録の画面の追加の流れ(staffs?add=1)へ移る。
+    交代なしの配置だけの日に余った人など、入れるローテーションが無いときは、配置の画面で作り直すよう案内する。
+    locals: unassigned_staffs, groups … 入れられるローテーション(その日の時間割の表に出ているもの), return_to %>
 <% if unassigned_staffs.any? %>
-  <div class="unassigned-pool-card no-print">
-    <h3><%= icon(:alert) %>どのローテーションにも入っていない出勤の人</h3>
-    <p>
-      <% if local_assigns[:person_view] %>
-        <%= work_day_word %>出勤していますが、どのローテーションにも入っていません。<%= link_to "［場所ごと］の表", board_rotation_groups_path(view: "place") %>で［編集する］を押し、名前を時間割へドラッグすると、そのローテーションに入り、時間割が作り直されます。
-      <% else %>
-        <%= work_day_word %>出勤していますが、どのローテーションにも入っていません。［編集する］を押してから名前を上の時間割へドラッグすると、そのローテーションに入り、時間割が作り直されます。
-      <% end %>
+  <% groups = Array(local_assigns[:groups]).compact %>
+  <% return_to = local_assigns[:return_to] || request.fullpath %>
+  <div class="unassigned-pool-note no-print" id="unassigned-pool" role="status">
+    <p class="unassigned-pool-note-text">
+      <%= icon(:alert, small: true) %>
+      <span>
+        <strong><%= unassigned_staffs.size %>人</strong>が出勤していますが、どのローテーションにも入っていません<%
+        %>（<%= unassigned_staffs.first(3).map { |staff| "#{staff.name}さん" }.join("、") %><%= "ほか#{unassigned_staffs.size - 3}名" if unassigned_staffs.size > 3 %>）。
+        <% if groups.empty? %>
+          <%= link_to "配置の画面", rotation_path %>で時間割を作り直してください。
+        <% end %>
+      </span>
     </p>
-    <ul <% unless local_assigns[:person_view] %>data-controller="drag"<% end %>
-        data-drag-id="unassigned-pool"
-        data-drag-group="unassigned-staff-pool"
-        data-drag-mode-value="assign_staff"
-        class="unassigned-pool-list<%= ' unassigned-pool-list-static' if local_assigns[:person_view] %>">
-      <% unassigned_staffs.each do |staff| %>
-        <li data-staff-id="<%= staff.id %>">
-          <% unless local_assigns[:person_view] %><span class="grip edit-only"><%= icon(:grip, small: true) %></span><% end %><strong><%= staff.name %></strong>
-        </li>
-      <% end %>
-    </ul>
+    <% if groups.any? %>
+      <%= link_to "入れる", staffs_path(add: 1, return_to:), class: "btn btn-outline btn-sm unassigned-pool-note-link" %>
+    <% end %>
   </div>
 <% end %>

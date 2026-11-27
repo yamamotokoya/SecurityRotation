@@ -65,7 +65,7 @@ class PostActivation < ApplicationRecord
   end
 
   # その日の「必要」を決めたか(先頭の「基本の配置場所」)。今の現場の配置場所全部で見る
-  # (呼んだ側の絞り込み〈Post.for_rotation など〉を引き継がない)
+  # (呼んだ側の絞り込み〈Post.where など〉を引き継がない)
   def self.decided_on?(date)
     return false if Current.site.nil?
 

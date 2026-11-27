@@ -51,14 +51,15 @@
           <div class="navbar-links" data-controller="nav-scroll">
             <%= nav_link "出勤登録", staffs_path, :attendance %>
             <%= nav_link "配置場所", posts_path, :posts %>
-            <%# 「配置場所」と紛らわしくないよう、配置を決める画面は「自動配置」と呼ぶ %>
-            <%= nav_link "自動配置", rotation_path, :rotation %>
+            <%# 配置を確かめる・直す画面。以前は「配置場所」と紛らわしくないよう「自動配置」と呼んでいたが、
+                毎朝の操作を［配置から時間割まで作る］の1つにしたので「配置」にした(2026-11-26 作り手の決め) %>
+            <%= nav_link "配置", rotation_path, :rotation %>
             <%= nav_link "時間割", board_rotation_groups_path, :board %>
-            <%# 見本(DemoSite の先頭)では、使えない画面(記録・トラブル報告・会社の設定・お支払い)を出さない %>
+            <%# 見本(DemoSite の先頭)では、使えない画面(記録・会社の設定・お支払い)を出さない %>
             <% unless demo_organization %>
+            <%# 時間割の記録・その日のメモ・トラブル報告・スタッフからの報告を、この1つの中のタブで行き来する(RecordsHelper#record_tabs)。
+                以前は「トラブル報告」も帯に並べていた %>
             <%= nav_link "記録", records_path, :records %>
-            <%# 法人プランだけ。個人プランの人が押すと、法人プランの案内だけが出る(TroubleReport の先頭) %>
-            <%= nav_link "トラブル報告", trouble_reports_path, :trouble_reports %>
             <% end %>
           </div>
           <%# JavaScript が無くても開け閉めできるよう details にする(nav-settings は外を押したら閉じるだけ) %>

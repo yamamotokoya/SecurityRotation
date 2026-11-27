@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_21_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_26_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -178,6 +178,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_140000) do
 
   create_table "posts", force: :cascade do |t|
     t.boolean "base_post", default: false, null: false
+    t.integer "break_end_minute"
+    t.integer "break_start_minute"
     t.decimal "burden", precision: 2, scale: 1
     t.datetime "created_at", null: false
     t.boolean "exception_only", default: false, null: false
@@ -185,6 +187,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_140000) do
     t.integer "min_a_count", default: 0, null: false
     t.integer "min_score"
     t.string "name"
+    t.integer "need_end_minute"
+    t.integer "need_start_minute"
     t.text "notes"
     t.integer "relief_rotation_group_id"
     t.integer "required_count"
@@ -219,6 +223,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_140000) do
   end
 
   create_table "rotation_group_staffs", force: :cascade do |t|
+    t.integer "arrival_minute"
     t.datetime "created_at", null: false
     t.integer "rotation_group_id", null: false
     t.integer "staff_id", null: false
@@ -277,6 +282,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_21_140000) do
     t.integer "staff_id", null: false
     t.time "start_time", null: false
     t.datetime "updated_at", null: false
+    t.integer "vacated_post_id"
     t.date "work_date", null: false
     t.index ["post_id"], name: "index_schedule_overrides_on_post_id"
     t.index ["rotation_group_id", "staff_id", "work_date", "start_time"], name: "index_schedule_overrides_on_group_staff_date_time", unique: true

@@ -14,7 +14,7 @@
   <td class="staff-actions-cell">
     <div class="staff-row-actions">
       <%= link_to "編集", edit_staff_path(staff), class: "btn btn-outline btn-sm", aria: { label: "「#{staff.name}」さんを編集" } %>
-      <%= link_to "削除", staff_path(staff), data: { turbo_method: :delete, turbo_confirm: "「#{staff.name}」さんをこの現場のスタッフ一覧から削除します。\n会社の名簿には残るので、あとで「名簿から選んで加える」で戻せます。よろしいですか？" }, class: "btn btn-outline-danger btn-sm", aria: { label: "「#{staff.name}」さんをこの現場から削除" } %>
+      <%= link_to "削除", staff_path(staff), data: { turbo_method: :delete, turbo_confirm: "「#{staff.name}」さんをこの現場のスタッフ一覧から削除します。\n会社の名簿には残るので、同じ社員番号・氏名で登録し直すと戻せます（社員番号が無い人は、別の人として登録されます）。よろしいですか？" }, class: "btn btn-outline-danger btn-sm", aria: { label: "「#{staff.name}」さんをこの現場から削除" } %>
     </div>
   </td>
 </tr>

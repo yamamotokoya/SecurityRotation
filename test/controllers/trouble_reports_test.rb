@@ -42,20 +42,22 @@ class TroubleReportsTest < ActionDispatch::IntegrationTest
 
   # --- プラン ---
 
-  test "法人プランと complimentary では、帯に出て開ける" do
+  test "法人プランと complimentary では、「記録」のタブに出て開ける(帯には「記録」だけ)" do
     %w[complimentary corporate].each do |plan|
       @org.update!(plan:)
       sign_in_as @admin
       get trouble_reports_path
       assert_response :success, plan
-      assert_select "a.nav-link[href=?]", trouble_reports_path, text: "トラブル報告"
+      assert_select "a.nav-link[href=?]", trouble_reports_path, 0
+      assert_select "a.nav-link.nav-link-active[href=?]", records_path, text: "記録"
+      assert_select ".record-tabs a.record-tab.is-current[href=?]", trouble_reports_path, text: /トラブル報告/
       assert_select "h1", "トラブル報告"
       assert_select "a.btn-primary[href=?]", new_trouble_report_path
       sign_out
     end
   end
 
-  test "個人プランでは、帯の項目を押すと法人プランの案内だけが出て、サーバー側でも止まる" do
+  test "個人プランでは、記録のタブを押すと法人プランの案内だけが出て、サーバー側でも止まる" do
     report = report_in(sites(:one))
     @org.update!(plan: "personal", trial_ends_at: 1.day.ago, subscription_status: "active") # お試しのあとは、支払っていても使えない
     photo_id = Current.set(site: sites(:one)) { report.photos.attach(io: StringIO.new("x"), filename: "a.jpg", content_type: "image/jpeg"); report.photos_attachments.first.id }
@@ -63,7 +65,9 @@ class TroubleReportsTest < ActionDispatch::IntegrationTest
 
     get trouble_reports_path
     assert_response :success
-    assert_select "a.nav-link[href=?]", trouble_reports_path
+    assert_select ".record-tabs a.record-tab.is-current[href=?]", trouble_reports_path
+    # 法人の機能が使えない会社には、未確認の数を出さない(中身を見せない)
+    assert_select ".record-tabs a[href=?] .record-tab-count", trouble_reports_path, 0
     assert_match "トラブル報告は法人プランで使えます。", response.body
     assert_select ".trouble-plan-guide a[href=?]", apply_path(type: "corporate")
     assert_select ".trouble-list", count: 0

@@ -15,10 +15,10 @@ class DemoSiteTest < ActiveSupport::TestCase
 
   def staff_named(name) = Staff.find_by!(name:)
 
-  # 自動配置の画面の「自動で配置する」→「この配置で時間割を作る」と同じ流れ
+  # 配置の画面の「自動で配置する」→「この配置で時間割を作る」と同じ流れ
   def allocate_and_generate
     staffs = Staff.attending_on(@date).order(:id).to_a
-    posts = Post.for_rotation.active_on(@date).order(:id).to_a
+    posts = Post.active_on(@date).order(:id).to_a
     result = StaffAllocator.new(posts:, staffs:, date: @date).call
     assignments, unassigned, standby, = RestForecast.balance(posts, staffs, result.assignments,
                                                              unassigned: result.unassigned.map(&:id), date: @date)
@@ -52,7 +52,6 @@ class DemoSiteTest < ActiveSupport::TestCase
       assert_equal 7, Post.active_on(@date + 1).count
       assert_equal 2, Qualification.count
       assert_equal 1, NgPair.count
-      assert RotationGroup.find_by!(name: DemoSite::STAY_GROUP).stays_put?
 
       book = ScoreBook.new(Staff.all.to_a, @date)
       grades = Staff.all.map { |staff| book.grade(staff).letter }.tally
@@ -95,10 +94,6 @@ class DemoSiteTest < ActiveSupport::TestCase
       # 休憩回し: 出勤の全員に、持ち場を離れる時間(休憩か待機)がある
       off = slots.reject(&:duty?).map(&:staff_id).uniq
       assert_equal Staff.attending_on(@date).ids.sort, off.sort
-      # 「配置場所は固定」の班では、持ち場の人(防災センター・搬入口)にも休憩があり、その間は資格を持つ休憩回しの人が入る
-      stay_post_ids = Post.where(rotation_group_code: DemoSite::STAY_GROUP).ids
-      holders = duty.select { |slot| stay_post_ids.include?(slot.post_id) }.group_by(&:staff_id).max_by(2) { |_, list| list.size }.map(&:first)
-      holders.each { |id| assert slots.any? { |slot| slot.staff_id == id && slot.rest? }, "#{Staff.find(id).name}に休憩がある" }
     end
   end
 

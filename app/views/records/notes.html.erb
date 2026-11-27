@@ -1,0 +1,37 @@
+<% content_for :title, "#{japanese_date_label(@date)}のメモ" %>
+<%# 「記録」の画面の「その日のメモ」のタブ(RecordsController#show_notes)。以前は時間割の画面の下にも書く欄があった %>
+<div class="page-container record-page">
+  <%= render "records/tabs", current: :notes, date: @date %>
+
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">その日のメモ</h1>
+      <p class="page-subtitle">その日にあったことを、責任者・管理者が書き足していきます。スタッフには見えません。</p>
+    </div>
+  </div>
+
+  <%= form_with url: records_path, method: :get, class: "card record-filter" do |f| %>
+    <%= hidden_field_tag :tab, "notes", id: nil %>
+    <div class="form-row form-row-end">
+      <div class="form-group">
+        <%= f.label :date, "日付", class: "form-label" %>
+        <%= f.date_field :date, value: @date, min: @viewable_since, max: @max_date, class: "form-control" %>
+      </div>
+      <div class="form-group record-filter-actions">
+        <%= f.submit "この日を見る", name: nil, class: "btn btn-secondary" %>
+      </div>
+    </div>
+  <% end %>
+
+  <% if !@viewable %>
+    <div class="notice-card notice-card-warning">
+      <p><strong><%= japanese_date_label(@date) %>のメモは、今のプランでは見られません</strong>（今のプランで見られるのは今日を含めて直近<%= @organization.record_view_days %>日、<%= japanese_date_label(@viewable_since) %>からです。メモは消えずに残っています）。</p>
+      <%= plan_guide("records") %>
+    </div>
+  <% else %>
+    <%= render "day_notes/notes", notes: @notes, date: @date, return_to: records_path(tab: "notes", date: @date) %>
+    <% if @date <= @today %>
+      <p class="text-muted record-notes-link"><%= link_to "#{japanese_date_label(@date)}の時間割の記録", records_path(date: @date) %>でも、この日のメモを一緒に見られます（印刷にも出ます）。</p>
+    <% end %>
+  <% end %>
+</div>

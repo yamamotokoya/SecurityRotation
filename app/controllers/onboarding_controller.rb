@@ -14,7 +14,7 @@ class OnboardingController < ApplicationController
   def load_sample
     if SampleData.load!(Current.work_date)
       redirect_to rotation_path(anchor: "onboarding"),
-        notice: "サンプルデータを入れました。#{helpers.work_day_word}と翌日の出勤・必要な配置場所も設定済みです。配置の画面の「自動で配置する」から試してみてください。"
+        notice: "サンプルデータを入れました。#{helpers.work_day_word}と翌日の出勤・必要な配置場所も設定済みです。配置の画面の「配置から時間割まで作る」から試してみてください。"
     else
       redirect_to rotation_path, alert: "配置場所かスタッフが登録済みのため、サンプルデータは入れられません。"
     end

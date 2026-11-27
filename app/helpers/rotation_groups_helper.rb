@@ -1,4 +1,29 @@
 module RotationGroupsHelper
+  # 来る時刻の入力欄の範囲(ローテーションの1コマ目の始まり〜最後のコマの始まり)。いくつかのローテーションの表なら、
+  # その全部を合わせた範囲。日をまたぐ(夜勤の)ローテーションがあると時刻の欄では表せないので付けない
+  def arrival_input_range(groups)
+    groups = Array(groups).compact
+    return {} if groups.empty? || groups.any?(&:crosses_midnight?)
+
+    starts = groups.flat_map { |group| RotationScheduleGenerator.new(group).time_slots.map { |a, _| ShiftClock.slot_minute(a) } }
+    return {} if starts.empty?
+
+    { min: ShiftClock.label(starts.min), max: ShiftClock.label(starts.max) }
+  end
+
+  # 当日の朝に足した人の来る時刻(RotationGroupStaff の先頭)を、時間割の表の名前の近くに「13:00〜」と出す。
+  # 責任者の画面だけ(共有リンクの画面では使わない)。group がローテーションでない列(全体の休憩回し)は、その人のどの班の値でも
+  def arrival_tag(staff, group)
+    @arrival_rows ||= RotationGroupStaff.where(work_date: Current.work_date).where.not(arrival_minute: nil)
+                                        .pluck(:rotation_group_id, :staff_id, :arrival_minute)
+    rows = @arrival_rows.select { |_, staff_id, _| staff_id == staff.id }
+    rows = rows.select { |group_id, _, _| group_id == group.id } if group.is_a?(RotationGroup)
+    minute = rows.map(&:last).max
+    return unless minute
+
+    tag.small("#{ShiftClock.label(minute)}〜", class: "staff-arrival", title: "#{ShiftClock.label(minute)}から来ます。それより前のコマには入りません")
+  end
+
   # 🎨 循環グループ用の共通カラーパレット（メイン色 / 薄い背景色）
   COLOR_PALETTE = [
     { main: "#e03131", bg: "#fff5f5" }, # 赤グループ
@@ -92,12 +117,12 @@ module RotationGroupsHelper
   #   key       … ドラッグの欄の名前(data-drag-id)。配置場所は ID、休憩は "standby:rest"、待機は "standby:standby"
   #   kind      … :duty / :rest / :standby
   #   watch_gap … 人が足りない時間に「空き」を出すか。その日にこの班で回している配置場所だけ
-  #               (例外配置で1コマだけ入った、ほかの班・例外専用の配置場所には出さない)
+  #               (休憩回しで入った、ほかの班の配置場所には出さない)。必要な時間(Post#needed_between?)の外では出さない
   PlaceColumn = Data.define(:key, :label, :post, :kind, :watch_gap) do
     def off? = kind != :duty
   end
 
-  # 並び: その班の配置場所を登録した順(自動配置の画面と同じ) → 例外配置で入ったほかの配置場所を登録した順 →
+  # 並び: その班の配置場所を登録した順(配置の画面と同じ) → 休憩回しで入ったほかの配置場所を登録した順 →
   # 右端に「休憩」「待機」(その日に休憩・待機の人がいるときだけ)。
   # 班の配置場所でも、その日に必要でない場所・その日だけ交代ありの配置として使う場所(Post#solo_on?。交代ありの配置の班の表に出る)は、
   # この班のコマが無ければ出さない
@@ -139,10 +164,14 @@ module RotationGroupsHelper
     base, qualification, experience = @group_cautions[group.id] ||= begin
       messages = []
 
-      # 休憩の無い人を知らせる。固定配置は交代しないので、休憩は「例外配置」で手動で入れてもらう
-      no_rest = schedule_slots.any? && rest_summary ? rest_summary.resting_none_in(group) : []
+      # 休憩の無い人を知らせる。固定配置は交代しないので、休憩は配置場所の「休憩の時間」(Post の先頭)で決めてもらう
+      # (交代なしの配置は、必要な時間の外の待機を休憩に数えない。RestSummary#without_break_in)
+      no_rest = if schedule_slots.empty? || rest_summary.nil? then []
+      elsif group.fixed? then rest_summary.without_break_in(group)
+      else rest_summary.resting_none_in(group)
+      end
       if no_rest.any? && group.fixed?
-        messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。時間割の［編集する］を押し、その人のマスを押して「休憩にする」を選んで休憩を入れてください。", "rest-warning" ]
+        messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。配置場所の登録で「休憩の時間」（例: 12:00〜13:00）を決めてください。次に時間割を作るときから、その時間が休憩になります。", "rest-warning" ]
       elsif no_rest.any?
         messages << [ "このローテーションは交代がありません。休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。", "rest-warning" ]
       end
@@ -188,28 +217,13 @@ module RotationGroupsHelper
     (@qualification_shortage_books[date] ||= QualificationShortageBook.new(date)).entries_for(group.id)
   end
 
-  # 「配置場所は固定」の班の休憩回しの人(その日の時間割を作ったときの記録から)
-  def stay_reliever_ids_for(group, date)
-    Array(SharedReliefScheduler.stay_record_for(group, date)&.dig("reliever_ids")).map(&:to_i).to_set
-  end
-
   # 全体の休憩回しの人(その日の記録 WorkDay#shared_relief の reliever_ids)。班をまたいで休憩回しを共有する日
   # (Site#shared_relief)に、全部の班を回る人。現場の班長の考え方で、この人たちはどの班にも属さない:
   # 班の表の「この班の人」には出さず、班の表とは別に「全体の休憩回し」として出す(shared_relievers の部分・人ごとの表)。
-  # 班の中の休憩回し(「配置場所は固定」の班の stay_reliever_ids_for)は、その班に属すとみなして班に出す。
   # 共有しない日は空
   def shared_reliever_ids_on(site_id, date)
     @shared_reliever_ids ||= {}
     @shared_reliever_ids[[ site_id, date ]] ||= SharedReliefScheduler.shared_reliever_ids(site_id, date)
-  end
-
-  # 「ローテーション順」のボタンを出すか。「配置場所は固定」の班は持ち場の人が回らず、休憩回しの人が
-  # 入る順も休憩の少ない人・入った回数で決まる(ローテーション順は使わない)ので出さない
-  def show_sequence_button?(group) = !group.stays_put?
-
-  # 自動配置画面は班を名前で並べるので、「配置場所は固定」の班の名前をまとめて引く
-  def stay_rotation_group_names(names)
-    RotationGroup.where(name: names, rotation_type: :multi_post, rotation_style: :stay).pluck(:name).to_set
   end
 
   # 休憩回しの範囲を選ぶカードの小さな図。ローテーション1(A・B)・ローテーション2(C・D)・交代ありの配置(E)の

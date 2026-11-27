@@ -1,12 +1,14 @@
 class ScheduleSlotsController < ApplicationController
   include ScheduleChangeRecording
-  before_action :set_schedule_slot, only: %i[update swap]
+  before_action :set_schedule_slot, only: %i[update swap change]
   record_schedule_changes(only: :update) { "コマの担当の変更" }
   record_schedule_changes(only: :swap) { "名札の入れ替え" }
+  record_schedule_changes(only: :change) { "コマの変更(#{@change_summary})" }
 
   # テキスト入力等での単体更新用
   def update
     if @schedule_slot.update(schedule_slot_params)
+      warn_early_arrivals([ @schedule_slot ])
       render json: { status: "success", slot: @schedule_slot }
     else
       render json: { status: "error", errors: @schedule_slot.errors.full_messages }, status: :unprocessable_entity
@@ -31,13 +33,85 @@ class ScheduleSlotsController < ApplicationController
       @schedule_slot.update!(staff_id: target_slot.staff_id)
       target_slot.update!(staff_id: source_staff_id)
     end
+    warn_early_arrivals([ @schedule_slot, target_slot ])
 
     render json: { status: "success" }
   rescue ActiveRecord::RecordInvalid => e
     render json: { status: "error", message: e.message }, status: :unprocessable_entity
   end
 
+  # 時間割のマスを押して変える(ScheduleOverride の先頭)。params[:to] は "rest"(休憩)・"reset"(元に戻す)・配置場所の ID。
+  # 選べる配置場所は、そのコマの時刻に「必要な時間」が重なる、その日に必要な配置場所だけ(SlotChoices)。
+  # 変えたら、そのローテーションの時間割を、変えたマスの時刻から後だけ作り直す(休憩回しを共有していれば、まとまりごと)。
+  # それより前のコマ(済んだ時間・手動の入れ替え)は変えない(来た時刻から後だけ組み直すのと同じ。2026-11-27)。抜けた配置場所は空けたまま
+  def change
+    slot = @schedule_slot
+    to = params[:to].to_s
+    @change_summary = "#{slot.staff&.name}さん #{slot.start_label}"
+    if (message = change_error(slot, to))
+      render json: { status: "error", message: }, status: :unprocessable_entity
+      return
+    end
+
+    ScheduleSlot.transaction do
+      # 同じ人・同じ時刻の変更は1つ(ローテーションをまたいでも)
+      ScheduleOverride.where(work_date: slot.work_date, staff_id: slot.staff_id).select { |c| c.start_minute == slot.start_minute }.each(&:destroy!)
+      unless to == "reset"
+        attrs = to == "rest" ? { slot_type: :rest, post: nil } : { slot_type: :duty, post: Post.find(to) }
+        # 抜ける配置場所は、変えたときに入っていた配置場所(作り直すときに、その時の持ち場で書き直す)
+        slot.rotation_group.schedule_overrides.create!(attrs.merge(staff_id: slot.staff_id, work_date: slot.work_date,
+                                                                   start_time: slot.start_time, next_day: slot.next_day,
+                                                                   vacated_post_id: (slot.post_id if slot.duty?)))
+      end
+      raise ActiveRecord::Rollback unless RotationScheduleGenerator.new(slot.rotation_group, date: slot.work_date,
+                                                                        assignments: WorkDay.for(slot.work_date).assignments,
+                                                                        from_minute: slot.start_minute).call
+
+      @changed = true
+    end
+
+    if @changed
+      flash[:notice] = change_notice(slot, to)
+      render json: { status: "success" }
+    else
+      render json: { status: "error", message: "時間割の作り直しに失敗したため、変えませんでした。" }, status: :unprocessable_entity
+    end
+  end
+
   private
+
+  def change_error(slot, to)
+    return "名札が見つかりません。" unless slot.staff
+    return nil if to == "reset"
+
+    group_ids = RotationScheduleGenerator.bundle_for(slot.rotation_group, slot.work_date).map(&:id)
+    arrival = RotationGroupStaff.arrivals_on(slot.work_date, group_ids:)[slot.staff_id]
+    return "#{RotationGroupStaff.arrival_text(slot.staff, arrival)}ます。来る時刻より前のコマは変えられません。" if arrival && slot.start_minute < arrival
+    return nil if to == "rest"
+
+    "その時刻に必要な時間の配置場所を選んでください。" unless SlotChoices.new(slot.work_date).posts_for(slot).any? { |post| post.id.to_s == to }
+  end
+
+  def change_notice(slot, to)
+    case to
+    when "reset" then "#{slot.start_label}〜の#{slot.staff.name}さんを、自動の配置に戻しました。"
+    when "rest" then "#{slot.start_label}〜の#{slot.staff.name}さんを休憩にしました。抜けた配置場所は空けたままです。"
+    else "#{slot.start_label}〜の#{slot.staff.name}さんを「#{Post.find(to).name}」に回しました。抜けた配置場所は空けたままです。"
+    end
+  end
+
+  # 来る時刻(RotationGroupStaff の先頭)より前のコマに人を入れたときは、止めずに上の帯で知らせる
+  # (画面は読み直すので flash に入れる)
+  def warn_early_arrivals(slots)
+    messages = slots.filter_map do |slot|
+      next unless slot.staff
+
+      group_ids = RotationScheduleGenerator.bundle_for(slot.rotation_group, slot.work_date).map(&:id)
+      arrival = RotationGroupStaff.arrivals_on(slot.work_date, group_ids:)[slot.staff_id]
+      "#{RotationGroupStaff.arrival_text(slot.staff, arrival)}る予定です。" if arrival && slot.start_minute < arrival
+    end
+    flash[:alert] = messages.uniq.join if messages.any?
+  end
 
   # 変更の記録は、動かしたコマの日付の時間割で比べる
   def schedule_change_date = @schedule_slot&.work_date || Current.work_date

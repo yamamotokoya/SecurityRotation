@@ -21,23 +21,24 @@
     <div class="day-posts-bar-body">
       <%= render "posts/day_switches", posts: @switch_posts, return_to: rotation_path(edit_posts: 1) %>
       <p class="day-posts-bar-links">
-        <%= link_to "ひな形・ほかの日からコピーは配置場所の画面で", posts_path %>
         <%= link_to "配置場所の登録・編集", manage_posts_path %>
       </p>
     </div>
   </details>
 
-  <%# 手順。1・2 は別の画面で行い、終わったらこの画面に戻ってくる(各一覧の上に「配置に戻る」がある) %>
+  <%# 手順。1・2 は別の画面で行い、終わったらこの画面に戻ってくる(各一覧の上に「配置に戻る」がある)。
+      3 は［配置から時間割まで作る］の1回(自動配置と時間割の作成を続けて行う。DailyPlanBuilder#call) %>
   <%
     step1_done = @total_posts_for_rotation.positive? && @posts.count.positive?
     step2_done = @today_staffs.count.positive?
-    step3_done = @assignments.present? && !@assignments_stale
-    step4_done = step3_done && onboarding_checklist.items.find { |item| item.key == :schedule }&.done?
+    step3_done = @schedule_exists && @assignments.present? && !@assignments_stale
+    step3_count = if step3_done then "作成済み"
+                  elsif @assignments_stale then "作り直しが必要"
+                  end
     steps = [
       { title: "配置場所を選ぶ", count: "必要 #{@posts.count} ／ 登録 #{@total_posts_for_rotation}カ所", href: posts_path, done: step1_done, key: "posts" },
       { title: "出勤者を選ぶ", count: "出勤 #{@today_staffs.count} ／ 登録 #{@total_staffs}名", href: staffs_path, done: step2_done, key: "staffs" },
-      { title: "自動で配置する", count: @assignments.present? ? (@assignments_stale ? "やり直しが必要" : "配置済み") : nil, href: "#step3", done: step3_done },
-      { title: "時間割を作る", count: step4_done ? "作成済み" : nil, href: @assignments.present? ? "#step4" : "#step3", done: step4_done }
+      { title: "配置から時間割まで作る", count: step3_count, href: "#step3", done: step3_done }
     ]
     current_index = steps.index { |step| !step[:done] }
   %>
@@ -72,13 +73,14 @@
 
       <% if @assignments_stale %>
         <div class="alert alert-warning">
-          前回の自動配置のあとに、<%= work_day_word %>必要な配置場所か出勤の人が変わりました。下の配置は古いままなので、「自動配置をやり直す」を押してください。
+          前回の配置のあとに、<%= work_day_word %>必要な配置場所か出勤の人が変わりました。下の配置は古いままなので、「配置から時間割まで作る」をもう一度押してください。
         </div>
       <% end %>
 
-      <%# 自動配置の方針を選んで実行する。［配置から時間割まで作る］(ROADMAP 2-14)は、同じ方針で自動配置と時間割の作成を続けて行う。
-          まだ配置していない日(か配置が古い日)は、これが一番押してほしいボタン。配置済みの日は［この配置で時間割を作る］をオレンジにする
-          (手動で動かした配置を、うっかり作り直さないように) %>
+      <%# 毎朝押すのは［配置から時間割まで作る］の1つ(ROADMAP 2-14。自動配置と時間割の作成を続けて行う)。
+          まだ配置していない日(か配置が古い日)は、これが一番押してほしいボタン。
+          配置はあるのに時間割がまだの日は、右の［この配置で時間割を作る］をオレンジにする(手動で動かした配置を、うっかり作り直さないように)。
+          以前の［自動で配置する］(配置だけ)は 2026-11-26 に外した。配置を直すときは、作ったあとにこの画面で動かして、右のボタンで時間割を作り直す %>
       <% plan_first = @assignments.blank? || @assignments_stale %>
       <%
         plan_confirm = nil
@@ -89,7 +91,7 @@
       %>
       <div class="policy-card" id="step3">
         <h2>配置と時間割を作る</h2>
-        <%= form_with url: rotation_path, method: :post, local: true do |f| %>
+        <%= form_with url: daily_plan_rotation_path, method: :post, local: true do |f| %>
           <div class="policy-form-row">
             <div class="policy-select-col">
               <label for="policy_select" class="form-label">方針</label>
@@ -108,13 +110,12 @@
             </div>
           </div>
           <div class="policy-actions">
-            <%= f.submit "配置から時間割まで作る", name: nil, formaction: daily_plan_rotation_path,
+            <%= f.submit "配置から時間割まで作る", name: nil,
                   class: "btn btn-large #{plan_first ? 'btn-primary' : 'btn-outline'}",
                   data: { turbo_confirm: plan_confirm }.compact %>
-            <%= f.submit @assignments.blank? ? "自動で配置する" : "自動配置をやり直す", name: nil, class: "btn btn-outline btn-large" %>
           </div>
           <p class="form-help policy-actions-help">
-            「配置から時間割まで作る」は、自動配置と時間割の作成を続けて行います。配置を確かめて手動で直してから時間割を作るときは「<%= @assignments.blank? ? "自動で配置する" : "自動配置をやり直す" %>」を押します。
+            出勤の人を配置場所に割り振り、ローテーションごとの時間割まで続けて作ります。配置は、作ったあとにこの画面で確かめて、名札をドラッグして直せます（直したら「この配置で時間割を作り直す」を押します）。
           </p>
         <% end %>
       </div>
@@ -138,8 +139,8 @@
 
       <% if @assignments.blank? %>
         <div class="empty-state">
-          <h3>まだ自動配置をしていません</h3>
-          <p>出勤を付けたら「配置から時間割まで作る」を押すと、出勤の人を配置場所に割り振り、ローテーションごとの時間割まで作ります。</p>
+          <h3>まだ配置していません</h3>
+          <p>出勤を付けたら「配置から時間割まで作る」を押すと、出勤の人を配置場所に割り振り、ローテーションごとの時間割まで作ります。できた配置は、ここで確かめて直せます。</p>
         </div>
       <% else %>
         <%
@@ -147,16 +148,11 @@
           group_codes = @posts.map { |p| p.cycle_code_on(Current.work_date) }.compact.uniq
           posts_by_group = @posts.group_by { |p| p.cycle_code_on(Current.work_date) }
           single_posts = posts_by_group.delete(nil) || []
-          # 「配置場所は固定」の班(持ち場の人は動かず、休憩回しの人が順に入る)
-          stay_group_names = stay_rotation_group_names(group_codes)
-          # 休憩回しを分け合う②の班のまとまりごとの班名(見込みの Unit が同じなら同じまとまり)
-          stay_bundles = group_codes.select { |code| stay_group_names.include?(code) && posts_by_group[code].present? }
-                                    .group_by { |code| @rest_forecast&.for_post(posts_by_group[code].first).object_id }.values
           # 休憩回しを共有するまとまり(すべての配置場所に入る日)ごとの名前(ローテーション名・交代ありの配置の配置場所名)。
           # コマの刻みごとに分かれるので、見込みの Unit が同じなら同じまとまり
           shared_bundles = (group_codes.filter_map { |code| [ code, posts_by_group[code].first ] if posts_by_group[code].present? } +
                             single_posts.map { |post| [ post.name, post ] })
-                           .select { |_, post| (unit = @rest_forecast&.for_post(post)) && unit.shared && !unit.stay }
+                           .select { |_, post| (unit = @rest_forecast&.for_post(post)) && unit.shared }
                            .group_by { |_, post| @rest_forecast.for_post(post).object_id }.values.map { |pairs| pairs.map(&:first) }
         %>
 
@@ -192,7 +188,7 @@
                   <h2 class="cluster-title"><%= group_code %></h2>
                 </div>
                 <span class="cluster-status">
-                  <span>配置 <%= group_assigned_count %> ／ <%= group_required_count %>人・<%= posts_in_group.size %>カ所<%= stay_group_names.include?(group_code) ? "に休憩回しが順に入る" : "を順に回る" %></span>
+                  <span>配置 <%= group_assigned_count %> ／ <%= group_required_count %>人・<%= posts_in_group.size %>カ所を順に回る</span>
                   <% if (forecast = @rest_forecast&.for_post(posts_in_group.first)) %>
                     <%= render "rest_forecast", unit: forecast %>
                   <% end %>
@@ -227,10 +223,10 @@
           <% kind_order = { fill: 0, rest: 1, shared: 2 } %>
           <% unassigned_staffs = unassigned_staffs.sort_by { |staff| d = destinations[staff]; [ d ? kind_order[d.kind] : 3, d&.label.to_s ] } %>
           <%# 班の中で休憩を回す人は各班のカードの待機の欄に出したので、ここにはそれ以外の人を出す
-              (休憩回しを共有するまとまりの休憩回し・「配置場所は固定」の休憩回し、それらのローテーションや固定配置で必要人数が足りないところに入る人、どのローテーションにも入らない人) %>
+              (休憩回しを共有するまとまりの休憩回し、そのローテーションや固定配置で必要人数が足りないところに入る人、どのローテーションにも入らない人) %>
           <% unassigned_staffs = unassigned_staffs.reject { |staff| @rest_forecast&.card_standby?(staff) } %>
-          <%# 「配置場所は固定」の班の休憩回しへ入れるときも、この欄へ落とすので、0人でも出す %>
-          <% if unassigned_staffs.any? || @rest_forecast&.shared? || @rest_forecast&.stay? %>
+          <%# 休憩回しを共有するまとまりの休憩回しへ入れるときも、この欄へ落とすので、0人でも出す %>
+          <% if unassigned_staffs.any? || @rest_forecast&.shared? %>
             <div class="standby-pool">
               <h3>待機（休憩を回す人）</h3>
               <p class="standby-pool-count"><%= unassigned_staffs.size %>人</p>
@@ -239,9 +235,6 @@
                   時間割を作るとき、待機の人は<strong>休憩回し</strong>になり、名札に出ている所の休憩に入ります（休憩回しをローテーションごと・配置場所ごとに付けたいときは、休憩回しの範囲を<%= link_to "変更", relief_setting_path %>）。
                 <% else %>
                   時間割を作るとき、待機の人は名札に出ているローテーションへ入り、そのローテーションの<strong>休憩要員</strong>として順番に交代します。
-                <% end %>
-                <% if @rest_forecast&.stay? %>
-                  名札に「〜に順に入る」と出ている休憩回しの人は、そのローテーションの持ち場に順に入って休憩を回します。
                 <% end %>
                 ほかのローテーションへ入れたいときは、名札をそのローテーションの待機の欄へドラッグしてください（配置場所の名札に重ねると入れ替わります）。
               </p>
@@ -255,7 +248,7 @@
                     <strong><%= staff.name %></strong>
                     <% case destination&.kind %>
                     <% when :shared %>
-                      <span class="standby-destination standby-destination-shared"><%= destination.stay ? stay_relief_destination(stay_bundles) : shared_relief_destination(shared_bundles) %></span>
+                      <span class="standby-destination standby-destination-shared"><%= shared_relief_destination(shared_bundles) %></span>
                     <% when :rest %>
                       <span class="standby-destination">「<%= destination.label %>」の休憩要員</span>
                     <% when :fill %>
@@ -274,20 +267,33 @@
     <% if @assignments.present? %>
       <aside class="rotation-aside" aria-label="時間割づくり">
         <div class="aside-card" id="step4">
-          <h2>配置が決まったら</h2>
-          <p>この配置（ドラッグで動かした分も含む）をもとに、ローテーションごとに交代と休憩の時間割を作ります。ローテーションに入っていない配置場所は、場所ごとに1つの時間割になります。</p>
+          <h2><%= @schedule_exists ? "配置を直したら" : "配置が決まったら" %></h2>
+          <p>この配置（ドラッグで動かした分も含む）をもとに、ローテーションごとに交代と休憩の時間割を<%= @schedule_exists ? "作り直します" : "作ります" %>。ローテーションに入っていない配置場所は、場所ごとに1つの時間割になります。</p>
           <%# 出勤者が必要人数の合計より少ないときは、作る前にもう一度そのことを伝える(作ることはできる) %>
           <% if @staff_shortage %>
             <p class="alert alert-warning shortage-note"><%= shortage_message(@staff_shortage) %></p>
           <% end %>
-          <% confirm = "ローテーションごとに時間割を作ります。ローテーションごとの交代の間隔・始業と終業の時刻は、あとから「時間割の設定」で変えられます。よろしいですか？" %>
-          <% confirm = "#{shortage_message(@staff_shortage)}このまま時間割を作りますか？" if @staff_shortage %>
-          <%= button_to "この配置で時間割を作る",
+          <%
+            confirm =
+              if @schedule_exists
+                "この配置で#{work_day_word}の時間割を作り直します。時間割の画面で手動で変えた分は元に戻ります。よろしいですか？"
+              else
+                "ローテーションごとに時間割を作ります。ローテーションごとの交代の間隔・始業と終業の時刻は、あとから「時間割の設定」で変えられます。よろしいですか？"
+              end
+            confirm = "#{shortage_message(@staff_shortage)}#{confirm}" if @staff_shortage
+            # オレンジは1画面に1つ。左の［配置から時間割まで作る］がオレンジの日(まだ配置していない・配置が古い)と、
+            # 時間割をもう作った日は、ここを白にする
+            generate_primary = !@assignments_stale && !@schedule_exists
+          %>
+          <%= button_to @schedule_exists ? "この配置で時間割を作り直す" : "この配置で時間割を作る",
                         generate_by_code_rotation_groups_path,
                         method: :post,
-                        class: "btn btn-large #{@assignments_stale ? 'btn-outline' : 'btn-submit-schedule'}",
+                        class: "btn btn-large #{generate_primary ? 'btn-submit-schedule' : 'btn-outline'}",
                         data: { turbo_confirm: confirm } %>
           <div class="aside-links">
+            <% if @schedule_exists %>
+              <%= link_to "#{work_day_word}の時間割を見る", board_rotation_groups_path %>
+            <% end %>
             <%= link_to "ローテーションの一覧を見る", rotation_groups_path %>
           </div>
         </div>

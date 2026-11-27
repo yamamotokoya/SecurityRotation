@@ -99,20 +99,17 @@ class PlanGuidesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "<b>太字</b>"
   end
 
-  test "写真の取り込み(photo_save)・班ごとの時間割の作成(generate_schedule)でも、上限の案内を付ける" do
+  test "名簿の貼り付け(paste_save)・班ごとの時間割の作成(generate_schedule)でも、上限の案内を付ける" do
     as("無料")
     sign_in_as users(:one)
     fill_attendance!
-    ENV["STAFF_PHOTO_IMPORT_ENABLED"] = "1"
-    post photo_save_staffs_url, params: { rows: { "0" => { include: "1", employee_number: "P1", name: "写真の人" } } }
+    post paste_save_staffs_url, params: { rows: { "0" => { include: "1", employee_number: "P1", name: "貼り付けの人" } } }
     assert_equal "attendance", flash[:plan_guide]
     assert_match "名簿にだけ入れ", flash[:alert]
 
     Staff.create!(name: "11人目", employee_number: "H99").work_histories.create!(work_date: Date.current)
     post generate_schedule_rotation_group_url(rotation_groups(:one))
     assert_equal "attendance", flash[:plan_guide]
-  ensure
-    ENV.delete("STAFF_PHOTO_IMPORT_ENABLED")
   end
 
   test "管理者でない人には、お支払いのボタンを出さず、管理者が登録できると出す" do
@@ -328,18 +325,15 @@ class PlanGuidesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "写真の取り込みで保存に失敗したときは、上限の案内を付けない" do
+  test "名簿の貼り付けで登録に失敗したときは、上限の案内を付けない" do
     as("無料")
     sign_in_as users(:one)
     fill_attendance!
-    ENV["STAFF_PHOTO_IMPORT_ENABLED"] = "1"
-    Staff.stub(:upsert_from_roster_row!, ->(**) { raise "読み取りの失敗" }) do
-      post photo_save_staffs_url, params: { rows: { "0" => { include: "1", employee_number: "P1", name: "写真の人" } } }
+    Staff.stub(:upsert_from_roster_row!, ->(**) { raise "登録の失敗" }) do
+      post paste_save_staffs_url, params: { rows: { "0" => { include: "1", employee_number: "P1", name: "貼り付けの人" } } }
     end
-    assert_match "保存できませんでした", flash[:alert]
+    assert_match "登録できませんでした", flash[:alert]
     assert_nil flash[:plan_guide]
-  ensure
-    ENV.delete("STAFF_PHOTO_IMPORT_ENABLED")
   end
 
   test "出勤の上限の案内が出ているときは、上の帯のお支払いへのリンクを出さない(ボタンを2つ並べない)" do

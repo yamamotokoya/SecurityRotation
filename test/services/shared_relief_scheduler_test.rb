@@ -24,12 +24,14 @@ class SharedReliefSchedulerTest < ActiveSupport::TestCase
 
   def generate! = RotationScheduleGenerator.call_grouped_by_code(date: @date)
 
+  # 必要な時間(Post#needed_between?)の外の配置場所の席は数えない
   def assert_every_seat_filled_once
-    times = slots.distinct.pluck(:start_time)
+    times = slots.distinct.pluck(:start_time, :end_time)
     assert times.any?
-    times.each do |time|
+    times.each do |time, finish|
       duty = slots.where(start_time: time, slot_type: :duty)
-      assert_equal [ @a, @b, *@cycle ].map(&:id).sort, duty.pluck(:post_id).sort, "#{time.strftime('%H:%M')} の席が全部ちょうど1人で埋まる"
+      needed = [ @a, @b, *@cycle ].map(&:reload).select { |post| post.needed_between?(ShiftClock.minutes(time), ShiftClock.minutes(finish)) }
+      assert_equal needed.map(&:id).sort, duty.pluck(:post_id).sort, "#{time.strftime('%H:%M')} の席が全部ちょうど1人で埋まる"
     end
     double = slots.group_by { |slot| [ slot.staff_id, slot.start_time ] }.select { |_, list| list.size > 1 }
     assert_empty double, "同じ人が同じ時間に二重に入らない"
@@ -67,16 +69,19 @@ class SharedReliefSchedulerTest < ActiveSupport::TestCase
     assert_operator counts.max - counts.min, :<=, 1, "資格のための入れ替えをしても休憩の差はコマ1つ以内: #{rest_counts}"
   end
 
-  test "例外配置の休憩は守られ、共有した班の1つだけ作り直しても全体が作り直されて二重配置にならない" do
+  test "配置場所の必要な時間の外は席を作らず、共有した班の1つだけ作り直しても全体が作り直されて二重配置にならない" do
     generate!
     group_a = RotationGroup.find_by!(name: @a.name)
-    worker = slots.where(post: @a, slot_type: :duty).order(:start_time).first
-    group_a.schedule_overrides.create!(staff: worker.staff, work_date: @date, start_time: worker.start_time, slot_type: :rest)
+    first = slots.where(post: @a, slot_type: :duty).minimum(:start_time)
+    @a.update!(need_start: (first + 1.hour).strftime("%H:%M"), need_end: "23:00")
 
     RotationScheduleGenerator.new(group_a, date: @date).call
 
-    assert slots.where(staff: worker.staff, start_time: worker.start_time, slot_type: :rest).exists?, "例外配置の休憩が守られる"
+    assert_not slots.where(post: @a, start_time: first, slot_type: :duty).exists?, "必要な時間の前は、単独Aに人を入れない"
+    assert slots.where(post: @a, start_time: first + 1.hour, slot_type: :duty).exists?, "必要な時間からは入る"
     assert_every_seat_filled_once
+    counts = rest_counts.values
+    assert_operator counts.max - counts.min, :<=, 1, "席が減った分の休憩も、みんなでそろう: #{rest_counts}"
   end
 
   test "巡回順序に休憩の印がある班も共有し、交代間隔の違う班と固定配置は共有せず班の中で回す" do

@@ -18,4 +18,21 @@ module RecordsHelper
   end
 
   def record_people(entries) = entries.map { |e| record_person(e) }.join("、")
+
+  # 「記録」の画面のタブ(2026-11-26 に、書く場所が3つあったのを「記録」1つにまとめた)。
+  # 時間割の記録・その日のメモ(RecordsController)・トラブル報告(TroubleReportsController)・
+  # スタッフからの報告(StaffReportsController)を、同じタブで行き来する。見られる人の決まりは、それぞれの画面のまま。
+  # 未確認の数は、スタッフからの報告(今の現場)と、トラブル報告(法人の機能が使える会社だけ。見られる分)に出す
+  RecordTab = Struct.new(:key, :label, :path, :count, keyword_init: true)
+
+  def record_tabs(date: nil)
+    organization = Current.user.organization
+    trouble_count = (TroubleReport.visible_to(Current.user).unchecked.count if organization.trouble_reports?)
+    [
+      RecordTab.new(key: :schedule, label: "時間割の記録", path: records_path(date:)),
+      RecordTab.new(key: :notes, label: "その日のメモ", path: records_path(tab: "notes", date:)),
+      RecordTab.new(key: :trouble, label: "トラブル報告", path: trouble_reports_path, count: trouble_count),
+      RecordTab.new(key: :staff, label: "スタッフからの報告", path: staff_reports_path, count: StaffReport.unchecked.count)
+    ]
+  end
 end

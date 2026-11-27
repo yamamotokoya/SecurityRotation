@@ -2,7 +2,7 @@ require "test_helper"
 
 # 班の回り方(複数の配置場所を回る / 配置場所は固定)の画面。
 # 2026-11-21 から「配置場所は固定」は画面から選べない(ローテーションはいつも交代しながら回る)。
-# 今ある stay の班はそのまま動くが、回り方の選択・札は出さない
+# 回り方の選択・札は出さない(計算からも 2026-11-26 に外した)
 class RotationStyleScreensTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as users(:one)
@@ -24,16 +24,12 @@ class RotationStyleScreensTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "「配置場所は固定」の班でも、一覧・詳細に回り方の札は出ない" do
+  test "「配置場所は固定」の班でも、一覧に回り方の札は出ない" do
     @group.update!(rotation_style: :stay)
 
     get rotation_groups_url
     assert_response :success
     assert_select ".pill-stay", 0
     assert_no_match "配置場所は固定", response.body
-
-    get overview_rotation_group_url(@group)
-    assert_response :success
-    assert_select ".pill-stay", 0
   end
 end

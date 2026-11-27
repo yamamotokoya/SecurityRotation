@@ -78,18 +78,4 @@ class SoloUseTest < ActionDispatch::IntegrationTest
       assert_not post.solo_on?(@today)
     end
   end
-
-  test "ひな形と、指定日からのコピーで、単独で使う指定も写る" do
-    PostActivation.set!(@a, @today, solo: true)
-    PostActivation.set!(@b, @today, solo: false)
-
-    template = DayTemplate.save_from_date!("イベント日", @today)
-    template.apply_to!(@tomorrow)
-    assert_equal({ @a.id => true, @b.id => false }, PostActivation.entries_on(@tomorrow))
-
-    PostActivation.where(active_date: @tomorrow).delete_all
-    patch work_date_url, params: { date: @tomorrow.iso8601 }
-    post copy_from_date_day_templates_url, params: { source_date: @today.iso8601 }
-    assert_equal({ @a.id => true, @b.id => false }, PostActivation.entries_on(@tomorrow))
-  end
 end

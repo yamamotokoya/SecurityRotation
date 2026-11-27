@@ -2,7 +2,7 @@ require "test_helper"
 
 # 班をまたいで休憩回しを共有する日の時間割。全部の班を回る休憩回し(全体の休憩回し)はどの班にも属さないので、
 # 班の表の「この班の人」には出さず、班の表の前の「全体の休憩回し」と、人ごとの表の右端のまとまりに出す。
-# 班の表のマスには印「回」を付ける。班の中の休憩回し(「配置場所は固定」の班)は今のまま班に出す
+# 班の表のマスには印「回」を付ける
 class SharedRelieversOnBoardTest < ActionDispatch::IntegrationTest
   setup do
     @date = Date.current
@@ -12,10 +12,10 @@ class SharedRelieversOnBoardTest < ActionDispatch::IntegrationTest
     Post.create!(name:, required_count: 1, rotation_type: "multi_post", rotation_group_code: code).tap { |p| p.post_activations.create!(active_date: @date) }
   end
 
-  def make_day!(shared:, style: :rotate, people: 7)
+  def make_day!(shared:, people: 7)
     RotationScheduleGenerator.call_grouped_by_code(date: @date) # fixture の分を片付けておく
     Site.update_all(shared_relief: shared)
-    %w[正門 西口 北口].each { |name| RotationGroup.create!(name:, rotation_type: "multi_post", rotation_style: style) }
+    %w[正門 西口 北口].each { |name| RotationGroup.create!(name:, rotation_type: "multi_post") }
     posts = [ active_post("正門荷物検査", "正門"), active_post("西口1", "西口"), active_post("西口2", "西口"), active_post("北口1", "北口"), active_post("北口2", "北口") ]
     WorkHistory.where(work_date: @date).delete_all
     staffs = people.times.map { |i| Staff.create!(name: "共有#{i + 1}").tap { |s| s.work_histories.create!(work_date: @date) } }
@@ -104,20 +104,5 @@ class SharedRelieversOnBoardTest < ActionDispatch::IntegrationTest
     assert_select "#shared-relievers", count: 0
     get board_rotation_groups_path(view: "person")
     assert_select ".person-group-row th.person-group", text: "全体の休憩回し", count: 0
-  end
-
-  test "班の中の休憩回し(「配置場所は固定」の班)は今のまま班に出す(札は付き、全体の休憩回しには出さない)" do
-    group = make_day!(shared: false, style: :stay, people: 8)
-    reliever_ids = SharedReliefScheduler.stay_record_for(group, @date)&.dig("reliever_ids").to_a
-    assert reliever_ids.any?, "前提: 休憩回しの人がいる"
-
-    sign_in_as users(:one)
-    get rotation_group_path(group)
-    assert_response :success
-    assert_select "#rotation-board-#{group.id} .matrix-relief-note", count: 0
-    assert_select "#rotation-board-#{group.id} .staff-relief-tag[title=?]", "持ち場の人が休むコマに、その配置場所へ入ります"
-    assert_select "#rotation-board-#{group.id} .place-relief-mark", count: 0
-    get board_rotation_groups_path(view: "place")
-    assert_select "#shared-relievers", count: 0
   end
 end

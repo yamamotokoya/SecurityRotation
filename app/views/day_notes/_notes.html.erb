@@ -1,4 +1,5 @@
-<%# その日のメモ(時間割の画面・記録の画面)。書き足していく。locals: notes, date, return_to %>
+<%# その日のメモ(記録の画面の「その日のメモ」のタブ・時間割の記録のタブ・見本の時間割の画面)。書き足していく。
+    locals: notes, date, return_to。write_path を渡すと、書く欄の代わりに「書き足す」へのリンクを出す(時間割の記録のタブ) %>
 <section class="card day-notes" aria-labelledby="day-notes-title-<%= date %>">
   <h2 class="card-title" id="day-notes-title-<%= date %>"><%= japanese_date_label(date) %>のメモ</h2>
   <% if notes.any? %>
@@ -13,6 +14,9 @@
   <% else %>
     <p class="text-muted day-note-empty">まだメモはありません。</p>
   <% end %>
+  <% if local_assigns[:write_path] %>
+    <p class="day-note-write-link no-print"><%= link_to "メモを書き足す（その日のメモ）", write_path %></p>
+  <% else %>
   <%= form_with model: DayNote.new(work_date: date), url: day_notes_path, class: "day-note-form no-print" do |f| %>
     <%= f.hidden_field :work_date %>
     <%= hidden_field_tag :return_to, return_to %>
@@ -21,5 +25,6 @@
           placeholder: "例: 13時に正面ゲートで来場者とトラブル、鈴木さん対応" %>
     <p class="form-help">書いたメモはあとから直したり消したりできません（記録として残ります）。書いた人と時刻も残ります。</p>
     <%= f.submit "メモを残す", class: "btn btn-secondary btn-sm" %>
+  <% end %>
   <% end %>
 </section>

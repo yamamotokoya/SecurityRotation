@@ -36,11 +36,11 @@ class AutoAllocationRepeatTest < ActionDispatch::IntegrationTest
     NgPair.create!(staff: people[1], ng_staff: people[2])
 
     %w[standard balanced_pair].each do |policy|
-      post rotation_path, params: { policy: }
+      post daily_plan_rotation_path, params: { policy: }
       first = saved
       assert first["assignments"].values.flatten.any?
       3.times do
-        post rotation_path, params: { policy: }
+        post daily_plan_rotation_path, params: { policy: }
         assert_equal first, saved, "#{policy}: もう一度押しても同じ"
       end
     end
@@ -52,7 +52,7 @@ class AutoAllocationRepeatTest < ActionDispatch::IntegrationTest
     sql = []
     callback = ->(*, payload) { sql << payload[:sql] }
     ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
-      post rotation_path, params: { policy: "standard" }
+      post daily_plan_rotation_path, params: { policy: "standard" }
     end
 
     assert sql.any? { |q| q.match?(/FROM "staffs".*ORDER BY "staffs"\."id" ASC/m) }, "出勤者を ID 順で読む"

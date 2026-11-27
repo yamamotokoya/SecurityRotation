@@ -1,15 +1,15 @@
 require "test_helper"
 
-# 自動配置の画面の「気をつけること」には、配置場所のカードに出ている知らせを全部集める
+# 配置の画面の「気をつけること」には、配置場所のカードに出ている知らせを全部集める
 class RotationCautionsTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as users(:one)
-    Post.update_all(exception_only: true)
+    PostActivation.delete_all # ほかの配置場所はこの日は使わない
     @east = Post.create!(name: "東門", required_count: 2, rotation_type: "single_post")
     @west = Post.create!(name: "西門", required_count: 2, rotation_type: "single_post")
     [ @east, @west ].each { |post| post.post_activations.create!(active_date: Date.current) }
     @staffs = %w[一郎 二郎 三郎 四郎].map { |name| Staff.create!(name: name).tap { |s| s.work_histories.create!(work_date: Date.current) } }
-    post rotation_path, params: { policy: "standard" }
+    post daily_plan_rotation_path, params: { policy: "standard" }
     @work_day = WorkDay.find_by!(date: Date.current)
   end
 
@@ -90,7 +90,7 @@ class RotationCautionsTest < ActionDispatch::IntegrationTest
   test "カードに知らせが無いときだけ「気になるところはありません」と出す" do
     # 1人ずつの持ち場にして、残りの人が休憩を回せるようにする(休憩0の知らせを出さない)
     [ @east, @west ].each { |post| post.update!(required_count: 1) }
-    post rotation_path, params: { policy: "standard" }
+    post daily_plan_rotation_path, params: { policy: "standard" }
     @work_day.reload
     set_warnings(@east => [], @west => [])
     get rotation_path

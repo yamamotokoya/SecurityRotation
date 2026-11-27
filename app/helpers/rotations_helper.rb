@@ -123,9 +123,6 @@ module RotationsHelper
   # その配置場所と同じ班(その日の回り方)の重要な配置場所。班の全員が班の持ち場を交代で回るので、
   # 重要な配置場所を1つでも含む班は、班全体を D の人を入れない所として見る
   def important_posts_in_cluster(post)
-    # 「配置場所は固定」の班は持ち場の人が動かないので、その配置場所が重要なときだけ
-    return (post.important? ? [ post ] : []) if @rest_forecast&.stay_post?(post)
-
     @important_posts_by_key ||= @posts.group_by { |p| RotationScheduleGenerator.group_key_for(p, Current.work_date) }
       .transform_values { |ps| ps.select(&:important?) }
     @important_posts_by_key.fetch(RotationScheduleGenerator.group_key_for(post, Current.work_date), [])
@@ -136,15 +133,6 @@ module RotationsHelper
     texts = posts.group_by { |post| RotationScheduleGenerator.group_key_for(post, Current.work_date) }.filter_map do |key, cluster_posts|
       important = cluster_posts.select(&:important?)
       next if important.empty?
-
-      # 「配置場所は固定」の班は持ち場の人が動かないので、重要な配置場所にいる人だけを数える
-      # (休憩回しで入る人は、下の stay_caution_texts で知らせる)
-      if forecast&.stay_post?(cluster_posts.first)
-        names = caution_names(important.flat_map { |post| post_assignment_check(post).staffs })
-        next if names.nil?
-
-        next "「#{key.last}」のローテーション（配置場所は固定）の重要な配置場所「#{important.map(&:name).join('」「')}」に、要注意（D）の#{names}が入ります。"
-      end
 
       members = cluster_posts.flat_map { |post| post_assignment_check(post).staffs }
       members += forecast.standby_members_for(cluster_posts.first).map(&:first) if forecast && !forecast.shared_post?(cluster_posts.first)
@@ -160,33 +148,19 @@ module RotationsHelper
 
     # 班をまたぐ休憩回しの人は、共有する班の持ち場をすべて回る
     if forecast&.shared?
-      # 「配置場所は固定」の班と、その休憩回しの人は下で別に知らせる
-      shared_important = posts.select { |post| post.important? && forecast.shared_post?(post) && !forecast.stay_post?(post) }
+      shared_important = posts.select { |post| post.important? && forecast.shared_post?(post) }
       relievers = @work_day.unassigned_staff_ids.filter_map { |id| @staffs_by_id[id.to_i] }
-        .select { |staff| (destination = forecast.destination_for(staff)) && destination.kind == :shared && !destination.stay }
+        .select { |staff| (destination = forecast.destination_for(staff)) && destination.kind == :shared }
       names = caution_names(relievers)
       if shared_important.any? && names
         texts << "休憩回しを共有するまとまりには重要な配置場所「#{shared_important.map(&:name).join('」「')}」があり、要注意（D）の#{names}が休憩回しで入ります。"
       end
     end
-    # 「配置場所は固定」の班の休憩回しに D の人が入るとき
-    texts.concat(forecast.stay_caution_texts) if forecast&.stay?
     texts
   end
 
   def caution_names(staffs)
     staffs.uniq.select { |staff| @score_book.caution?(staff) }.map { |staff| "#{staff.name}さん" }.join("、").presence
-  end
-
-  # 「配置場所は固定」の班の休憩回しの人の行き先。休憩回しは、刻みのそろう②の班どうしの
-  # まとまり(RestForecast の stay のまとまり)を回る。どのまとまりに入るかは見込みに出ないので、
-  # まとまりが2つ以上あるときは「か」で並べる。班が多いときは「ほかN班」と縮める
-  #   bundles: [["D", "E", "F"], ["G", "H"]] (まとまりごとの班名)
-  def stay_relief_destination(bundles)
-    words = relief_bundle_words(bundles)
-    return "休憩回し（配置場所は固定のローテーション）" if words.empty?
-
-    "休憩回し（#{words.join("か")}に順に入る）"
   end
 
   # 休憩回しを共有するまとまり(すべての配置場所に入る日)の休憩回しの人の行き先。まとまりはコマの刻みごとに

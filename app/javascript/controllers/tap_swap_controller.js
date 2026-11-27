@@ -1,12 +1,14 @@
 import { Controller } from "@hotwired/stimulus"
+import { openSlotMenu, closeSlotMenu } from "controllers/slot_menu"
 
-// 場所ごとの時間割で、名札を1回押して選び、相手の名札を押すと、その時間の担当を入れ替える。
-// 表の上の「この班の人」の名前を同じように選ぶと、2人の1日の担当を丸ごと入れ替える(確かめてから)。
+// 場所ごとの時間割で、名札を押すと小さな選択(slot_menu.js)が出る: ほかの人と入れ替える・休憩にする・
+// 必要な時間の配置場所に回す・元に戻す。「ほかの人と入れ替える」を選ぶと名札が選んだ状態になり、
+// 相手の名札を押すと、その時間の担当を入れ替える(コマの名札どうしだけ。ドラッグでも入れ替えられる)。
 // ドラッグは長い距離や細かい位置合わせが難しく、スマホでも
 // 使いにくいので、押すだけで入れ替えられるようにする。
 // 全グループの表を並べた画面では表ごとにこのコントローラーが付くので、
 // 選んだものはモジュールの変数に持ち、別の表の相手とも入れ替えられるようにする。
-let selected = null // { kind: "slot" | "staff", element }
+let selected = null // { element }
 
 // 「見る」状態で名札・マスを押したときの案内(画面の下に少しの間だけ出す)。人ごとの表(person_edit_controller.js)でも使う
 let hintTimer = null
@@ -23,16 +25,7 @@ export function showEditHint(message = "配置を変えたり入れ替えたり�
 
 export default class extends Controller {
   pickSlot(event) {
-    // 名札の中の ✎(例外配置のフォーム)を押したときは選ばない
-    if (event.target.closest(".override-editor")) return
-    this.pick("slot", event.currentTarget)
-  }
-
-  pickStaff(event) {
-    this.pick("staff", event.currentTarget)
-  }
-
-  pick(kind, element) {
+    const element = event.currentTarget
     // 時間割の「見る」状態(schedule_edit_controller.js)では選ばない。読んでいるときに触れても入れ替わらない。
     // 押しても何も起きないと迷うので、［編集する］を押すよう短く案内する
     if (element.closest(".is-viewing")) {
@@ -45,33 +38,21 @@ export default class extends Controller {
       this.clear()
       return
     }
-    if (!selected || selected.kind !== kind) {
-      this.clear()
-      selected = { kind, element }
-      element.classList.add("tap-swap-selected")
-      this.showGuide(kind === "slot" ? "入れ替える相手の名札を押してください" : "1日の担当を丸ごと入れ替える相手の名前を押してください")
+    if (!selected) {
+      openSlotMenu(element, { onSwap: () => this.select(element) })
       return
     }
 
     const source = selected.element
     this.clear()
-    if (kind === "slot") {
-      this.send(`/schedule_slots/${source.dataset.slotId}/swap`, { target_slot_id: element.dataset.slotId })
-    } else {
-      if (source === element) return
-      const names = [source, element].map((el) => `${el.dataset.staffName || "この人"}さん`)
-      if (!window.confirm(`${names.join("と")}の1日の担当を丸ごと入れ替えます。よろしいですか？\n（もう一度同じように入れ替えると元に戻ります）`)) return
-      const groupId = this.groupIdOf(source)
-      this.send(`/rotation_groups/${groupId}/swap_staff_schedules`, {
-        staff_a_id: source.dataset.staffId,
-        staff_b_id: element.dataset.staffId,
-        target_group_id: this.groupIdOf(element)
-      })
-    }
+    this.send(`/schedule_slots/${source.dataset.slotId}/swap`, { target_slot_id: element.dataset.slotId })
   }
 
-  groupIdOf(element) {
-    return element.closest("[data-rotation-group-id]")?.dataset.rotationGroupId
+  select(element) {
+    this.clear()
+    selected = { element }
+    element.classList.add("tap-swap-selected")
+    this.showGuide("入れ替える相手の名札を押してください")
   }
 
   async send(url, body) {
@@ -103,6 +84,7 @@ export default class extends Controller {
   }
 
   clear() {
+    closeSlotMenu()
     selected?.element.classList.remove("tap-swap-selected")
     selected = null
     document.querySelectorAll(".tap-swap-guide").forEach((el) => el.remove())

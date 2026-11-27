@@ -54,10 +54,11 @@ class TenantIsolationTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "ほかの会社のスタッフは名簿から加えられない" do
+  test "ほかの会社のスタッフと同じ社員番号・氏名で登録しても、ほかの会社の人は加わらない(自分の会社の新しい人になる)" do
     sign_in_as users(:one)
+    @other_org_staff.update_columns(employee_number: "OTHER-ORG-1") if @other_org_staff.employee_number.blank?
 
-    post join_staffs_url, params: { staff_id: @other_org_staff.id }
+    post staffs_url, params: { staff: { employee_number: @other_org_staff.employee_number, name: @other_org_staff.name } }
     assert_not @other_org_staff.site_staffs.exists?(site: sites(:one))
   end
 
@@ -105,7 +106,7 @@ class TwoSitesFlowTest < ActionDispatch::IntegrationTest
     sites.each do |site|
       patch current_site_url, params: { site_id: site.id }
       post load_sample_onboarding_url
-      post rotation_url, params: { policy: "standard" }
+      post daily_plan_rotation_url, params: { policy: "standard" }
       post generate_by_code_rotation_groups_url
       get board_rotation_groups_url(view: "place")
       # 説明文ではなく、時間割の表の列の見出しに配置場所の名前が出ていること(救護室は説明文に出てこない)

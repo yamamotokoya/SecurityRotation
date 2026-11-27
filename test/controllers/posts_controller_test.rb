@@ -65,6 +65,36 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#post_#{@post.id} .manage-condition", text: "重要・A以上2人"
   end
 
+  test "配置場所の登録で「必要な時間」を決められ、空にすると一日中に戻る。例外専用の選択は出さない" do
+    get edit_post_url(@post)
+    assert_select "input[type=time][name=?]", "post[need_start]"
+    assert_select "input[type=time][name=?]", "post[need_end]"
+    assert_select "input[name=?]", "post[exception_only]", 0
+    assert_no_match "例外専用", response.body
+
+    patch post_url(@post), params: { post: { name: @post.name, need_start: "11:00", need_end: "14:00" } }
+    assert_equal "11:00〜14:00", @post.reload.need_label
+
+    patch post_url(@post), params: { post: { name: @post.name, need_start: "11:00", need_end: "" } }
+    assert_response :unprocessable_content
+    assert_match "両方入れてください", response.body
+    assert_equal "11:00〜14:00", @post.reload.need_label, "片方だけなら保存しない"
+
+    patch post_url(@post), params: { post: { name: @post.name, need_start: "", need_end: "" } }
+    assert @post.reload.all_day?
+  end
+
+  test "交代なしの配置の登録で「休憩の時間」を決められる" do
+    get edit_post_url(@post)
+    assert_select "input[type=time][name=?]", "post[break_start]"
+    assert_select "input[type=time][name=?]", "post[break_end]"
+
+    patch post_url(@post), params: { post: { name: @post.name, rotation_type: "fixed", break_start: "12:00", break_end: "13:00" } }
+    assert_equal "12:00〜13:00", @post.reload.break_label
+    get post_url(@post)
+    assert_select "td", text: "12:00〜13:00"
+  end
+
   test "A以上の人数は、必要人数より多くできない" do
     patch post_url(@post), params: { post: { name: @post.name, required_count: 1, min_a_count: 2 } }
     assert_response :unprocessable_content
@@ -207,19 +237,6 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 2, @post.required_count
     assert_equal "東園エリア", @post.rotation_group_code
     assert_includes group.reload.posts, @post
-  end
-
-  test "循環グループに入っている配置場所を例外専用にすると、グループから外れる" do
-    other = Post.create!(name: "他のポスト", rotation_type: "multi_post", rotation_group_code: "東園エリア")
-    @post.update!(rotation_type: "multi_post", rotation_group_code: "東園エリア")
-    group = RotationGroup.for_post!(@post)
-    RotationGroup.for_post!(other)
-
-    patch post_url(@post), params: { post: { name: @post.name, exception_only: "1" } }
-
-    assert_nil @post.reload.rotation_group_code
-    assert_not_includes group.reload.posts, @post
-    assert_includes group.posts, other
   end
 
   test "配置場所の一覧には、班をまたぐ休憩回しの設定を出さない(班の画面へ移した)" do

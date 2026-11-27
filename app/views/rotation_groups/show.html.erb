@@ -7,23 +7,22 @@
   <div class="board-toolbar board-toolbar-top">
     <%= link_to board_rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>すべてのローテーションの時間割へ<% end %>
     <%= render "edit_toggle" %>
+    <%= render "add_staff_button" %>
   </div>
 
   <details class="hint-banner no-print edit-only">
     <summary><strong>入れ替えのしかた</strong></summary>
     <ul>
-      <li>表は、横が配置場所、縦が時間です。マスの名札を1回押して選び、入れ替えたい相手の名札を押すと、2人の担当が入れ替わります（相手の名札に重ねるドラッグでもできます。スマホでは、名札を少し長押ししてから動かします。さっと指を動かすと、画面が動きます）。右の「休憩」「待機」の名札とも入れ替えられます。</li>
-      <li>表の上の「このローテーションの人」の名前を2人選ぶと、2人のその日の担当が丸ごと入れ替わります。</li>
-      <li>名札の「✎」から、その人のその時間だけ、ほかの配置場所や休憩・待機にできます（余った人の休憩のコマを待機にするときも、ここから選びます）。「通常のローテーション順に戻す」で1つずつ元に戻せます。</li>
+      <li>表は、横が配置場所、縦が時間です。名札を押すと、「ほかの人と入れ替える」「休憩にする」「（必要な時間の配置場所）に回す」「元に戻す」が出ます。変えたマスには「変更」の印が付き、作り直しても残ります。抜けた配置場所は「（休憩で空き）」と出て、空けたままになります。</li>
+      <li>「ほかの人と入れ替える」を選んでから相手の名札を押すと、2人の担当が入れ替わります（相手の名札に重ねるドラッグでもできます。スマホでは、名札を少し長押ししてから動かします。さっと指を動かすと、画面が動きます）。</li>
+      <li>お昼だけ・閉館のときだけ人が要る配置場所は、配置場所の登録で「必要な時間」を決めると、その時間だけ人が入ります。</li>
       <li>時間の下の分数を変えると、そのコマだけ交代の間隔を変えられます（例: 12:00 のコマだけ60分交代に）。あとのコマの時間は自動でずれます。</li>
     </ul>
   </details>
 
-  <%# 「配置場所は固定」の班の知らせは、表の上に並べず「お知らせ（◯件）」にまとめる(押すと開く) %>
-  <%= render "notice_box", sections: [ { title: nil, id: nil, items: stay_warning_notices(@stay_warnings) } ], key: "group-page-#{@rotation_group.id}" %>
+  <%# 出勤しているのに、どのローテーションにも入っていない人の知らせ。［入れる］は出勤登録の画面の追加の流れへ %>
+  <%= render "unassigned_staff_pool", unassigned_staffs: @unassigned_staffs, groups: [ @rotation_group ], return_to: request.fullpath %>
 </div>
 
 <%= render "matrix", **@board %>
-
-<%= render "unassigned_staff_pool", unassigned_staffs: @unassigned_staffs %>
 </div>

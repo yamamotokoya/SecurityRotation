@@ -40,45 +40,4 @@ class SurplusRestAndStandbyTest < ActiveSupport::TestCase
 
     assert_equal [ "rest" ], off_duty_types.keys
   end
-
-  test "休憩のコマを例外で待機にすると、その班を作り直しても待機のまま残り、休憩の合計にも数える" do
-    a = active_post("入口", "multi_post", code: "検証班")
-    b = active_post("受付", "multi_post", code: "検証班")
-    staffs = [ staff("一"), staff("二"), staff("三") ]
-    run_day!([ a, b ])
-    group = RotationGroup.find_by!(name: "検証班")
-    resting = group.slots_on(@date).rest.order(:start_time).first
-    minutes_before = RestSummary.new(@date).minutes_for(resting.staff)
-
-    group.schedule_overrides.create!(staff: resting.staff, start_time: resting.start_time, work_date: @date, slot_type: :standby)
-    RotationScheduleGenerator.new(group, date: @date).call
-
-    slot = group.slots_on(@date).find_by!(staff: resting.staff, start_time: resting.start_time)
-    assert slot.standby?, "そのコマは待機"
-    assert_nil slot.post
-    assert_equal minutes_before, RestSummary.new(@date).minutes_for(resting.staff), "待機も休憩として数える(合計は変わらない)"
-    assert_equal 1, group.slots_on(@date).standby.count, "待機になるのは選んだコマだけ"
-    assert_equal staffs.size * 18, group.slots_on(@date).count
-  end
-
-  test "班をまたいで休憩回しを共有する班でも、例外の待機は配置場所の無い待機のコマになる" do
-    Site.update_all(shared_relief: true)
-    posts = [ active_post("単独A", "single_post"), active_post("単独B", "single_post") ]
-    3.times { |i| staff("共有#{i + 1}") }
-    run_day!(posts)
-    resting = ScheduleSlot.where(work_date: @date).rest.order(:start_time).first
-    group = resting.rotation_group
-    assert SharedReliefScheduler.shared_on?(group, @date), "前提: 共有している"
-
-    group.schedule_overrides.create!(staff: resting.staff, start_time: resting.start_time, work_date: @date, slot_type: :standby)
-    RotationScheduleGenerator.new(group, date: @date).call
-
-    slots = ScheduleSlot.where(work_date: @date, staff: resting.staff, start_time: resting.start_time)
-    assert_equal [ [ "standby", nil ] ], slots.pluck(:slot_type, :post_id), "持ち場の無い勤務にならず、待機になる"
-    times = ScheduleSlot.where(work_date: @date).distinct.pluck(:start_time)
-    times.each do |time|
-      assert_equal posts.map(&:id).sort, ScheduleSlot.where(work_date: @date, start_time: time, slot_type: :duty).pluck(:post_id).sort,
-                   "#{time.strftime('%H:%M')} の席は全部埋まる"
-    end
-  end
 end

@@ -33,7 +33,7 @@ class DailyPlanBuilderTest < ActiveSupport::TestCase
     assert_equal @staffs.map(&:id).sort, staffed.sort, "出勤の5人とも時間割に入る"
   end
 
-  test "自動配置の画面で［自動配置］→［時間割を作る］と押したときと同じ時間割になる" do
+  test "配置の画面で［自動配置］→［時間割を作る］と押したときと同じ時間割になる" do
     DailyPlanBuilder.new(date: @day, policy: "standard").allocate
     work_day = WorkDay.for(@day)
     RotationScheduleGenerator.call_grouped_by_code(date: @day, assignments: work_day.assignments, standby: work_day.standby_groups)
@@ -85,16 +85,6 @@ class DailyPlanBuilderTest < ActiveSupport::TestCase
     result = DailyPlanBuilder.new(date: @day).call
     assert_equal :missing, result.status
     assert_equal [ :posts ], result.missing
-  end
-
-  test "作り直すと、その日の例外配置は持ち越さない(［時間割を作る］と同じ)" do
-    DailyPlanBuilder.new(date: @day).call
-    group = RotationGroup.find_by!(name: "正門・東口")
-    staff = group.staffs_on(@day).first
-    ScheduleOverride.create!(rotation_group: group, staff:, work_date: @day, start_time: Time.zone.parse("09:00"), slot_type: "rest")
-
-    DailyPlanBuilder.new(date: @day).call
-    assert_not group.overrides_on(@day).exists?
   end
 
   test "必要人数に出勤者が足りないときは、配置して時間割も作り、足りない人数を返す" do

@@ -1,0 +1,13 @@
+<%# 「記録」の画面のタブ(RecordsHelper#record_tabs)。locals: current(:schedule / :notes / :trouble / :staff)、date(省略可)。
+    スマホ幅では2列に並べる(横にはみ出さない) %>
+<nav class="record-tabs no-print" aria-label="記録">
+  <% record_tabs(date: local_assigns[:date]).each do |tab| %>
+    <% here = tab.key == current %>
+    <%= link_to tab.path, class: [ "record-tab", ("is-current" if here) ], aria: { current: (here ? "page" : nil) } do %>
+      <span class="record-tab-label"><%= tab.label %></span>
+      <% if tab.count.to_i.positive? %>
+        <span class="record-tab-count">未確認 <%= tab.count %></span>
+      <% end %>
+    <% end %>
+  <% end %>
+</nav>

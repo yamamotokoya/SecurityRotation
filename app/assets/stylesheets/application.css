@@ -1085,7 +1085,7 @@ textarea.form-control { min-height: 0; }
 .post-card:target { outline: 2px solid var(--warn); outline-offset: 2px; }
 @media (max-width: 1023px) { .post-card { scroll-margin-top: 12px; } }
 
-/* 自動で配置する(方針を選んで実行) */
+/* 配置から時間割まで作る(方針を選んで実行) */
 .policy-card {
   background-color: var(--surface);
   border: 1px solid var(--line);
@@ -1099,7 +1099,7 @@ textarea.form-control { min-height: 0; }
 .policy-select-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .policy-select-row select { flex: 1 1 220px; min-width: 0; }
 .policy-select-row .btn { flex: 0 0 auto; }
-/* ［配置から時間割まで作る］と［自動で配置する］。狭い幅では縦に並べ、指で押しやすい幅にする */
+/* ［配置から時間割まで作る］。狭い幅では指で押しやすい幅にする */
 .policy-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 .policy-actions .btn { flex: 1 1 220px; white-space: normal; }
 .policy-actions-help { margin: 10px 0 0; }
@@ -1569,23 +1569,10 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 }
 .notice-card-warning { background-color: var(--warn-bg); border: 1px solid #F3C9A4; color: var(--warn-text); }
 
-/* ==================================================================
-   ひな形・別の日からのコピー
-================================================================== */
-.template-bar {
-  margin-bottom: 16px;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-.template-bar-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-.template-bar-head strong { color: var(--navy); }
-.template-bar-row { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+/* 1行に並べる小さなフォーム(会社の設定・資格・NGペアなど) */
 .template-bar-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; max-width: 100%; }
 .template-bar-form .form-control { width: auto; min-width: 0; max-width: 100%; }
 .template-bar-form input[type="text"] { flex: 1 1 140px; }
-.template-bar-note { margin: 8px 0 0; font-size: 12px; }
 
 /* ==================================================================
    時間割の表(班の時間割・すべての班の時間割)
@@ -1795,18 +1782,6 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .place-col-off .place-tag { border-style: dashed; color: var(--muted); }
 .place-col-off .place-tag .slot-name { font-weight: 500; }
 .place-col-rest .place-tag { background: transparent; }
-/* 「配置場所は固定」の休憩回しの人は、持ち場の人と見分けられるよう下に線 */
-.place-tag-reliever { box-shadow: inset 0 -2px 0 var(--navy); }
-.place-override-mark {
-  padding: 0 5px;
-  border-radius: var(--radius-full);
-  background: var(--surface);
-  color: var(--navy-2);
-  box-shadow: inset 0 0 0 1px var(--navy-2);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.5;
-}
 /* 全体の休憩回しの人(班に属さず全部の班を回る)の印。班の外から来た人と分かるよう、灰色の小さな札 */
 .place-relief-mark {
   display: inline-block;
@@ -1834,29 +1809,11 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 }
 .place-slot-list:empty + .place-gap { margin-top: 0; }
 
-/* 名札の ✎(例外配置)。右上の角に小さく置き、開くと名札の下に選ぶ欄が出る */
-.place-tag .override-editor { margin: 0; }
-.place-tag .override-editor summary {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  min-height: 22px;
-  color: inherit;
-  opacity: 0.7;
-}
-.place-tag .override-editor[open] { flex-basis: 100%; }
-.place-tag .override-editor[open] summary { opacity: 1; }
-.place-tag .override-form select { background: var(--surface); color: var(--text); }
-.is-editing .place-tag:has(.override-editor) { padding-right: 20px; }
 
-/* この班の人(休憩の合計・2人の1日を丸ごと入れ替える) */
+/* この班の人と休憩の合計(見るだけ) */
 .matrix-people { margin: 0 0 10px; }
 .matrix-people-lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 6px; }
 .matrix-people-title { font-size: var(--fs-small); font-weight: 700; color: var(--navy); }
-.matrix-people-note { font-size: 12px; color: var(--muted); }
 .matrix-people-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .matrix-person {
   display: inline-flex;
@@ -1875,14 +1832,14 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   -webkit-user-select: none;
 }
 .matrix-person-name { font-weight: 700; }
+/* 当日の朝に足した人の来る時刻(「13:00〜」) */
+.staff-arrival { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .matrix-person .staff-rest-minutes { display: inline; font-size: 11.5px; color: var(--muted); }
 .matrix-person .staff-relief-tag { display: inline-block; margin: 0; }
 /* 班をまたいで休憩回しを共有する班の、休憩回しの人の一言(表の上) */
 .matrix-relief-note { margin: 0 0 6px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .matrix-relief-note a { color: var(--navy-2); }
 .matrix-person .staff-rest-other { white-space: nowrap; }
-.is-editing .matrix-person { cursor: pointer; box-shadow: inset 0 0 0 1px currentColor; }
-.matrix-person.drop-target-highlight { outline: 2px solid var(--navy); outline-offset: 2px; }
 
 /* 時間割は1枚で全部の行を出し、縦は画面のスクロールだけにする(表の中と外で2回スクロールしない。班長の声)。
    横に入りきらないときだけ表の中を横に動かす(時刻の列は左に残る)。見出しの行は画面の上に貼り付ける(sticky_head_controller.js) */
@@ -1935,27 +1892,6 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 }
 
 
-.override-editor { margin-top: 2px; }
-.override-editor summary {
-  list-style: none;
-  cursor: pointer;
-  min-height: 24px;
-  font-size: 11px;
-  color: var(--gray-400);
-  text-align: center;
-}
-.override-editor summary::-webkit-details-marker { display: none; }
-.override-editor[open] summary,
-.override-active summary { color: var(--navy-2); font-weight: 700; }
-.override-form { margin-top: 2px; }
-.override-form select {
-  width: 100%;
-  font-size: 11px;
-  padding: 2px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  font-family: inherit;
-}
 
 /* 時間割: 休憩の偏りと、休憩の無い人の知らせ */
 .staff-rest-minutes { display: block; font-size: 11px; font-weight: 400; opacity: 0.9; }
@@ -1971,90 +1907,14 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   .relief-mode-form noscript { grid-column: 1 / -1; }
 }
 
-/* 休憩回しの登録: ローテーションの休憩回しが入る配置場所(ふだんは畳む欄。ローテーションごとに配置場所のチェック) */
-.relief-setting-page { max-width: 880px; }
-.relief-posts-card { padding-top: 0; padding-bottom: 0; }
-.relief-posts-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 12px;
-  min-height: 48px;
-  padding: 14px 28px 14px 0;
-  position: relative;
-  cursor: pointer;
-  list-style: none;
-}
-.relief-posts-summary::-webkit-details-marker { display: none; }
-.relief-posts-summary::after {
-  content: "";
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  border-right: 1.5px solid var(--navy);
-  border-bottom: 1.5px solid var(--navy);
-  transform: translateY(-70%) rotate(45deg);
-}
-.relief-posts-card[open] > .relief-posts-summary::after { transform: translateY(-20%) rotate(-135deg); }
-.relief-posts-title { font-size: 16px; font-weight: 700; color: var(--navy); overflow-wrap: anywhere; }
-.relief-posts-state { font-size: 13px; color: var(--muted); }
-.relief-posts-body { padding: 4px 0 20px; border-top: 1px solid var(--line); }
-.relief-posts-body .relief-mode-lead { margin: 12px 0; }
-.relief-rotation { margin: 0 0 16px; padding: 0; border: 0; min-width: 0; }
-.relief-rotation-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 0; margin: 0 0 6px; }
-.relief-rotation-head strong { color: var(--navy); overflow-wrap: anywhere; }
-.relief-post-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-.relief-post-row { padding: 6px 0; border-bottom: 1px solid var(--line); min-width: 0; }
-.relief-post-check { display: flex; align-items: flex-start; gap: 10px; min-height: 40px; padding: 4px 0; cursor: pointer; }
-.relief-post-check input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--navy); }
-.relief-post-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
-.relief-post-name strong { color: var(--text); overflow-wrap: anywhere; }
-.relief-post-meta { font-size: 13px; color: var(--muted); }
-.relief-post-owner { font-size: 12px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--navy-2); background: var(--bg); }
-.relief-post-owner[hidden] { display: none; }
-.relief-post-note { margin: 0 0 4px 30px; font-size: 12px; color: var(--muted); }
-.relief-post-note.is-warn { display: inline-block; padding: 4px 8px; border-radius: var(--radius-md); background: var(--warn-bg); color: var(--warn-text); font-size: 13px; }
-.relief-post-row.is-unfit .relief-post-check { cursor: default; }
-.relief-post-row.is-unfit .relief-post-name strong { color: var(--muted); }
-.relief-post-none { margin: 0; padding: 10px 0; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
-/* 入れない配置場所(勤務時間が重ならない・交代間隔が違う)。ふだんは畳む */
-.relief-unfit { margin-top: 4px; }
-.relief-unfit > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 13px; color: var(--navy-2); cursor: pointer; list-style: none; }
-.relief-unfit > summary::-webkit-details-marker { display: none; }
-.relief-unfit > summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); }
-.relief-unfit[open] > summary::before { transform: rotate(45deg); }
-.relief-unfit-lead { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
-.relief-post-row.has-error { background: var(--danger-bg); }
-.relief-post-error { margin: 0 0 4px 30px; font-size: 13px; color: var(--danger-text); }
-.relief-posts-empty { margin: 0; font-size: 14px; line-height: 1.7; }
-.relief-posts-actions { margin-top: 16px; }
+/* 配置場所の「必要な時間」(11:00 〜 14:00) */
+.need-time-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.need-time-sep { color: var(--muted); }
 
-/* どの班にも入っていない出勤の人 */
-.unassigned-pool-card {
-  max-width: 1040px;
-  margin: 20px auto 0;
-  padding: 16px 20px;
-  background-color: var(--surface);
-  border: 1px dashed var(--warn);
-  border-radius: var(--radius-lg);
-}
-.unassigned-pool-card h3 { margin: 0 0 6px; font-size: 15px; color: var(--warn-text); display: flex; align-items: center; gap: 6px; }
-.unassigned-pool-card p { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
-.unassigned-pool-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; min-height: 44px; }
-.unassigned-pool-list li {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--tap);
-  padding: 0 14px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  cursor: grab;
-  font-size: 14px;
-}
+/* 休憩回しの登録(範囲を選ぶだけの1画面) */
+.relief-setting-page { max-width: 880px; }
+
+/* どのローテーションにも入っていない出勤の人の知らせ(.unassigned-pool-note)は、このファイルの終わりの方 */
 
 /* 隊員への共有リンク */
 .share-box {
@@ -2894,7 +2754,6 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   .header-actions,
   .hint-banner,
   .onboarding-hint,
-  .override-editor,
   .time-slot-edit-form,
   .ng-alert-banner,
   .post-guide-body,
@@ -3331,10 +3190,6 @@ input[type="radio"]:focus-visible,
   .place-matrix-table thead th { position: static; }
   .place-matrix-table thead th.sticky-col { position: sticky; }
   /* 見出しの行は画面の上に貼り付く(sticky_head_controller.js)ので、8コマごとの名前の行は出さない */
-  /* ✎ は名札の右の帯全体を押せるようにする(押し外して入れ替えの選択が始まらないように) */
-  .place-tag .override-editor summary { width: 30px; min-height: 0; top: 0; bottom: 0; height: auto; font-size: 13px; }
-  .is-editing .place-tag:has(.override-editor) { padding-right: 28px; }
-  .place-tag .override-editor[open] summary { bottom: auto; height: 32px; }
   /* ✎ の帯のぶん、［編集する］のときだけマスを広げて名前が切れないようにする */
   .is-editing .place-matrix-table thead th:not(.sticky-col),
   .is-editing .place-slot-cell { width: 116px; min-width: 116px; max-width: 116px; }
@@ -3595,9 +3450,7 @@ input[type="radio"]:focus-visible,
 
 /* 「見る」状態では、直すための道具を出さない。名札をつかむ形のカーソルもやめる */
 .is-viewing .edit-only { display: none !important; }
-.is-viewing .matrix-person,
-.is-viewing .unassigned-pool-list li,
-.unassigned-pool-list-static li { cursor: default; }
+.is-viewing .matrix-person { cursor: default; }
 
 /* ---- 今のコマ(now_slot_controller.js。共有リンクはページの中の小さな JS) ----
    今の時刻を含むコマの行を紺の帯にする(線より見やすいという現場の声)。行のマスは紺地に白い文字、
@@ -3681,29 +3534,10 @@ tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color
   .shared-timeline-item.is-now .shared-timeline-time::before { margin: 0 0 3px; }
 }
 
-/* ---- ✎ の「元の配置場所は」(場所ごとの表の ✎・人ごとの表の選ぶ欄) ---- */
-.fill-original { margin: 4px 0 6px; padding: 0; border: 0; min-width: 0; text-align: left; }
-.fill-original legend { padding: 0; margin: 0 0 2px; font-size: 12px; font-weight: 700; color: var(--navy); overflow-wrap: anywhere; }
-.fill-original-choice { display: flex; align-items: center; gap: 6px; min-height: 30px; font-size: 13px; font-weight: 400; color: var(--text); cursor: pointer; }
-.fill-original-choice input { flex: none; width: 18px; height: 18px; margin: 0; }
-.place-tag .override-form { flex-basis: 100%; }
-
 /* ---- 人ごとの表の［編集する］(person_edit_controller.js) ---- */
 .is-editing .person-cell-editable { cursor: pointer; }
 .is-editing .person-cell-editable:hover { box-shadow: inset 0 0 0 2px var(--navy-2); }
 .person-table td.tap-swap-selected { outline: 3px solid var(--navy); outline-offset: -3px; box-shadow: none; }
-.person-cell-override {
-  display: inline-block;
-  margin-top: 2px;
-  padding: 0 5px;
-  border-radius: var(--radius-full);
-  background: var(--surface);
-  color: var(--navy-2);
-  box-shadow: inset 0 0 0 1px var(--navy-2);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.5;
-}
 .is-editing .person-card { box-shadow: 0 0 0 2px var(--navy-2); }
 /* マスを押したときの選ぶ欄。画面の下に出す(スマホで指が届くところ) */
 .person-edit-panel {
@@ -3722,11 +3556,25 @@ tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color
   box-shadow: var(--shadow-md);
 }
 .person-edit-panel[hidden] { display: none; }
+/* 名札(マス)を押したときの小さな選択(slot_menu.js)。ボタンは縦に並べ、指で押しやすい高さにする(オレンジは使わない) */
+.slot-menu { z-index: 45; }
+.slot-menu-actions { display: grid; gap: 8px; margin: 6px 0 8px; }
+.slot-menu-actions .btn { width: 100%; min-height: var(--tap); justify-content: center; white-space: normal; overflow-wrap: anywhere; }
+.place-tag.slot-menu-open, .person-table td.slot-menu-open { outline: 3px solid var(--navy); outline-offset: -3px; }
+/* この時間だけ変えたマスの印(作り直しても残る) */
+.place-change-mark {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--navy-2);
+  box-shadow: inset 0 0 0 1px var(--navy-2);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+}
 .person-edit-title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--navy); overflow-wrap: anywhere; }
 .person-edit-hint { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
-.person-edit-form { display: grid; gap: 6px; }
-.person-edit-select-label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--navy); }
-.person-edit-select-label .form-control { width: 100%; }
 .person-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .person-edit-actions .btn { flex: 1 1 auto; min-height: var(--tap); justify-content: center; }
 
@@ -3734,8 +3582,6 @@ tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color
 .person-cell-place { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
 .person-cell-place:hover { text-decoration-style: solid; }
 .is-editing .person-cell-place { text-decoration: none; }
-/* 列の見出しの名前(2人の1日の入れ替え) */
-.is-editing .person-staff-swappable { cursor: pointer; }
 .person-table th.tap-swap-selected { outline: 3px solid var(--navy); outline-offset: -3px; box-shadow: none; }
 /* 班の見出しの「ローテーション順」「時間割の設定」(編集するときだけ) */
 .person-group-actions { display: inline-flex; gap: 10px; margin-left: 10px; font-weight: 700; }
@@ -3902,6 +3748,7 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   overflow-wrap: anywhere;
 }
 .person-staff-name { display: block; }
+.person-staff .staff-arrival { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 500; }
 .person-staff-rest { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 500; color: var(--muted); }
 .person-staff .staff-relief-tag { margin-top: 3px; }
 
@@ -4106,7 +3953,7 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 
 /* ==================================================================
    配置場所の負担度(ドクロの印。PostsHelper#burden_skulls)
-   配置場所の画面と自動配置の画面だけに出す。色は控えめな紺の線。半分は左半分だけ見せる
+   配置場所の画面と配置の画面だけに出す。色は控えめな紺の線。半分は左半分だけ見せる
 ================================================================== */
 .burden-skulls {
   display: inline-flex;
@@ -4179,7 +4026,7 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 }
 
 /* ==================================================================
-   その日の配置場所(配置場所の画面・自動配置の画面の［編集］)
+   その日の配置場所(配置場所の画面・配置の画面の［編集］)
    毎日見る画面なので、名前とスイッチだけを並べる。スイッチは指で押しやすい大きさにし、
    状態は色だけでなく「必要」「不要」「一部」の文字でも出す
 ================================================================== */
@@ -4308,7 +4155,7 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   .day-switch-track, .day-switch-knob { transition: none; }
 }
 
-/* 畳んだ欄(その日だけ単独で使う・ひな形とコピー) */
+/* 畳んだ欄(その日だけ単独で使う) */
 .switch-fold {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -4331,8 +4178,6 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .switch-fold > summary::before { content: "＋"; width: 1em; flex: none; }
 .switch-fold[open] > summary::before { content: "－"; }
 .switch-fold-note { margin: 0; padding: 0 16px 10px; color: var(--muted); font-size: 13px; }
-.day-posts-templates { margin-top: 12px; }
-.day-posts-templates .template-bar { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .day-posts-manage { margin: 20px 0 8px; display: flex; justify-content: center; }
 .day-posts-manage .btn { gap: 8px; }
 @media (max-width: 640px) {
@@ -4385,7 +4230,7 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   .attendance-card-head { padding: 10px 12px; }
 }
 
-/* 自動配置の画面の上の1行。［編集］で、その場でスイッチの一覧が開く */
+/* 配置の画面の上の1行。［編集］で、その場でスイッチの一覧が開く */
 .day-posts-bar {
   margin: 0 0 16px;
   background: var(--surface);
@@ -4450,3 +4295,127 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 
 /* 休憩回しの範囲の選択肢の名前は1行に収める(スマホでは字を少し小さくする。2026-11-22 作り手の声) */
 .relief-mode-card .type-title { white-space: nowrap; font-size: clamp(12px, 3.3vw, 17px); }
+
+/* ==================================================================
+   「記録」の画面のタブ(時間割の記録・その日のメモ・トラブル報告・スタッフからの報告。records/_tabs)
+   広い幅では1列に並べ、スマホ幅(〜600px)では2列にして横にはみ出さない
+================================================================== */
+.record-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 16px;
+}
+.record-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  text-decoration: none;
+}
+.record-tab:hover { border-color: var(--navy-2); color: var(--navy); }
+.record-tab.is-current { background: var(--navy); border-color: var(--navy); color: #FFFFFF; font-weight: 700; }
+.record-tab-count {
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .record-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .record-tab { justify-content: center; flex-wrap: wrap; text-align: center; min-width: 0; padding: 6px 8px; font-size: 13px; }
+  .record-tab-label { overflow-wrap: anywhere; }
+}
+.record-notes-link { font-size: 13px; margin: 0 0 16px; }
+.day-note-write-link { margin: 0; font-size: 14px; }
+
+/* 時間割の画面の下の「その日のメモ」(件数と、記録の画面へのリンクだけ) */
+.board-notes-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.board-notes-text { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.board-notes-card + .board-notes-link { margin-top: -8px; }
+
+/* ローテーションの一覧の「回る配置場所」(名前をそのまま並べる) */
+.group-post-names { overflow-wrap: anywhere; }
+
+/* ==================================================================
+   時間割の［スタッフを追加する］と、出勤登録の行の［時間割に追加］(staffs/_schedule_add)
+================================================================== */
+.add-staff-button { display: inline-flex; align-items: center; gap: 4px; }
+.unassigned-pool-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid #F3C9A4;
+  border-radius: var(--radius-md);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 14px;
+}
+.unassigned-pool-note-text { display: flex; align-items: flex-start; gap: 6px; margin: 0; flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.unassigned-pool-note-text .icon { flex: none; margin-top: 3px; }
+.unassigned-pool-note-link { flex: none; background: var(--surface); }
+
+.schedule-add-guide {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.schedule-add-guide h2 { margin: 0 0 6px; font-size: 16px; color: var(--navy); }
+.schedule-add-guide ol { margin: 0; padding-left: 1.4em; font-size: 14px; line-height: 1.7; }
+.schedule-add-guide-count { margin: 8px 0 0; font-size: 14px; color: var(--warn-text); }
+.schedule-add-alert {
+  display: flex; align-items: flex-start; gap: 6px;
+  margin: 0 0 12px; padding: 8px 12px;
+  border-radius: var(--radius-md); background: var(--warn-bg); color: var(--warn-text); font-size: 14px;
+}
+.schedule-add-alert .icon { flex: none; margin-top: 3px; }
+
+.attendance-row.has-schedule-add { flex-wrap: wrap; }
+.schedule-add { flex: 1 0 100%; min-width: 0; margin: 2px 0 6px; }
+.schedule-add-summary {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 10px;
+  min-height: 32px; cursor: pointer; list-style: none;
+  color: var(--navy-2); font-size: 14px; font-weight: 700;
+}
+.schedule-add-summary::-webkit-details-marker { display: none; }
+.schedule-add-summary-label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.schedule-add-note { color: var(--warn-text); font-size: 12px; font-weight: 400; }
+.schedule-add-form {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px;
+  margin-top: 6px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--bg);
+}
+.schedule-add-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; }
+.schedule-add-target { flex-direction: row; align-items: center; min-height: 40px; font-size: 14px; }
+.schedule-add-label { color: var(--muted); }
+.schedule-add-time { width: 8.5em; }
+.schedule-add-select { width: auto; min-width: 0; max-width: 100%; }
+.schedule-add-field:has(.schedule-add-select) { flex: 1 1 160px; }
+.schedule-add-submit { min-height: 40px; }
+.schedule-add-help { flex: 1 0 100%; margin: 0; color: var(--muted); font-size: 12px; }

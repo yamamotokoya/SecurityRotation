@@ -6,8 +6,8 @@
 # 夜勤の班や交代の間隔が違う班が混ざっても行がずれない。
 #
 # ■ 列の並び
-# 班の並び(自動配置の画面と同じ。RotationDisplayOrder)→ 班の中は場所ごとの表と同じ並び
-# (名前順。「配置場所は固定」の班は持ち場の人 → 休憩回しの人)。
+# 班の並び(配置の画面と同じ。RotationDisplayOrder)→ 班の中は場所ごとの表と同じ並び
+# (名前順)。
 # ほかの班へ休憩回しで入る人は、最初に出てくる班の列に1回だけ出す。
 # 全体の休憩回しの人(班をまたいで全部の班を回る人。どの班にも属さない)は、班の列に入れず、
 # 右端に「全体の休憩回し」のまとまりとして並べる(OVERALL_RELIEF)。
@@ -131,13 +131,11 @@ module PersonBoardHelper
     columns = boards.flat_map do |board|
       group = board[:rotation_group]
       staffs = board[:schedule_slots].map(&:staff).compact.uniq.sort_by { |staff| staff.name.to_s }
-      reliever_ids = group.stays_put? ? stay_reliever_ids_for(group, date) : Set.new
-      staffs = staffs.sort_by.with_index { |staff, i| [ reliever_ids.include?(staff.id) ? 1 : 0, i ] }
       staffs.filter_map do |staff|
         next if overall_ids.include?(staff.id)
         next unless seen.add?(staff.id)
 
-        Column.new(staff:, group:, reliever: reliever_ids.include?(staff.id))
+        Column.new(staff:, group:, reliever: false)
       end
     end
     overall = boards.flat_map { |board| board[:schedule_slots].map(&:staff) }.compact.uniq

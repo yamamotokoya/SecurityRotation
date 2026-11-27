@@ -102,12 +102,14 @@ class RecordsControllerTest < ActionDispatch::IntegrationTest
     assert_match "正面ゲートで落とし物", response.body
   end
 
-  test "時間割の画面からもメモを書けて、その画面に出る" do
+  test "時間割の画面には、その日のメモの件数と「記録」の「その日のメモ」へのリンクだけを出す(書く欄は記録にまとめた)" do
+    DayNote.create!(work_date: Date.current, body: "朝の搬入が遅れた", user_email: "one@example.com")
     sign_in_as users(:one)
-    post day_notes_path, params: { day_note: { work_date: Date.current, body: "朝の搬入が遅れた" }, return_to: board_rotation_groups_path }
-    assert_redirected_to board_rotation_groups_path
-    follow_redirect!
-    assert_match "朝の搬入が遅れた", response.body
+    get board_rotation_groups_path
+    assert_select ".board-notes-card", text: /本日のメモ\s*1件/
+    assert_select ".board-notes a[href=?]", records_path(tab: "notes", date: Date.current), text: "メモを見る・書く"
+    assert_select "form[action=?]", day_notes_path, 0
+    assert_no_match "朝の搬入が遅れた", response.body
   end
 
   test "空のメモは残さない" do
@@ -257,9 +259,9 @@ class RecordsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as users(:two)
     get records_path
     assert_select ".navbar a.nav-link-active", text: "記録"
-    # 上の帯は「自動配置」(配置場所と紛らわしくない名前)。スマホでも「その他」で畳まず、横にスクロールする
-    assert_select ".navbar a.nav-link", text: "自動配置"
-    assert_select ".navbar a.nav-link", text: "配置", count: 0
+    # 上の帯は「配置」(2026-11-26 に「自動配置」から変えた)。スマホでも「その他」で畳まず、横にスクロールする
+    assert_select ".navbar a.nav-link", text: "配置"
+    assert_select ".navbar a.nav-link", text: "自動配置", count: 0
     assert_select ".nav-more-toggle", count: 0
     assert_select ".navbar-links[data-controller=?]", "nav-scroll"
   end

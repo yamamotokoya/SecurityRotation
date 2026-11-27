@@ -2,10 +2,8 @@ import { Controller } from "@hotwired/stimulus"
 import Sortable from "sortablejs"
 
 export default class extends Controller {
-  // mode: "rotation"（自動配置画面：セッション上の割当を更新）
+  // mode: "rotation"（配置の画面：セッション上の割当を更新）
   //       "schedule_slot"（時間割マトリクス画面：ScheduleSlot同士を直接入れ替え）
-  //       "assign_staff"（未配属の出勤メンバー欄：ドラッグ先のグループへ加入させる）
-  //       "swap_staff"（場所ごとの時間割の上の「この班の人」の名前：2人のその日のローテを丸ごと入れ替え）
   static values = { mode: { type: String, default: "rotation" } }
 
   isViewing() {
@@ -15,15 +13,10 @@ export default class extends Controller {
   connect() {
     const groupName = this.element.dataset.dragGroup || "shared"
 
-    // 未配属メンバー欄はここから他へ渡すだけで、他のリストからここへは
-    // ドロップさせない。時間割マトリクスの各セルは、通常の入れ替え(同じ
-    // グループ内)に加えて、未配属メンバー欄からのドロップ(グループへの
-    // 追加)も受け付ける。「この班の人」の名前は名前どうしでのみ入れ替える。
+    // 時間割マトリクスの各セルは、同じグループ内の入れ替えだけを受け付ける。
     let groupConfig
-    if (this.modeValue === "assign_staff") {
-      groupConfig = { name: groupName, pull: true, put: false }
-    } else if (this.modeValue === "schedule_slot") {
-      groupConfig = { name: groupName, pull: true, put: [groupName, "unassigned-staff-pool"] }
+    if (this.modeValue === "schedule_slot") {
+      groupConfig = { name: groupName, pull: true, put: [groupName] }
     } else {
       groupConfig = { name: groupName, pull: true, put: true }
     }
@@ -43,8 +36,7 @@ export default class extends Controller {
       fallbackOnBody: true,
       // 時間割の「見る」状態(schedule_edit_controller.js)では動かさない。読んでいるときの長押しで
       // 入れ替わらないようにする。指のスクロールは止めない(preventOnFilter: false)
-      // 名札の中の ✎(例外配置のフォーム)もつかまない(選択肢を選べるように)
-      filter: (evt) => this.isViewing() || Boolean(evt.target?.closest?.(".override-editor")),
+      filter: () => this.isViewing(),
       preventOnFilter: false,
 
       onStart: (evt) => {
@@ -52,11 +44,11 @@ export default class extends Controller {
       },
 
       onMove: (evt) => {
-        // 時間割の表(名札・「この班の人」)では、名札を欄から欄へ動かさない。入れ替える相手は
+        // 時間割の表(名札)では、名札を欄から欄へ動かさない。入れ替える相手は
         // 指(マウス)の下の名札だけで決める(表の並びがずれず、横に動かしても縦に動かしても同じに効く)
         if (this.pointerSwapSelector()) return false
         const related = evt.related
-        const itemSelector = this.modeValue === "swap_staff" ? ".matrix-person" : "li[data-slot-id]"
+        const itemSelector = "li[data-slot-id]"
         // 待機の欄(data-drag-swap="hover")には、動かしている名札を入れない。入れ替えか加わるかは
         // 指(マウス)の位置だけで決める(startPointerTracking)。名札を欄に入れると、元の欄が縮んで
         // 待機の欄が指の下へずれ、帯で離したつもりでも名札に重なって入れ替え(=待機の人が持ち場へ移る)
@@ -92,93 +84,6 @@ export default class extends Controller {
         document.querySelectorAll(".drop-target-highlight").forEach(el => {
           el.classList.remove("drop-target-highlight")
         })
-
-        // 「この班の人」の名前をドラッグした場合：個々のコマではなく、
-        // 2人のその日のローテーションを丸ごと入れ替える
-        if (this.modeValue === "swap_staff") {
-          const draggedStaffId = evt.item.dataset.staffId
-          const targetItem = pointerTarget
-          const targetStaffId = targetItem?.dataset.staffId
-          this.targetSlotItem = null
-          this.lastHighlighted = null
-
-          // 名前の無いところへ落としたときは、元の場所へ戻す
-          if (!targetStaffId) {
-            this.putBack(evt)
-            return
-          }
-
-          const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
-          // 別のグループの表の名前に重ねたときは、そのグループの人と入れ替える
-          const groupId = this.element.dataset.rotationGroupId
-          const targetGroupId = targetItem.closest("[data-rotation-group-id]")?.dataset.rotationGroupId || groupId
-          if (targetStaffId === draggedStaffId && targetGroupId === groupId) {
-            this.putBack(evt)
-            return
-          }
-          const names = [evt.item, targetItem].map((el) => `${el.dataset.staffName || "この人"}さん`)
-          if (!window.confirm(`${names.join("と")}の1日の担当を丸ごと入れ替えます。よろしいですか？\n（もう一度同じように入れ替えると元に戻ります）`)) {
-            window.location.reload()
-            return
-          }
-
-          try {
-            const response = await fetch(`/rotation_groups/${groupId}/swap_staff_schedules`, {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json",
-                "X-CSRF-Token": csrfToken
-              },
-              body: JSON.stringify({ staff_a_id: draggedStaffId, staff_b_id: targetStaffId, target_group_id: targetGroupId })
-            })
-
-            if (!response.ok) {
-              const data = await response.json().catch(() => ({}))
-              alert(data.message || "ローテーションの入れ替えに失敗しました。")
-            }
-          } catch (error) {
-            console.error("Swap staff schedules error:", error)
-            alert("ローテーションの入れ替えに失敗しました。")
-          }
-
-          window.location.reload()
-          return
-        }
-
-        // 未配属メンバー欄からグループの時間割マトリクスへドロップした場合：
-        // スワップではなく「このグループに加入させる」動作にする
-        if (this.modeValue === "assign_staff") {
-          if (evt.from === evt.to) return // 未配属欄の中で並べ替えただけ
-
-          const staffId = evt.item.dataset.staffId
-          const targetGroupId = evt.to.dataset.rotationGroupId
-          const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
-
-          if (targetGroupId) {
-            try {
-              const response = await fetch(`/rotation_groups/${targetGroupId}/add_staff`, {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  "X-CSRF-Token": csrfToken
-                },
-                body: JSON.stringify({ staff_id: staffId })
-              })
-
-              if (!response.ok) {
-                const data = await response.json().catch(() => ({}))
-                // 出勤の上限で止めたとき(plan_guide)は、読み直したあとの上の帯で案内するので alert は出さない
-                if (!data.plan_guide) alert(data.message || "ローテーションへの追加に失敗しました。")
-              }
-            } catch (error) {
-              console.error("Add staff error:", error)
-              alert("ローテーションへの追加に失敗しました。")
-            }
-          }
-
-          window.location.reload()
-          return
-        }
 
         const staffId = evt.item.dataset.staffId
         const slotId  = evt.item.dataset.slotId
@@ -260,11 +165,6 @@ export default class extends Controller {
       }
     }
 
-    // 「この班の人」の欄では、名前(.matrix-person)だけを動かす
-    if (this.modeValue === "swap_staff") {
-      sortableOptions.draggable = ".matrix-person"
-    }
-
     this.sortable = new Sortable(this.element, sortableOptions)
 
     this.checkNgPairsAllPosts()
@@ -280,7 +180,6 @@ export default class extends Controller {
   // 時間割の表で、入れ替える相手になる名札(指・マウスの下で探す)。ほかの画面では null
   pointerSwapSelector() {
     if (this.modeValue === "schedule_slot") return 'ul[data-drag-mode-value="schedule_slot"] > li[data-slot-id]'
-    if (this.modeValue === "swap_staff") return 'ul[data-drag-mode-value="swap_staff"] > li.matrix-person'
     return null
   }
 
@@ -462,7 +361,7 @@ export default class extends Controller {
     postLists.forEach((ul) => {
       const postId = ul.dataset.dragId
       // 待機の人どうしは同じ持ち場に立たないので、NGペアの確認はしない
-      if (postId === "unassigned" || postId === "unassigned-pool" || postId?.startsWith("standby:")) return
+      if (postId === "unassigned" || postId?.startsWith("standby:")) return
 
       // 全グループの時間割を1画面に並べる場合、盤面(data-ng-pairs)がグループごとに
       // 複数存在するため、固定IDではなく各リストの直近の盤面から取得する

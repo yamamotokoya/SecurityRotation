@@ -186,10 +186,10 @@ class ScheduleRecorderTest < ActiveSupport::TestCase
     assert_equal [ "記録A班" ], ScheduleRecord.where(work_date: Date.current, staff_name: "鈴木").pluck(:group_name)
   end
 
-  test "配置場所を例外専用にして班から外したときも、消えるコマを先に残す" do
+  test "配置場所を交代なしの配置に変えて班から外したときも、消えるコマを先に残す" do
     today_gate_slot!
     @group.post_ids = [ @gate.id ]
-    @gate.update!(exception_only: true)
+    @gate.update!(rotation_type: "fixed")
     Current.set(work_date: Date.current) { PostGroupMembership.sync!(@gate) }
     assert_not ScheduleSlot.exists?(work_date: Date.current, post: @gate)
 

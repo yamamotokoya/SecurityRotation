@@ -72,11 +72,11 @@ class SharedReliefStandardTest < ActiveSupport::TestCase
     assert_operator extremes.most_minutes - extremes.least_minutes, :<=, 30
   end
 
-  test "自動配置の画面の休憩の見込みは、休憩回しを共有する1つのまとまりで出て、偏りの提案は出ない" do
+  test "配置の画面の休憩の見込みは、休憩回しを共有する1つのまとまりで出て、偏りの提案は出ない" do
     five_and_one
     DailyPlanBuilder.new(date: @day).allocate
     work_day = WorkDay.for(@day)
-    forecast = RestForecast.new(Post.for_rotation.active_on(@day), Staff.attending_on(@day), work_day.assignments,
+    forecast = RestForecast.new(Post.active_on(@day), Staff.attending_on(@day), work_day.assignments,
                                 standby: work_day.standby_groups, date: @day, unassigned: work_day.unassigned_staff_ids)
 
     unit = forecast.for_post(@solo)
@@ -128,7 +128,7 @@ class SharedReliefStandardTest < ActiveSupport::TestCase
     end
     assert_no_double_booking
 
-    forecast = RestForecast.new(Post.for_rotation.active_on(@day), Staff.attending_on(@day), WorkDay.for(@day).assignments, date: @day)
+    forecast = RestForecast.new(Post.active_on(@day), Staff.attending_on(@day), WorkDay.for(@day).assignments, date: @day)
     assert_not_same forecast.for_post(x), forecast.for_post(y), "見込みもまとまりごと"
     assert_equal [ 6, 4 ], [ forecast.for_post(x).people, forecast.for_post(x).seats ]
     assert_equal [ 4, 3 ], [ forecast.for_post(y).people, forecast.for_post(y).seats ]
@@ -151,7 +151,7 @@ class SharedReliefStandardTest < ActiveSupport::TestCase
     end
   end
 
-  test "資格・NGペア・例外配置・交代なしの配置があっても、決まりを守って現場全体で休憩を回す" do
+  test "資格・NGペア・必要な時間・交代なしの配置があっても、決まりを守って現場全体で休憩を回す" do
     license = Qualification.create!(name: "標準の検証の資格")
     rotation("正門エリア")
     gate, east, west = %w[正門 東門 西門].map { |name| post(name, code: "正門エリア") }
@@ -168,13 +168,13 @@ class SharedReliefStandardTest < ActiveSupport::TestCase
     assert_not_includes record["group_ids"], monitor_group.id, "交代なしの配置は共有しない"
     assert_empty monitor_group.slots_on(@day).where(slot_type: %w[rest standby]), "交代なしの配置には休憩を自動で入れない"
 
-    # 搬入口の持ち場の人のコマ1つを例外配置で休憩にして作り直す
+    # 搬入口は 9:00 から要る(必要な時間)。作り直すと、8:00 台は搬入口に人を入れない
+    solo.update!(need_start: "09:00", need_end: "17:00")
     solo_group = RotationGroup.find_by!(name: "搬入口")
-    worker = solo_group.slots_on(@day).where(post: solo, slot_type: :duty).order(:start_time).first
-    solo_group.schedule_overrides.create!(staff: worker.staff, work_date: @day, start_time: worker.start_time, slot_type: :rest)
     assert RotationScheduleGenerator.new(solo_group, date: @day).call
 
-    assert slots.where(staff: worker.staff, start_time: worker.start_time, slot_type: :rest).exists?, "例外配置の休憩が守られる"
+    solo_minutes = slots.where(post: solo, slot_type: :duty).map(&:start_minute)
+    assert solo_minutes.any? && solo_minutes.min == 9 * 60, "必要な時間(9:00)の前は搬入口に人を入れず、9:00 からは入る: #{solo_minutes.min}"
     holder_ids = staffs.first(3).map(&:id)
     slots.where(slot_type: :duty).group_by(&:start_time).each do |time, list|
       label = time.strftime("%H:%M")
@@ -182,7 +182,8 @@ class SharedReliefStandardTest < ActiveSupport::TestCase
       list.group_by(&:post_id).each_value do |same|
         assert_not (same.map(&:staff_id) & [ staffs[4].id, staffs[5].id ]).size == 2, "#{label} NGペアが同じ配置場所にいない"
       end
-      assert_equal [ gate, east, west, solo ].map(&:id).sort, list.map(&:post_id).reject { |id| id == monitor.id }.sort, "#{label} の配置場所が埋まる"
+      needed = [ gate, east, west, solo ].select { |p| p.reload.needed_between?(ShiftClock.minutes(time), ShiftClock.minutes(time) + 30) }
+      assert_equal needed.map(&:id).sort, list.map(&:post_id).reject { |id| id == monitor.id }.sort, "#{label} の配置場所が埋まる"
     end
     assert_no_double_booking
     people = staffs.reject { |staff| monitor_group.slots_on(@day).exists?(staff:) }
@@ -233,7 +234,7 @@ class SharedReliefStandardTest < ActiveSupport::TestCase
     assert_operator rests.values.max - rests.values.min, :<=, 1, "7人の休憩がそろう: #{rests}"
     assert_no_double_booking
 
-    forecast = RestForecast.new(Post.for_rotation.active_on(@day), Staff.attending_on(@day), WorkDay.for(@day).assignments, date: @day)
+    forecast = RestForecast.new(Post.active_on(@day), Staff.attending_on(@day), WorkDay.for(@day).assignments, date: @day)
     assert_same forecast.for_post(office), forecast.for_post(cycle.first), "見込みも1つのまとまり"
   end
 
@@ -276,5 +277,27 @@ class SharedReliefStandardTest < ActiveSupport::TestCase
     assert rests.values.all?(&:positive?), "夜勤の全員が休める: #{rests}"
     assert_operator rests.values.max - rests.values.min, :<=, 1, "夜勤の休憩がそろう: #{rests}"
     assert_no_double_booking
+  end
+
+  # ---- 配置場所ごとの「どのローテーションの休憩回しが入るか」は見ない(2026-11-26 に外した) ----
+  test "前に配置場所ごとに選んだローテーションが残っていても、休憩回しは現場全体でそろう" do
+    west = rotation("西園")
+    east = rotation("東園")
+    office = post("西園本部", type: "single_post")
+    office.update_column(:relief_rotation_group_id, west.id)
+    office_group = RotationGroup.for_post!(office)
+
+    bundles = SharedReliefScheduler.shared_bundles([ west, east, office_group ], @day)
+    assert_equal [ [ west, east, office_group ].map(&:id).sort ], bundles.map { |bundle| bundle.map(&:id).sort },
+                 "西園本部も東園も、1つのまとまりで休憩回しを共有する"
+  end
+
+  test "「ローテーションごと・配置場所ごとに付ける」の現場では、前に選んだローテーションがあっても共有しない" do
+    Current.site.update!(shared_relief: false)
+    west = rotation("西園")
+    office = post("西園本部", type: "single_post")
+    office.update_column(:relief_rotation_group_id, west.id)
+
+    assert_empty SharedReliefScheduler.shared_bundles([ west, RotationGroup.for_post!(office) ], @day)
   end
 end

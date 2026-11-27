@@ -1,9 +1,9 @@
 class RotationGroupsController < ApplicationController
-  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff swap_staff_schedules set_staff_override edit_sequence update_sequence overview]
+  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff edit_sequence update_sequence]
 
   # 時間割のコマを変える操作は、変更の記録に残す(ScheduleChangeRecording)
   include ScheduleChangeRecording
-  # 時間割の表を、自動配置の画面と同じ順に並べる
+  # 時間割の表を、配置の画面と同じ順に並べる
   include RotationDisplayOrder
   # 見本(DemoSite の先頭)で初めて時間割を作ったら、/numbers の「見本で時間割を作った」に1人足す
   include DemoScheduleCounting
@@ -13,9 +13,7 @@ class RotationGroupsController < ApplicationController
   record_schedule_changes(only: :update_settings) { "ローテーション「#{@rotation_group.name}」の交代時間・始業・終業の変更" }
   record_schedule_changes(only: :update_time_slot) { "ローテーション「#{@rotation_group.name}」のコマの交代時間の変更" }
   record_schedule_changes(only: :update_sequence) { "ローテーション「#{@rotation_group.name}」のローテーション順の変更" }
-  record_schedule_changes(only: :set_staff_override) { "ローテーション「#{@rotation_group.name}」の例外配置" }
   record_schedule_changes(only: :add_staff) { "ローテーション「#{@rotation_group.name}」にスタッフを追加" }
-  record_schedule_changes(only: :swap_staff_schedules) { "2人の担当を丸ごと入れ替え" }
   record_schedule_changes(only: :update) { "ローテーション「#{@rotation_group.name}」の変更" }
   record_schedule_changes(only: :destroy) { "ローテーション「#{@rotation_group.name}」の削除" }
 
@@ -29,24 +27,13 @@ class RotationGroupsController < ApplicationController
 
   def show
     @board = build_board(@rotation_group)
-    @stay_warnings = SharedReliefScheduler.stay_warnings([ @rotation_group ], Current.work_date)
     @rest_summary = RestSummary.new(Current.work_date)
     @ng_pairs_json = ng_pairs_json
     @unassigned_staffs = Staff.attending_and_unassigned_on(Current.work_date)
   end
 
-  # ★ 追加：ローテーショングループ一覧の「詳細」から遷移する、パターンの
-  # 基本情報(種別・時間設定)と担当ポストだけを確認できる簡易画面。
-  # show(時間割マトリクス)は、まだ一度も時間割を生成していないパターンだと
-  # 何も表示できず分かりにくいため、「ただ担当ポストを確認したいだけ」の
-  # 用途にはこちらを使う。候補登録ベースのcandidate_postsを使うので、
-  # 本日アクティブかどうかに関係なく正しい構成が見える。
-  def overview
-    @candidate_posts = @rotation_group.candidate_posts.order(:name)
-  end
-
   # ★ 追加：全グループの時間割マトリクスを1画面にまとめて表示する
-  # 「自動配置画面 → 一括生成」の遷移先。グループごとに個別のページを
+  # 「配置の画面 → 一括生成」の遷移先。グループごとに個別のページを
   # 見に行かなくても、その場で全体を確認できるようにするため。
   #
   # ★ 修正：時間割作成後に新しく配置場所を登録すると、その場所専用の
@@ -73,10 +60,6 @@ class RotationGroupsController < ApplicationController
     @boards = groups.map { |group| build_board(group) }
     @rest_summary = RestSummary.new(Current.work_date)
     @unshared_groups = SharedReliefScheduler.unshared_groups(@boards.map { |board| board[:rotation_group] }, Current.work_date)
-    # 交代ありの配置ごとに選んだ「休憩に入る休憩回し」が、この日は思ったとおりに入らない知らせ(休憩回しの登録の画面で選ぶ)
-    @relief_choice_warnings = SharedReliefScheduler.relief_choice_warnings(@boards.map { |board| board[:rotation_group] }, Current.work_date)
-    # 「配置場所は固定」の班の知らせ(休憩回しがいない・資格者がいない・刻みがそろわない。SharedReliefScheduler.stay_warnings)
-    @stay_warnings = SharedReliefScheduler.stay_warnings(@boards.map { |board| board[:rotation_group] }, Current.work_date)
     @day_notes = DayNote.where(work_date: Current.work_date).order(:created_at)
     @ng_pairs_json = ng_pairs_json
     @unassigned_staffs = Staff.attending_and_unassigned_on(Current.work_date)
@@ -84,10 +67,21 @@ class RotationGroupsController < ApplicationController
 
   # ★ 追加：時間割画面の「未配属の出勤メンバー」欄からドラッグ&ドロップで
   # このグループへ加入させる。その場で時間割も作り直す。
+  # 当日の朝に足した人は、来た時刻(arrival。選ばなければ今の時刻)から後だけ組み直し、前のコマは変えない
+  # (ROADMAP 2-14 の3。決まりは RotationScheduleGenerator の先頭の「来た時刻から後だけ組み直す」)
+  # 未配属の出勤の人をローテーションに入れる。入り口は2つ:
+  # - 時間割の表へのドラッグ(drag_controller.js)… JSON で答え、画面が読み直す
+  # - 「どのローテーションにも入っていない出勤の人」の欄の［入れる］ボタン(ふつうのフォーム)… return_to が付く。
+  #   知らせもエラーも上の帯(flash)に出して、その画面へ戻す
   def add_staff
-    staff = Staff.find_by(id: params[:staff_id])
+    # 入れられるのは、この現場に出勤していて、まだどのローテーションにも入っていない人だけ
+    staff = Staff.attending_and_unassigned_on(Current.work_date).find_by(id: params[:staff_id])
     unless staff
-      render json: { status: "error", message: "スタッフが見つかりません。" }, status: :not_found
+      if Staff.in_current_site.exists?(id: params[:staff_id])
+        add_staff_refused("#{helpers.work_day_word}出勤していて、どのローテーションにも入っていない人だけ入れられます。")
+      else
+        add_staff_refused("スタッフが見つかりません。", status: :not_found)
+      end
       return
     end
 
@@ -99,28 +93,45 @@ class RotationGroupsController < ApplicationController
       flash[:alert] = message
       flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE
       # 案内は読み直したあとのフラッシュで1回だけ出す(画面の側は plan_guide があれば alert を出さない)
-      render json: { status: "error", message:, plan_guide: AttendanceLimit::PLAN_GUIDE }, status: :unprocessable_entity
+      add_staff_refused(message, plan_guide: AttendanceLimit::PLAN_GUIDE)
       return
     end
 
-    @rotation_group.add_staff_on!(Current.work_date, staff)
-    RotationScheduleGenerator.new(@rotation_group, assignments: Current.work_day.assignments).call
+    # 時間割がもうあれば(休憩回しを共有するまとまりのどれかに)、来た時刻から後だけ組み直す。
+    # まだ無ければ1日分を作り、来る時刻を選んでいればその時刻から入れる(RotationScheduleGenerator.planned_arrival)
+    scheduled = RotationScheduleGenerator.scheduled_on?(@rotation_group, Current.work_date)
+    arrival = if scheduled
+      RotationScheduleGenerator.arrival(@rotation_group, Current.work_date, at: params[:arrival])
+    else
+      RotationScheduleGenerator.planned_arrival(@rotation_group, Current.work_date, at: params[:arrival])
+    end
+    return add_staff_refused(arrival.error) if arrival.error
 
-    render json: { status: "success" }
-  end
+    from_minute = arrival.minute if scheduled
+    # 作り直せなかったとき・足した人の入れるコマが1つも無いときは、足す前に戻して案内する
+    # (黙ってローテーションから外れたり、来る時刻が消えたりしないように)
+    failure = nil
+    ScheduleSlot.transaction do
+      # 来た時刻はメンバーの行に残し、あとの作り直しでも守る(RotationGroupStaff の先頭)
+      @rotation_group.add_staff_on!(Current.work_date, staff, arrival_minute: arrival.minute)
+      unless RotationScheduleGenerator.new(@rotation_group, assignments: Current.work_day.assignments, from_minute:).call
+        failure = "時間割の作り直しに失敗しました。"
+        raise ActiveRecord::Rollback
+      end
+      unless ScheduleSlot.where(work_date: Current.work_date, staff_id: staff.id).exists?
+        failure = "この時刻からは入れるコマがありません。"
+        raise ActiveRecord::Rollback
+      end
+    end
+    return add_staff_refused(failure) if failure
 
-  # ★ 追加：時間割マトリクスの列見出し（スタッフ名）をドラッグ&ドロップした
-  # ときに、個々のコマではなく2人のその日のローテーションを丸ごと入れ替える。
-  # staff_a はこのグループ、staff_b は target_group_id のグループ(省略時は同じ
-  # グループ)の人。中身は StaffDaySwap。
-  def swap_staff_schedules
-    target_group = params[:target_group_id].present? ? RotationGroup.find(params[:target_group_id]) : @rotation_group
-    StaffDaySwap.new(date: Current.work_date, staff_a_id: params[:staff_a_id], group_a: @rotation_group,
-                     staff_b_id: params[:staff_b_id], group_b: target_group).call
-
-    render json: { status: "success" }
-  rescue StaffDaySwap::Error, ActiveRecord::RecordInvalid => e
-    render json: { status: "error", message: e.message }, status: :unprocessable_entity
+    # 画面は読み直すので、知らせは上の帯に出す
+    flash[:notice] = add_staff_notice(staff, from_minute, arrival.minute)
+    if add_staff_from_form?
+      redirect_to add_staff_return_path, status: :see_other
+    else
+      render json: { status: "success" }
+    end
   end
 
   # 循環グループの作成・編集。交代ありの配置場所を2カ所以上選んで組み合わせる
@@ -158,7 +169,7 @@ class RotationGroupsController < ApplicationController
 
   # 班ごとの時間割の作成。出勤が上限を超えた日(無料プランで、お試し中に上限を超えて出勤にしていた日など)は、
   # 一括生成(generate_by_code)・自動配置と同じ知らせで止める。
-  # 設定の変更・例外配置のあとの作り直し(regenerate_schedule)は、すでにある時間割の見直しなので止めない
+  # 設定の変更のあとの作り直し(regenerate_schedule)は、すでにある時間割の見直しなので止めない
   def generate_schedule
     limit = AttendanceLimit.new
     if limit.exceeded?
@@ -168,10 +179,6 @@ class RotationGroupsController < ApplicationController
     if params[:rotation_type].present?
       @rotation_group.update!(rotation_type: params[:rotation_type])
     end
-
-    # ★ 追加: 新たに時間割を作成する操作なので、前回の例外配置は持ち越さない
-    # (call_grouped_by_codeの一括生成と同じ考え方)
-    @rotation_group.overrides_on(Current.work_date).destroy_all
 
     assignments = Current.work_day.assignments
     generator = RotationScheduleGenerator.new(@rotation_group, assignments: assignments)
@@ -183,7 +190,7 @@ class RotationGroupsController < ApplicationController
     end
   end
 
-  # 自動配置画面からの一括生成。配置場所を rotation_group_code（無い場合は
+  # 配置の画面からの一括生成。配置場所を rotation_group_code（無い場合は
   # ポスト単位）ごとにグループ分けし、コードごとに独立した RotationGroup へ
   # それぞれ時間割を作成する。既存の同名グループがあれば、その時間設定
   # （交代時間・始業/終業時刻）は維持したまま中身だけ作り直す。
@@ -286,71 +293,6 @@ class RotationGroupsController < ApplicationController
     redirect_to redirect_target, alert: "交代時間の変更に失敗しました: #{e.message}"
   end
 
-  # ✎ で選べる、配置場所の無い例外(休憩・待機)
-  OFF_DUTY_OVERRIDES = %w[rest standby].freeze
-
-  # ★ 追加：基本は巡回順序通りの時間割だが、特定のスタッフ・特定の時間帯
-  # だけ例外の配置場所に固定したい場合に使う。ScheduleOverrideとして
-  # 永続化するので、以降このグループの時間割を作り直すたび
-  # （一括生成・設定変更・巡回順序変更など）に毎回この配置場所が適用される。
-  # post_id が空の場合は例外を解除し、通常の巡回順序に戻す。
-  def set_staff_override
-    redirect_target = url_from(params[:return_to]) || @rotation_group
-
-    staff_id = params[:staff_id].to_i
-    # 夜勤の翌日のコマは「翌02:00」で送られてくる。例外配置には翌日かどうかも残す(ShiftClock の先頭)
-    start_time, next_day = ShiftClock.parse(params[:start_time])
-    # post_id パラメータの値は4通り: 空("") = 解除, "rest" = 休憩に固定,
-    # "standby" = 待機に固定(余った人の休憩のコマを待機にするときなど), それ以外 = その配置場所IDに固定
-    raw_value = params[:post_id].presence
-
-    # 抜けた元の配置場所を埋めるか(fill_original: "1" = 埋める、"0" = 空けたまま。ScheduleOverride の先頭)。
-    # 無いときは、すでにある例外の値を残す(新しい例外なら今までどおり = nil)
-    fill_original = { nil => nil, "1" => true, "0" => false }.fetch(params[:fill_original].presence, :invalid)
-
-    # 配置場所は今の現場のもの、スタッフは今の会社のものだけを受け付ける(知らない値・ほかの現場や会社の ID は通さない)
-    to_post = raw_value && !OFF_DUTY_OVERRIDES.include?(raw_value)
-    post = Post.find_by(id: raw_value) if to_post && raw_value.match?(/\A\d+\z/)
-    if staff_id.zero? || start_time.nil? || !Staff.exists?(id: staff_id) || (to_post && post.nil?) || fill_original == :invalid
-      redirect_to redirect_target, alert: "例外配置の指定が正しくありません。"
-      return
-    end
-
-    existing = @rotation_group.overrides_on(Current.work_date).find_by(staff_id: staff_id, start_time: start_time)
-
-    if raw_value.nil?
-      @rotation_group.schedule_overrides.destroy(existing) if existing
-    else
-      attrs = OFF_DUTY_OVERRIDES.include?(raw_value) ? { slot_type: raw_value.to_sym, post_id: nil } : { slot_type: :duty, post_id: post.id }
-      attrs[:next_day] = next_day
-      # 埋めるか空けたままかは、"1"・"0" が送られたときだけ変える(送られなければ、前に決めた値をそのまま残す)
-      attrs[:fill_original] = fill_original if params[:fill_original].present?
-      existing ? existing.update!(attrs) : @rotation_group.schedule_overrides.create!(attrs.merge(staff_id: staff_id, start_time: start_time, work_date: Current.work_date))
-    end
-
-    label = "#{ShiftClock.label(ShiftClock.with_next_day(start_time, next_day))}〜のコマ"
-    case regenerate_schedule
-    when false
-      redirect_to redirect_target, alert: "#{label}の例外配置を保存しましたが、時間割の再作成に失敗しました。"
-    else
-      notice =
-        case raw_value
-        when nil  then "#{label}の例外配置を解除し、通常のローテーション順に戻しました。"
-        when "rest" then "#{label}を例外の休憩に変更しました。"
-        when "standby" then "#{label}を待機に変更しました。"
-        else "#{label}を例外の配置場所に変更しました。"
-        end
-      notice += { true => "元の配置場所には、誰かが代わりに配置につきます（入れる人がいるとき）。", false => "元の配置場所には、この時間は誰も配置につきません。" }.fetch(fill_original, "") if raw_value
-      # ★ 追加：例外配置を差し込んだ結果、その配置場所のその時間帯の人数が
-      # 必要人数と過不足していないかをチェックし、あれば別途警告する
-      # (休憩・待機への例外には必要人数の概念が無いのでチェック対象外)。
-      warning = (raw_value.present? && !OFF_DUTY_OVERRIDES.include?(raw_value)) ? staffing_mismatch_message(post.id, start_time, next_day) : nil
-      redirect_to redirect_target, notice: notice, alert: warning
-    end
-  rescue ActiveRecord::RecordInvalid => e
-    redirect_to redirect_target, alert: "例外配置の変更に失敗しました: #{e.message}"
-  end
-
   # ★ 追加: 循環の並び順（「ポストA→ポストB→休憩→ポストC」のように、休憩を
   # 好きな位置に挟んだ巡回順）を編集する画面。
   def edit_sequence
@@ -397,7 +339,7 @@ class RotationGroupsController < ApplicationController
   # ★ 追加：グループを削除しても担当ポスト自身の rotation_type /
   # rotation_group_code はそのままだったため、次に一括生成やポスト編集で
   # 同期が走った瞬間に同名のグループが復活してしまい、「削除したのに
-  # 自動配置画面にまだ残っている・また時間割が作られる」ように見える
+  # 配置の画面にまだ残っている・また時間割が作られる」ように見える
   # 不具合があった。削除前に、担当していた各ポストを交代ありの配置へ戻して
   # (このグループとの紐付けを切って)から削除する。
   def disband_member_posts!(rotation_group)
@@ -426,7 +368,7 @@ class RotationGroupsController < ApplicationController
     old_name = @rotation_group.name_in_database
     was_overnight = @rotation_group.persisted? &&
       RotationGroup.new(start_time: @rotation_group.start_time_in_database, end_time: @rotation_group.end_time_in_database).crosses_midnight?
-    @rotation_group.chosen_posts = Post.for_rotation.where(id: Array(params.dig(:rotation_group, :post_ids)).compact_blank).to_a
+    @rotation_group.chosen_posts = Post.where(id: Array(params.dig(:rotation_group, :post_ids)).compact_blank).to_a
     members_before = old_name ? Post.where(rotation_type: "multi_post", rotation_group_code: old_name).to_a : []
 
     skipped = []
@@ -462,7 +404,7 @@ class RotationGroupsController < ApplicationController
   # ほかの循環グループに入っている配置場所は、どこで使っているかを出して選べないようにする
   def load_cycle_post_choices
     own_name = @rotation_group.name_in_database
-    posts = Post.for_rotation.where(rotation_type: %w[single_post multi_post]).order(:name).to_a
+    posts = Post.where(rotation_type: %w[single_post multi_post]).order(:name).to_a
     # 選べるものを先に、ほかのグループで使っているものは後ろに並べる
     @cycle_posts = posts.sort_by.with_index { |post, i| [ post.in_cycle? && post.rotation_group_code != own_name ? 1 : 0, i ] }
     @chosen_post_ids = (@rotation_group.chosen_posts ||
@@ -499,7 +441,7 @@ class RotationGroupsController < ApplicationController
 
     generator = RotationScheduleGenerator.new(rotation_group)
     # 列の時刻は「22:00」「翌02:00」の形(夜勤の翌日は「翌」付き。ShiftClock の先頭)。
-    # 表示にも、コマ・例外配置との突き合わせにも、フォームで送る値にもこの形を使う
+    # 表示にも、コマとの突き合わせにも、フォームで送る値にもこの形を使う
     time_slots = generator.time_slots.map do |s_time, e_time|
       [ ShiftClock.label(ShiftClock.slot_minute(s_time)), ShiftClock.label(ShiftClock.slot_minute(e_time)) ]
     end
@@ -513,13 +455,13 @@ class RotationGroupsController < ApplicationController
 
   # ★ 修正：以前は NgPair.pluck(:ng_staff_id, :staff_id) で [ [ng_id, id], ... ] という
   # 配列を渡していたが、JS側(drag_controller.js)は { a:, b:, reason: } 形式を期待しており
-  # 噛み合っていなかった(=NGペア警告が常に出ない状態だった)。自動配置画面(RotationsController)
+  # 噛み合っていなかった(=NGペア警告が常に出ない状態だった)。配置の画面(RotationsController)
   # と同じ形式に合わせる。
   def ng_pairs_json
     NgPair.all.map { |p| { a: p.staff_id, b: p.ng_staff_id, reason: p.reason } }.to_json
   end
 
-  # 時間割にすでにコマが作成済みの場合のみ、現在の基本設定・例外ルールで作り直す。
+  # 時間割にすでにコマが作成済みの場合のみ、現在の基本設定で作り直す。
   # 戻り値: 再作成した場合は成功可否(true/false)、そもそも未作成の場合は nil
   # 出勤の上限(AttendanceLimit)では止めない: 新しく作るのではなく、すでにある時間割の見直しなので(generate_schedule の先頭)
   def regenerate_schedule
@@ -528,32 +470,42 @@ class RotationGroupsController < ApplicationController
     RotationScheduleGenerator.new(@rotation_group, assignments: Current.work_day.assignments).call
   end
 
-  # ★ 追加：例外配置を差し込んだ配置場所・時間帯について、再生成後の実際の
-  # 配置人数がその配置場所の必要人数と一致しているかを確認する。
-  # 一致していなければ過不足の内容を伝えるメッセージを返す（無ければnil）。
-  def staffing_mismatch_message(post_id, start_time, next_day)
-    post = Post.find_by(id: post_id)
-    return nil unless post
+  def set_rotation_group
+    # ［入れる］ボタンのフォームは、選んだローテーションを rotation_group_id で送る(add_staff_to_rotation_groups_path)
+    group_id = params[:id] || params[:rotation_group_id]
+    if group_id.blank? && action_name == "add_staff"
+      redirect_to url_from(params[:back_to]) || add_staff_return_path, alert: "入れるローテーションを選んでください。", status: :see_other
+      return
+    end
+    @rotation_group = RotationGroup.find(group_id)
+  end
 
-    required = post.required_count.presence || 1
-    actual = @rotation_group.slots_on(Current.work_date).where(post_id: post_id, start_time: start_time, next_day: next_day, slot_type: :duty).count
-    return nil if actual == required
+  # ［入れる］ボタン(ふつうのフォーム)から来たか。ドラッグは JSON で送り、return_to を付けない
+  def add_staff_from_form? = params[:return_to].present?
 
-    time_label = ShiftClock.label(ShiftClock.with_next_day(start_time, next_day))
+  def add_staff_return_path = url_from(params[:return_to]) || @rotation_group || board_rotation_groups_path
 
-    if actual > required
-      "「#{post.name}」の#{time_label}台は必要人数#{required}名に対して#{actual}名になり、#{actual - required}名過剰です。"
+  # 入れられなかったときの答え。フォームからなら帯(flash)に出して元の画面へ戻し、ドラッグなら JSON で返す。
+  # 出勤登録の画面の［追加する］(back_to が付く)は、入れられなかったら出勤登録の画面へ戻して選び直してもらう
+  def add_staff_refused(message, status: :unprocessable_entity, plan_guide: nil)
+    if add_staff_from_form?
+      flash[:alert] = "ローテーションに入れられませんでした。#{message}"
+      redirect_to url_from(params[:back_to]) || add_staff_return_path, status: :see_other
     else
-      "「#{post.name}」の#{time_label}台は必要人数#{required}名に対して#{actual}名で、#{required - actual}名不足しています。"
+      render json: { status: "error", message:, plan_guide: }.compact, status:
     end
   end
 
-  def set_rotation_group
-    @rotation_group = RotationGroup.find(params[:id])
+  # ローテーションに人を足したときの知らせ(来た時刻から後だけ組み直したか、1日分を作り直したか)
+  def add_staff_notice(staff, from_minute, arrival_minute)
+    added = "「#{staff.name}」さんをローテーション「#{@rotation_group.name}」に入れ"
+    return "#{added}、#{ShiftClock.label(from_minute)}から後の時間割を組み直しました（それより前は変えていません）。" if from_minute
+    return "#{added}、時間割を作りました（#{ShiftClock.label(arrival_minute)}から入ります）。" if arrival_minute
+
+    "#{added}、時間割を作り直しました。"
   end
 
   # 班の回り方(rotation_style)は画面から選ばない(いつも rotate。「配置場所は固定」は 2026-11-21 に画面から外した)。
-  # 今ある stay の班はそのまま動く(計算は RotationGroup#stays_put? を見る)
   def cycle_params
     params.require(:rotation_group).permit(:name, :start_time, :end_time, :slot_duration_minutes)
   end

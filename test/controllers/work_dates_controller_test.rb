@@ -37,13 +37,13 @@ class WorkDatesControllerTest < ActionDispatch::IntegrationTest
     post_record.post_activations.create!(active_date: Date.current)
     staff.work_histories.create!(work_date: Date.current)
 
-    post rotation_path, params: { policy: "standard" }
+    post daily_plan_rotation_path, params: { policy: "standard" }
     today = WorkDay.find_by!(date: Date.current)
     assert_equal [ staff.id ], today.assignments[post_record.id.to_s]
 
     # 明日はポストも出勤者も未登録なので、自動配置はせずに足りないものを知らせる。今日の割り当ては残ったまま
     patch work_date_path, params: { shift: "next" }
-    post rotation_path, params: { policy: "balanced_pair" }
+    post daily_plan_rotation_path, params: { policy: "balanced_pair" }
     assert_match "の配置場所と出勤者が選ばれていません（赤い手順）", flash[:alert]
     assert_empty WorkDay.find_by(date: Date.current.tomorrow)&.assignments.to_h
     assert_equal [ staff.id ], today.reload.assignments[post_record.id.to_s]

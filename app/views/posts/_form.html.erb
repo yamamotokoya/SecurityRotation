@@ -24,7 +24,7 @@
       <%= f.number_field :required_count, class: "form-control", min: 1, required: true %>
     </div>
 
-    <%# 負担度(任意。Post の先頭)。配置場所の画面と自動配置の画面にドクロの数で出る %>
+    <%# 負担度(任意。Post の先頭)。配置場所の画面と配置の画面にドクロの数で出る %>
     <div class="form-group">
       <%= f.label :burden, "負担度（なくてもよい）", class: "form-label" %>
       <%= f.select :burden, burden_options, { selected: (burden_text(post.burden) if post.burden) },
@@ -76,17 +76,10 @@
     </div>
   </div>
 
-  <div class="form-card" data-controller="rotation-membership">
+  <div class="form-card">
     <h3>交代のしかた</h3>
 
-    <div class="form-group">
-      <label class="checkbox-card">
-        <%= f.check_box :exception_only, data: { action: "rotation-membership#update" } %>
-        <span>例外専用の配置場所にする<small class="checkbox-desc">ローテーションに入れず、時間割の「✎（例外）」から、決まった人・時間にだけ入れる配置場所です。</small></span>
-      </label>
-    </div>
-
-    <div data-rotation-membership-target="normalPanel">
+    <div>
       <% if post.in_cycle? %>
         <%# 班への出し入れは班の画面で行う(ここでは型を送らない) %>
         <% group = post.cycle_group %>
@@ -116,20 +109,43 @@
               <%= f.radio_button :rotation_type, "fixed", class: "type-radio-input" %>
               <div class="type-radio-content">
                 <span class="type-title">交代なしの配置</span>
-                <span class="type-desc">交代の人は入らず、配置についている人がそのまま休憩に入ります。休憩のあいだ、この配置場所には誰もいません（例: お昼に閉める窓口、救護室）。休憩の時間は時間割の画面で入れます。</span>
+                <span class="type-desc">交代の人は入らず、配置についている人が一日そのまま入ります（例: 救護室、お昼に閉める窓口）。休憩は下の「休憩の時間」で決めます。休憩のあいだ、この配置場所には誰もいません。</span>
               </div>
             </label>
           </div>
           <p class="form-help">
             ほかの配置場所と順番に回したいときは、「交代ありの配置」で登録してから、<%= link_to "ローテーション", rotation_groups_path %>で組み合わせます。
           </p>
-          <%# 休憩に入る休憩回し(Post#relief_rotation_group)は、休憩回しの登録の画面だけで選ぶ(入口を1つにする) %>
-          <p class="form-help relief-choice-help">
-            交代ありの配置の休憩に、どのローテーションの休憩回しが入るかは<%= link_to "休憩回しの登録", relief_setting_path(anchor: "relief-posts") %>で決めます（ふだんは決めなくてかまいません）。
-            <% if post.persisted? && post.rotation_type_was == "single_post" && !post.exception_only_was %><%= post.relief_rotation_group ? "今は「#{post.relief_rotation_group.name}」ローテーションの休憩回しが入ります。" : "今は決めていません（現場全体）。" %><% end %>
-          </p>
         </div>
       <% end %>
+    </div>
+
+    <%# 必要な時間(Post の先頭)。空なら一日中。時間割は、この時間だけこの配置場所に人を回す %>
+    <div class="form-group need-time-group">
+      <span class="form-label" id="post-need-time-label">必要な時間（なくてもよい）</span>
+      <div class="need-time-row" role="group" aria-labelledby="post-need-time-label">
+        <%= f.time_field :need_start, value: post.need_start, class: "form-control form-control-narrow", "aria-label": "必要な時間の始まり" %>
+        <span class="need-time-sep">〜</span>
+        <%= f.time_field :need_end, value: post.need_end, class: "form-control form-control-narrow", "aria-label": "必要な時間の終わり" %>
+      </div>
+      <p class="form-help">
+        この配置場所に人が要る時間です（例: お昼の窓口 11:00〜14:00、閉館の見回り 16:30〜17:00）。空なら一日中です。
+        時間割では、この時間だけこの配置場所に人が入り、ほかの時間は休憩になります（交代なしの配置は待機。休憩は下の「休憩の時間」で決めます）。終わりが始まりより前なら、次の日の時刻です（例: 22:00〜02:00）。
+      </p>
+    </div>
+
+    <%# 休憩の時間(Post の先頭。交代なしの配置だけ)。空なら決めない %>
+    <div class="form-group need-time-group">
+      <span class="form-label" id="post-break-time-label">休憩の時間（交代なしの配置だけ・なくてもよい）</span>
+      <div class="need-time-row" role="group" aria-labelledby="post-break-time-label">
+        <%= f.time_field :break_start, value: post.break_start, class: "form-control form-control-narrow", "aria-label": "休憩の時間の始まり" %>
+        <span class="need-time-sep">〜</span>
+        <%= f.time_field :break_end, value: post.break_end, class: "form-control form-control-narrow", "aria-label": "休憩の時間の終わり" %>
+      </div>
+      <p class="form-help">
+        交代なしの配置の人が休む時間です（例: お昼に閉める窓口 12:00〜13:00）。時間割では、この時間がその人の休憩になり、配置場所は空きます（交代の人は入りません）。
+        「必要な時間」と一緒に決められます（例: 必要な時間 9:00〜17:00、休憩の時間 12:00〜13:00）。交代ありの配置・ローテーションの配置場所では使いません（余った人が順番に休みます）。
+      </p>
     </div>
   </div>
 

@@ -89,7 +89,7 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
 
   test "regenerating a single group does not drop a staff whose id happens to appear in an unrelated post's stale assignments" do
     # 「未配属の出勤メンバー」をドラッグ&ドロップでグループへ追加する add_staff や、
-    # 交代時間設定の変更で単一グループだけを再生成する経路は、自動配置画面の
+    # 交代時間設定の変更で単一グループだけを再生成する経路は、配置の画面の
     # session[:assignments](全ポスト分の生データ)をそのままRotationScheduleGenerator
     # に渡している。このグループとは無関係な他ポストへの(古い/別グループの)割当てに
     # たまたま追加したスタッフのIDが載っているだけで、このグループの担当ポストの
@@ -199,6 +199,31 @@ class RotationScheduleGeneratorTest < ActiveSupport::TestCase
   end
 
   # --- calculate_time_slots ---
+
+  # 「配置場所は固定」(rotation_style の stay)は 2026-11-26 に計算から外した。値が残っていても、ふつうに回る
+  test "回り方の値が「配置場所は固定」のまま残ったローテーションも、全員が配置場所を順に回って休む" do
+    Site.update_all(shared_relief: false)
+    date = Date.current
+    group = RotationGroup.create!(name: "検証の古い固定", rotation_type: "multi_post", rotation_style: :stay,
+                                  start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("10:00"), slot_duration_minutes: 30)
+    posts = %w[古い門 古い受付].map do |name|
+      Post.create!(name:, required_count: 1, rotation_type: "multi_post", rotation_group_code: group.name)
+        .tap { |post| post.post_activations.create!(active_date: date) }
+    end
+    people = 3.times.map { |i| Staff.create!(name: "古い固定#{i + 1}").tap { |s| s.work_histories.create!(work_date: date) } }
+    assignments = posts.zip(people).to_h { |post, staff| [ post.id.to_s, [ staff.id ] ] }
+
+    RotationScheduleGenerator.call_grouped_by_code(date:, assignments:)
+
+    slots = group.slots_on(date).to_a
+    people.each do |staff|
+      mine = slots.select { |slot| slot.staff_id == staff.id }
+      assert mine.any?(&:rest?), "#{staff.name}さんも休む"
+    end
+    keepers = people.first(2).select { |staff| slots.select { |slot| slot.staff_id == staff.id && slot.duty? }.map(&:post_id).uniq.size >= 2 }
+    assert keepers.any?, "持ち場に留まらず、配置場所を順に回る"
+    assert_nil SharedReliefScheduler.saved(group.site_id, date)["stay"], "「配置場所は固定」の記録は作らない"
+  end
 
   def build_time_group(start_at, end_at, duration: 60)
     RotationGroup.create!(

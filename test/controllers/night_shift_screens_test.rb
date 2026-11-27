@@ -42,15 +42,6 @@ class NightShiftScreensTest < ActionDispatch::IntegrationTest
     assert_equal 6, labels.size
   end
 
-  test "日をまたいだコマの例外配置は「翌02:00〜のコマ」と出る" do
-    sign_in_as users(:one)
-    patch set_staff_override_rotation_group_url(@night), params: { staff_id: @first.id, start_time: "翌02:00", post_id: "rest" }
-
-    assert_equal "翌02:00〜のコマを例外の休憩に変更しました。", flash[:notice]
-    assert @night.slots_on(@date).find_by!(staff: @first, start_time: Time.zone.parse("02:00"), next_day: true).rest?
-    assert @night.overrides_on(@date).find_by!(staff: @first).next_day, "例外配置にも翌日の印が残る"
-  end
-
   test "共有リンク: 全員の表も、自分の1日の流れも、翌日のコマは「翌」を付けて後ろに並ぶ" do
     ScheduleSlot.where.not(rotation_group: @night).delete_all # ほかの班(fixture)のコマは除いて見る
     sign_in_as users(:one)
@@ -106,7 +97,7 @@ class NightShiftScreensTest < ActionDispatch::IntegrationTest
     ], rows.map { |r| r.values_at(0, 4, 5, 10, 11) }
   end
 
-  test "自動配置画面: 昼の班と夜勤の班が同じ日にあっても、それぞれの休憩の見込みが出る" do
+  test "配置の画面: 昼の班と夜勤の班が同じ日にあっても、それぞれの休憩の見込みが出る" do
     # ローテーションの中だけで回す現場として確かめる(標準の現場全体では、刻みのそろう所どうしで1つの見込みになる)
     Site.update_all(shared_relief: false)
     day_post = Post.create!(name: "昼の正門", rotation_type: "single_post").tap { |p| p.post_activations.create!(active_date: @date) }

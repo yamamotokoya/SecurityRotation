@@ -32,19 +32,40 @@ class RestSummaryDisplayTest < ActionDispatch::IntegrationTest
     assert_select ".rest-overview", text: /いちばん少ない人 0分（.*一人班1さん.*）.*いちばん多い人 60分/
   end
 
-  test "交代なしの配置の班には休憩を入れるよう促し、例外配置で休憩を入れると消える" do
+  test "交代なしの配置の班には休憩の時間を決めるよう促し、決めて作り直すと消える" do
     fixed = group_with("モニター室", "fixed", 1)
 
     get rotation_group_url(fixed)
-    assert_select ".rest-warning", text: /交代なしの配置のため休憩が入っていません.*休憩にする/
+    assert_select ".rest-warning", text: /交代なしの配置のため休憩が入っていません.*「休憩の時間」/
 
-    staff = fixed.staffs_on(@date).first
-    fixed.schedule_overrides.create!(staff:, work_date: @date, start_time: Time.zone.parse("09:00"), slot_type: :rest)
+    fixed.posts.first.update!(break_start: "09:00", break_end: "09:30")
     RotationScheduleGenerator.new(fixed, date: @date).call
 
     get rotation_group_url(fixed)
     assert_select ".rest-warning", count: 0
     assert_select ".staff-rest-minutes", text: "休憩 30分"
+  end
+
+  test "交代なしの配置の休憩の時間は、表で「空き」ではなく「（休憩の時間）」と出す。必要な時間の外の待機は休憩に数えない" do
+    fixed = group_with("受付窓口", "fixed", 1)
+    post = fixed.posts.first
+    post.update!(need_start: "08:00", need_end: "09:30", break_start: "08:30", break_end: "09:00")
+    RotationScheduleGenerator.new(fixed, date: @date).call
+
+    get rotation_group_url(fixed)
+    assert_select "#rotation-board-#{fixed.id} .place-gap", count: 0
+    assert_select "#rotation-board-#{fixed.id} .post-board-closed", text: "（休憩の時間）", count: 1
+    assert_select ".rest-warning", count: 0, text: /休憩が入っていません/
+
+    get board_rotation_groups_url(post_id: post.id)
+    assert_select ".post-board .place-gap", count: 0
+    assert_select ".post-board .post-board-closed", text: "（休憩の時間）", count: 1
+    assert_select ".post-board .post-board-closed", text: "（この時間は不要）", count: 1
+
+    post.update!(break_start: "", break_end: "")
+    RotationScheduleGenerator.new(fixed, date: @date).call
+    get rotation_group_url(fixed)
+    assert_select ".rest-warning", text: /交代なしの配置のため休憩が入っていません.*「休憩の時間」/, message: "待機(必要な時間の外)だけでは休憩に数えない"
   end
 
   test "休憩回しを班をまたいで共有する現場では、交代間隔がほかの班と違って共有できない班を案内する" do

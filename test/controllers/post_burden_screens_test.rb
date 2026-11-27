@@ -1,6 +1,6 @@
 require "test_helper"
 
-# 配置場所の負担度(Post の先頭)。フォームで入れ、配置場所の画面と自動配置の画面にドクロの印で出す
+# 配置場所の負担度(Post の先頭)。フォームで入れ、配置場所の画面と配置の画面にドクロの印で出す
 class PostBurdenScreensTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as users(:one)
@@ -40,13 +40,13 @@ class PostBurdenScreensTest < ActionDispatch::IntegrationTest
     assert_select ".burden-skulls[aria-label='負担度 1.5']"
   end
 
-  test "自動配置の画面の配置場所のカードにドクロの印が出る" do
-    Post.update_all(exception_only: true)
+  test "配置の画面の配置場所のカードにドクロの印が出る" do
+    PostActivation.delete_all # ほかの配置場所はこの日は使わない
     heavy = Post.create!(name: "東門", required_count: 1, rotation_type: "single_post", burden: 3)
     plain = Post.create!(name: "西門", required_count: 1, rotation_type: "single_post")
     [ heavy, plain ].each { |post| post.post_activations.create!(active_date: Date.current) }
     2.times { |i| Staff.create!(name: "出勤#{i}").work_histories.create!(work_date: Date.current) }
-    post rotation_path, params: { policy: "standard" }
+    post daily_plan_rotation_path, params: { policy: "standard" }
 
     get rotation_url
     assert_select "#post-card-#{heavy.id} .burden-skulls[aria-label='負担度 3'] svg", count: 3

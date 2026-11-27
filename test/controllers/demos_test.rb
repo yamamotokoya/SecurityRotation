@@ -13,7 +13,7 @@ class DemosTest < ActionDispatch::IntegrationTest
 
   def current_demo = Organization.demos.order(:id).last
 
-  test "紹介ページのボタンから見本を始めると、ログインして自動配置の画面へ。帯と手順が出る" do
+  test "紹介ページのボタンから見本を始めると、ログインして配置の画面へ。帯と手順が出る" do
     get landing_url
     assert_select "form[action=?][method=post] button", demo_path, text: /登録せずに見本を触ってみる/
     assert_select "form[action=?] .lp-btn-primary", demo_path, 0, "見本のボタンはオレンジにしない"
@@ -26,7 +26,7 @@ class DemosTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".demo-band", text: /これは見本です/
     assert_select ".demo-band button", text: "申し込む（#{Organization.trial_label}無料）"
-    assert_select ".demo-guide-item", 4
+    assert_select ".demo-guide-item", 3
     assert_select ".demo-guide-item.is-next", text: /出勤を選ぶ/
     # 見本で使えない画面はメニューに出さない。ログアウトの代わりに「見本を終える」
     assert_select ".navbar a", text: "お支払い", count: 0
@@ -48,16 +48,14 @@ class DemosTest < ActionDispatch::IntegrationTest
     off = Current.set(site:) { Staff.find_by!(name: DemoSite.first_off_staff_name) }
 
     post toggle_attendance_staff_url(off)
-    post rotation_url, params: { policy: "standard" }
-    assert_redirected_to rotation_url
+    assert_difference -> { DailyPageVisit.where(page: "demo_schedule").sum(:visitors) } => 1 do
+      post daily_plan_rotation_url, params: { policy: "standard" }
+    end
+    assert_redirected_to board_rotation_groups_url
     get rotation_url
     assert_select ".demo-guide-item.is-done", 2
 
-    assert_difference -> { DailyPageVisit.where(page: "demo_schedule").sum(:visitors) } => 1 do
-      post generate_by_code_rotation_groups_url
-    end
-    assert_redirected_to board_rotation_groups_url
-    # 2回目は数えない
+    # 配置を直して作り直しても、2回目は数えない
     assert_no_difference -> { DailyPageVisit.where(page: "demo_schedule").sum(:visitors) } do
       post generate_by_code_rotation_groups_url
     end
@@ -65,7 +63,7 @@ class DemosTest < ActionDispatch::IntegrationTest
     post share_link_url
     get board_rotation_groups_url
     assert_response :success
-    assert_select ".demo-guide-item.is-done", 4
+    assert_select ".demo-guide-item.is-done", 3
     assert_select ".demo-guide-done button", text: /申し込む/
     assert_select ".demo-guide-done .btn-primary", 0, "最後の案内はオレンジにしない(画面のオレンジと重ねない)"
 
@@ -88,7 +86,7 @@ class DemosTest < ActionDispatch::IntegrationTest
       [ :post, organization_users_url, { user: { email_address: "x@example.com", password: "password123", role: "manager" } } ],
       [ :post, organization_sites_url, { site: { name: "2つ目" } } ],
       [ :post, email_verification_url ],
-      [ :post, photo_extract_staffs_url ], [ :get, photo_confirm_staffs_url ], [ :post, import_staffs_url ],
+      [ :post, import_staffs_url ],
       [ :get, records_url ], [ :get, record_export_url ],
       [ :get, trouble_reports_url ], [ :get, new_trouble_report_url ],
       [ :get, staff_reports_url ], [ :patch, acceptance_staff_reports_url ],
@@ -110,7 +108,7 @@ class DemosTest < ActionDispatch::IntegrationTest
   test "見本で使える画面は開ける" do
     start_demo
     [ rotation_url, board_rotation_groups_url, rotation_groups_url, staffs_url, posts_url, ng_pairs_url,
-      qualifications_url, day_templates_url, help_url, roster_staffs_url ].each do |url|
+      qualifications_url, help_url ].each do |url|
       get url
       assert_response :success, url
     end
@@ -389,7 +387,6 @@ class DemosTest < ActionDispatch::IntegrationTest
     start_demo
     get manage_staffs_url
     assert_select "form[action=?]", import_staffs_path, 0
-    assert_select "form[action=?]", photo_extract_staffs_path, 0
     assert_select "form[action=?]", paste_confirm_staffs_path, 1
     post share_link_url
     get board_rotation_groups_url

@@ -1,9 +1,10 @@
 import { Controller } from "@hotwired/stimulus"
 import { showEditHint } from "controllers/tap_swap_controller"
+import { openSlotMenu, closeSlotMenu } from "controllers/slot_menu"
 
 // 人ごとの表の［編集する］(rotation_groups/_person_board・PersonEditHelper)。
-// - マスを押すと選び、下に選ぶ欄を出す: このコマだけ、ほかの配置場所・休憩・待機・通常に戻す(場所ごとの表の ✎ と同じ送り先)。
-//   元の役割が持ち場なら、元の配置場所を「誰かが代わりに配置につく／この時間は誰も配置につかない」も選べる(fill_original)
+// - マスを押すと、小さな選択(slot_menu.js)を出す: ほかの人と入れ替える・休憩にする・必要な時間の配置場所に回す・元に戻す。
+//   「ほかの人と入れ替える」を選ぶと、そのマスを選んだ状態にし、下に案内の欄を出す
 // - 選んだまま、同じ時刻のほかの人のマスを押すと、2人の担当を入れ替える(場所ごとの表と同じ PATCH /schedule_slots/:id/swap)。
 //   違う時刻のマスは入れ替えの相手にしない(案内を出す)
 // - 同じマスをもう一度押すか［やめる］で、選ぶのをやめる。［編集を終える］でも選びと欄を消す(schedule_edit_controller.js)
@@ -11,7 +12,7 @@ import { showEditHint } from "controllers/tap_swap_controller"
 // 続き(同じ配置場所が続く間)の途中のマスでも、押したマスの時間のコマだけを変える(data-edit-slot-id がそのコマ)。
 // 「見る」状態では選ばず、［編集する］を押すよう短く案内する(配置場所の名前はその配置場所の時間割へのリンク)
 export default class extends Controller {
-  static targets = ["panel", "title", "form", "staff", "start", "fill", "origin", "select", "submit", "timePanel", "timeTitle", "timeForms"]
+  static targets = ["panel", "title", "timePanel", "timeTitle", "timeForms"]
 
   pick(event) {
     const cell = event.currentTarget
@@ -39,7 +40,11 @@ export default class extends Controller {
       this.swap(this.selected, cell)
       return
     }
-    this.select(cell)
+    if (this.selected) {
+      this.select(cell)
+      return
+    }
+    openSlotMenu(cell, { onSwap: () => this.select(cell) })
   }
 
   select(cell) {
@@ -50,28 +55,6 @@ export default class extends Controller {
 
     const data = cell.dataset
     this.titleTarget.textContent = `${data.editStaffName}さん ${data.editRange} ${data.editPlace}`
-    this.formTarget.action = data.editUrl
-    this.staffTarget.value = data.editStaffId
-    this.startTarget.value = data.editStart
-
-    // 元の配置場所をどうするかは、元の役割が持ち場のときだけ選ぶ(それ以外は送らない)
-    const fill = data.editFill === "1"
-    this.fillTarget.hidden = !fill
-    this.fillTarget.querySelectorAll("input").forEach((input) => {
-      input.disabled = !fill
-      // 入っている例外の「埋める／空けたまま」を選んだ状態にする(無ければどちらも選ばない = 今までどおり)
-      input.checked = input.value === data.editFillValue
-    })
-    // 例外で移したマスは、今の配置が移し先なので元の配置場所の名前は出さない
-    if (this.hasOriginTarget) this.originTarget.textContent = data.editOrigin ? `（${data.editOrigin}）` : ""
-
-    // 例外が入っているマスは、今の例外を選んだ状態にし、空の選択肢は「通常に戻す」にする
-    const current = data.editCurrent || ""
-    this.selectTarget.options[0].textContent = current ? "（通常のローテーション順に戻す）" : "（選んでください）"
-    this.overridden = Boolean(current)
-    this.selectTarget.value = current
-    this.changed()
-
     this.panelTarget.hidden = false
     this.keepVisible(cell)
   }
@@ -81,11 +64,6 @@ export default class extends Controller {
     const panelTop = this.panelTarget.getBoundingClientRect().top
     const rect = cell.getBoundingClientRect()
     if (rect.bottom > panelTop - 8) window.scrollBy({ top: rect.bottom - panelTop + 24 })
-  }
-
-  changed() {
-    // 例外の無いマスで何も選んでいないときは送れない(送っても何も変わらない)
-    this.submitTarget.disabled = !this.overridden && this.selectTarget.value === ""
   }
 
   pickTime(event) {
@@ -108,6 +86,7 @@ export default class extends Controller {
   }
 
   cancel() {
+    closeSlotMenu()
     this.selected?.classList.remove("tap-swap-selected")
     this.selected = null
     if (this.hasPanelTarget) this.panelTarget.hidden = true

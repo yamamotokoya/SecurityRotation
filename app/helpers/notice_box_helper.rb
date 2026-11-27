@@ -12,9 +12,4 @@ module NoticeBoxHelper
 
   # group_caution_messages の [文, CSS] の並びから
   def caution_notices(messages) = messages.map { |text, css| notice_item(text, css) }
-
-  # 「配置場所は固定」の班の知らせ(SharedReliefScheduler.stay_warnings)
-  def stay_warning_notices(warnings)
-    Array(warnings).map { |warning| notice_item(safe_join([ tag.strong("「配置場所は固定」のローテーション: "), warning ]), "rest-warning rest-unshared") }
-  end
 end

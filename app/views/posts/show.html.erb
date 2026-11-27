@@ -3,7 +3,7 @@
 <div class="page-container">
   <%= link_to manage_posts_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置場所の登録・編集へ<% end %>
   <div class="page-header">
-    <h1 class="page-title"><%= @post.name %><% if @post.base_post? && !@post.exception_only? %> <span class="badge badge-base">基本</span><% end %></h1>
+    <h1 class="page-title"><%= @post.name %><% if @post.base_post? %> <span class="badge badge-base">基本</span><% end %></h1>
     <div class="header-actions">
       <%= link_to "編集する", edit_post_path(@post), class: "btn btn-outline" %>
     </div>
@@ -16,9 +16,7 @@
         <tr>
           <th>基本の配置場所</th>
           <td>
-            <% if @post.exception_only? %>
-              対象外（例外専用の配置場所）
-            <% elsif @post.base_post? %>
+            <% if @post.base_post? %>
               はい（自動でその日の「必要な配置場所」に設定されます）
             <% else %>
               いいえ
@@ -37,6 +35,10 @@
           </td>
         </tr>
         <tr><th>任せる条件</th><td><%= @post.condition_text || "なし" %></td></tr>
+        <tr><th>必要な時間</th><td><%= @post.need_label || "一日中" %></td></tr>
+        <% if @post.rotation_type == "fixed" %>
+          <tr><th>休憩の時間</th><td><%= @post.break_label || "決めていません" %></td></tr>
+        <% end %>
         <tr><th>交代のしかた</th><td><%= @post.rotation_type_text %></td></tr>
         <% if @post.rotation_group_code.present? %>
           <tr><th>ローテーション</th><td><%= @post.rotation_group_code %></td></tr>

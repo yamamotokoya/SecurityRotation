@@ -75,7 +75,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "登録した日を1日目として28日目の終わり（日本時間）まで延長します。延長は1つのアカウント（会社）につき1回までで、お試し期間が終わったあとの回答では延長しません。"
     assert_includes response.body, "お試し期間中に追加した現場・ログインできる人・トラブル報告などのデータは削除しませんが、法人プランを契約するまで利用できません。"
     assert_includes response.body, "2026年11月20日の改定より前に登録した利用者のお試し期間は、登録したときの決まりのとおり登録から30日間とし、アンケートによる延長はありません。"
-    assert_includes response.body, "改定日: 2026年11月20日"
+    assert_includes response.body, "改定日: 2026年11月27日"
     get "/tokushoho"
     assert_includes response.body, "お試し期間（アンケートに答えて延長したときは、延長したお試し期間）が終わった日"
   end

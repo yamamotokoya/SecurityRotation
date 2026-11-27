@@ -81,9 +81,8 @@
   <details class="hint-banner no-print edit-only">
     <summary><strong>編集のしかた</strong></summary>
     <ul>
-      <li>マスを押すと、そのコマだけ、ほかの配置場所・休憩・待機にできます。持ち場から抜けるときは、元の配置場所に誰かが代わりに配置につくか、その時間は誰も配置につかないかも選べます。例外にしたコマは「例外」の印が付き、「通常のローテーション順に戻す」で1つずつ元に戻せます。</li>
-      <li>マスを1つ押して選んだまま、ほかの人のマスを押すと、2人の担当が入れ替わります。同じマスをもう一度押すか［やめる］で、選ぶのをやめます。</li>
-      <li>表の上の名前を2人押すと、2人のその日の担当が丸ごと入れ替わります。</li>
+      <li>マスを押すと、「ほかの人と入れ替える」「休憩にする」「（必要な時間の配置場所）に回す」「元に戻す」が出ます。変えたマスには「変更」の印が付き、作り直しても残ります。抜けた配置場所は「（休憩で空き）」と出て、空けたままになります。</li>
+      <li>「ほかの人と入れ替える」を選んでから、同じ時刻のほかの人のマスを押すと、2人の担当が入れ替わります。同じマスをもう一度押すか［やめる］で、やめます。</li>
       <li>時刻の下の分数を変えると、そのコマだけ交代の間隔を変えられます。あとのコマの時間は自動でずれます。</li>
     </ul>
   </details>
@@ -92,15 +91,16 @@
   <details class="hint-banner no-print edit-only">
     <summary><strong>入れ替えのしかた</strong></summary>
     <ul>
-      <li>表は、横が配置場所、縦が時間です。マスの名札を1回押して選び、入れ替えたい相手の名札を押すと、2人の担当が入れ替わります（名札を相手に重ねるドラッグでもできます。スマホでは、少し長押ししてから動かします）。右の「休憩」「待機」の名札とも入れ替えられます。</li>
-      <li>別のローテーションの名札とも、時間が同じなら入れ替えられます（例: 10:00 の正面ゲートの山本 ↔ 搬入口の鈴木）。表の上の「このローテーションの人」の名前を同じように2人選ぶと、2人のその日の担当が丸ごと入れ替わります。</li>
-      <li>名札の「✎」から、その人のその時間だけ、ほかの配置場所や休憩・待機にできます（余った人の休憩のコマを待機にするときも、ここから選びます）。「通常のローテーション順に戻す」で1つずつ元に戻せます。</li>
+      <li>表は、横が配置場所、縦が時間です。名札を押すと、「ほかの人と入れ替える」「休憩にする」「（必要な時間の配置場所）に回す」「元に戻す」が出ます。変えたマスには「変更」の印が付き、作り直しても残ります。抜けた配置場所は「（休憩で空き）」と出て、空けたままになります。</li>
+      <li>「ほかの人と入れ替える」を選んでから相手の名札を押すと、2人の担当が入れ替わります（名札を相手に重ねるドラッグでもできます。スマホでは、少し長押ししてから動かします）。右の「休憩」「待機」の名札とも入れ替えられます。</li>
+      <li>別のローテーションの名札とも、時間が同じなら入れ替えられます（例: 10:00 の正面ゲートの山本 ↔ 搬入口の鈴木）。</li>
+      <li>お昼だけ・閉館のときだけ人が要る配置場所は、配置場所の登録で「必要な時間」を決めると、その時間だけ人が入ります。</li>
       <li>時間の下の分数を変えると、そのコマだけ交代の間隔を変えられます（例: 12:00 のコマだけ60分交代に）。あとのコマの時間は自動でずれます。</li>
     </ul>
   </details>
   <% end %>
 
-  <%# この日全体の知らせ(休憩のいちばん少ない人・多い人、休憩回しを共有できていない班、「配置場所は固定」の班)。
+  <%# この日全体の知らせ(休憩のいちばん少ない人・多い人、休憩回しを共有できていない班)。
       表の上に並べず「お知らせ（◯件）」にまとめる(押すと開く)。人ごとの表では、ローテーションごとの知らせと1つにまとめる %>
   <% page_notices = [] %>
   <% if (extremes = @rest_summary&.extremes) %>
@@ -124,16 +124,14 @@
     <% end %>
     <% page_notices << notice_item(unshared, "rest-warning rest-unshared") %>
   <% end %>
-  <%# ローテーションごとに決めた「休憩回しが入る配置場所」が、この日は思ったとおりに入らない知らせ
-      (SharedReliefScheduler.relief_choice_warnings。選び直しは休憩回しの登録の画面) %>
-  <% Array(@relief_choice_warnings).each do |warning| %>
-    <% choice = capture do %><strong>休憩回しが入る配置場所: </strong><%= warning %> <%= link_to "休憩回しの登録", relief_setting_path(anchor: "relief-posts") %><% end %>
-    <% page_notices << notice_item(choice, "rest-warning rest-unshared rest-relief-choice") %>
-  <% end %>
-  <% page_notices.concat(stay_warning_notices(@stay_warnings)) %>
   <% if @boards.any? && !person_view %>
     <%= render "notice_box", sections: [ { title: nil, id: nil, items: page_notices } ], key: "board-place" %>
   <% end %>
+
+  <%# 出勤しているのに、どのローテーションにも入っていない人の知らせ。すぐ手当てしてほしいので、表の上(メモより上)に出す。
+      ［入れる］は出勤登録の画面の追加の流れへ(_unassigned_staff_pool の先頭) %>
+  <%= render "unassigned_staff_pool", unassigned_staffs: @unassigned_staffs,
+             groups: @boards.map { |board| board[:rotation_group] }, return_to: request.fullpath %>
 
   <% if @boards.any? %>
     <%# 表の見せ方は人ごとが基本(「場所ごと」の切り替えボタンは出さない)。配置場所の時間割は見るだけなので［編集する］を出さない %>
@@ -142,6 +140,7 @@
         <%= link_to board_rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>人ごとの表へ戻る<% end %>
       <% end %>
       <%= render "edit_toggle" unless @post %>
+      <%= render "add_staff_button" %>
     </div>
   <% end %>
 </div>
@@ -150,7 +149,7 @@
   <div class="board-page">
     <div class="empty-state">
       <h3>まだ時間割がありません</h3>
-      <p><%= link_to "配置の画面", rotation_path %>で配置を決めて「この配置で時間割を作る」を押すと、ここに出ます。</p>
+      <p><%= link_to "配置の画面", rotation_path %>で「配置から時間割まで作る」を押すと、ここに出ます。</p>
     </div>
   </div>
 <% elsif @post %>
@@ -166,15 +165,23 @@
   <% end %>
 <% end %>
 
-<%# その日のメモ(責任者向け)。スタッフに配る印刷には出さない %>
+<%# その日のメモ(責任者向け)。スタッフに配る印刷には出さない。
+    書く場所は「記録」の「その日のメモ」のタブにまとめた(2026-11-26)ので、ここは件数とそこへのリンクだけ。
+    見本(DemoSite の先頭)では記録の画面を使えないので、今までどおりここで書く %>
 <div class="board-page board-notes no-print">
-  <%= render "day_notes/notes", notes: @day_notes, date: Current.work_date, return_to: board_rotation_groups_path %>
-  <% unless demo_organization %>
-  <p class="text-muted board-notes-link">書いたメモと手動の変更は、<%= link_to "記録", records_path(date: Current.work_date) %>の画面でも見られます。</p>
+  <% if demo_organization %>
+    <%= render "day_notes/notes", notes: @day_notes, date: Current.work_date, return_to: board_rotation_groups_path %>
+  <% else %>
+    <div class="board-notes-card">
+      <p class="board-notes-text">
+        <%= icon(:pencil, small: true) %><span><%= work_day_word %>のメモ <strong><%= @day_notes.size %>件</strong></span>
+      </p>
+      <%= link_to "メモを見る・書く", records_path(tab: "notes", date: Current.work_date), class: "btn btn-outline btn-sm" %>
+    </div>
+    <p class="text-muted board-notes-link">メモ・手動の変更・トラブル報告・スタッフからの報告は、上の「記録」にまとめてあります。</p>
   <% end %>
   <%# 使っている人の声(個人プランの管理者に、7日目から。Feedback の先頭) %>
   <%= render "feedbacks/prompt" %>
 </div>
 
-<%= render "unassigned_staff_pool", unassigned_staffs: @unassigned_staffs, person_view: person_view %>
 </div>

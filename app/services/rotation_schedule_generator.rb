@@ -1,5 +1,5 @@
 # 班ごとの時間割(交代・休憩)を作る。班のメンバーが、ローテーション順(巡回順序)どおりに
-# 配置場所と休憩を順番に回る(班をまたいで休憩回しを共有する班・「配置場所は固定」の班は SharedReliefScheduler)。
+# 配置場所と休憩を順番に回る(班をまたいで休憩回しを共有する班は SharedReliefScheduler)。
 # ここで回すのは、現場の設定(Site#shared_relief)が「ローテーションごと・配置場所ごとに付ける」の日の班と、標準(現場全体)の日でも
 # コマの刻みがほかとそろわず休憩回しを共有できない班・交代ありの配置(SharedReliefScheduler の先頭の「休憩回しの範囲」)。
 #
@@ -14,23 +14,64 @@
 # - 資格者が1人しかいなくても、その人の休憩は回す(休憩0分にしない)。その休憩のあいだは、資格の要る配置場所に
 #   資格の無い人が入ってよい(警備の現場では、資格者が現場にいれば休憩はできる、というユーザーの決め)。
 #   そのコマは時間割の画面で知らせる(QualificationShortageBook。責任者の画面だけ)
-# - 例外配置で決めたコマは動かさない。NGペアが同じ配置場所になる入れ替えはしない。固定配置は入れ替えない
-# ■ 例外配置で人が抜けた元の配置場所(ScheduleOverride の先頭の fill_original)
-# 「埋める」と決めた例外だけ、同じコマで休憩中の人を1人入れる(fill_vacated!)。既定・「空けたまま」は今までどおり空く。
+# - NGペアが同じ配置場所になる入れ替えはしない。固定配置は入れ替えない
+# ■ 配置場所の必要な時間(Post の先頭の「必要な時間」。2026-11-26。例外配置〈✎〉の代わり)
+# ローテーション順どおりに回したうえで、そのコマが配置場所の必要な時間と重ならなければ、その配置場所に入るはずだった人は
+# 休憩にする(その配置場所のコマは作らない。交代なしの配置は待機にする。休憩の数に入れず、休憩は休憩の時間で決めるため)。
+# ローテーション順は変えないので、休憩が増える人は順番に回る。
+# ■ 時間割のマスの変更(ScheduleOverride の先頭。休憩・必要な時間の配置場所)
+# その人のその時刻は変更どおりにし、抜けた配置場所はだれも入れずに空けておく(資格者の入れ替えでも動かさない)。
+# 作り直しても残る(来た時刻から後だけ組み直すときも)。
+# ■ 交代なしの配置の休憩の時間(Post の先頭の「休憩の時間」)
+# 休憩の始まりが入っているコマから休憩の長さの分(Post#break_slot_minutes)を、その配置場所の人の休憩にする
+# (配置場所は空く。交代の人は入れない。資格者の入れ替えもしない)。
 #
 # 別の業種で「資格者が休憩中でも、資格の要る配置場所を資格の無い人にしない(空けない)」という要望が出たら、
 # 現場ごとの設定を足す(今は足さない)。
+#
+# ■ 当日の朝に足した人は、来た時刻から後だけ組み直す(from_minute。ROADMAP 2-14 の3・案A。作り手の決め 2026-11-25)
+# 前の日に作って配った時間割に、当日の朝に出勤者を足す(時間割の画面で、どのローテーションにも入っていない人を
+# ドラッグする)ときは、来た時刻(arrival_minute)より前のコマは1マスも変えず、来た時刻から後のコマだけを作り直す。
+# - 来た時刻は、責任者が選んだ時刻か、選ばなければ今の時刻を、コマの区切りに切り上げたもの(arrival)。
+#   時間割が始まっていれば、今より前の時刻を選んでも今の次の交代から(済んだコマは変えない)。
+#   選ばずに、まだ1コマ目が始まっていない(明日の分・朝の始業前)ときは、今までどおり1日分を作り直す。
+#   選んだ時刻が時間割の外のとき・最後のコマが始まっているときは、足さずに案内する
+# - 休憩回しを共有している班は、まとまり全部の班のコマを合わせて来た時刻を決める(始業・終業がずれていても、
+#   ほかの班の済んだコマを作り直さない)
+# - 前のコマはそのまま残し、ローテーション順は前のコマの続きから回す(前のコマから、一人ひとりがローテーション順の
+#   どこにいたかを読み取る)。足した人の分だけ休憩の枠が1つ増え、足した人はローテーション順の先頭の配置場所から入る
+#   (そのとき先頭の配置場所へ移るはずだった人が、増えた休憩に入る)
+# - 1日の休憩の数(資格者の入れ替えで使う)は、前のコマの休憩も入れて数える
+# - 名札を入れ替えただけのコマは、来た時刻より後は作り直しで元に戻る(前のコマはそのまま)
+# - 休憩回しを班をまたいで共有している班は、まとまりごと同じ時刻から後を作り直す
+#   (SharedReliefScheduler の先頭)
+# - 来た時刻は、その日のメンバーの行に保存する(RotationGroupStaff#arrival_minute。作り手の決め 2026-11-25 案1)。
+#   どの作り直しでも(あとから別の人を足したとき・設定を変えたとき・名札を動かしたあと・
+#   ［時間割を作る］・一括作成・［配置から時間割まで作る］でも)、その人は来た時刻より前のコマに入れない
+#   (現場では、遅れて来る人は作り直しても遅れて来るため)。ローテーションから外すと来た時刻も消える。
+#   来た時刻が作り直す範囲より後の人は、来た時刻まで除いて作り、来た時刻ごとに、その時刻から後を足して組み直す
+# - まだ時間割の無いローテーションに来る時刻を選んで足したときも、その時刻を残し(範囲は設定のコマから。planned_arrival)、
+#   時間割を作るとその時刻から入る
+# - 足したのに入れるコマが1つも無いとき(休憩回しが入る時間が終わっているなど)・作り直せなかったときは、足さずに案内する
+#   (RotationGroupsController#add_staff)
+# - 名札1つの入れ替えで来る時刻より前のコマに入れたときは、止めずに帯で知らせる
 class RotationScheduleGenerator
-  # date: 時間割を作る日付。コマ・例外配置・メンバーはこの日付の分だけを
+  # date: 時間割を作る日付。コマ・メンバーはこの日付の分だけを
   # 読み書きし、他の日付の時間割には触れない。
-  def initialize(rotation_group, date: Current.work_date, assignments: nil)
+  # from_minute: 来た時刻(勤務日の0時からの分。arrival_minute)。これより前に始まるコマは残し、後ろだけ作り直す。
+  # nil なら1日分を作り直す
+  # arrivals: その日の来た時刻({ スタッフID => 分 })。省略したらメンバーの行から読む(RotationGroupStaff.arrivals_on)
+  def initialize(rotation_group, date: Current.work_date, assignments: nil, from_minute: nil, arrivals: nil)
     @group = rotation_group
     @date = date
+    @from_minute = from_minute
+    @arrivals = arrivals
+    @kept_slots = []
     @staffs = rotation_group.staffs_on(date).to_a
     @posts = rotation_group.posts.to_a
     @score_book = ScoreBook.new(@staffs, date)
 
-    # ★ 修正: assignments(session[:assignments])は自動配置画面での一括配置時の
+    # ★ 修正: assignments(session[:assignments])は配置の画面での一括配置時の
     # 「全ポスト分」の生データで、update_settings/update_time_slot/add_staffなど
     # 単一グループだけを再生成する経路にもそのまま渡されている。
     # build_cluster_dataの補充プール判定(already_assigned_ids)はassignments全体
@@ -42,41 +83,132 @@ class RotationScheduleGenerator
     # このグループ自身の担当ポストに関する分だけに絞り込む。
     post_ids = @posts.map(&:id)
     @assignments = (assignments || {}).select { |post_id, _| post_ids.include?(post_id.to_s.to_i) }
-
-    # 基本は巡回順序通りだが、特定のスタッフ・時間帯だけ例外の配置場所に
-    # したい場合に使う永続的な例外ルール（ScheduleOverride）。
-    # スタッフID・時間帯(勤務日の0時からの分。夜勤の翌日のコマは翌日の分)で引けるようにしておく。
-    @overrides = rotation_group.overrides_on(date).each_with_object({}) do |o, h|
-      h[[ o.staff_id, o.start_minute ]] = o
-    end
   end
 
   def call
     # 休憩回しを班をまたいで共有した日は、共有した班ごと作り直す
-    return SharedReliefScheduler.regenerate!(@group, @date) if SharedReliefScheduler.shared_on?(@group, @date)
+    return SharedReliefScheduler.regenerate!(@group, @date, from_minute: @from_minute) if SharedReliefScheduler.shared_on?(@group, @date)
     return false if @staffs.empty? || @posts.empty?
-    # 「配置場所は固定」の班は、持ち場の人を動かさずに休憩回しの人だけで休憩を回す(SharedReliefScheduler の先頭)
-    return stay_in_place if @group.stays_put?
 
     ScheduleSlot.transaction do
-      @group.slots_on(@date).destroy_all
+      slots = @group.slots_on(@date).to_a
+      arrivals = @arrivals || RotationGroupStaff.arrivals_on(@date, group_ids: [ @group.id ])
+      @kept_slots = @from_minute ? slots.select { |slot| slot.start_minute < @from_minute } : []
+      # 前のコマが1つも無ければ(まだ時間割が無い班)、1日分を作る
+      @from_minute = nil if @kept_slots.empty?
+      ScheduleSlot.where(id: (slots - @kept_slots).map(&:id)).destroy_all
+
+      # 作り直す範囲より後に来た人は、来た時刻まで除いて作り、来た時刻ごとに、その時刻から後を足して組み直す
+      everyone = @staffs
+      later = arrivals.select { |staff_id, minute| everyone.any? { |staff| staff.id == staff_id } && (@from_minute.nil? || minute > @from_minute) }
+      @staffs = everyone.reject { |staff| later.key?(staff.id) }
       generate_all_slots
+      later.values.uniq.sort.each do |minute|
+        @staffs = everyone.reject { |staff| later.fetch(staff.id, minute) > minute }
+        current = @group.slots_on(@date).to_a
+        @kept_slots = current.select { |slot| slot.start_minute < minute }
+        @from_minute = minute
+        ScheduleSlot.where(id: (current - @kept_slots).map(&:id)).destroy_all
+        generate_all_slots
+      end
+      @staffs = everyone
     end
     true
   end
 
+  # 当日の朝に足した人の「来た時刻」(クラスの先頭の「来た時刻から後だけ組み直す」)。
+  # minute: 作り直しを始めるコマの始まり(勤務日の0時からの分)。nil なら1日分を作り直す。
+  # error: 足せないときの案内(足さずに戻す)。started: 実際の開始が、選んだ時刻より後に切り上がったか
+  Arrival = Struct.new(:minute, :error, keyword_init: true)
+
+  # 休憩回しを共有している班は、まとまり全部の班のコマを合わせて見る
+  # (始業・終業がずれる班どうしで、ほかの班の済んだコマ・残りのコマを作り直さないように)
+  def self.bundle_for(group, date)
+    record = SharedReliefScheduler.shared_record_for(group, date)
+    return [ group ] unless record
+
+    (RotationGroup.where(id: record["group_ids"]).to_a + [ group ]).uniq
+  end
+
+  # その班(まとまり)に、その日の時間割がもうあるか
+  def self.scheduled_on?(group, date) = ScheduleSlot.where(rotation_group_id: bundle_for(group, date).map(&:id), work_date: date).exists?
+
+  # at: 責任者が選んだ時刻(「09:00」。夜勤の班では始業より前の時刻は翌日。「翌02:00」も受け付ける)。
+  # 選ばなければ今の時刻。どちらも、その時刻か後のいちばん近いコマの始まりに切り上げる。
+  # - 時間割が始まっていれば、今より前の時刻を選んでも今の次の交代から(済んだコマは1マスも変えない)
+  # - 始まる前(明日の分・始業前)で時刻を選ばなければ、1日分を作り直す(nil)。1コマ目の始まりを選んでも同じ
+  # - 選んだ時刻が、1コマ目の始まり〜最後のコマの始まりの外なら、足さずに案内する
+  # - 最後のコマが始まっていれば、足さずに案内する(時刻を選んでも同じ)
+  # 選べる時刻の範囲は、足す先のローテーションの1コマ目の始まり〜最後のコマの始まり(own)。
+  # 作り直しを始める境目・始まっているか・最後のコマが始まったかは、休憩回しを共有するまとまり全部のコマで見る
+  def self.arrival(group, date, at: nil, now: Time.current)
+    minutes = ->(g) { new(g, date:).time_slots.map { |a, _| ShiftClock.slot_minute(a) } }
+    starts = bundle_for(group, date).flat_map(&minutes).uniq.sort
+    own = minutes.(group)
+    return Arrival.new if starts.empty? || own.empty?
+
+    first, last = starts.min, starts.max
+    now_minute = ((now - ShiftClock.at(date, 0)) / 60.0).ceil
+    if now_minute > last
+      return Arrival.new(error: "最後のコマが始まっているため、この日の時間割には入れられません。")
+    end
+
+    chosen = nil
+    if at.present?
+      parsed = ShiftClock.parse(at)
+      time, next_day = parsed
+      chosen = next_day ? ShiftClock.with_next_day(time, true) : group.day_minute(time) if parsed
+      unless chosen&.between?(own.min, own.max)
+        return Arrival.new(error: "来る時刻は #{ShiftClock.label(own.min)}〜#{ShiftClock.label(own.max)} の間で選んでください。")
+      end
+    end
+
+    started = now_minute > first
+    target = started ? [ chosen, now_minute ].compact.max : chosen
+    return Arrival.new if target.nil? || target <= first
+
+    Arrival.new(minute: starts.find { |minute| minute >= target })
+  end
+
+  # まだ時間割の無い班に、来る時刻を選んで足すとき(時間割は1日分を作る)。範囲は班の設定のコマから
+  # (1コマ目の始まり〜最後のコマの始まり)。選んだ時刻をコマの区切りに切り上げて保存し、時間割を作るとその時刻から入る。
+  # 選ばない・1コマ目の始まりを選んだときは nil(最初から)
+  def self.planned_arrival(group, date, at: nil)
+    return Arrival.new if at.blank?
+
+    own = new(group, date:).time_slots.map { |a, _| ShiftClock.slot_minute(a) }
+    return Arrival.new if own.empty?
+
+    parsed = ShiftClock.parse(at)
+    chosen = (parsed[1] ? ShiftClock.with_next_day(parsed[0], true) : group.day_minute(parsed[0])) if parsed
+    unless chosen&.between?(own.min, own.max)
+      return Arrival.new(error: "来る時刻は #{ShiftClock.label(own.min)}〜#{ShiftClock.label(own.max)} の間で選んでください。")
+    end
+
+    minute = own.find { |m| m >= chosen }
+    Arrival.new(minute: (minute unless minute == own.min))
+  end
+
+  # 来た時刻だけを返す(nil は1日分を作り直す・足せない)
+  def self.arrival_minute(group, date, **options) = arrival(group, date, **options).minute
+
   # 🆕 全ポストを rotation_group_code（無い場合はポスト単位）でグループ分けし、
   # コードごとに独立した RotationGroup へ、それぞれ独立して時間割を作り直す。
-  # 既に同名のグループがあれば、その時間設定（交代時間・始業/終業時刻・例外
+  # 既に同名のグループがあれば、その時間設定（交代時間・始業/終業時刻・コマごとの
   # ルール）はそのまま維持したまま、担当ポスト・担当スタッフと時間割だけを
   # 最新の内容で作り直す（無ければ既定値で新規作成）。
-  # 自動配置画面での「一括生成」から呼び出される想定。
+  # 配置の画面での「一括生成」から呼び出される想定。
   # 戻り値: [{ group:, success: }, ...]
-  # standby: 自動配置画面で、待機の人を手で班に決めた分({ "班のID" => [スタッフID, ...] }、cluster_id を参照)
-  def self.call_grouped_by_code(date: Current.work_date, assignments: nil, standby: {})
+  # standby: 配置の画面で、待機の人を手で班に決めた分({ "班のID" => [スタッフID, ...] }、cluster_id を参照)
+  # clear_changes: true なら、その日の時間割のマスの変更(ScheduleOverride)を持ち越さない(［配置から時間割まで作る］。
+  # 配置からやり直すため)。［この配置で時間割を作る・作り直す］では残す(ScheduleOverride の先頭)
+  def self.call_grouped_by_code(date: Current.work_date, assignments: nil, standby: {}, clear_changes: false)
+    # その日の来た時刻(RotationGroupStaff の先頭)。メンバーを書き直す前に読み、最後に書き戻す(遅れて来る人は、新しく作っても遅れて来る)
+    arrivals = RotationGroupStaff.arrivals_on(date)
+    ScheduleOverride.where(work_date: date).destroy_all if clear_changes
     # 🆕 「登録済みのポスト」ではなく「本日必要として有効化されているポスト」
     # だけを対象にする(Staff.attending_on と同じ考え方)
-    posts = Post.for_rotation.active_on(date).includes(:post_activations).to_a
+    posts = Post.active_on(date).includes(:post_activations).to_a
     # 自動配置は本日出勤しているスタッフだけで構成しているため、時間割生成の
     # 補充・余剰要員プールも同じ母集団に揃える(そうしないと欠勤者が
     # 「必須人数を満たすための補充」や「休憩要員」として紛れ込んでしまう)
@@ -87,17 +219,16 @@ class RotationScheduleGenerator
       # 必ず行う。ここで早期returnしてしまうと、前日まで有効だったポストを
       # 「本日不要」に切り替えた結果アクティブなポストが0件になったケースで、
       # 前回のグループ・時間割が一切消えずに残ってしまっていた。
-      protected_group_ids = protect_dormant_post_groups!(Post.for_rotation.to_a)
+      protected_group_ids = protect_dormant_post_groups!(Post.all.to_a)
       clear_shared_relief!(protected_group_ids, date)
       clear_schedule_on!(protected_group_ids, date)
-      unlink_stale_post_group_memberships(Post.for_rotation.to_a, protected_group_ids, from_date: date)
+      unlink_stale_post_group_memberships(Post.all.to_a, protected_group_ids, from_date: date)
       return []
     end
 
     score_book = ScoreBook.new(staffs, date)
     # 余った人はまだ配らずに持っておき、休憩回しを共有する班が決まってから配る
     # 休憩回しを共有する班では、待機の人は班をまたいで回るので、手で決めた班は使わない
-    # (「配置場所は固定」の班も、休憩回しの人をまとまりで回すので同じ)
     shared_ids = shared_cluster_ids(posts, date)
     standby = (standby || {}).reject { |cluster, _| shared_ids.include?(cluster) }
     cluster_data, surplus = build_cluster_data(posts, staffs, assignments || {}, score_book:, date:, hold_surplus: true, standby:)
@@ -105,12 +236,6 @@ class RotationScheduleGenerator
     groups = cluster_data.to_h do |key, data|
       rotation_group = find_or_create_group_for_cluster(key, data)
       rotation_group.post_ids = data[:posts].map(&:id)
-      # ★ 追加: 一括生成は「新しい時間割を作成する」操作なので、前回の時間割に
-      # 差し込んだ例外配置（ScheduleOverride）は持ち越さず、まずは通常の巡回
-      # 順序だけの時間割を作る。例外が必要なら、新しい時間割に対して改めて
-      # 設定し直してもらう（そこから先の個別の調整＝update_settingsや
-      # add_staffなどでの再生成では、設定し直した例外は引き続き維持される）。
-      rotation_group.overrides_on(date).destroy_all
       [ key, rotation_group ]
     end
 
@@ -119,30 +244,20 @@ class RotationScheduleGenerator
     shared_bundles = SharedReliefScheduler.shared_bundles(groups.values.uniq, date)
     shared_key_bundles = shared_bundles.map { |bundle| groups.select { |_, group| bundle.include?(group) }.keys }
     shared_keys = shared_key_bundles.flatten(1)
-    # 「配置場所は固定」の班は、コマの刻みがそろう班どうしで休憩回しの人を共有する(現場の設定に関係なく)
-    stay_bundles = SharedReliefScheduler.stay_bundles(groups.values.uniq, date)
-    stay_key_bundles = stay_bundles.map { |bundle| groups.select { |_, group| bundle.include?(group) }.keys }
-    relievers, stay_relievers = distribute_relievers!(cluster_data, surplus, shared_bundles: shared_key_bundles, stay_bundles: stay_key_bundles)
+    relievers = distribute_relievers!(cluster_data, surplus, shared_bundles: shared_key_bundles)
     clear_shared_relief!(groups.values.map(&:id), date)
 
     results = cluster_data.filter_map do |key, data|
       rotation_group = groups[key]
       rotation_group.set_staffs_on!(date, data[:staffs].map(&:id))
-      next if shared_keys.include?(key) || stay_key_bundles.flatten(1).include?(key)
+      next if shared_keys.include?(key)
 
-      { group: rotation_group, success: new(rotation_group, date: date).call }
+      { group: rotation_group, success: new(rotation_group, date: date, arrivals:).call }
     end
 
     shared_bundles.zip(shared_key_bundles, relievers).each do |bundle, keys, bundle_relievers|
       regulars = keys.to_h { |key| [ groups[key].id, cluster_data[key][:staffs] ] }
-      success = SharedReliefScheduler.new(bundle, regulars:, relievers: bundle_relievers, date:).call
-      results.concat(bundle.map { |group| { group:, success: } })
-    end
-
-    homes = homes_from(assignments || {})
-    stay_bundles.zip(stay_key_bundles, stay_relievers).each do |bundle, keys, bundle_relievers|
-      regulars = keys.to_h { |key| [ groups[key].id, cluster_data[key][:staffs] ] }
-      success = SharedReliefScheduler.new(bundle, regulars:, relievers: bundle_relievers, date:, stay: true, homes:).call
+      success = SharedReliefScheduler.new(bundle, regulars:, relievers: bundle_relievers, date:, arrivals:).call
       results.concat(bundle.map { |group| { group:, success: } })
     end
 
@@ -152,7 +267,7 @@ class RotationScheduleGenerator
     # のに、本日たまたま不要なだけで一時的に空になったグループが下の
     # 掃除処理で削除されてしまい、ローテーショングループ一覧には出てこない
     # ……という表示の食い違いが起きる。
-    dormant_posts = Post.for_rotation.where.not(id: posts.map(&:id)).to_a
+    dormant_posts = Post.where.not(id: posts.map(&:id)).to_a
     protected_group_ids = protect_dormant_post_groups!(dormant_posts)
 
     # ★ 修正: 保護したグループのうち、今回の生成対象にならなかったもの
@@ -161,30 +276,32 @@ class RotationScheduleGenerator
     # 作り直しても、前回のコマが残ってその配置場所が時間割に出続けてしまう。
     clear_schedule_on!(protected_group_ids - results.map { |r| r[:group].id }, date)
 
-    # ★ 修正: ここは today(本日必要な)posts ではなく、for_rotation の全ポストを
+    # ★ 修正: ここは today(本日必要な)posts ではなく、登録の全ポストを
     # 渡す。本日「不要」に切り替えたポストは今回のクラスタ分けに含まれない
     # ため、そのポストの担当グループ・古いコマを掃除する対象にもならず、
     # 前回有効だった頃のグループ・時間割が消えずに残ってしまうのを防ぐ
     # (ただし上のprotected_group_idsに含まれる、選択中のグループ自体は除く)。
-    unlink_stale_post_group_memberships(Post.for_rotation.to_a, (results.map { |r| r[:group].id } + protected_group_ids).uniq, from_date: date)
+    unlink_stale_post_group_memberships(Post.all.to_a, (results.map { |r| r[:group].id } + protected_group_ids).uniq, from_date: date)
+    RotationGroupStaff.restore_arrivals!(date, arrivals, group_ids: results.map { |r| r[:group].id })
 
     results
   end
 
   # 本日「不要」なポストでも、現在選択中のグループ自体は作成・維持する
   # (無ければ既定値で新規作成、既存なら種別とメンバーシップだけ同期)。
+  # 前に例外専用だった配置場所(posts.exception_only。列は読むだけ)は、時間割に入れない古い配置場所なので、
+  # 不要な日にローテーションを作らない(その日に「必要」にしたときだけ、ほかの配置場所と同じに作る。Post の先頭)
   # 戻り値: 保護対象のRotationGroup IDの配列
   def self.protect_dormant_post_groups!(dormant_posts)
-    dormant_posts.filter_map { |post| RotationGroup.for_post!(post)&.id }.uniq
+    dormant_posts.reject(&:exception_only?).filter_map { |post| RotationGroup.for_post!(post)&.id }.uniq
   end
 
-  # 指定グループの、その日付のコマ・例外配置・メンバーだけを消す
+  # 指定グループの、その日付のコマ・メンバーだけを消す
   # (グループ自体と他の日付の時間割は残す)
   def self.clear_schedule_on!(group_ids, date)
     return if group_ids.empty?
 
     ScheduleSlot.where(rotation_group_id: group_ids, work_date: date).destroy_all
-    ScheduleOverride.where(rotation_group_id: group_ids, work_date: date).destroy_all
     RotationGroupStaff.where(rotation_group_id: group_ids, work_date: date).destroy_all
   end
 
@@ -238,25 +355,16 @@ class RotationScheduleGenerator
   class << self
     # posts/staffs/assignments から、rotation_group_code（無い場合はポスト単位）
     # ごとの「担当ポスト・担当スタッフ（必須人数充足＋余剰の均等分配込み）」を計算する
-    # 班を文字で表す(自動配置画面で待機の人を班に決めて保存するときに使う)
+    # 班を文字で表す(配置の画面で待機の人を班に決めて保存するときに使う)
     def cluster_id(key) = key.join(":")
 
-    # その日に休憩回しを共有する班の cluster_id(現場の設定が「ローテーションごと・配置場所ごとに付ける」なら空)。
-    # 「配置場所は固定」の班も入れる(休憩回しの人は特定の班に入らない)
+    # その日に休憩回しを共有する班の cluster_id(現場の設定が「ローテーションごと・配置場所ごとに付ける」なら空)
     def shared_cluster_ids(posts, date)
       groups = posts.group_by { |post| group_key_for(post, date) }.to_h do |key, group_posts|
         [ key, RotationGroup.find_by(name: key.first == "multi_post" ? key.last : group_posts.first.name) ]
       end.compact
       shared = SharedReliefScheduler.shared_groups(groups.values.compact, date)
-      groups.select { |_, group| shared.include?(group) || group.stays_put? }.keys.map { |key| cluster_id(key) }
-    end
-
-    # 自動配置の結果から、持ち場の人が入る配置場所({ スタッフID => 配置場所ID })。
-    # 「配置場所は固定」の班で、持ち場の人をその配置場所に置くために使う
-    def homes_from(assignments)
-      assignments.each_with_object({}) do |(post_id, ids), homes|
-        Array(ids).each { |id| homes[id.to_i] ||= post_id.to_s.to_i }
-      end
+      groups.select { |_, group| shared.include?(group) }.keys.map { |key| cluster_id(key) }
     end
 
     # hold_surplus: true なら、余った人を班に配らずに [cluster_data, 余った人] を返す
@@ -325,22 +433,16 @@ class RotationScheduleGenerator
     end
 
     # distribute_surplus! と同じ振り分けで、休憩回しを共有するまとまり(shared_bundles: [[班のキー, ...], ...]。
-    # コマの刻みごと)と「配置場所は固定」のまとまり(stay_bundles: [[班のキー, ...], ...])も、
-    # 1つずつのまとまりとして数える。そこへ回った人は班に足さずに、そのまとまりの休憩回しにする。
-    # 戻り値: [[共有するまとまりごとの休憩回しの人, ...], [「配置場所は固定」のまとまりごとの休憩回しの人, ...]]
-    # 「配置場所は固定」の班の重要な配置場所は、持ち場の人が動かないので、休憩回しの人が入るのと同じく
-    # まとまりに重要な配置場所があれば D の人を後回しにする。
-    # まとまりに資格が要る配置場所があれば、その資格を持つ人を先にそのまとまりの休憩回しにする
-    # (資格ごとに1人。大きいまとまりから。自動配置が待機に残した資格者がここで入る。StaffAllocator の先頭)
+    # コマの刻みごと)も、1つずつのまとまりとして数える。そこへ回った人は班に足さずに、そのまとまりの休憩回しにする。
+    # 戻り値: [共有するまとまりごとの休憩回しの人, ...]
     # 班の中だけで回す班に資格が要る配置場所があれば、その班へ回すときに資格者を先に選ぶ(qualified_stand_in。
     # 班ごとの人数は変えず、だれを回すかだけ変える)
     # qualifications: 資格の決まりと資格の帳面(qualification_context)。何度も試す呼び出し側(RestForecast)は1回だけ作って渡す
-    def distribute_relievers!(cluster_data, surplus, shared_bundles: [], stay_bundles: [], qualifications: nil)
+    def distribute_relievers!(cluster_data, surplus, shared_bundles: [], qualifications: nil)
       surplus = surplus.dup
       qualifications ||= qualification_context(cluster_data.values.flat_map { |data| data[:posts] }, cluster_data.values.flat_map { |data| data[:staffs] } + surplus)
-      stay_relievers = stay_bundles.map { |keys| take_qualified_relievers!(cluster_data.values_at(*keys).compact, surplus, qualifications) }
       relievers = shared_bundles.map { [] }
-      pooled_keys = shared_bundles.flatten(1) + stay_bundles.flatten(1)
+      pooled_keys = shared_bundles.flatten(1)
       units = cluster_data.reject { |key, data| data[:type] == "fixed" || pooled_keys.include?(key) }.values
         .map { |data| { data:, size: -> { data[:staffs].size }, required: data[:required_count], important: data[:posts].any?(&:important?) } }
       shared_bundles.each_with_index do |keys, i|
@@ -348,13 +450,6 @@ class RotationScheduleGenerator
         next if bundle_data.empty?
 
         units << { data: nil, into: relievers[i], size: -> { bundle_data.sum { |d| d[:staffs].size } + relievers[i].size },
-                   required: bundle_data.sum { |d| d[:required_count] }, important: bundle_data.any? { |d| d[:posts].any?(&:important?) } }
-      end
-      stay_bundles.each_with_index do |keys, i|
-        bundle_data = cluster_data.values_at(*keys).compact
-        next if bundle_data.empty?
-
-        units << { data: nil, into: stay_relievers[i], size: -> { bundle_data.sum { |d| d[:staffs].size } + stay_relievers[i].size },
                    required: bundle_data.sum { |d| d[:required_count] }, important: bundle_data.any? { |d| d[:posts].any?(&:important?) } }
       end
 
@@ -375,7 +470,7 @@ class RotationScheduleGenerator
         end
         target[:data] ? target[:data][:staffs] << staff : target[:into] << staff
       end
-      [ relievers, stay_relievers ]
+      relievers
     end
 
     # 班の中だけで回す班に資格が要る配置場所があり、その資格の資格者が「席の数 + 1人」(1人が休んでも資格の要る
@@ -394,26 +489,6 @@ class RotationScheduleGenerator
         return holder if holder
       end
       nil
-    end
-
-    # まとまりの配置場所に要る資格ごとに、その資格を持つ人を余った人(surplus)から1人ずつ取り出す。
-    # 1人で残りの資格をいちばん多く持つ人から取る
-    def take_qualified_relievers!(bundle_data, surplus, qualifications)
-      posts = bundle_data.flat_map { |data| data[:posts] }
-      needed = qualifications.requirements.values_at(*posts.map(&:id)).compact.flatten.map(&:qualification_id).uniq
-      taken = []
-      return taken if needed.empty? || surplus.empty?
-
-      book = qualifications.book
-      loop do
-        holder = surplus.max_by { |staff| needed.count { |qid| book.qualified?(staff, qid) } }
-        break if holder.nil? || needed.none? { |qid| book.qualified?(holder, qid) }
-
-        taken << surplus.delete(holder)
-        needed.reject! { |qid| book.qualified?(holder, qid) }
-        break if needed.empty?
-      end
-      taken
     end
 
     # 余った人の振り分け(distribute_relievers!)で使う、資格の決まり({ 配置場所ID => [決まり] })と資格の帳面。
@@ -459,16 +534,6 @@ class RotationScheduleGenerator
 
   private
 
-  # 「配置場所は固定」の班を、この班だけで作る(一括生成以外で初めて作るとき・回り方を変えたとき)。
-  # 班のメンバーのうち、自動配置で入った配置場所のある人はそこへ、ほかの人は空いた席へ置き、
-  # 席より多い人を休憩回しにする
-  def stay_in_place
-    assignments = @assignments.presence || (WorkDay.find_by(date: @date)&.assignments || {}).select { |post_id, _| @posts.map(&:id).include?(post_id.to_s.to_i) }
-    staffs = @staffs.sort_by { |staff| @score_book.sort_key(staff) }
-    SharedReliefScheduler.new([ @group ], regulars: { @group.id => staffs }, relievers: [], date: @date, stay: true,
-                              homes: self.class.homes_from(assignments)).call
-  end
-
   def generate_all_slots
     time_slots = calculate_time_slots
     return if time_slots.empty?
@@ -511,22 +576,31 @@ class RotationScheduleGenerator
 
     # 役割配列（勤務枠 ＋ 余剰休憩枠）の構築
     role_sequence = build_role_sequence(posts)
+    seat_count = role_sequence.size
 
     if type == "fixed"
       # ★ 追加: 固定配置には待機/休憩要員を割り当てない。必要人数を超える
       # 分がもし紛れ込んでいても、このグループの時間割には含めない
       # (build_cluster_dataのStep2で固定配置には余剰を回さないようにして
       # いるため、通常はここで削られることはない想定)
-      staffs = staffs.first(role_sequence.size)
+      staffs = staffs.first(role_sequence.size) unless @from_minute
     else
       # 余った人数ぶんの休憩を末尾に足す。余りが1人でも休憩にする(班をまたいで共有する班と同じ)。
-      # 待機にしたいコマは、責任者が時間割の名札の ✎ から「待機にする」で変える(ScheduleOverride の standby)
       surplus_count = staffs.size - role_sequence.size
       surplus_count.times { role_sequence << { type: :rest, post: nil } }
     end
 
     total_roles = role_sequence.size
-    staffs = spread_qualified(staffs, posts, role_sequence, time_slots.size) unless type == "fixed"
+    # 作り直すのは first 番目のコマから(来た時刻から後だけ組み直すとき。クラスの先頭)
+    first = @from_minute ? (time_slots.index { |start_time, _| ShiftClock.slot_minute(start_time) >= @from_minute } || time_slots.size) : 0
+    if first.zero?
+      staffs = spread_qualified(staffs, posts, role_sequence, time_slots.size) unless type == "fixed"
+      # 一人ひとりが、ローテーション順のどこから回り始めるか(ふつうは並んだ順)
+      phases = staffs.each_with_index.to_h
+    else
+      phases = type == "fixed" ? kept_seats(staffs, role_sequence) : continued_phases(staffs, role_sequence, seat_count, time_slots, first)
+      staffs = staffs.select { |staff| phases.key?(staff) }
+    end
 
     # 時間コマごとに循環（ローテーション）
     # ★ 修正: 以前は (staff_idx - slot_idx) で、時間経過とともに個々のスタッフが
@@ -535,42 +609,49 @@ class RotationScheduleGenerator
     # 設定できるようにした今、「ポストA→ポストB→休憩→ポストC」と設定したら
     # 各スタッフが実際にその順番で回ってくる必要がある)。(slot_idx - staff_idx)
     # にすることで、時間が進むほどrole_sequenceを設定した順に前進するようにする。
-    # コマごとの、ローテーション順どおりの役割(例外配置で決めた人は pinned)
-    planned = time_slots.each_with_index.map do |(start_time, _), slot_idx|
-      roles = {}  # スタッフ => このコマの役割
-      pinned = Set.new # 例外配置で決めた人(資格者の入れ替えでも動かさない)
-      vacated = [] # 例外配置で人が抜け、「埋める」と決めた元の配置場所の役割(fill_vacated!)
-      staffs.each_with_index do |staff, staff_idx|
-        override = @overrides[[ staff.id, ShiftClock.slot_minute(start_time) ]]
-        role_idx = (type == "fixed") ? staff_idx : (slot_idx - staff_idx) % total_roles
-        base_role = role_sequence[role_idx] || { type: :rest, post: nil }
-
-        if override
-          # 例外配置：このスタッフ・この時間帯だけは巡回順序を無視して固定
-          # (slot_typeがrestなら配置場所を持たない休憩固定になる)
-          roles[staff] = { type: override.slot_type.to_sym, post: override.post }
-          pinned << staff
-          if override.fill_original? && base_role[:type] == :duty && base_role[:post]&.id != override.post_id
-            vacated << base_role
-          end
-        else
-          roles[staff] = base_role
+    # コマごとの、ローテーション順どおりの役割。配置場所の必要な時間の外のコマは休憩(交代なしの配置は待機)、
+    # 交代なしの配置の休憩の時間は休憩にする(クラスの先頭)
+    tail = (first...time_slots.size).to_a
+    slot_minutes = time_slots.map { |a, b| [ ShiftClock.slot_minute(a), ShiftClock.slot_minute(b) ] }
+    break_minutes = posts.to_h { |post| [ post.id, post.break_slot_minutes(slot_minutes) ] }
+    changes = ScheduleOverride.by_staff_minute(@date, staffs.map(&:id))
+    change_vacated = {}
+    planned = tail.map do |slot_idx|
+      start_time, end_time = time_slots[slot_idx]
+      from, to = ShiftClock.slot_minute(start_time), ShiftClock.slot_minute(end_time)
+      staffs.to_h do |staff|
+        role_idx = (type == "fixed") ? phases[staff] : (slot_idx - phases[staff]) % total_roles
+        role = role_sequence[role_idx] || { type: :rest, post: nil }
+        post = role[:post] if role[:type] == :duty
+        if post && !post.needed_between?(from, to)
+          # 交代なしの配置は待機(休憩の数に入れない。休憩は休憩の時間で決める)、ほかは休憩
+          role = { type: type == "fixed" ? :standby : :rest, post: nil }
+        elsif post && break_minutes[post.id].include?(from)
+          role = { type: :rest, post: nil }
         end
+        # 時間割のマスの変更(休憩・必要な時間の配置場所。ScheduleOverride の先頭)。抜けた配置場所は空けたまま
+        if (change = changes[[ staff.id, from ]])
+          change_vacated[change] = (post if role[:type] == :duty)
+          role = change.off_duty? ? { type: change.slot_type.to_sym, post: nil, pinned: true } : { type: :duty, post: change.post, pinned: true }
+        end
+        [ staff, role ]
       end
-      [ roles, pinned, vacated ]
     end
+    record_vacated!(change_vacated)
 
     # 1日の休憩のコマ数の見込み。資格者の入れ替え(place_qualified!)で休憩を移すときに、
-    # 1日の休憩が多い人からだけ移す(資格者の休憩を取り上げない・休憩を偏らせない)
+    # 1日の休憩が多い人からだけ移す(資格者の休憩を取り上げない・休憩を偏らせない)。
+    # 来た時刻から後だけ組み直すときは、残した前のコマの休憩も数える
     day_rests = Hash.new(0)
-    planned.each { |roles, _| roles.each { |staff, role| day_rests[staff.id] += 1 unless role[:type] == :duty } }
+    @kept_slots.each { |slot| day_rests[slot.staff_id] += 1 unless slot.duty? }
+    planned.each { |roles| roles.each { |staff, role| day_rests[staff.id] += 1 unless role[:type] == :duty } }
 
     rows = []
-    time_slots.each_with_index do |(start_time, end_time), slot_idx|
-      roles, pinned, vacated = planned[slot_idx]
-      fill_vacated!(roles, pinned, vacated, day_rests)
+    tail.each_with_index do |slot_idx, i|
+      start_time, end_time = time_slots[slot_idx]
+      roles = planned[i]
       # 固定配置は交代しないので入れ替えない(人の顔ぶれは自動配置で資格者を入れてある)
-      place_qualified!(roles, pinned, day_rests) unless type == "fixed"
+      place_qualified!(roles, day_rests) unless type == "fixed"
 
       roles.each { |staff, role| rows << slot_attributes(staff, role[:post], start_time, end_time, role[:type]) }
     end
@@ -578,29 +659,86 @@ class RotationScheduleGenerator
     ScheduleSlot.insert_built!(rows.compact)
   end
 
-  # 例外配置で人が抜け、「埋める」と決めた(ScheduleOverride#fill_original?)元の配置場所へ、同じコマで休憩中の人を1人入れる。
-  # 選び方: 例外配置で決めた人は動かさない。その配置場所にいる人と NGペアの人は入れない。
-  # 1日の休憩が1コマしかない人は入れない(ただ1回の休憩を取り上げない)。
-  # 資格が要る配置場所なら資格者を先に、同じなら1日の休憩が多い人から(休憩を偏らせない)。入れたら1日の休憩の数も1つ減らす。
-  # 入れる人がいなければ空いたまま(時間割の表では「空き」と出る)。「埋める」と決めていない例外(nil・空けたまま)では何もしない(今までどおり空く)
-  def fill_vacated!(roles, pinned, vacated, day_rests)
-    vacated.each do |role|
-      post = role[:post]
-      others = roles.select { |_, other| other[:type] == :duty && other[:post]&.id == post.id }.keys
-      # 1日でただ1回の休憩は取り上げない(1日の休憩が2コマ以上の人だけ。place_qualified! の休憩の差を広げない決まりとそろえる)
-      candidates = roles.keys.select do |staff|
-        !pinned.include?(staff) && roles[staff][:type] != :duty && day_rests[staff.id] >= 2 &&
-          others.none? { |other| ng_pairs.include?([ staff.id, other.id ]) }
-      end
-      reqs = qualification_requirements.fetch(post.id, [])
-      filler = candidates.min_by do |staff|
-        [ reqs.all? { |req| qualification_book.qualified?(staff, req.qualification_id) } ? 0 : 1, -day_rests[staff.id], staff.id ]
-      end
-      next unless filler
-
-      roles[filler] = role
-      day_rests[filler.id] -= 1
+  # マスの変更で抜けて空いた配置場所を、変更の行に書く(表で「（休憩で空き）」と出すため。ScheduleOverride の先頭)
+  def record_vacated!(change_vacated)
+    change_vacated.each do |change, post|
+      change.update_column(:vacated_post_id, post&.id) if change.vacated_post_id != post&.id
     end
+  end
+
+  # 来た時刻から後だけ組み直すときの、一人ひとりのローテーション順の位置(クラスの先頭)。
+  # 戻り値: { スタッフ => 位置 }(first 番目のコマで、役割は role_sequence[(first - 位置) % 役割の数])。
+  # 1. 前のコマのある人(前からいた人)は、前のコマがいちばんよく当てはまる位置を読み取る
+  #    (足す前の役割の数で回していたとして。資格者の入れ替え・必要な時間の外の休憩で外れたコマがあっても、多くのコマで合う位置)。
+  #    前のコマの最後の役割の続きから、足したあとの役割の数で回す
+  # 2. 足した人(前のコマの無い人)は、そのコマで誰もいない役割に入る(先頭の配置場所から)
+  # seat_count: 休憩の枠を足す前の役割の数(必要人数の合計と巡回順序の休憩)
+  def continued_phases(staffs, role_sequence, seat_count, time_slots, first)
+    kept = @kept_slots.group_by(&:staff_id).transform_values { |slots| slots.index_by(&:start_minute) }
+    old, newcomers = staffs.partition { |staff| kept.key?(staff.id) }
+    total = role_sequence.size
+    old_total = [ seat_count, old.size ].max
+    old_sequence = role_sequence.first(old_total)
+    minutes = time_slots.first(first).map { |start_time, _| ShiftClock.slot_minute(start_time) }
+    # 前からいた人が全員そろってからのコマで読み取る(それより前は役割の数が違うことがあるので)
+    since = old.map { |staff| minutes.index { |minute| kept[staff.id].key?(minute) } || 0 }.max || 0
+    window = (since...first).to_a
+
+    scores = old.flat_map do |staff|
+      (0...old_total).map do |phase|
+        [ staff, phase, window.count { |i| same_role?(kept[staff.id][minutes[i]], old_sequence[(i - phase) % old_total]) } ]
+      end
+    end
+    found = {}
+    used = Set.new
+    scores.each_with_index.sort_by { |(_, _, score), i| [ -score, i ] }.each do |(staff, phase, _), _|
+      next if found.key?(staff) || used.include?(phase)
+
+      found[staff] = phase
+      used << phase
+    end
+    old.each do |staff|
+      next if found.key?(staff)
+
+      found[staff] = (0...old_total).find { |phase| !used.include?(phase) }
+      used << found[staff]
+    end
+
+    phases = {}
+    old.each do |staff|
+      last = (first - 1 - found[staff]) % old_total # 前のコマの最後の役割
+      phases[staff] = first - 1 - last
+    end
+    taken = phases.values.map { |phase| (first - phase) % total }
+    free = (0...total).reject { |role| taken.include?(role) }
+    newcomers.zip(free).each { |staff, role| phases[staff] = first - role if role }
+    phases
+  end
+
+  # 固定配置で来た時刻から後だけ組み直すとき: 前からいた人は前のコマの最後の配置場所のまま。
+  # 足した人は空いている配置場所へ(空いていなければ入れない。固定配置には休憩の枠を付けない)
+  def kept_seats(staffs, role_sequence)
+    last = @kept_slots.group_by(&:staff_id).transform_values { |slots| slots.max_by(&:start_minute) }
+    seats = {}
+    ordered = staffs.sort_by { |staff| last.key?(staff.id) ? 0 : 1 }
+    ordered.each do |staff|
+      slot = last[staff.id]
+      index = (0...role_sequence.size).find { |i| !seats.value?(i) && slot&.duty? && role_sequence[i][:post]&.id == slot.post_id }
+      seats[staff] = index if index
+    end
+    ordered.each do |staff|
+      next if seats.key?(staff)
+
+      index = (0...role_sequence.size).find { |i| !seats.value?(i) }
+      seats[staff] = index if index
+    end
+    seats
+  end
+
+  def same_role?(slot, role)
+    return false unless slot && role
+
+    role[:type] == :duty ? slot.duty? && slot.post_id == role[:post]&.id : !slot.duty?
   end
 
   # 資格が要る配置場所の資格を持つ人を、ローテーション順の上で間をあけて並べる
@@ -668,12 +806,12 @@ class RotationScheduleGenerator
   #    入れ替える相手より多いときだけ(入れ替えたあとも、資格者の休憩は相手と同じか多い。班の中の休憩の差は広がらない。
   #    資格者が1人でも休憩は回す)。
   #    入れ替えたら、1日の休憩の数も移す
-  # 例外配置で決めた人は動かさない。NGペアが同じ配置場所になる入れ替えはしない
-  def place_qualified!(roles, pinned, day_rests)
+  # NGペアが同じ配置場所になる入れ替えはしない
+  def place_qualified!(roles, day_rests)
     return if qualification_requirements.empty?
 
     roles.size.times do
-      swap = qualified_swap(roles, pinned, day_rests)
+      swap = qualified_swap(roles, day_rests)
       break unless swap
 
       a, b = swap
@@ -685,11 +823,12 @@ class RotationScheduleGenerator
     end
   end
 
-  def qualified_swap(roles, pinned, rests)
+  def qualified_swap(roles, rests)
     shortage = qualification_shortage(roles)
     return if shortage.zero?
 
-    movable = roles.keys.reject { |staff| pinned.include?(staff) }
+    # マスの変更で決めた人は動かさない
+    movable = roles.keys.reject { |staff| roles[staff][:pinned] }
     short_side = movable.select { |staff| (post = roles[staff][:post]) && roles[staff][:type] == :duty && qualification_requirements.key?(post.id) }
     working = movable.select { |staff| roles[staff][:type] == :duty }
     # 休憩中の人は、1日の休憩が多い人から

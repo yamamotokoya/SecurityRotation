@@ -34,16 +34,6 @@ class BasePostScreensTest < ActionDispatch::IntegrationTest
     assert_equal few, many
   end
 
-  test "まだ決めていない日からコピーすると、コピー元の基本の配置場所が入る(コピー元には書き込まない)" do
-    source = Date.current + 5
-    extra = Post.create!(name: "臨時", rotation_type: "single_post")
-    PostActivation.create!(post: extra, active_date: Date.current)
-
-    post copy_from_date_day_templates_path, params: { source_date: source.iso8601 }
-    assert_equal [ @gate.id, @dock.id ].sort, PostActivation.where(active_date: Date.current).pluck(:post_id).sort
-    assert_not PostActivation.exists?(active_date: source)
-  end
-
   test "共有リンクを開いても、まだ決めていない日の「必要」を書き込まない" do
     day = Date.current + 3
     WorkDay.create!(date: day, share_token: "base-post-share-token")

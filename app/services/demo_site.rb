@@ -1,7 +1,7 @@
 # 登録なしで触れる見本(紹介ページの「登録せずに見本を触ってみる」。ROADMAP 2-4)。
 #
 # 申し込む前に「中を見てから決めたい」人が、メールアドレスもパスワードも入れずに、見本の現場で
-# 出勤を選ぶ → 自動で配置する → 時間割を作る → 共有リンクでスタッフのスマホでの見え方を見る、までを試す。
+# 出勤を選ぶ → 配置から時間割まで作る → 共有リンクでスタッフのスマホでの見え方を見る、までを試す。
 #
 # ■ 作り(訪問者ごとに使い捨て)
 # - 紹介ページのボタン(POST /demo。DemosController)で、訪問者ごとに見本の会社・現場・ログインできる人を
@@ -17,7 +17,7 @@
 # - 入れた内容は保存しない(消える)。申し込んでも見本のデータは引き継がない
 #
 # ■ 使える画面(ApplicationController の DEMO_ALLOWED_ACTIONS。並べた画面だけを使える。新しい画面は既定で止まる)
-# 使える: 自動配置・時間割・班・配置場所・スタッフ(貼り付けでの登録も)・資格・NGペア・ひな形・その日のメモ・日付の切り替え・
+# 使える: 自動配置・時間割・班・配置場所・スタッフ(貼り付けでの登録も)・資格・NGペア・その日のメモ・日付の切り替え・
 #   共有リンク・使い方。作れる数は DemoLimited の上限まで(スタッフ40人・配置場所20か所など)
 # 止める: 支払い・会社の設定(ログインできる人の追加を含む)・パスワード・メールの確認・名簿の写真の読み取り・
 #   CSV の取り込み・記録と CSV の書き出し・トラブル報告・スタッフからの報告・現場のルール・使っている人の声・
@@ -37,8 +37,8 @@
 #
 # ■ 見本の中身(警備の、大型施設の例。実在の施設・会社の名前は使わない)
 # - 配置場所7か所・班3つ: 班「正面・東ゲート」(正面ゲート2人〔重要・A以上1人〕・東ゲート・案内所)、
-#   班「駐車場」(入口・出口)、班「防災センター・搬入口」(配置場所は固定。防災センター〔重要・防災センター要員1人〕・
-#   搬入口〔交通誘導の資格者1人〕。持ち場の人は動かず、両方の資格を持つ休憩回しの人が休憩に入る)。
+#   班「駐車場」(入口・出口)、班「防災センター・搬入口」(防災センター〔重要・防災センター要員1人〕・
+#   搬入口〔交通誘導の資格者1人〕)。
 #   必要な人数は合わせて8人
 # - スタッフ15人(社員番号 M01〜M15)。最初は12人が出勤で、3人が休み(1人を出勤にするのが最初の手順)。
 #   評価は S 2人・A 4人・B 4人・C 4人・D 1人。S・D は手動で固定し、A・B・C は出勤日数で決まる
@@ -68,8 +68,7 @@ class DemoSite
 
   GATE_GROUP = "正面・東ゲート".freeze
   PARKING_GROUP = "駐車場".freeze
-  # 「配置場所は固定」の班(RotationGroup#stays_put?)。持ち場の人は動かず、休憩回しの人が休憩に入る
-  STAY_GROUP = "防災センター・搬入口".freeze
+  CENTER_GROUP = "防災センター・搬入口".freeze
 
   POSTS = [
     { name: "正面ゲート", required_count: 2, rotation_type: "multi_post", rotation_group_code: GATE_GROUP, important: true, min_a_count: 1 },
@@ -77,9 +76,9 @@ class DemoSite
     { name: "案内所", required_count: 1, rotation_type: "multi_post", rotation_group_code: GATE_GROUP },
     { name: "駐車場入口", required_count: 1, rotation_type: "multi_post", rotation_group_code: PARKING_GROUP },
     { name: "駐車場出口", required_count: 1, rotation_type: "multi_post", rotation_group_code: PARKING_GROUP },
-    { name: "搬入口", required_count: 1, rotation_type: "multi_post", rotation_group_code: STAY_GROUP, qualification: :traffic,
+    { name: "搬入口", required_count: 1, rotation_type: "multi_post", rotation_group_code: CENTER_GROUP, qualification: :traffic,
       staff_guide: "トラックの出入りを誘導します。出入りの予定は防災センターで確かめてください。" },
-    { name: "防災センター", required_count: 1, rotation_type: "multi_post", rotation_group_code: STAY_GROUP, important: true, qualification: :disaster,
+    { name: "防災センター", required_count: 1, rotation_type: "multi_post", rotation_group_code: CENTER_GROUP, important: true, qualification: :disaster,
       staff_guide: "監視カメラと無線の受け答えをします。交代のときは、引き継ぎの記録を読んでから入ります。" }
   ].freeze
 
@@ -206,9 +205,6 @@ class DemoSite
 
   def load_data!(site)
     qualifications = QUALIFICATIONS.transform_values { |name| Qualification.create!(name:) }
-    # 「配置場所は固定」の班は先に作っておく(時間割を作るとき、同じ名前の班をそのまま使う)
-    RotationGroup.create!(name: STAY_GROUP, rotation_type: "multi_post", rotation_style: "stay",
-                          start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
 
     posts = POSTS.map do |attrs|
       # 見本の配置場所はどれも毎日使うので、基本の配置場所にしておく(前後の日を開いても「必要」が入っている)

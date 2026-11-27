@@ -12,7 +12,10 @@ class HelpControllerTest < ActionDispatch::IntegrationTest
     %w[毎日の流れ 各画面の役割 評価 よくある操作 困ったとき].each do |heading|
       assert_select "h2", text: /#{heading}/
     end
-    assert_select ".help-flow li", 5
+    # 毎日の流れは4つ(「自動で配置する」と「時間割を作る」は［配置から時間割まで作る］の1つにまとめた)
+    assert_select ".help-flow li", 4
+    assert_select ".help-flow strong", text: "配置から時間割まで作る"
+    assert_no_match "ひな形", response.body
     assert_select "a[href=?]", "mailto:support@rotepon.com"
   end
 

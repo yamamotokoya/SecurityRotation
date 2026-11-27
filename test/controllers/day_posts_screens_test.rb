@@ -16,7 +16,7 @@ class DayPostsScreensTest < ActionDispatch::IntegrationTest
   test "配置場所の画面は、その日の必要な数と、ローテーションごと・1カ所ずつのスイッチを出す" do
     get posts_path
     assert_response :success
-    needed = Post.for_rotation.active_on(@today).count
+    needed = Post.active_on(@today).count
     assert_select ".day-posts-total strong", text: needed.to_s
     assert_select "a.help-mark[href=?]", help_path(anchor: "help-base-posts")
 
@@ -26,14 +26,14 @@ class DayPostsScreensTest < ActionDispatch::IntegrationTest
       assert_select "li#post_#{@gate.id} .badge-base", text: "基本"
     end
     assert_select "li#post_#{@dock.id} button.day-switch-off[aria-checked=false]"
-    # 例外専用の配置場所には、その日の必要/不要が無いので出さない
-    assert_select "li#post_#{@aid.id}", 0
+    # 前に例外専用だった配置場所も、ふつうの配置場所としてスイッチを出す(例外専用は 2026-11-26 に外した)
+    assert_select "li#post_#{@aid.id} button.day-switch-off[aria-checked=false]"
     # 登録・編集は別の画面。オレンジのボタンはこの画面に置かない
     assert_select "a[href=?]", manage_posts_path, text: /配置場所の登録・編集/
     assert_select "a[href=?]", new_post_path, 0
     assert_select ".btn-primary", 0
-    # ひな形・ほかの日からコピーは畳んだ欄
-    assert_select "details.day-posts-templates form[action=?]", copy_from_date_day_templates_path
+    # ひな形・ほかの日からコピーは外した(基本の配置場所で足りるため)
+    assert_no_match "ひな形", response.body
   end
 
   test "ローテーションの一部だけ必要な日は、見出しのスイッチが「一部」になり、押すと全部必要になる" do
@@ -50,7 +50,7 @@ class DayPostsScreensTest < ActionDispatch::IntegrationTest
   test "配置場所が多くても、ページを分けずに1ページに全部出す" do
     25.times { |n| Post.create!(name: "検証追加#{n}", rotation_type: "single_post") }
     get posts_path
-    assert_select ".switch-card-single li.switch-row", Post.for_rotation.where.not(rotation_type: "multi_post").count
+    assert_select ".switch-card-single li.switch-row", Post.where.not(rotation_type: "multi_post").count
     assert_select ".posts-pagination", 0
   end
 
@@ -66,7 +66,7 @@ class DayPostsScreensTest < ActionDispatch::IntegrationTest
       assert_select "a[href=?]", edit_post_path(@gate, return_to: manage_posts_path), text: "編集"
     end
     assert_select "#post_#{@dock.id} .manage-group", text: /なし（交代ありの配置）/
-    assert_select "#post_#{@aid.id} .manage-group", text: /例外専用/
+    assert_select "#post_#{@aid.id} .manage-group", text: /なし（交代ありの配置）/
     # その日の「必要」は見ないので、まだ決めていない日の基本の配置場所を書き込まない
     assert_not PostActivation.exists?(active_date: @today)
   end
@@ -78,15 +78,15 @@ class DayPostsScreensTest < ActionDispatch::IntegrationTest
     assert_redirected_to manage_posts_path
   end
 
-  test "自動配置の画面の上に、その日の配置場所の数と［編集］を出し、開くと同じスイッチが並ぶ" do
+  test "配置の画面の上に、その日の配置場所の数と［編集］を出し、開くと同じスイッチが並ぶ" do
     get rotation_path
     assert_response :success
-    count = Post.for_rotation.active_on(@today).count
+    count = Post.active_on(@today).count
     assert_select "details#day-posts:not([open])" do
       assert_select "summary .day-posts-bar-count", text: "#{count}カ所"
       assert_select "summary .when-closed", text: "編集"
       assert_select "section.switch-card[aria-label=?]", "ローテーション「検証正面」"
-      # 切り替えたら、開いたまま自動配置の画面へ戻る
+      # 切り替えたら、開いたまま配置の画面へ戻る
       assert_select "li#post_#{@dock.id} input[name=return_to][value=?]", rotation_path(edit_posts: 1)
     end
 

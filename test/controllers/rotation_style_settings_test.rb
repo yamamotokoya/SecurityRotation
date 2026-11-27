@@ -1,7 +1,7 @@
 require "test_helper"
 
-# 班の回り方(rotation_style)の保存と、「配置場所は固定」で作った時間割の知らせ。
-# 回り方は画面から選べない(2026-11-21)。送られてきても受け取らず、今ある stay の班はそのまま動く
+# 班の回り方(rotation_style)の保存。
+# 回り方は画面から選べない(2026-11-21)。送られてきても受け取らない(「配置場所は固定」は 2026-11-26 に計算からも外した)
 class RotationStyleSettingsTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as users(:one)
@@ -47,26 +47,5 @@ class RotationStyleSettingsTest < ActionDispatch::IntegrationTest
     }
 
     assert @group.reload.rotate?
-  end
-
-  test "今ある「配置場所は固定」の班は、設定を保存しても固定のまま" do
-    @group.update!(rotation_style: :stay)
-
-    patch update_settings_rotation_group_url(@group), params: {
-      rotation_group: { start_time: "08:00", end_time: "10:00", slot_duration_minutes: 30, rotation_style: "rotate" }
-    }
-
-    assert @group.reload.stay?
-  end
-
-  test "「配置場所は固定」で休憩回しがいないまま時間割を作ると、時間割の画面に知らせを渡す" do
-    @group.update!(rotation_style: :stay)
-    staffs = @posts.map { |post| Staff.create!(name: "#{post.name}の人").tap { |s| s.work_histories.create!(work_date: @date) } }
-    RotationScheduleGenerator.call_grouped_by_code(date: @date, assignments: @posts.zip(staffs).to_h { |post, s| [ post.id.to_s, [ s.id ] ] })
-
-    get board_rotation_groups_url
-
-    assert_response :success
-    assert(controller.instance_variable_get(:@stay_warnings).any? { |w| w.include?("休憩回しの人がいないため") })
   end
 end

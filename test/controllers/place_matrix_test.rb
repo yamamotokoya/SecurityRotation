@@ -2,7 +2,7 @@ require "test_helper"
 
 # 場所ごとの時間割(全部の班の［場所ごと］と、班ごとの時間割)。壁に貼る配置表の形:
 #   横 = 配置場所(登録した順) → 右端に「休憩」「待機」、縦 = 時刻、マス = その時間にそこへ入る人の名札
-# 入れ替え: マスの名札どうし(押す・ドラッグ)、休憩・待機の名札とも。「この班の人」の名前どうしで2人の1日を丸ごと
+# 入れ替え: マスの名札どうし(押す・ドラッグ)、休憩・待機の名札とも。「この班の人」の名前は見るだけ
 class PlaceMatrixTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as users(:one)
@@ -85,7 +85,7 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     assert_select ".matrix-person[data-staff-id='#{@ito.id}'] .staff-rest-minutes", text: "休憩 0分"
   end
 
-  test "入れ替えの道具: 名札は押す・ドラッグで入れ替え、休憩・待機の列は指を離した名札と入れ替える。「この班の人」の名前は2人の1日を丸ごと" do
+  test "入れ替えの道具: 名札は押す・ドラッグで入れ替え、休憩・待機の列は指を離した名札と入れ替える。「この班の人」の名前は見るだけ" do
     three_people_two_posts
     get board_rotation_groups_url(view: "place")
 
@@ -94,15 +94,11 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     assert_select "ul.place-slot-list[data-drag-id='#{@gate.id}'][data-drag-swap]", 0
     assert_select "ul.place-slot-list[data-drag-id='standby:rest'][data-drag-swap=hover]", count: 2
     assert_select "ul.place-slot-list[data-drag-id='standby:standby'][data-drag-swap=hover]", count: 2
-    assert_select "ul.matrix-people-list[data-controller=drag][data-drag-mode-value=swap_staff][data-rotation-group-id='#{@group.id}']" do
-      assert_select "li.matrix-person[data-staff-id='#{@ito.id}'][data-staff-name='伊藤'][data-action='click->tap-swap#pickStaff']"
-    end
+    # 「この班の人」は名前と休憩の合計を見るだけ(2人の1日を丸ごと入れ替えるのは 2026-11-26 に外した)
+    assert_select "ul.matrix-people-list:not([data-controller]) li.matrix-person[data-staff-id='#{@ito.id}']:not([data-action])"
     # ドラッグの相手は、指(マウス)の下の名札を drag_controller.js の pointerSwapSelector で探す
     assert_select "ul[data-drag-mode-value='schedule_slot'] > li[data-slot-id]", count: 6
-    assert_select "ul[data-drag-mode-value='swap_staff'] > li.matrix-person", count: 3
-    # 直す道具は［編集する］のときだけ
-    assert_select ".matrix-people-note.edit-only", text: /2人の名前を順に押すと/
-    assert_select "li.place-tag .override-editor.edit-only", count: 6
+    assert_select "[data-drag-mode-value='swap_staff'], .override-editor", count: 0
   end
 
   test "マスの名札どうし・休憩の名札との入れ替えが保存され、表に出る" do
@@ -128,23 +124,9 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     assert_equal %w[高橋], names_in("09:00", "standby:standby")
   end
 
-  test "「この班の人」の2人を選ぶと、2人の1日の担当が丸ごと入れ替わる(もう一度で元に戻る)" do
-    three_people_two_posts
-    patch swap_staff_schedules_rotation_group_path(@group), params: { staff_a_id: @ito.id, staff_b_id: @suzuki.id }, as: :json
-    assert_response :success
-
-    get rotation_group_url(@group)
-    assert_equal %w[鈴木], names_in("08:00", @gate.id.to_s)
-    assert_equal %w[伊藤], names_in("08:00", @desk.id.to_s)
-    assert_equal %w[鈴木], names_in("09:00", @desk.id.to_s)
-    assert_equal %w[伊藤], names_in("09:00", "standby:standby")
-
-    patch swap_staff_schedules_rotation_group_path(@group), params: { staff_a_id: @ito.id, staff_b_id: @suzuki.id }, as: :json
-    get rotation_group_url(@group)
-    assert_equal %w[伊藤], names_in("08:00", @gate.id.to_s)
-  end
-
-  test "どの班にも入っていない出勤の人は、［編集する］で時間割のマスへドラッグして班に入れられる" do
+  test "どのローテーションにも入っていない出勤の人は、［入れる］(add_staff)でローテーションに入れられる" do
+    # 始業前に入れる(時間割が始まっていると、来た時刻から後だけ組み直す。最後のコマのあとは入れられない)
+    travel_to Time.zone.now.change(hour: 6, min: 0)
     gate = post_named("正面ゲート")
     group = group_named("正面", [ gate ], minutes: 30)
     first = Staff.create!(name: "最初の人")
@@ -153,11 +135,10 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     loose = Staff.create!(name: "未配属の人").tap { |s| s.work_histories.create!(work_date: @date) }
 
     get board_rotation_groups_url(view: "place")
-    assert_select "ul[data-drag-mode-value=assign_staff][data-drag-group=unassigned-staff-pool] li[data-staff-id='#{loose.id}']"
-    assert_select "ul.place-slot-list[data-drag-group=rotation-matrix][data-rotation-group-id='#{group.id}']", minimum: 1
+    assert_select "#unassigned-pool a[href=?]", staffs_path(add: 1, return_to: board_rotation_groups_path(view: "place")), text: "入れる"
 
-    post add_staff_rotation_group_path(group), params: { staff_id: loose.id }, as: :json
-    assert_response :success
+    post add_staff_to_rotation_groups_path, params: { staff_id: loose.id, rotation_group_id: group.id, return_to: board_rotation_groups_path(view: "place") }
+    assert_redirected_to board_rotation_groups_path(view: "place")
     get rotation_group_url(group)
     assert_select ".matrix-person-name", text: "未配属の人"
     assert_select "li.place-tag .slot-name", text: "未配属の人", minimum: 1
@@ -181,20 +162,6 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     index = column_keys.index(gate.id.to_s)
     assert_nil row_at("08:00").css("td")[index].at_css(".place-gap")
     assert_equal "空き", row_at("09:00").css("td")[index].at_css(".place-gap").text.strip
-  end
-
-  test "例外配置で休憩にした人は「休憩」の列に「例外」の印つきで出て、✎から元に戻せる" do
-    three_people_two_posts
-    @group.schedule_overrides.create!(staff: @ito, work_date: @date, start_time: Time.zone.parse("08:00"), slot_type: :rest)
-    @s[:gate8].update!(slot_type: :rest, post: nil)
-
-    get rotation_group_url(@group)
-    assert_equal %w[伊藤 高橋], names_in("08:00", "standby:rest").sort_by { |n| n == "伊藤" ? 0 : 1 }
-    assert_select "li.place-tag-override[data-staff-id='#{@ito.id}'] .place-override-mark", text: "例外"
-    assert_select "li.place-tag-override[data-staff-id='#{@ito.id}'] select[name=post_id] option[selected][value=rest]"
-    assert_select "li.place-tag-override[data-staff-id='#{@ito.id}'] select[name=post_id] option[value='']", text: "（通常のローテーション順に戻す）"
-    index = column_keys.index(@gate.id.to_s)
-    assert_equal "空き", row_at("08:00").css("td")[index].at_css(".place-gap").text.strip
   end
 
   test "「初」はその人がその配置場所に入る最初のコマにだけ付く" do
@@ -237,18 +204,17 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     assert_select "#rotation-board-#{other.id} .matrix-person-name", text: "佐藤"
   end
 
-  test "例外配置で1コマだけ入ったほかの班の配置場所は列に出るが、ほかの時間に「空き」は出さない" do
+  test "名札の入れ替えで1コマだけ入ったほかの班の配置場所は列に出るが、ほかの時間に「空き」は出さない" do
     three_people_two_posts
     elsewhere = post_named("搬入口") # ほかの班の配置場所
     group_named("搬入", [ elsewhere ])
-    @group.schedule_overrides.create!(staff: @ito, work_date: @date, start_time: Time.zone.parse("08:00"), post: elsewhere, slot_type: :duty)
     @s[:gate8].update!(post: elsewhere)
 
     get rotation_group_url(@group)
     assert_equal [ @gate.id.to_s, @desk.id.to_s, elsewhere.id.to_s, "standby:rest", "standby:standby" ], column_keys
     assert_equal %w[伊藤], names_in("08:00", elsewhere.id.to_s)
     index = column_keys.index(elsewhere.id.to_s)
-    assert_nil row_at("09:00").css("td")[index].at_css(".place-gap"), "例外で足された列には「空き」を出さない"
+    assert_nil row_at("09:00").css("td")[index].at_css(".place-gap"), "1コマだけ入った列には「空き」を出さない"
     # この班の配置場所が空いた時間には出す
     gate_index = column_keys.index(@gate.id.to_s)
     assert_select row_at("08:00").css("td")[gate_index], ".place-gap", text: "空き"

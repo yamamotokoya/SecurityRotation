@@ -9,7 +9,7 @@
 #   end
 
 # ★ 追加: 開発環境用のデモデータ(ログイン用の管理者・配置場所・スタッフ・
-# 今日と明日の出勤/必要設定・資格・ひな形)。本番では作らない。
+# 今日と明日の出勤/必要設定・資格)。本番では作らない。
 #   bin/rails db:seed
 # ログイン: dev-admin@example.com / devpassword123
 if Rails.env.development?
@@ -21,6 +21,6 @@ if Rails.env.development?
     user.role = "admin"
   end
 
-  # 配置場所・スタッフ・資格・ひな形と、今日と明日の出勤/必要設定
+  # 配置場所・スタッフ・資格と、今日と明日の出勤/必要設定
   Current.set(site:) { SampleData.load!(Date.current, force: true) }
 end

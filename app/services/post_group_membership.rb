@@ -18,12 +18,6 @@ class PostGroupMembership
   end
 
   def sync!
-    # 例外専用の配置場所は、普段のローテーション(RotationGroup)には入れない
-    if @post.exception_only?
-      unlink_from_all!
-      return []
-    end
-
     target_group = RotationGroup.for_post!(@post)
     affected_groups = [ target_group ]
     # 作り直す前の時間割の有無(上限を超えた日に、一から作ることになるかの判定に使う)
@@ -73,19 +67,5 @@ class PostGroupMembership
   def preserve_and_destroy(slots)
     ScheduleRecorder.preserve!(slots)
     slots.destroy_all
-  end
-
-  # 例外専用に変えたときの「脱退」。入っていたグループを全部外し、
-  # 担当の配置場所が無くなったグループは消す
-  def unlink_from_all!
-    RotationGroupPost.where(post_id: @post.id).find_each do |link|
-      group = link.rotation_group
-      preserve_and_destroy(group.schedule_slots.where(post_id: @post.id, work_date: @date..))
-      group.post_ids -= [ @post.id ]
-      next unless group.posts.empty?
-
-      preserve_and_destroy(group.schedule_slots.where(work_date: @date..))
-      group.destroy unless group.schedule_slots.exists?
-    end
   end
 end

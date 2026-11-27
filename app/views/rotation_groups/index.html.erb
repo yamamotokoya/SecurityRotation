@@ -65,7 +65,9 @@
               </td>
               <td data-label="回る配置場所">
                 <% if candidate_posts.any? %>
-                  <%= link_to "#{candidate_posts.size}カ所を見る", overview_rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>
+                  <%# 回る配置場所の名前をそのまま出す(以前は別の画面「基本情報だけ見る」へのリンクだった) %>
+                  <span class="group-post-names"><%= candidate_posts.map(&:name).join("・") %></span>
+                  <span class="text-muted">（<%= candidate_posts.size %>カ所）</span>
                 <% else %>
                   <span class="text-muted">なし</span>
                 <% end %>
@@ -73,7 +75,7 @@
               <td class="text-center" data-label="必要人数"><%= candidate_posts.sum { |post| post.required_count || 0 } %>名</td>
               <td class="cell-actions">
                 <div class="staff-row-actions">
-                <% if candidate_posts.size > 1 && show_sequence_button?(rotation_group) %>
+                <% if candidate_posts.size > 1 %>
                   <%= link_to "ローテーション順", edit_sequence_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
                 <% end %>
                 <%= link_to "編集", edit_rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>

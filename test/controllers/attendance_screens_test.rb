@@ -73,7 +73,7 @@ class AttendanceScreensTest < ActionDispatch::IntegrationTest
 
   test "上のメニュー: 出勤登録から並び、最初に決める画面は設定▾の中" do
     get staffs_url
-    assert_equal %w[出勤登録 配置場所 自動配置 時間割 記録 トラブル報告], css_select(".navbar-links a.nav-link").map { |a| a.text.strip }
+    assert_equal %w[出勤登録 配置場所 配置 時間割 記録], css_select(".navbar-links a.nav-link").map { |a| a.text.strip }
     assert_select ".navbar-links a.nav-link-active", text: "出勤登録"
     assert_select "details.nav-settings > summary", text: /設定/
     assert_select ".nav-settings-panel a[href=?]", manage_staffs_path, text: "スタッフの登録・編集"

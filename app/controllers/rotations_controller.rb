@@ -17,7 +17,7 @@ class RotationsController < ApplicationController
     )
 
     # 登録した順(時間割の画面・共有画面の表もこの順にそろえる。RotationDisplayOrder)
-    @posts = Post.for_rotation.active_on(Current.work_date).includes(:post_activations).order(:id)
+    @posts = Post.active_on(Current.work_date).includes(:post_activations).order(:id)
     # 上の「その日の配置場所 ［編集］」で開くスイッチの一覧(配置場所の画面と同じもの)。
     # 基本の配置場所は上の active_on で埋めてあるので、その日の「必要」をまとめて読むだけ
     @switch_posts = Post.includes(:post_activations).to_a
@@ -28,7 +28,7 @@ class RotationsController < ApplicationController
     # ★ 追加: STEP1「本日必要な配置場所」・STEP2「出勤スタッフ」の完了状況を
     # この画面にカードで表示するための母数。実際の登録・切り替え作業は
     # 配置場所一覧・スタッフ一覧の各ページで行い、終わったらこの画面に戻る。
-    @total_posts_for_rotation = Post.for_rotation.count
+    @total_posts_for_rotation = Post.count
     @total_staffs = Staff.in_current_site.count
 
     @work_day = Current.work_day
@@ -73,35 +73,11 @@ class RotationsController < ApplicationController
     end
   end
 
-  def create
-    # 自動配置の中身は DailyPlanBuilder#allocate(「配置から時間割まで」を1回で作るときと同じ処理)
-    result = DailyPlanBuilder.new(policy: StaffAllocator.normalize_policy(params[:policy])).allocate
-    if result.status == :limit_exceeded
-      return redirect_to rotation_path, alert: result.message, flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
-    end
-
-    # 配置場所か出勤の人(または両方)が無いまま押されたら、配置せずに何が足りないかを知らせる
-    if result.status == :missing
-      # 足りない手順(配置場所を選ぶ・出勤者を選ぶ)のカードを赤く光らせるために、どれが足りないかも渡す
-      # 手順を1つ済ませて戻ってきても、まだ済んでいない手順は赤いままにする(現場・日付ごとに覚えておく)
-      session[:allocation_missing] = { "site_id" => Current.site.id, "date" => Current.work_date.iso8601 }
-      return redirect_to rotation_path, alert: missing_for_allocation(result)
-    end
-
-    session.delete(:allocation_missing)
-    notice = "「#{StaffAllocator::POLICIES[result.policy]}」の方針で自動配置しました。"
-    notice += balanced_message(result.balanced) if result.balanced.any?
-    # 自動配置はするが、必要人数の合計に出勤者が足りないときは警告も出す
-    if result.shortage
-      redirect_to rotation_path, notice: notice, alert: shortage_message(result.shortage)
-    else
-      redirect_to rotation_path, notice: notice
-    end
-  end
-
   # 「配置から時間割まで作る」(ROADMAP 2-14)。自動配置と、班ごとの時間割の作成を続けて行う(DailyPlanBuilder#call)。
-  # 止まったとき(上限・配置場所か出勤者が無い)は、自動配置の画面へ戻して、［自動で配置する］と同じ知らせを出す。
-  # 作れたら時間割の画面へ。知らせは［時間割を作る］(RotationGroupsController#generate_by_code)に合わせる
+  # 毎朝押すのはこの1つ(以前の［自動で配置する］〈配置だけ〉は 2026-11-26 に外した。配置を直すときは、
+  # この画面で名札を動かし、［この配置で時間割を作り直す］〈RotationGroupsController#generate_by_code〉を押す)。
+  # 止まったとき(上限・配置場所か出勤者が無い)は、配置の画面へ戻して、何が足りないかを知らせる。
+  # 作れたら時間割の画面へ。知らせは［この配置で時間割を作る］(RotationGroupsController#generate_by_code)に合わせる
   def daily_plan
     result = DailyPlanBuilder.new(policy: params[:policy]).call
     case result.status
@@ -208,7 +184,7 @@ class RotationsController < ApplicationController
   private
 
   def pin_current_standby!(work_day, assignments, standby)
-    forecast = RestForecast.new(Post.for_rotation.active_on(Current.work_date).includes(:post_activations),
+    forecast = RestForecast.new(Post.active_on(Current.work_date).includes(:post_activations),
                                 Staff.attending_on(Current.work_date), assignments, standby:, date: Current.work_date)
     forecast.standby_cluster_ids.each do |staff_id, cluster|
       next unless work_day.unassigned_staff_ids.map(&:to_i).include?(staff_id)
@@ -247,8 +223,8 @@ class RotationsController < ApplicationController
   end
   helper_method :shortage_message
 
-  # 自動配置を押して足りなかった現場・日付なら、まだ済んでいない手順(配置場所・出勤者)を赤く出す。
-  # 両方そろったら覚えをやめる(自動配置ができたときも create でやめる)
+  # ［配置から時間割まで作る］を押して足りなかった現場・日付なら、まだ済んでいない手順(配置場所・出勤者)を赤く出す。
+  # 両方そろったら覚えをやめる(作れたときも daily_plan でやめる)
   def missing_steps_to_highlight
     mark = session[:allocation_missing]
     return [] unless mark.is_a?(Hash) && mark["site_id"] == Current.site.id && mark["date"] == Current.work_date.iso8601

@@ -29,6 +29,13 @@ class RestSummary
     @slots.select { |slot| slot.rotation_group_id == group.id }.map(&:staff).uniq.select { |staff| minutes_for(staff).zero? }
   end
 
+  # その班の時間割に出てくる人のうち、休憩(slot_type が rest)のコマが1つも無い人。
+  # 交代なしの配置の班で使う(必要な時間の外は待機になり、休憩の時間を決めないと休めないので、待機は数えない)
+  def without_break_in(group)
+    slots = @slots.select { |slot| slot.rotation_group_id == group.id }
+    slots.map(&:staff).uniq.reject { |staff| @slots.any? { |slot| slot.staff_id == staff.id && slot.rest? } }
+  end
+
   # その日の全体で、いちばん休憩が少ない人と多い人。時間割が無ければ nil
   def extremes
     return nil if @minutes.empty?

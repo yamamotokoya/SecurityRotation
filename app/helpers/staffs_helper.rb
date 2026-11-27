@@ -25,7 +25,7 @@ module StaffsHelper
   end
 
   def staffs_pagination_url(page)
-    # スタッフ一覧と名簿から加える画面の両方で使うので、今の画面のまま page だけ変える
+    # 今の画面のまま page だけ変える
     url_for(request.query_parameters.merge("page" => page, only_path: true))
   end
 
@@ -68,7 +68,7 @@ module StaffsHelper
   end
 
   # ［配置から時間割まで作る］を押す前の確認に出す、出勤者の不足(DailyPlanBuilder.staff_shortage)。
-  # 自動配置の画面(RotationsController#shortage_message)と同じ文にそろえる
+  # 配置の画面(RotationsController#shortage_message)と同じ文にそろえる
   def plan_shortage_message(shortage)
     "出勤者が#{shortage[:short]}人足りません（必要 #{shortage[:required]}人 ／ 出勤 #{shortage[:attending]}人）。" \
       "人が入らない配置場所があります。"

@@ -8,12 +8,10 @@
 <% cautions = boards.filter_map { |b| messages = group_caution_messages(b, @rest_summary, shown_group_ids:); [ b[:rotation_group], messages ] if messages.any? } %>
 
 <%# ［編集する］のとき(時間割の編集は人ごとの表が基本):
-    - マスを押すと、そのコマだけほかの配置場所・休憩・待機・通常に戻すを選べる。2人のマスを押すと入れ替わる(person_edit_controller.js・PersonEditHelper)
-    - 名前(列の見出し)を2人押すと、2人の1日の担当を丸ごと入れ替える(tap_swap_controller.js。場所ごとの表の「このローテーションの人」と同じ)
+    - マスを押すと小さな選択(ほかの人と入れ替える・休憩にする・必要な時間の配置場所に回す・元に戻す。slot_menu.js)。
+      入れ替えは、同じ時刻の2人のマスで(person_edit_controller.js・PersonEditHelper)
     - 時刻のマスの分数で、そのコマの交代の間隔を変える(その時刻から始まるコマのあるローテーションごと)
     「見る」のときは、配置場所の名前を押すとその配置場所の時間割(?post_id=)へ %>
-<% edit_overrides = person_edit_overrides(boards.map { |b| b[:rotation_group].id }, Current.work_date) %>
-<% overall_relief_ids = (site_id = boards.first&.dig(:rotation_group)&.site_id) ? shared_reliever_ids_on(site_id, Current.work_date) : Set.new %>
 <%
   # 時刻(勤務日の0時からの分)ごとに、その時刻から始まるコマのある班と、そのコマの長さ(分)
   time_starts = Hash.new { |hash, key| hash[key] = [] }
@@ -22,7 +20,7 @@
   end
   person_return_to = board_rotation_groups_path(view: "person")
 %>
-<section class="person-board" aria-label="人ごとの時間割" data-controller="person-edit tap-swap">
+<section class="person-board" aria-label="人ごとの時間割" data-controller="person-edit">
   <%# この日全体の知らせ・班ごとの知らせ・時間の重なりを、表の上に並べず「お知らせ（◯件）」に1つにまとめる(押すと開く) %>
   <%
     overlap_notices = Array(board&.overlaps).map do |overlap|
@@ -54,7 +52,7 @@
                     <span><span class="person-group-name"><%= group.name %></span>
                       <% if group.id && group.is_a?(RotationGroup) %>
                         <span class="person-group-actions edit-only">
-                          <% if show_sequence_button?(group) && group.posts.size > 1 %>
+                          <% if group.posts.size > 1 %>
                             <%= link_to "ローテーション順", edit_sequence_rotation_group_path(group, return_to: person_return_to) %>
                           <% end %>
                           <%= link_to "時間割の設定", edit_settings_rotation_group_path(group, return_to: person_return_to) %>
@@ -67,12 +65,9 @@
               <tr class="person-staff-row">
                 <% board.columns.each_with_index do |column, i| %>
                   <% group_start = i.zero? || board.columns[i - 1].group != column.group %>
-                  <%# 名前を2人押すと、2人の1日の担当を丸ごと入れ替える(班の人だけ。全体の休憩回しの人は班に属さないので除く) %>
-                  <% swappable = column.group.is_a?(RotationGroup) %>
-                  <th class="person-staff<%= ' group-start' if group_start %><%= ' person-staff-swappable' if swappable %>" scope="col" data-staff-id="<%= column.staff.id %>"
-                      <% if swappable %>data-staff-name="<%= column.staff.name %>" data-rotation-group-id="<%= column.group.id %>" data-action="click->tap-swap#pickStaff"
-                      title="［編集する］のとき: 押して、もう1人の名前を押すと、2人の1日の担当を丸ごと入れ替えます"<% end %>>
+                  <th class="person-staff<%= ' group-start' if group_start %>" scope="col" data-staff-id="<%= column.staff.id %>">
                     <span class="person-staff-name"><%= column.staff.name %></span>
+                    <%= arrival_tag(column.staff, column.group) %>
                     <% if column.reliever %>
                       <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
                     <% end %>
@@ -138,16 +133,16 @@
                         <small class="person-cell-group"><%= other_day %></small>
                       </td>
                     <% when :rest, :standby %>
-                      <% edit_data = cell.own_slot && person_edit_cell_data(cell.own_slot, edit_overrides, overall_reliever: overall_relief_ids.include?(column.staff.id)) %>
+                      <% edit_data = cell.own_slot && person_edit_cell_data(cell.own_slot) %>
                       <td class="<%= (klass << "person-cell-off" << cell.slot.color_class << ("person-cell-editable" if edit_data)).compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"
                           title="<%= column.staff.name %>さん <%= time_range %> <%= cell.label %>"<%= tag.attributes(data: edit_data) if edit_data %>>
                         <span class="person-cell-label"><%= cell.label %></span>
                         <% if cell.first? %><small class="person-cell-minutes"><%= cell.run.minutes %>分</small><% end %>
-                        <% if edit_data&.dig(:edit_current) %><small class="person-cell-override" title="この時間だけ例外の配置にしています">例外</small><% end %>
+                        <% if cell.own_slot && slot_changed?(cell.own_slot) %><small class="place-change-mark" title="この時間だけ変えています（作り直しても残ります）">変更</small><% end %>
                       </td>
                     <% else %>
                       <% other_group = cell.slot.rotation_group_id != column.group.id %>
-                      <% edit_data = cell.own_slot && person_edit_cell_data(cell.own_slot, edit_overrides, overall_reliever: overall_relief_ids.include?(column.staff.id)) %>
+                      <% edit_data = cell.own_slot && person_edit_cell_data(cell.own_slot) %>
                       <td class="<%= (klass << cell.slot.color_class << ("person-cell-editable" if edit_data)).compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"
                           title="<%= column.staff.name %>さん <%= time_range %> <%= cell.label %>"<%= tag.attributes(data: edit_data) if edit_data %>>
                         <% post_id = (cell.own_slot || cell.slot).post_id %>
@@ -160,7 +155,7 @@
                         <% if other_group && cell.first? %>
                           <small class="person-cell-group"><%= cell.slot.rotation_group.name %>へ</small>
                         <% end %>
-                        <% if edit_data&.dig(:edit_current) %><small class="person-cell-override" title="この時間だけ例外の配置にしています">例外</small><% end %>
+                        <% if cell.own_slot && slot_changed?(cell.own_slot) %><small class="place-change-mark" title="この時間だけ変えています（作り直しても残ります）">変更</small><% end %>
                       </td>
                     <% end %>
                   <% end %>
@@ -172,31 +167,13 @@
       </div>
     </div>
 
-    <%# マスを押したときに出る選ぶ欄(1つだけ。押したマスに合わせて JS が見出し・送り先を入れ替える)。
-        「見る」のときは出さない(edit-only)。送ると画面を読み込み直す %>
-    <div class="person-edit-panel edit-only no-print" data-person-edit-target="panel" role="dialog" aria-label="このコマの配置を変える" hidden>
+    <%# マスを押したときに出る欄(1つだけ。押したマスに合わせて JS が見出しを入れ替える)。「見る」のときは出さない(edit-only) %>
+    <div class="person-edit-panel edit-only no-print" data-person-edit-target="panel" role="dialog" aria-label="入れ替えるマスを選ぶ" hidden>
       <p class="person-edit-title" data-person-edit-target="title"></p>
       <p class="person-edit-hint">同じ時刻のほかの人のマスを押すと、2人の担当を入れ替えます。</p>
-      <%# 送り先は押したマスに合わせて JS が入れ替えるので、送り先ごとのトークンではなく共通のトークンを入れる
-          (送り先ごとのトークン(per_form_csrf_tokens)だと、書き換えた送り先と合わず 422 になる) %>
-      <%= form_with url: board_rotation_groups_path(view: "person"), method: :patch, local: true, class: "person-edit-form",
-                    authenticity_token: form_authenticity_token, data: { person_edit_target: "form" } do %>
-        <%= hidden_field_tag :staff_id, nil, id: nil, data: { person_edit_target: "staff" } %>
-        <%= hidden_field_tag :start_time, nil, id: nil, data: { person_edit_target: "start" } %>
-        <%= hidden_field_tag :return_to, board_rotation_groups_path(view: "person"), id: nil %>
-        <div data-person-edit-target="fill">
-          <%= render "fill_original_field" %>
-        </div>
-        <label class="person-edit-select-label">この時間だけ別の配置場所を選択
-          <%= select_tag :post_id,
-                options_for_select([ [ "（選んでください）", "" ], [ "休憩にする", "rest" ], [ "待機にする", "standby" ] ] + Post.order(:name).map { |p| [ p.name, p.id ] }),
-                id: nil, class: "form-control", data: { person_edit_target: "select", action: "change->person-edit#changed" } %>
-        </label>
-        <div class="person-edit-actions">
-          <button type="submit" class="btn btn-navy btn-sm" data-person-edit-target="submit" disabled>このコマを変える</button>
-          <button type="button" class="btn btn-outline btn-sm" data-action="person-edit#cancel">やめる</button>
-        </div>
-      <% end %>
+      <div class="person-edit-actions">
+        <button type="button" class="btn btn-outline btn-sm" data-action="person-edit#cancel">やめる</button>
+      </div>
     </div>
 
     <%# 時刻のマスを押したときに出る欄(その時刻から始まるコマの長さ。班ごと) %>

@@ -23,8 +23,8 @@ class NightShiftTest < ActiveSupport::TestCase
   end
 
   # 時間割を作る前に、班の時間を決めておく(一括生成は、同じ名前の班の時間設定をそのまま使う)
-  def group(name, from, to, minutes: 60, type: "multi_post", style: :rotate)
-    RotationGroup.create!(name:, rotation_type: type, rotation_style: style, start_time: Time.zone.parse(from),
+  def group(name, from, to, minutes: 60, type: "multi_post")
+    RotationGroup.create!(name:, rotation_type: type, start_time: Time.zone.parse(from),
                           end_time: Time.zone.parse(to), slot_duration_minutes: minutes)
   end
 
@@ -118,22 +118,6 @@ class NightShiftTest < ActiveSupport::TestCase
     assert_no_double_booking
   end
 
-  test "日をまたいだコマ(翌2:00)の例外配置の休憩は、作り直しても守られる" do
-    group("夜間巡回", "22:00", "06:00")
-    %w[夜間正門 夜間通用口].each { |name| active_post(name, type: "multi_post", code: "夜間巡回") }
-    3.times { |i| staff("夜勤#{i + 1}") }
-    generate!
-    night = RotationGroup.find_by!(name: "夜間巡回")
-    worker = slots_of(night).find { |slot| slot.start_label == "翌02:00" && slot.duty? }
-    night.schedule_overrides.create!(staff: worker.staff, work_date: @date, start_time: worker.start_time, next_day: true, slot_type: :rest)
-
-    assert RotationScheduleGenerator.new(night, date: @date).call
-
-    slot = night.slots_on(@date).find_by!(staff: worker.staff, start_time: worker.start_time, next_day: true)
-    assert slot.rest?, "翌02:00 の例外の休憩が入る"
-    assert_equal "翌02:00〜翌03:00", slot.time_range_label
-  end
-
   test "昼の班(8:00〜17:00)と夜勤の班(22:00〜翌6:00)が同じ日にあっても、どちらの時間割もできる" do
     group("昼巡回", "08:00", "17:00")
     group("夜間巡回", "22:00", "06:00")
@@ -176,41 +160,7 @@ class NightShiftTest < ActiveSupport::TestCase
     assert_no_double_booking
   end
 
-  test "「配置場所は固定」の夜勤の班も、持ち場の人は動かず、休憩回しの人が翌朝まで順に入る" do
-    group("夜間固定", "22:00", "06:00", style: :stay)
-    posts = %w[夜間D 夜間E].map { |name| active_post(name, type: "multi_post", code: "夜間固定") }
-    keepers = posts.to_h { |post| [ post, staff("持ち場#{post.name}") ] }
-    staff("休憩回し")
-
-    generate!(assignments: keepers.to_h { |post, s| [ post.id.to_s, [ s.id ] ] })
-    night = RotationGroup.find_by!(name: "夜間固定")
-
-    keepers.each do |post, s|
-      assert_equal [ post.id ], night.slots_on(@date).where(staff: s, slot_type: :duty).distinct.pluck(:post_id), "#{s.name}さんは1日「#{post.name}」だけ"
-      assert night.slots_on(@date).where(staff: s, slot_type: :rest).exists?, "#{s.name}さんにも休憩が入る"
-    end
-    assert_equal "翌05:00〜翌06:00", slots_of(night).last.time_range_label
-    assert_no_double_booking
-  end
-
   # --- 二重配置の確かめ ---
-
-  test "当務明け(17:00〜翌9:00)の人を、次の日の朝8:00のコマへ入れ替えようとすると止める" do
-    evening = group("当務班", "17:00", "09:00", type: "single_post")
-    morning_group = group("朝班", "08:00", "17:00", type: "single_post")
-    noon_group = group("昼班", "08:00", "17:00", type: "single_post")
-    worker = staff("当務の人")
-    other = staff("朝の人")
-    record_slot(evening, worker, "08:00", "09:00", date: @date, next_day: true) # 当務の最後のコマ(翌08:00〜翌09:00)
-    morning = record_slot(morning_group, other, "08:00", "09:00", date: @date + 1)
-    record_slot(noon_group, worker, "13:00", "14:00", date: @date + 1)
-
-    error = assert_raises(StaffDaySwap::Error) do
-      StaffDaySwap.new(date: @date + 1, staff_a_id: other.id, group_a: morning_group, staff_b_id: worker.id, group_b: noon_group).call
-    end
-    assert_match(/重なる/, error.message)
-    assert_equal other, morning.reload.staff
-  end
 
   # --- 記録 ---
 
@@ -271,30 +221,6 @@ class NightShiftTest < ActiveSupport::TestCase
     records = ScheduleRecord.where(work_date: date, group_name: "夜勤班")
     assert_equal night.slots_on(date).count, records.count
     assert_equal 1, records.where(start_time: "翌02:00", staff_name: slot.staff.name).count
-  end
-
-  test "例外配置は翌日の印つきで時刻を突き合わせる(翌02:00 の例外は、その日の 02:00 には当てない)" do
-    all_day = group("24時間班", "00:00", "00:00", type: "single_post")
-    post = active_post("終日ゲート")
-    all_day.post_ids = [ post.id ]
-    worker = staff("終日1")
-    all_day.set_staffs_on!(@date, [ worker.id, staff("終日2").id ])
-    assert RotationScheduleGenerator.new(all_day, date: @date).call
-    first = all_day.slots_on(@date).find_by!(staff: worker, start_time: Time.zone.parse("02:00"))
-    all_day.schedule_overrides.create!(staff: worker, work_date: @date, start_time: first.start_time, next_day: !first.next_day,
-                                       slot_type: first.rest? ? :duty : :rest, post: (post if first.rest?))
-
-    assert RotationScheduleGenerator.new(all_day, date: @date).call
-    assert_equal first.slot_type, all_day.slots_on(@date).find_by!(staff: worker, start_time: first.start_time).slot_type, "別の日の時刻の例外は当てない"
-  end
-
-  test "例外配置は、同じ人・同じ時刻でも日付が違えば両方入れられる" do
-    day = group("昼班", "08:00", "17:00", type: "single_post")
-    worker = staff("例外の人")
-    day.schedule_overrides.create!(staff: worker, work_date: @date, start_time: Time.zone.parse("10:00"), slot_type: :rest)
-
-    assert day.schedule_overrides.create(staff: worker, work_date: @date + 1, start_time: Time.zone.parse("10:00"), slot_type: :rest).persisted?
-    assert_not day.schedule_overrides.build(staff: worker, work_date: @date, start_time: Time.zone.parse("10:00"), slot_type: :rest).valid?
   end
 
   # --- 前後の日との重なり ---

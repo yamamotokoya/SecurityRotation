@@ -1,7 +1,9 @@
 <% content_for :title, "トラブル報告" %>
 
-<%# お試しのあとの個人プランの人が上の帯の「トラブル報告」を押したとき。法人プランの案内だけを控えめに出す %>
+<%# お試しのあとの個人プランの人が「記録」の「トラブル報告」のタブを押したとき。法人プランの案内だけを控えめに出す %>
 <div class="page-container trouble-page">
+  <%= render "records/tabs", current: :trouble %>
+
   <div class="page-header">
     <h1 class="page-title">トラブル報告</h1>
   </div>

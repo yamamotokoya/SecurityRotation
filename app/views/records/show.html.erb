@@ -1,5 +1,7 @@
 <% content_for :title, "#{japanese_date_label(@date)}の記録" %>
 <div class="page-container record-page">
+  <%= render "records/tabs", current: :schedule, date: @date %>
+
   <div class="page-header">
     <div>
       <h1 class="page-title">時間割の記録</h1>
@@ -177,7 +179,8 @@
       <% end %>
     </section>
 
-    <%= render "day_notes/notes", notes: @notes, date: @date, return_to: request.fullpath %>
+    <%# その日のメモは、ここでは読むだけ(印刷にも出す)。書くのは「その日のメモ」のタブ %>
+    <%= render "day_notes/notes", notes: @notes, date: @date, return_to: request.fullpath, write_path: records_path(tab: "notes", date: @date) %>
   <% end %>
 
   <section class="card record-export no-print" id="csv-export">

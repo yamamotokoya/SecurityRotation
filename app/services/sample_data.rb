@@ -17,7 +17,6 @@ class SampleData
   ].freeze
 
   QUALIFICATION = "普通救命講習".freeze
-  TEMPLATE = "平日".freeze
 
   # サンプルの配置場所から一括生成で作られるローテーショングループの名前
   # 以前のサンプル(警備向けの名前)で作られたグループも、消すときに拾えるよう残す
@@ -54,11 +53,6 @@ class SampleData
       license = Qualification.find_or_create_by!(name: QUALIFICATION) { |q| q.sample = true }
       [ staffs[0], staffs[3] ].each { |staff| staff.staff_qualifications.find_or_create_by!(qualification: license) }
       posts.last.post_qualification_requirements.find_or_create_by!(qualification: license) { |req| req.required_count = 1 }
-
-      DayTemplate.find_or_create_by!(name: TEMPLATE) do |template|
-        template.sample = true
-        template.post_ids = posts.map(&:id)
-      end
     end
     true
   end
@@ -78,6 +72,7 @@ class SampleData
         staff.destroy if staff.site_staffs.none?
       end
       Qualification.where(sample: true).destroy_all unless Staff.where(sample: true).exists?
+      # ひな形の機能はもう無いが、以前のサンプルで作ったひな形が残っていれば一緒に消す
       DayTemplate.where(sample: true).destroy_all
 
       # サンプルの配置場所のために作られたグループで、担当ポストもコマも

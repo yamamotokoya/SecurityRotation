@@ -7,22 +7,12 @@ class RotationGroup < ApplicationRecord
   attribute :end_time, WallClockTime.new
   enum :rotation_type, { single_post: 0, multi_post: 1, fixed: 2 }
 
-  # ■ 班の回り方(班で回す班 multi_post だけで使う。交代ありの配置・固定配置では使わない)
-  # - rotate(既定): 複数の配置場所を回る。班の全員が巡回順どおりに班の配置場所を回り、
-  #   余っている人が順番に休む(今までの動き)
-  # - stay: 配置場所は固定。持ち場の人はその日ずっと自動配置で入った配置場所にいて、
-  #   必要人数を超えた人(休憩回し)だけが動いて、持ち場の人の休憩に入る(D→E→F のように)。
-  #   「配置場所は固定」の班が2つ以上あれば、休憩回しの人はそれらの班ぜんぶで共有する
-  #   (コマの刻みがそろう班どうしだけ。くわしくは SharedReliefScheduler の先頭)。
-  #   現場の設定 Site#shared_relief の入・切には関係なく使える
-  # 「rotate」は Relation の rotate(配列の並べ替え)とぶつかるので、絞り込み(scope)は作らない。
-  # 絞り込むときは where(rotation_style: :stay) と書く
+  # ■ 班の回り方(rotation_style)。いつも rotate(複数の配置場所を回る。班の全員が巡回順どおりに
+  # 班の配置場所を回り、余っている人が順番に休む)。
+  # 「配置場所は固定」(stay)は 2026-11-21 に画面から外し、マイグレーションで今あるデータも rotate に変えた。
+  # 2026-11-26 に計算(SharedReliefScheduler・RestForecast・StaffAllocator)からも外した。列と enum の値は残すが、見ない。
+  # 「rotate」は Relation の rotate(配列の並べ替え)とぶつかるので、絞り込み(scope)は作らない
   enum :rotation_style, { rotate: 0, stay: 1 }, validate: true, scopes: false
-
-  def rotation_style_text = stay? ? "配置場所は固定" : "複数の配置場所を回る"
-
-  # その班が「配置場所は固定」で回るか(班で回す班のときだけ)
-  def stays_put? = multi_post? && stay?
 
   def rotation_type_text
     case rotation_type
@@ -46,9 +36,8 @@ class RotationGroup < ApplicationRecord
   has_many :rotation_group_time_rules, dependent: :destroy
   accepts_nested_attributes_for :rotation_group_time_rules, allow_destroy: true, reject_if: :all_blank
 
+  # 例外配置は 2026-11-26 に外した。前の記録を一緒に消すためだけに残す(ScheduleOverride の先頭)
   has_many :schedule_overrides, dependent: :destroy
-  # 休憩に入る休憩回しにこのローテーションを選んでいる交代ありの配置(Post の先頭)。消したら「現場全体」に戻す
-  has_many :relief_posts, class_name: "Post", foreign_key: :relief_rotation_group_id, inverse_of: :relief_rotation_group, dependent: :nullify
 
   validates :name, presence: true
   # 交代の間隔は5分以上(24時間の当務でも1日のコマが多くなりすぎないように)
@@ -66,15 +55,11 @@ class RotationGroup < ApplicationRecord
 
   MIN_CYCLE_POSTS = 2
 
-  # ★ 追加: 時間割(コマ)・例外配置・メンバーは日付ごとに持つ(work_date)。
+  # ★ 追加: 時間割(コマ)・メンバーは日付ごとに持つ(work_date)。
   # 担当ポスト(posts)・時間設定・巡回順序は「パターンの定義」として日付を
   # またいで共有する。
   def slots_on(date)
     schedule_slots.where(work_date: date)
-  end
-
-  def overrides_on(date)
-    schedule_overrides.where(work_date: date)
   end
 
   def staffs_on(date)
@@ -93,14 +78,17 @@ class RotationGroup < ApplicationRecord
     end
   end
 
-  def add_staff_on!(date, staff)
-    rotation_group_staffs.find_or_create_by!(staff: staff, work_date: date)
+  # arrival_minute: 来る時刻(RotationGroupStaff の先頭)。nil なら最初のコマから
+  def add_staff_on!(date, staff, arrival_minute: nil)
+    rotation_group_staffs.find_or_create_by!(staff: staff, work_date: date).tap do |membership|
+      membership.update!(arrival_minute:) if membership.arrival_minute != arrival_minute
+    end
   end
 
   # ■ 夜勤(日をまたぐ班。決まりは ShiftClock の先頭)
   # 終業が始業以前(同じ時刻を含む)なら、翌日の終業とみなす(最長24時間)。
   # 22:00〜06:00 は 22:00〜翌06:00、9:00〜9:00 は 9:00〜翌9:00 の24時間の当務。
-  # 夜勤の日付は始まった日。コマ・例外配置・メンバー・出勤は、始まった日の分として持つ
+  # 夜勤の日付は始まった日。コマ・メンバー・出勤は、始まった日の分として持つ
   def crosses_midnight?
     return false if start_time.nil? || end_time.nil?
 
@@ -166,7 +154,7 @@ class RotationGroup < ApplicationRecord
   def candidate_posts
     return posts unless multi_post?
 
-    Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: name)
+    Post.where(rotation_type: "multi_post", rotation_group_code: name)
   end
 
   class << self
@@ -183,8 +171,6 @@ class RotationGroup < ApplicationRecord
     # 原因になる。
     # solo: 循環グループに入っている配置場所を、その日は交代ありの配置として使うとき
     def for_post!(post, solo: false)
-      return nil if post.exception_only?
-
       type = solo ? "single_post" : (post.rotation_type.presence || "single_post")
       code = post.rotation_group_code.presence
       name = (type == "multi_post" && code.present?) ? code : post.name
@@ -262,8 +248,8 @@ class RotationGroup < ApplicationRecord
     if chosen_posts.size < MIN_CYCLE_POSTS
       errors.add(:base, "ローテーションには、配置場所を#{MIN_CYCLE_POSTS}カ所以上選んでください")
     end
-    if chosen_posts.any? { |post| post.exception_only? || post.rotation_type == "fixed" }
-      errors.add(:base, "交代なしの配置・例外専用の配置場所はローテーションに入れられません")
+    if chosen_posts.any? { |post| post.rotation_type == "fixed" }
+      errors.add(:base, "交代なしの配置はローテーションに入れられません")
     end
     taken = chosen_posts.select { |post| post.in_cycle? && post.rotation_group_code != name_in_database }
     if taken.any?

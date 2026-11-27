@@ -7,22 +7,13 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     @staff = staffs(:one)
   end
 
-  # 名簿写真の AI 読み取りは既定で止めている。読み取りのテストでは一時的に有効にする
-  teardown { ENV.delete("STAFF_PHOTO_IMPORT_ENABLED") }
-
-  def enable_photo_import = ENV["STAFF_PHOTO_IMPORT_ENABLED"] = "1"
-
-  test "名簿写真の読み取りは止めてあり、画面に出さず、送っても使えない" do
+  # 名簿の写真の AI 読み取りは 2026-11-26 に外した(残す登録は、1人ずつ・エクセル貼り付け・CSV)
+  test "名簿写真の読み取りは無く、画面に出さず、道も無い" do
     get manage_staffs_url
-    assert_select "form[action='#{photo_extract_staffs_path}']", count: 0
-    assert_no_match "名簿の写真から取り込む", response.body
-
-    post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
-    assert_redirected_to manage_staffs_url
-    get photo_confirm_staffs_url
-    assert_redirected_to manage_staffs_url
-    post photo_save_staffs_url
-    assert_redirected_to manage_staffs_url
+    assert_no_match "写真", response.body
+    assert_not Rails.application.routes.url_helpers.respond_to?(:photo_extract_staffs_path)
+    assert_not Rails.application.routes.url_helpers.respond_to?(:photo_save_staffs_path)
+    assert_not defined?(StaffPhotoExtractor)
   end
 
   test "should get index" do
@@ -61,7 +52,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "MyText", SiteStaff.find_by!(site: sites(:one), staff: @staff).notes, "ほかの現場の備考は変わらないこと"
   end
 
-  test "registering a known employee number with a different name does not add anyone and offers the roster person" do
+  test "社員番号が同じで氏名が違うときは、誰も加えず、同じ人なら氏名をそろえるよう案内する(名簿から選ぶ画面は無い)" do
     patch current_site_url, params: { site_id: sites(:two).id }
 
     assert_no_difference([ "Staff.count", "SiteStaff.count" ]) do
@@ -70,7 +61,9 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_content
     assert_includes response.body, "会社の名簿ではすでに「#{@staff.name}」さんです"
-    assert_select "form[action=?]", join_staffs_path
+    assert_includes response.body, "氏名をほかの現場での登録と同じ「#{@staff.name}」にして登録してください"
+    assert_not Rails.application.routes.url_helpers.respond_to?(:join_staffs_path)
+    assert_not Rails.application.routes.url_helpers.respond_to?(:roster_staffs_path)
   end
 
   test "registering someone already in this site says so" do
@@ -202,14 +195,13 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 30, sites(:one).reload.grade_b_days
   end
 
-  test "会社の名簿から加えると両方の現場に出て、備考は現場ごとに別になる" do
+  test "ほかの現場の人を同じ社員番号・氏名で登録すると、同じ人として加わり、備考は現場ごとに別になる" do
     # 現場2で登録された人
     other = Current.set(site: sites(:two)) { Staff.create!(employee_number: "X1", name: "応援 太郎", notes: "現場2のメモ") }
 
-    get roster_staffs_url
-    assert_select "table.data-table tbody tr", text: /応援 太郎/
-
-    post join_staffs_url, params: { staff_id: other.id }
+    assert_no_difference("Staff.count") do
+      post staffs_url, params: { staff: { employee_number: "X1", name: "応援 太郎" } }
+    end
     assert_redirected_to manage_staffs_url
     get manage_staffs_url
     assert_match "応援 太郎", response.body
@@ -227,93 +219,10 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
     assert_match "現場2", flash[:alert]
   end
 
-  test "photo_extract requires an image" do
-    enable_photo_import
-    post photo_extract_staffs_url
-    assert_redirected_to manage_staffs_url
-    assert_equal "名簿の写真を選んでください。", flash[:alert]
-  end
-
-  test "photo_extract redirects to the confirmation screen, which shows the extracted rows" do
-    enable_photo_import
-    extracted_rows = [ { "employee_number" => "9001", "name" => "テスト太郎", "branch_name" => "テスト支社" } ]
-    fake_extractor = Object.new
-    fake_extractor.define_singleton_method(:call) { extracted_rows }
-
-    # `.new`側をProcで差し替える(戻り値自体に#callを生やすとstubの「callableなら
-    # 実行する」判定に引っかかってしまうため、生成をラップするlambdaを渡す)
-    StaffPhotoExtractor.stub :new, ->(_image) { fake_extractor } do
-      post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
-    end
-
-    # Turbo Driveはフォーム送信(POST)後に直接renderすると画面が更新されないため、
-    # 必ずGETの確認画面へリダイレクトする実装になっている
-    assert_redirected_to photo_confirm_staffs_url
-
-    follow_redirect!
-    assert_response :success
-    assert_select "input[name=?][value=?]", "rows[0][employee_number]", "9001"
-  end
-
-  test "photo_extract redirects with an alert for an unsupported image" do
-    enable_photo_import
-    StaffPhotoExtractor.stub :new, ->(_image) { raise StaffPhotoExtractor::UnsupportedImageError } do
-      post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
-    end
-
-    assert_redirected_to manage_staffs_url
-    assert_match(/対応していない画像形式/, flash[:alert])
-  end
-
-  test "photo_confirm flags rows that match an existing staff vs brand-new ones" do
-    enable_photo_import
-    extracted_rows = [
-      { "employee_number" => staffs(:one).employee_number, "name" => "誤読チェック太郎", "branch_name" => nil },
-      { "employee_number" => "brand-new-9999", "name" => "新規花子", "branch_name" => nil }
-    ]
-    fake_extractor = Object.new
-    fake_extractor.define_singleton_method(:call) { extracted_rows }
-
-    StaffPhotoExtractor.stub :new, ->(_image) { fake_extractor } do
-      post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
-    end
-    follow_redirect!
-
-    assert_match(/更新: #{Regexp.escape(staffs(:one).name)}/, response.body)
-    assert_match(/新しく登録/, response.body)
-    # 写真の確認画面には、貼り付け用の「列の割り当て」を出さない
-    assert_select "select[name='columns[]']", 0
-    assert_no_match "列の割り当て", response.body
-  end
-
-  test "photo_confirm redirects back with an alert when there is nothing to review" do
-    enable_photo_import
-    get photo_confirm_staffs_url
-    assert_redirected_to manage_staffs_url
-    assert_match(/読み取り結果が見つかりませんでした/, flash[:alert])
-  end
-
-  test "photo_save saves checked rows and marks today's attendance" do
-    enable_photo_import
-    assert_difference("Staff.count", 1) do
-      post photo_save_staffs_url, params: {
-        rows: { "0" => { include: "1", employee_number: "9002", name: "写真太郎", branch_name: "写真支社" } }
-      }
-    end
-
-    staff = Staff.find_by(employee_number: "9002")
-    assert_equal "写真太郎", staff.name
-    assert staff.work_histories.exists?(work_date: Date.current)
-    assert_redirected_to manage_staffs_url
-  end
-
-  test "photo_save skips unchecked rows" do
-    enable_photo_import
-    assert_no_difference("Staff.count") do
-      post photo_save_staffs_url, params: {
-        rows: { "0" => { include: "0", employee_number: "9003", name: "除外太郎", branch_name: "除外支社" } }
-      }
-    end
+  test "スタッフの登録・編集の画面に、ほかの現場にもいる人は同じ社員番号で登録すると書く。名簿から選ぶ入口は無い" do
+    get manage_staffs_url
+    assert_select ".roster-same-person", text: /同じ社員番号.*資格と「同じ日にほかの現場でも出勤」の知らせがつながります（出勤日数と評価は現場ごとに別です）.*社員番号が無いと、別の人として登録されます/
+    assert_no_match "名簿から選んで加える", response.body
   end
 
   # ===== エクセルからの貼り付け =====
@@ -394,14 +303,6 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
       post paste_save_staffs_url, params: { rows: { "0" => { include: "1", employee_number: "", name: "長" * 51 } } }
     end
     assert_match "登録できませんでした", flash[:alert]
-  end
-
-  test "写真の保存では、ふりがなを渡さない" do
-    enable_photo_import
-    post photo_save_staffs_url, params: {
-      rows: { "0" => { include: "1", employee_number: "9010", name: "写真 一郎", name_kana: "しゃしん いちろう" } }
-    }
-    assert_nil Staff.find_by(employee_number: "9010").name_kana
   end
 
   test "空の貼り付けは、お知らせを出して戻す" do
@@ -783,17 +684,5 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
       post paste_save_staffs_url, params: { rows: { "0" => { include: "0", employee_number: "", name: "外した 人" } } }
     end
     assert_match "登録する人がいませんでした", flash[:alert]
-  end
-
-  test "写真の確認画面も同じ画面で出し、写真の文言のまま" do
-    enable_photo_import
-    get manage_staffs_url # セッションを作る
-    rows = [ { "employee_number" => "MyString1", "name" => "MyString", "branch_name" => "" } ]
-    StaffPhotoExtractor.stub(:new, ->(_) { Struct.new(:call).new(rows) }) do
-      post photo_extract_staffs_url, params: { image: fixture_file_upload("staff_roster_sample.jpg", "image/jpeg") }
-    end
-    get photo_confirm_staffs_url
-    assert_select "h1", "写真から読み取った内容を確かめる"
-    assert_select "form[action='#{photo_save_staffs_path}']"
   end
 end

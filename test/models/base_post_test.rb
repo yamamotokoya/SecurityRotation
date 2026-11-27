@@ -47,12 +47,6 @@ class BasePostTest < ActiveSupport::TestCase
     assert_equal [ @gate, @parking, @event ].map(&:id).sort, Post.active_on(@day).ids.sort
   end
 
-  test "ひな形を当てはめた日は、ひな形の内容を守る(基本の配置場所を足さない)" do
-    template = DayTemplate.create!(name: "イベント日", post_ids: [ @event.id ])
-    template.apply_to!(@day)
-    assert_equal [ @event.id ], Post.active_on(@day).ids
-  end
-
   test "空のひな形・必要の無い日からコピーした日も、決めた日として「必要 0」のまま" do
     PostActivation.replace_on!(@day, {})
     assert_empty Post.active_on(@day).ids
@@ -70,9 +64,11 @@ class BasePostTest < ActiveSupport::TestCase
     assert @parking.active_on?(@day)
   end
 
-  test "例外専用の配置場所は、印が付いていても入れない" do
+  test "前に例外専用だった配置場所は、基本の印が残っていても毎日の「必要」に入れない(時間割に入れない古い配置場所)" do
     spare = Post.create!(name: "臨時", rotation_type: "single_post", exception_only: true, base_post: true)
     assert_not spare.active_on?(@day)
+    PostActivation.create!(post: spare, active_date: @day + 1)
+    assert spare.active_on?(@day + 1), "その日の配置場所で「必要」にすれば入る"
   end
 
   test "ほかの現場の基本の配置場所は入らない。ほかの現場の日は、その現場で開くまで決めない" do
@@ -109,10 +105,10 @@ class BasePostTest < ActiveSupport::TestCase
     assert_queries_count(0) { 3.times { PostActivation.fill_base_posts_on!(@day) } }
   end
 
-  test "決めたかの確かめは、呼んだ側の絞り込み(例外専用を除く)を引き継がない" do
-    spare = Post.create!(name: "臨時", rotation_type: "single_post", exception_only: true)
+  test "決めたかの確かめは、呼んだ側の絞り込み(交代なしの配置だけ、など)を引き継がない" do
+    spare = Post.create!(name: "臨時", rotation_type: "single_post")
     PostActivation.create!(post: spare, active_date: @day)
-    assert_empty Post.for_rotation.active_on(@day).ids, "例外専用だけ必要にした日も、決めた日"
+    assert_empty Post.where(rotation_type: "fixed").active_on(@day).ids, "絞り込みの外の配置場所だけ必要にした日も、決めた日"
   end
 
   test "確かめてから書くまでに、ほかの画面が決めていたら書かない" do

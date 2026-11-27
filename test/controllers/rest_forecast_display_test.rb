@@ -1,6 +1,6 @@
 require "test_helper"
 
-# 自動配置画面に、班ごとの休憩の見込みと、偏りを縮める提案が出る
+# 配置の画面に、班ごとの休憩の見込みと、偏りを縮める提案が出る
 class RestForecastDisplayTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as users(:one)
@@ -86,7 +86,7 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     a, b, staffs = two_singles_with_standby(date)
     WorkDay.find_by!(date:).update!(standby_groups: { "single_post:SINGLE_POST_#{b.id}" => [ staffs[2].id ] })
 
-    post rotation_url, params: { policy: "standard" }
+    post daily_plan_rotation_url, params: { policy: "standard" }
     assert_equal({}, WorkDay.find_by!(date:).standby_groups)
   end
 

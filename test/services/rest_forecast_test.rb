@@ -1,6 +1,6 @@
 require "test_helper"
 
-# 自動配置画面で、時間割を作る前に班ごとの休憩の見込みと、偏りを縮める提案を出す
+# 配置の画面で、時間割を作る前に班ごとの休憩の見込みと、偏りを縮める提案を出す
 class RestForecastTest < ActiveSupport::TestCase
   setup do
     # ここでは「ローテーションごと・配置場所ごとに付ける」(Site#shared_relief 切)の現場として確かめる(標準の「現場全体」は shared_relief_standard_test)
@@ -135,31 +135,41 @@ class RestForecastTest < ActiveSupport::TestCase
     assert_equal suggestion.after, [ rates_of(after, posts).max, rates_of(after, posts).min ]
   end
 
-  test "本番の形: ②の班2つ(4席・7人で43%)と67%の配置場所。②へは「待機（休憩を回す人）」の欄へ入れる提案で、従うと50%↔50%になり、同じ提案は出ない" do
-    stay_posts = { "正面" => %w[正面玄関 受付], "東棟" => %w[東棟正面ゲート 東棟受付] }.flat_map do |code, names|
-      RotationGroup.create!(name: code, rotation_type: "multi_post", rotation_style: :stay, start_time: Time.zone.parse("08:00"),
+  # 本番の形(作り手の現場): 「正面」「東棟」のローテーション(30分交代・重要な配置場所あり)と、60分交代の「東棟館内巡回」。
+  # 休憩回しの範囲が「すべての配置場所に入る」なら、正面と東棟は休憩回しを共有し、東棟館内巡回は交代間隔が違うので別に回る
+  def production_posts
+    Current.site.update!(shared_relief: true)
+    rotation_posts = { "正面" => %w[正面玄関 受付], "東棟" => %w[東棟正面ゲート 東棟受付] }.flat_map do |code, names|
+      RotationGroup.create!(name: code, rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
                             end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
       names.map { |name| make_post(name, "multi_post", code:) }
     end
-    stay_posts.drop(1).each { |post| post.update!(important: true) }
+    rotation_posts.drop(1).each { |post| post.update!(important: true) }
     patrol = make_post("東棟館内巡回", "single_post")
-    all_posts = Post.where(id: [ *stay_posts, patrol ].map(&:id)).includes(:post_activations).to_a
+    RotationGroup.create!(name: "東棟館内巡回", rotation_type: "single_post", start_time: Time.zone.parse("08:00"),
+                          end_time: Time.zone.parse("17:00"), slot_duration_minutes: 60)
+    [ rotation_posts, patrol ]
+  end
+
+  test "本番の形: 休憩回しを共有するまとまり(4席・7人で43%)と67%の配置場所。まとまりへは「待機（休憩を回す人）」の欄へ入れる提案で、従うと50%↔50%になり、同じ提案は出ない" do
+    rotation_posts, patrol = production_posts
+    all_posts = Post.where(id: [ *rotation_posts, patrol ].map(&:id)).includes(:post_activations).to_a
     people = 10.times.map { |i| Staff.create!(name: "本番#{i + 1}") }
     # 持ち場4人・休憩回し3人(待機)・東棟館内巡回に3人
-    assignments = stay_posts.each_with_index.to_h { |post, i| [ post.id.to_s, [ people[i].id ] ] }.merge(patrol.id.to_s => people[7..9].map(&:id))
+    assignments = rotation_posts.each_with_index.to_h { |post, i| [ post.id.to_s, [ people[i].id ] ] }.merge(patrol.id.to_s => people[7..9].map(&:id))
     result = RestForecast.new(all_posts, people, assignments, date: @date)
 
-    unit = result.for_post(stay_posts.first)
+    unit = result.for_post(rotation_posts.first)
     assert_equal [ 7, 4, 43 ], [ unit.people, unit.seats, unit.rate ], "7人で4席なら休憩回し3人、3÷7≒43%"
     assert_equal 67, result.for_post(patrol).rate
     suggestion = result.suggestion
-    assert_equal [ "東棟館内巡回", "正面・東棟" ], [ suggestion.from_label, suggestion.to_label ]
+    assert_equal [ "東棟館内巡回", "休憩回しを共有するまとまり" ], [ suggestion.from_label, suggestion.to_label ]
     assert_equal "unassigned", suggestion.drop_to
     assert_equal [ [ 67, 43 ], [ 50, 50 ] ], [ suggestion.before, suggestion.after ]
 
     moved, standby = follow(result, assignments, {}, suggestion)
     after = RestForecast.new(all_posts, people, moved, standby:, date: @date)
-    assert_equal [ 8, 4, 50 ], [ after.for_post(stay_posts.first).people, 4, after.for_post(stay_posts.first).rate ]
+    assert_equal [ 8, 4, 50 ], [ after.for_post(rotation_posts.first).people, 4, after.for_post(rotation_posts.first).rate ]
     assert_equal 50, after.for_post(patrol).rate
     assert_nil after.suggestion, "差は縮んだので、もう提案は出ない"
   end
@@ -184,26 +194,6 @@ class RestForecastTest < ActiveSupport::TestCase
     moved, standby = follow(result, assignments, {}, suggestion)
     after = RestForecast.new(all_posts, people, moved, standby:, date: @date)
     assert_equal suggestion.after, [ rates_of(after, all_posts).max, rates_of(after, all_posts).min ]
-  end
-
-  test "②のまとまりに残した資格者の休憩回しは、ほかへ移す提案をしない(資格の要る席の休憩に入れる人がいなくなる)" do
-    RotationGroup.create!(name: "固定", rotation_type: "multi_post", rotation_style: :stay, start_time: Time.zone.parse("08:00"),
-                          end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
-    gate, lot = %w[門 駐車場].map { |name| make_post(name, "multi_post", code: "固定") }
-    license = Qualification.create!(name: "門の資格")
-    gate.post_qualification_requirements.create!(qualification: license, required_count: 1)
-    @a.update!(important: true)
-    all_posts = Post.where(id: [ gate, lot, @a ].map(&:id)).includes(:post_activations).to_a
-    keeper, other, solo = 3.times.map { |i| Staff.create!(name: "持ち場#{i + 1}") }
-    holder = Staff.create!(name: "資格の休憩回し")
-    [ keeper, holder ].each { |s| s.staff_qualifications.create!(qualification: license) }
-    careful = 2.times.map { |i| Staff.create!(name: "要注意#{i + 1}", grade_override: "D") }
-    # ②: 2席に5人(60%)・単独A(重要): 1人(交代なし)。D の人は単独Aへ移せず、資格者を移すと門の休憩に入れる人がいなくなる
-    result = RestForecast.new(all_posts, [ keeper, other, solo, holder, *careful ],
-                              { gate.id.to_s => [ keeper.id ], lot.id.to_s => [ other.id ], @a.id.to_s => [ solo.id ] }, date: @date)
-
-    assert_equal 60, result.for_post(gate).rate
-    assert_nil result.suggestion
   end
 
   test "NGペアの相手がいる班の待機へは移す提案をしない" do
@@ -236,34 +226,28 @@ class RestForecastTest < ActiveSupport::TestCase
   end
 
   test "手動の提案では、配置場所の人を動かすと配置場所が空く移し方は出さない。自動配置の当てはめでは、同じ班の待機の人で埋めて移す" do
-    stay_posts = { "正面" => %w[正面玄関 受付], "東棟" => %w[東棟正面ゲート 東棟受付] }.flat_map do |code, names|
-      RotationGroup.create!(name: code, rotation_type: "multi_post", rotation_style: :stay, start_time: Time.zone.parse("08:00"),
-                            end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
-      names.map { |name| make_post(name, "multi_post", code:) }
-    end
-    stay_posts.drop(1).each { |post| post.update!(important: true) }
-    patrol = make_post("東棟館内巡回", "single_post")
-    all_posts = Post.where(id: [ *stay_posts, patrol ].map(&:id)).includes(:post_activations).to_a
+    rotation_posts, patrol = production_posts
+    all_posts = Post.where(id: [ *rotation_posts, patrol ].map(&:id)).includes(:post_activations).to_a
     people = 8.times.map { |i| Staff.create!(name: "本番#{i + 1}") }
     careful = [ Staff.create!(name: "門脇", grade_override: "D"), Staff.create!(name: "浅野", grade_override: "D") ]
     oshiro = people[4]
     patrol_id = RotationScheduleGenerator.cluster_id([ "single_post", "SINGLE_POST_#{patrol.id}" ])
     # 持ち場4人・休憩回し3人(43%)、東棟館内巡回に大城さん＋待機の D 2人(67%)
-    assignments = stay_posts.each_with_index.to_h { |post, i| [ post.id.to_s, [ people[i].id ] ] }.merge(patrol.id.to_s => [ oshiro.id ])
+    assignments = rotation_posts.each_with_index.to_h { |post, i| [ post.id.to_s, [ people[i].id ] ] }.merge(patrol.id.to_s => [ oshiro.id ])
     unassigned = (people[5..7] + careful).map(&:id)
     standby = { patrol_id => careful.map(&:id) }
     staffs = people.first(8) + careful
     result = RestForecast.new(all_posts, staffs, assignments, standby:, date: @date, unassigned:)
 
-    assert_equal [ 43, 67 ], [ result.for_post(stay_posts.first).rate, result.for_post(patrol).rate ]
-    assert_nil result.suggestion, "D の人は②へ移せず、大城さんを動かすと東棟館内巡回が空くので、手動の提案は出さない"
+    assert_equal [ 43, 67 ], [ result.for_post(rotation_posts.first).rate, result.for_post(patrol).rate ]
+    assert_nil result.suggestion, "D の人は重要な配置場所のあるまとまりへ移せず、大城さんを動かすと東棟館内巡回が空くので、手動の提案は出さない"
 
     moved, after_unassigned, after_standby, applied, filled = RestForecast.balance(all_posts, staffs, assignments, unassigned:, standby:, date: @date)
     assert_equal [ oshiro ], applied.map(&:staff)
     assert_equal 1, moved[patrol.id.to_s].size, "空いた東棟館内巡回には同じ班の待機の人が入る"
     assert_includes careful.map(&:id), filled.first.last
     after = RestForecast.new(all_posts, staffs, moved, standby: after_standby, date: @date, unassigned: after_unassigned)
-    assert_equal [ 50, 50 ], [ after.for_post(stay_posts.first).rate, after.for_post(patrol).rate ]
+    assert_equal [ 50, 50 ], [ after.for_post(rotation_posts.first).rate, after.for_post(patrol).rate ]
     assert_nil after.suggestion
   end
 

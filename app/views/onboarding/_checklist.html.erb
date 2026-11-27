@@ -54,11 +54,11 @@
     <div class="onboarding-sample">
       <p>サンプルデータが入っています。自分の現場のデータを登録したら、消してください。</p>
       <%= button_to "サンプルデータを消す", clear_sample_onboarding_path, method: :delete, class: "btn btn-secondary btn-sm",
-            form: { class: "inline-form", data: { turbo_confirm: "サンプルの配置場所・スタッフ・資格・ひな形と、それを使った時間割を消します。自分で登録したデータは残ります。よろしいですか？" } } %>
+            form: { class: "inline-form", data: { turbo_confirm: "サンプルの配置場所・スタッフ・資格と、それを使った時間割を消します。自分で登録したデータは残ります。よろしいですか？" } } %>
     </div>
   <% end %>
 
   <p class="onboarding-more">
-    慣れてきたら：<%= link_to "資格", qualifications_path %>（配置場所に必要な資格）・<%= link_to "ひな形", day_templates_path %>（よく使う配置場所の組み合わせ）・<%= link_to "NGペア", ng_pairs_path %>（同じ配置場所に入れない組み合わせ）
+    慣れてきたら：<%= link_to "資格", qualifications_path %>（配置場所に必要な資格）・<%= link_to "基本の配置場所", help_path(anchor: "help-base-posts") %>（毎日使う配置場所を自動で「必要」に）・<%= link_to "NGペア", ng_pairs_path %>（同じ配置場所に入れない組み合わせ）
   </p>
 </section>

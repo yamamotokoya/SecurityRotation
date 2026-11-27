@@ -20,7 +20,7 @@
 #
 # ■ 負担度(burden。任意・1〜3 の 0.5刻み。空は「1(普通)」として数える)
 # 立ちっぱなし・人の流れが多いなど、きつい配置場所を数字で見える形にしたいユーザー向けの設定。
-# 表示はドクロの印(最大3つ)で、配置場所の画面と自動配置の画面の配置場所のところだけに出す
+# 表示はドクロの印(最大3つ)で、配置場所の画面と配置の画面の配置場所のところだけに出す
 # (時間割の画面・共有リンク〈スタッフ〉には出さない)。
 # 2以上(HEAVY_BURDEN)を「負担度の高い配置場所」とし、責任者向けの「休憩が少なめの人」の一覧
 # (RestHistory)で、直近の出勤で何コマ入ったかを数える。
@@ -29,19 +29,38 @@
 # ■ 基本の配置場所(base_post。既定 false。ROADMAP 2-14)
 # 毎日使う配置場所の印。その日の「必要」をまだ決めていない日は、基本の配置場所を
 # 「必要」として扱う(書き込むのは、その日の必要の一覧を初めて読むとき。PostActivation の先頭)。
-# 例外専用の配置場所は対象にしない。
 #
-# ■ 休憩に入る休憩回し(relief_rotation_group。交代ありの配置だけ。空は「現場全体」。ROADMAP 2-16 の2)
-# この配置場所の休憩に、どの休憩回しが入るか。「現場全体」(空・既定)か、同じ現場のローテーション
-# (複数の配置場所を回るもの)から選ぶ。選ぶと、そのローテーションの休憩回しだけが入る
-# (計算の決まりは SharedReliefScheduler の先頭)。交代ありの配置でなくなったら空に戻す。
-# ローテーションを消すと空(現場全体)に戻る(RotationGroup の relief_posts。データベースでも on_delete: nullify)
+# ■ 必要な時間(need_start_minute・need_end_minute。2026-11-26。例外配置〈✎〉と例外専用の配置場所の代わり)
+# その配置場所に人が要る時間(例: 11:00〜14:00 のお昼の窓口、16:30〜17:00 の閉館の見回り)。空なら一日中。
+# 勤務日の0時からの分で持つ。終わりが始まり以前なら翌日の時刻(22:00〜02:00 は 22:00〜翌02:00)。
+# 時間割は、この時間と重なるコマだけ、その配置場所に人を回す(RotationScheduleGenerator・SharedReliefScheduler)。
+# 重ならないコマはその配置場所のコマを作らず、入るはずだった人は休憩(交代なしの配置は待機)になる。
+# 交代ありの配置・ローテーションの中の配置場所・交代なしの配置のどれにも効く。
+# 夜勤の班のコマ(翌02:00 は 26:00)とも、日をまたいだ同じ時刻として比べる(needed_between?)。
+# 自動配置(StaffAllocator)と休憩の見込み(RestForecast)は、今までどおり必要人数で数える(一日中いる前提の見込み)。
+#
+# ■ 休憩の時間(break_start_minute・break_end_minute。交代なしの配置だけ。2026-11-26。作り手の決め 案1)
+# 交代なしの配置(お昼に閉める窓口など)の人の休憩(例: 12:00〜13:00)。空なら決めない(今までどおり休憩は入らない)。
+# 時間割は、この時間をその人の休憩にし、配置場所は空く(交代の人は入らない)。必要な時間と組み合わせられる
+# (必要な時間 9:00〜17:00・休憩の時間 12:00〜13:00)。持ち方・夜勤の比べ方は必要な時間と同じ。
+# 休憩にするコマ(break_slot_minutes): 休憩の始まりが入っているコマから、休憩の長さの分だけ(足りなければ多めに1コマ)。
+# 休憩が倍の長さにならず、0にもならないように。60分交代で 12:30〜13:30 なら 12:00 のコマだけ(13:00 は仕事)、
+# 12:00〜13:00 なら 12:00 のコマだけ、20分の休憩なら始まりの入っている1コマ、90分の休憩なら2コマ。
+# 例外配置(✎)で交代なしの配置の休憩を手動で入れていた代わり。交代なしの配置でなくなったら空に戻す。
+#
+# ■ 例外専用の配置場所(exception_only)は 2026-11-26 に外した。列は残し、読むだけにする。
+# 前に例外専用だった配置場所は、時間割に入れない古い配置場所として扱う: 基本の印と今日以降の「必要」は
+# マイグレーション(20261126110000)で外した。不要な日にローテーションを作らない
+# (RotationScheduleGenerator.protect_dormant_post_groups!)。その日の配置場所で「必要」にしたときだけ、
+# ふつうの配置場所と同じに時間割に入る。
+#
+# ■ 休憩に入る休憩回し(列 relief_rotation_group_id)は 2026-11-26 に外した。休憩回しは現場ごとの範囲
+# (Site#shared_relief)だけで決める。列は残すが、値は見ない(SharedReliefScheduler の先頭)
 class Post < ApplicationRecord
   include SiteScoped
   include DemoLimited
   demo_limit 20, "配置場所", "か所"
   belongs_to :rotation_group, optional: true
-  belongs_to :relief_rotation_group, class_name: "RotationGroup", optional: true, inverse_of: :relief_posts
   # 消す前に、まだ記録になっていない日のコマを記録へ先に残す(ScheduleRecordDay の先頭)。
   # コマを消す dependent より先に動かす
   before_destroy :preserve_unrecorded_slots, prepend: true
@@ -52,6 +71,7 @@ class Post < ApplicationRecord
   # 既にこの関連がある。
   has_many :rotation_group_posts, dependent: :destroy
   has_many :rotation_groups, through: :rotation_group_posts
+  # 例外配置(✎)は 2026-11-26 に外した。前の記録を消すときのためだけに残す
   has_many :schedule_overrides, dependent: :destroy
   has_many :post_activations, dependent: :destroy
   # ★ 追加: 必要な資格と有資格者の人数
@@ -59,11 +79,6 @@ class Post < ApplicationRecord
   has_many :day_template_posts, dependent: :destroy
   accepts_nested_attributes_for :post_qualification_requirements, allow_destroy: true,
     reject_if: ->(attrs) { attrs["qualification_id"].blank? && attrs["id"].blank? }
-
-  # 🆕 例外専用の配置場所（普段のローテーションには含めず、時間割マトリクスの
-  # ScheduleOverride機能から特定のスタッフ・時間帯にだけ差し込むためだけに
-  # 存在するポスト）。call_grouped_by_code や自動配置画面の対象からは除外する。
-  scope :for_rotation, -> { where(exception_only: false) }
 
   # 🆕 指定日に「本日必要」として有効化されているポストだけを対象にする。
   # スタッフの Staff.attending_on と同じ考え方で、配置場所の「登録」と
@@ -78,7 +93,7 @@ class Post < ApplicationRecord
   # 見るだけの画面(ログインなしの共有リンクの並べ替えなど)で使う
   scope :activated_on, ->(date = Current.work_date) { where(id: PostActivation.where(active_date: date).select(:post_id)) }
 
-  # 基本の配置場所(例外専用は除く)
+  # 基本の配置場所(前に例外専用だった配置場所は、印が残っていても入れない。先頭の「例外専用の配置場所」)
   scope :base_posts, -> { where(base_post: true, exception_only: false) }
 
   # ★ 追加: 指定日にこのポストが「本日必要」として有効化されているか
@@ -126,37 +141,79 @@ class Post < ApplicationRecord
   # (交代ありの配置フォームでは循環グループ選択欄自体を無効化して送信しないため、
   # ここでクリアしないと古いコードがDBに残り続け、rotation_type だけ見ずに
   # rotation_group_code の有無だけで循環グループ扱いしてしまう画面
-  # 〈自動配置画面など〉で「単独に変えたのにまだ循環グループとして表示される」
+  # 〈配置の画面など〉で「単独に変えたのにまだ循環グループとして表示される」
   # という不整合になっていた)
   before_validation { self.rotation_group_code = nil unless rotation_type == "multi_post" }
 
-  # 🆕 例外専用ポストは通常のローテーション設定を持たない（画面上も
-  # 選択肢を隠す）ため、有効な既定値を強制しておく
-  before_validation do
-    if exception_only?
-      self.rotation_type = "single_post"
-      self.rotation_group_code = nil
+  # 必要な時間・休憩の時間(先頭)。画面からは「11:00」「14:00」の形で受け取る(空なら決めない)
+  # (保存できなかったときは、入れた文字をそのまま出す)
+  TIME_WINDOWS = {
+    need: "必要な時間は、始まりと終わりを「11:00」の形で両方入れてください（一日中なら両方とも空にします）",
+    break: "休憩の時間は、始まりと終わりを「12:00」の形で両方入れてください（決めないなら両方とも空にします）"
+  }.freeze
+
+  TIME_WINDOWS.each_key do |kind|
+    define_method(:"#{kind}_start") do
+      text = instance_variable_get(:"@#{kind}_start_text")
+      text.nil? ? send(:"#{kind}_start_minute")&.then { |m| ShiftClock.label(m) } : text
+    end
+    define_method(:"#{kind}_end") do
+      text = instance_variable_get(:"@#{kind}_end_text")
+      text.nil? ? send(:"#{kind}_end_minute")&.then { |m| ShiftClock.label(m % ShiftClock::DAY_MINUTES) } : text
+    end
+    define_method(:"#{kind}_start=") { |text| instance_variable_set(:"@#{kind}_start_text", text.to_s.strip) }
+    define_method(:"#{kind}_end=") { |text| instance_variable_set(:"@#{kind}_end_text", text.to_s.strip) }
+  end
+
+  before_validation { self.break_start_minute = self.break_end_minute = nil unless rotation_type == "fixed" }
+  before_validation :apply_time_windows
+  validate { @time_window_errors&.each { |message| errors.add(:base, message) } }
+
+  # 一日中いる配置場所か(必要な時間を決めていない)
+  def all_day? = need_start_minute.nil? || need_end_minute.nil?
+
+  # 「11:00〜14:00」「22:00〜翌02:00」。一日中なら nil
+  def need_label = (all_day? ? nil : "#{ShiftClock.label(need_start_minute)}〜#{ShiftClock.label(need_end_minute)}")
+
+  # from〜to(勤務日の0時からの分。夜勤の翌日の分は 24時間を足した分)のコマに、この配置場所の人が要るか。
+  # 必要な時間と少しでも重なれば要る。日をまたいだ同じ時刻(1日ずらした時間)とも比べる
+  def needed_between?(from, to)
+    return true if all_day?
+
+    [ -ShiftClock::DAY_MINUTES, 0, ShiftClock::DAY_MINUTES ].any? do |shift|
+      from < need_end_minute + shift && to > need_start_minute + shift
     end
   end
 
-  # 休憩に入る休憩回しは、交代ありの配置だけで使う(例外専用・ほかの型に変えたら空に戻す)
-  before_validation { self.relief_rotation_group_id = nil unless rotation_type == "single_post" && !exception_only? }
-  RELIEF_SCOPE_ERROR = "休憩に入る休憩回しは、この現場のローテーションから選んでください".freeze
-  validate do
-    next if relief_rotation_group_id.nil?
+  # 「12:00〜13:00」。休憩の時間を決めていなければ nil
+  def break_label = (break_start_minute && break_end_minute ? "#{ShiftClock.label(break_start_minute)}〜#{ShiftClock.label(break_end_minute)}" : nil)
 
-    group = RotationGroup.unscoped.find_by(id: relief_rotation_group_id)
-    errors.add(:base, RELIEF_SCOPE_ERROR) unless group&.multi_post? && group.site_id == site_id
+  # 休憩の時間(日をまたいだ同じ時刻も。夜勤のコマ 翌02:00 = 26:00 と比べるため)。決めていなければ空
+  def break_windows
+    return [] unless rotation_type == "fixed" && break_label
+
+    [ -ShiftClock::DAY_MINUTES, 0, ShiftClock::DAY_MINUTES ].map { |shift| [ break_start_minute + shift, break_end_minute + shift ] }
   end
 
-  RELIEF_SITE_WIDE = "現場全体".freeze
-  # 休憩に入る休憩回しの選択肢([[表示, ローテーションID], ...]。先頭は「現場全体」(nil))。今の現場のローテーションだけ
-  def self.relief_rotation_choices
-    [ [ RELIEF_SITE_WIDE, nil ] ] + RotationGroup.multi_post.order(:name).map { |group| [ "#{group.name}ローテーション", group.id ] }
-  end
+  # from〜to の行が休憩の時間と重なるか(時間割の表で「空き」ではなく「（休憩の時間）」と出すため)
+  def break_overlaps?(from, to) = break_windows.any? { |start, finish| from < finish && to > start }
 
-  # 休憩に入る休憩回しの書き方(「現場全体」「西園ローテーション」)
-  def relief_label = relief_rotation_group ? "#{relief_rotation_group.name}ローテーション" : RELIEF_SITE_WIDE
+  # 交代なしの配置の人を休憩にするコマの始まり(勤務日の0時からの分の集まり。先頭の「休憩の時間」)。
+  # slots: 班のコマ [[始まり, 終わり], ...](分。時間の順)
+  def break_slot_minutes(slots)
+    break_windows.each_with_object(Set.new) do |(start, finish), minutes|
+      first = slots.index { |from, to| from <= start && start < to } || slots.index { |from, _| from >= start && from < finish }
+      next unless first
+
+      covered = 0
+      slots.drop(first).each do |from, to|
+        break if covered >= finish - start
+
+        minutes << from
+        covered += to - from
+      end
+    end
+  end
 
   # 循環グループに入っているか。出し入れは循環グループの画面で行う。
   # 入っていても、日によっては交代ありの配置として使える(その日の PostActivation#solo)
@@ -193,6 +250,31 @@ class Post < ApplicationRecord
   end
 
   private
+
+  # 画面から受け取った「11:00」「14:00」を、勤務日の0時からの分にする(終わりが始まり以前なら翌日の時刻)
+  def apply_time_windows
+    @time_window_errors = []
+    TIME_WINDOWS.each do |kind, message|
+      start_text, end_text = instance_variable_get(:"@#{kind}_start_text"), instance_variable_get(:"@#{kind}_end_text")
+      next if start_text.nil? && end_text.nil?
+      next if kind == :break && rotation_type != "fixed" # 休憩の時間は交代なしの配置だけ
+
+      if start_text.to_s.empty? && end_text.to_s.empty?
+        send(:"#{kind}_start_minute=", nil)
+        send(:"#{kind}_end_minute=", nil)
+        next
+      end
+
+      start_minute, end_minute = ShiftClock.minutes(start_text.to_s), ShiftClock.minutes(end_text.to_s)
+      if start_minute.nil? || end_minute.nil? || start_minute >= ShiftClock::DAY_MINUTES || end_minute >= ShiftClock::DAY_MINUTES
+        @time_window_errors << message
+        next
+      end
+      end_minute += ShiftClock::DAY_MINUTES if end_minute <= start_minute
+      send(:"#{kind}_start_minute=", start_minute)
+      send(:"#{kind}_end_minute=", end_minute)
+    end
+  end
 
   def preserve_unrecorded_slots
     ScheduleRecorder.preserve!(schedule_slots) unless destroyed_by_association&.active_record.in?([ Site, Organization ])

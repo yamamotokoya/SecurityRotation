@@ -32,13 +32,10 @@ class OnboardingControllerTest < ActionDispatch::IntegrationTest
     # 毎日見る出勤登録も、説明を1行にして、ヒントの枠は出さない
     get staffs_path
     assert_select ".onboarding-hint", count: 0
-    get day_templates_path
-    assert_select ".onboarding-hint", text: /配置場所の画面の「ひな形・ほかの日からコピー」で保存し、当てはめます/
 
     post dismiss_onboarding_path
-    get day_templates_path
+    get manage_posts_path
     assert_select ".onboarding-hint", count: 0
-    assert_select ".page-subtitle", text: "その日に必要な配置場所の組み合わせです。"
   end
 
   test "空の状態でサンプルデータを入れて、消せる" do

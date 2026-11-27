@@ -1,35 +1,29 @@
-<%# 名簿の確認画面。名簿の写真(AIで読み取り)・エクセルからの貼り付け・CSV の取り込みで使う(@source が :photo / :paste / :csv)。
+<%# 名簿の確認画面。エクセルからの貼り付け・CSV の取り込みで使う(@source が :paste / :csv)。
     貼り付けと CSV は同じ流れ(列の割り当て・守り・区分)で、見出しの言葉だけ変える %>
-<% paste = @source.in?(%i[paste csv]) %>
 <% csv = @source == :csv %>
-<% content_for :title, csv ? "取り込んだ名簿の確認" : paste ? "貼り付けた名簿の確認" : "写真取込の確認" %>
+<% content_for :title, csv ? "取り込んだ名簿の確認" : "貼り付けた名簿の確認" %>
 <% day = work_day_word %>
 <% day_label = day == japanese_date_label(Current.work_date) ? day : "#{day}（#{japanese_date_label(Current.work_date)}）" %>
 
 <div class="page-container">
   <div class="page-header">
-    <h1 class="page-title"><%= csv ? "取り込んだ名簿を確かめる" : paste ? "貼り付けた名簿を確かめる" : "写真から読み取った内容を確かめる" %></h1>
+    <h1 class="page-title"><%= csv ? "取り込んだ名簿を確かめる" : "貼り付けた名簿を確かめる" %></h1>
   </div>
 
   <% if @rows.any? %>
   <div class="notice-card notice-card-warning">
     <strong>まだ登録していません。</strong>
-    <%= @rows.size %><%= paste ? "人分を読み込みました" : "件読み取りました" %>。内容を確かめて直したうえで、
-    下の <strong>「<%= paste ? "チェックした人を登録する" : "この内容でスタッフ台帳に取り込む" %>」</strong> を押すとスタッフ一覧に入ります。
+    <%= @rows.size %>人分を読み込みました。内容を確かめて直したうえで、
+    下の <strong>「チェックした人を登録する」</strong> を押すとスタッフ一覧に入ります。
     <br>
     <span>
-      <% if paste %>
-        列の見分けは推測です。違っていたら、すぐ下の「列の割り当て」で直してください。登録しない行はチェックを外してください。
-        社員番号は空でも登録できます。色の付いた行（名簿に同じ名前の人がいる・社員番号が同じ別の人がいる・名前が無い など）は、二重の登録や別の人の上書きを防ぐためチェックを外してあります。確かめて正しければ、チェックを付けてください。
-      <% else %>
-        AIによる自動読み取りのため、社員番号・氏名を誤読している場合があります。取り込まない行はチェックを外してください。
-        右端の「登録状況」が、登録済みのはずの人なのに「新しく登録」になっているときは、社員番号の誤読が疑われます。
-      <% end %>
+      列の見分けは推測です。違っていたら、すぐ下の「列の割り当て」で直してください。登録しない行はチェックを外してください。
+      社員番号は空でも登録できます。色の付いた行（名簿に同じ名前の人がいる・社員番号が同じ別の人がいる・名前が無い など）は、二重の登録や別の人の上書きを防ぐためチェックを外してあります。確かめて正しければ、チェックを付けてください。
     </span>
   </div>
   <% end %>
 
-  <% if paste && @paste_parser %>
+  <% if @paste_parser %>
     <%# 列の割り当て。会社ごとに名簿の形が違うので、どの列が何かを選び直して読み直せるようにする。
         貼り付けた文字は隠し欄で持ち、同じ確認画面(paste_confirm)へもう一度送る(クッキーには入れない) %>
     <section class="card paste-columns" aria-labelledby="paste-columns-title">
@@ -74,36 +68,34 @@
     </section>
   <% end %>
 
-  <% if paste && @rows.empty? %>
+  <% if @rows.empty? %>
     <div class="notice-card notice-card-warning" role="status">
       読み取れた人がいません。上の「列の割り当て」で、名前の列を選んで読み直してください。
     </div>
     <p><%= link_to "やめる", manage_staffs_path, class: "btn btn-outline" %></p>
   <% else %>
-  <%= form_with url: paste ? paste_save_staffs_path : photo_save_staffs_path, method: :post do %>
-    <% if paste %>
-      <%# 区分(社員・アルバイト・派遣など自由に書ける)。区分の列が無い名簿では、新しく登録する人の区分を入れてもらう(今までどおりアルバイトが既定) %>
-      <%= staff_type_datalist %>
-      <% if @paste_parser&.staff_type_column? %>
-        <%= hidden_field_tag :default_staff_type, "アルバイト", id: nil %>
-      <% else %>
-        <div class="roster-confirm-type-default">
-          <label for="default_staff_type">区分の列が無い人は</label>
-          <%= text_field_tag :default_staff_type, "アルバイト", class: "form-control", list: "staff-type-options",
-                maxlength: StaffPasteParser::MAX_TYPE_LENGTH, autocomplete: "off" %>
-          <span class="form-help">新しく登録する人の区分です（例: 社員・アルバイト・派遣）。すでにいる人の区分は変えません。</span>
-        </div>
-      <% end %>
+  <%= form_with url: paste_save_staffs_path, method: :post do %>
+    <%# 区分(社員・アルバイト・派遣など自由に書ける)。区分の列が無い名簿では、新しく登録する人の区分を入れてもらう(今までどおりアルバイトが既定) %>
+    <%= staff_type_datalist %>
+    <% if @paste_parser&.staff_type_column? %>
+      <%= hidden_field_tag :default_staff_type, "アルバイト", id: nil %>
+    <% else %>
+      <div class="roster-confirm-type-default">
+        <label for="default_staff_type">区分の列が無い人は</label>
+        <%= text_field_tag :default_staff_type, "アルバイト", class: "form-control", list: "staff-type-options",
+              maxlength: StaffPasteParser::MAX_TYPE_LENGTH, autocomplete: "off" %>
+        <span class="form-help">新しく登録する人の区分です（例: 社員・アルバイト・派遣）。すでにいる人の区分は変えません。</span>
+      </div>
     <% end %>
-    <div class="roster-confirm<%= " has-type" if paste %>">
+    <div class="roster-confirm has-type">
       <div class="roster-confirm-head" aria-hidden="true">
-        <span>登録</span><span>社員番号</span><span>氏名</span><span>所属先</span><% if paste %><span>区分</span><% end %><span>登録状況</span>
+        <span>登録</span><span>社員番号</span><span>氏名</span><span>所属先</span><span>区分</span><span>登録状況</span>
       </div>
       <% @rows.each_with_index do |row, i| %>
         <% status = @row_statuses[i] %>
         <% existing_name = @existing_staff_names_by_employee_number[row["employee_number"]] %>
-        <% checked = paste ? %i[new update].include?(status) : row["employee_number"].present? %>
-        <div class="roster-confirm-row<%= " is-flagged" if paste && !%i[new update].include?(status) %>">
+        <% checked = %i[new update].include?(status) %>
+        <div class="roster-confirm-row<%= " is-flagged" unless checked %>">
           <label class="roster-confirm-check">
             <%= check_box_tag "rows[#{i}][include]", "1", checked, id: "rows_#{i}_include" %>
             <span class="roster-confirm-mobile-label">登録する</span>
@@ -114,20 +106,18 @@
           </label>
           <label class="roster-confirm-field">
             <span class="roster-confirm-mobile-label">氏名</span>
-            <%= text_field_tag "rows[#{i}][name]", row["name"], class: "form-control", maxlength: (StaffPasteParser::MAX_LENGTH if paste), aria: { label: "#{i + 1}行目の氏名" } %>
+            <%= text_field_tag "rows[#{i}][name]", row["name"], class: "form-control", maxlength: StaffPasteParser::MAX_LENGTH, aria: { label: "#{i + 1}行目の氏名" } %>
           </label>
           <label class="roster-confirm-field">
             <span class="roster-confirm-mobile-label">所属先</span>
-            <%= text_field_tag "rows[#{i}][branch_name]", row["branch_name"], class: "form-control", maxlength: (StaffPasteParser::MAX_LENGTH if paste), aria: { label: "#{i + 1}行目の所属先" } %>
+            <%= text_field_tag "rows[#{i}][branch_name]", row["branch_name"], class: "form-control", maxlength: StaffPasteParser::MAX_LENGTH, aria: { label: "#{i + 1}行目の所属先" } %>
           </label>
-          <% if paste %>
-            <label class="roster-confirm-field">
-              <span class="roster-confirm-mobile-label">区分</span>
-              <%= text_field_tag "rows[#{i}][staff_type]", row["staff_type"], class: "form-control", list: "staff-type-options",
-                    maxlength: StaffPasteParser::MAX_TYPE_LENGTH,
-                    autocomplete: "off", aria: { label: "#{i + 1}行目の区分" } %>
-            </label>
-          <% end %>
+          <label class="roster-confirm-field">
+            <span class="roster-confirm-mobile-label">区分</span>
+            <%= text_field_tag "rows[#{i}][staff_type]", row["staff_type"], class: "form-control", list: "staff-type-options",
+                  maxlength: StaffPasteParser::MAX_TYPE_LENGTH,
+                  autocomplete: "off", aria: { label: "#{i + 1}行目の区分" } %>
+          </label>
           <% if row["name_kana"].present? %>
             <%= hidden_field_tag "rows[#{i}][name_kana]", row["name_kana"] %>
           <% end %>
@@ -142,8 +132,6 @@
                   <% end %>
                 </ul>
               <% end %>
-            <% when :no_number %>
-              <span class="text-muted">社員番号なし</span>
             <% when :no_name %>
               <span class="badge badge-warning">名前がありません</span>
             <% when :type_too_long %>
@@ -161,7 +149,7 @@
             <% when :too_long %>
               <span class="badge badge-warning">名前か所属先が長すぎます（<%= StaffPasteParser::MAX_LENGTH %>文字まで）</span>
             <% else %>
-              <span class="badge <%= paste ? "badge-success" : "badge-warning" %>">新しく登録</span>
+              <span class="badge badge-success">新しく登録</span>
             <% end %>
           </div>
         </div>
@@ -176,7 +164,7 @@
         <%= day_label %>の出勤にもする
       </label>
       <div class="roster-confirm-buttons">
-        <%= submit_tag paste ? "チェックした人を登録する" : "この内容でスタッフ台帳に取り込む", class: "btn btn-primary btn-large" %>
+        <%= submit_tag "チェックした人を登録する", class: "btn btn-primary btn-large" %>
         <%= link_to "やめる", manage_staffs_path, class: "btn btn-outline" %>
       </div>
     </div>

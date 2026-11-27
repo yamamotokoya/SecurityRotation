@@ -34,7 +34,7 @@ class DailyPlanScreensTest < ActionDispatch::IntegrationTest
     assert ScheduleChangeLog.where("summary LIKE ?", Funnel::SCHEDULE_CREATED_SUMMARY).exists?, "時間割を作った記録に数える"
   end
 
-  test "上限を超えた日は、配置も時間割も作らず、自動配置の画面で案内を出す" do
+  test "上限を超えた日は、配置も時間割も作らず、配置の画面で案内を出す" do
     organizations(:one).update!(plan: "personal", trial_ends_at: 1.day.ago)
     base_posts!
     attend!(11)
@@ -79,28 +79,46 @@ class DailyPlanScreensTest < ActionDispatch::IntegrationTest
     assert_equal 0, ScheduleSlot.unscoped.joins(:rotation_group).where(rotation_groups: { site_id: others.map(&:id) }).count
   end
 
-  test "自動配置の画面: まだ配置していない日は［配置から時間割まで作る］がオレンジで、今のボタンも残る" do
+  test "配置の画面: まだ配置していない日は［配置から時間割まで作る］がオレンジ。配置だけの［自動で配置する］は無い" do
     ScheduleSlot.where(work_date: Date.current).delete_all
     base_posts!
     attend!(2)
     get rotation_url
 
     assert_select ".btn-primary, .btn-submit-schedule", 1
-    assert_select "input[type=submit].btn-primary[value=?][formaction=?]", "配置から時間割まで作る", daily_plan_rotation_path
-    assert_select "input[type=submit][value=?][formaction=?][data-turbo-confirm]", "配置から時間割まで作る", daily_plan_rotation_path, 0
-    assert_select "input[type=submit].btn-outline[value=?]", "自動で配置する"
+    assert_select "form[action=?] input[type=submit].btn-primary[value=?]", daily_plan_rotation_path, "配置から時間割まで作る"
+    assert_select "input[type=submit][value=?][data-turbo-confirm]", "配置から時間割まで作る", 0
+    assert_select "input[type=submit][value=?]", "自動で配置する", 0
+    assert_select "input[type=submit][value=?]", "自動配置をやり直す", 0
+    assert_select "ol.steps .step-title", text: "配置から時間割まで作る"
   end
 
-  test "自動配置の画面: 配置したあとは［この配置で時間割を作る］がオレンジで、［配置から時間割まで作る］は作り直す前に確かめる" do
+  test "配置の画面: 作ったあとは確かめて直す画面。オレンジは無く、直した配置で作り直すボタンと時間割へのリンクを出す" do
     base_posts!
     attend!(2)
-    post rotation_url, params: { policy: "standard" }
+    post daily_plan_rotation_url, params: { policy: "standard" }
+    assert_redirected_to board_rotation_groups_path
+    get rotation_url
+
+    assert_select ".btn-primary, .btn-submit-schedule", 0
+    assert_select "form[action=?] .btn-outline[data-turbo-confirm*=?]", generate_by_code_rotation_groups_path, "時間割の画面で手動で変えた分は元に戻ります"
+    assert_select "form[action=?] button, form[action=?] input[type=submit]", generate_by_code_rotation_groups_path, generate_by_code_rotation_groups_path,
+                  text: "この配置で時間割を作り直す"
+    assert_select "input[type=submit].btn-outline[value=?][data-turbo-confirm*=?]", "配置から時間割まで作る", "作り直します"
+    assert_select "#step4 a[href=?]", board_rotation_groups_path
+    assert_select ".step.is-done .step-title", text: "配置から時間割まで作る"
+  end
+
+  test "配置の画面: 配置はあるのに時間割がまだの日は［この配置で時間割を作る］がオレンジ(手動で動かした配置を作り直さない)" do
+    base_posts!
+    attend!(2)
+    post daily_plan_rotation_url, params: { policy: "standard" }
+    ScheduleSlot.where(work_date: Date.current).delete_all
     get rotation_url
 
     assert_select ".btn-primary, .btn-submit-schedule", 1
     assert_select "form[action=?] .btn-submit-schedule", generate_by_code_rotation_groups_path
-    assert_select "input[type=submit].btn-outline[value=?][formaction=?][data-turbo-confirm*=?]",
-                  "配置から時間割まで作る", daily_plan_rotation_path, "作り直します"
+    assert_select "input[type=submit].btn-outline[value=?][data-turbo-confirm*=?]", "配置から時間割まで作る", "作り直します"
   end
 
   test "出勤登録の画面に［配置から時間割まで作る］を出す(毎朝の仕上げなので、この画面のオレンジはこれだけ)" do

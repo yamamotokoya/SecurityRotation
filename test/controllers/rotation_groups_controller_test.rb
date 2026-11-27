@@ -42,14 +42,16 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert slots.all? { |s| s.staff_id.present? }, "全てのスロットにスタッフが割り当たっていること"
   end
 
-  test "index shows the post count (not each post individually), linking to the group's detail page" do
+  test "一覧は、回る配置場所の名前と数をその場で出す(基本情報だけ見る画面はもう無い)" do
     @group.update!(rotation_type: "multi_post")
     @post.update!(rotation_type: "multi_post", rotation_group_code: @group.name)
 
     get rotation_groups_url
     assert_response :success
 
-    assert_select "a[href=?]", overview_rotation_group_path(@group), text: /1カ所/
+    assert_select ".group-post-names", text: @post.name
+    assert_match "（1カ所）", response.body
+    assert_not Rails.application.routes.url_helpers.respond_to?(:overview_rotation_group_path)
     assert_select "a[href=?]", edit_post_path(@post, return_to: rotation_groups_path), count: 0
   end
 
@@ -231,7 +233,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
 
     attempts = {
       "配置場所を2カ所以上" => { name: "A", post_ids: [ gate.id ] },
-      "交代なしの配置・例外専用" => { name: "B", post_ids: [ gate.id, monitor.id ] },
+      "交代なしの配置はローテーションに入れられません" => { name: "B", post_ids: [ gate.id, monitor.id ] },
       "ほかのローテーションに入っています" => { name: "C", post_ids: [ gate.id, taken.id ] },
       "ほかのローテーションか配置場所で使われています" => { name: "正門", post_ids: [ gate.id, east.id ] }
     }
@@ -292,7 +294,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "settings screen only manages time settings, not staff assignment" do
-    # スタッフの割り振りは自動配置画面の一括生成が担うため、
+    # スタッフの割り振りは配置の画面の一括生成が担うため、
     # この画面にはスタッフ選択のチェックボックスを置かない
     get edit_settings_rotation_group_url(@group)
     assert_response :success
@@ -387,15 +389,17 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "single_post", other_post.rotation_type
     assert_nil other_post.rotation_group_code
 
-    # 自動配置画面でも「循環グループ」としては表示されないこと
+    # 配置の画面でも「循環グループ」としては表示されないこと
     @staff1.work_histories.find_or_create_by!(work_date: Date.current)
-    post rotation_path, params: { policy: "standard" }
+    post daily_plan_rotation_path, params: { policy: "standard" }
     get rotation_path
     assert_response :success
     assert_select ".cluster-title", text: "東園エリア", count: 0
   end
 
   test "add_staff adds an unassigned staff to the group and regenerates its schedule" do
+    # 始業前(1コマ目より前)なので、今までどおり1日分を作り直す
+    travel_to Time.zone.now.change(hour: 7, min: 0)
     orphan = Staff.create!(name: "検証孤立太郎", employee_number: "add-staff-1")
     orphan.work_histories.find_or_create_by!(work_date: Date.current)
 
@@ -404,7 +408,87 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
 
     @group.reload
     assert_includes @group.staff_ids, orphan.id
+    assert_nil @group.rotation_group_staffs.find_by(staff: orphan).arrival_minute, "1日分を作り直したときは、最初のコマから(来る時刻は残さない)"
     assert @group.schedule_slots.where(staff_id: orphan.id).exists?, "追加したスタッフの時間割が作られていること"
+    assert @group.schedule_slots.where(staff_id: orphan.id, start_time: Time.zone.parse("08:00")).exists?, "1コマ目から入る"
+  end
+
+  test "当日の朝にローテーションへ人を足すと、今の時刻の次の交代から後だけ組み直し、前のコマは変えない" do
+    travel_to Time.zone.now.change(hour: 8, min: 40)
+    snapshot = -> { @group.schedule_slots.where(work_date: Date.current).map { |s| [ s.staff_id, s.start_label, s.slot_type, s.post_id ] }.sort }
+    before = snapshot.call
+    orphan = Staff.create!(name: "検証遅れ太郎", employee_number: "add-staff-late")
+    orphan.work_histories.find_or_create_by!(work_date: Date.current)
+
+    post add_staff_rotation_group_url(@group), params: { staff_id: orphan.id }
+    assert_response :success
+
+    early = ->(rows) { rows.select { |row| row[1] < "09:00" } }
+    assert_equal early.(before), early.(snapshot.call), "9:00 より前は1マスも変わらない"
+    assert_equal [ "09:00", "09:30" ], @group.schedule_slots.where(staff_id: orphan.id).map(&:start_label).sort
+    assert_match "09:00から後の時間割を組み直しました", flash[:notice]
+  end
+
+  test "時間割が始まってから今より前の時刻を選んでも、済んだコマは変えず、今の次の交代から入れて知らせる" do
+    travel_to Time.zone.now.change(hour: 8, min: 40)
+    orphan = Staff.create!(name: "検証前時刻太郎", employee_number: "add-staff-past")
+    orphan.work_histories.find_or_create_by!(work_date: Date.current)
+
+    post add_staff_rotation_group_url(@group), params: { staff_id: orphan.id, arrival: "08:00" }
+    assert_response :success
+    assert_equal [ "09:00", "09:30" ], @group.schedule_slots.where(staff_id: orphan.id).map(&:start_label).sort
+    assert_match "09:00から後", flash[:notice]
+  end
+
+  test "時間割の外の来る時刻を選んだら、ローテーションに入れずに案内する" do
+    travel_to Time.zone.now.change(hour: 7, min: 0)
+    orphan = Staff.create!(name: "検証範囲外太郎", employee_number: "add-staff-out")
+    orphan.work_histories.find_or_create_by!(work_date: Date.current)
+
+    post add_staff_rotation_group_url(@group), params: { staff_id: orphan.id, arrival: "23:00" }
+    assert_response :unprocessable_entity
+    assert_equal "来る時刻は 08:00〜09:30 の間で選んでください。", response.parsed_body["message"]
+    assert_not_includes @group.reload.staff_ids, orphan.id
+  end
+
+  test "最後のコマが始まったあとは、ローテーションに入れずに案内する" do
+    travel_to Time.zone.now.change(hour: 9, min: 45)
+    before = @group.schedule_slots.count
+    orphan = Staff.create!(name: "検証遅すぎ太郎", employee_number: "add-staff-late2")
+    orphan.work_histories.find_or_create_by!(work_date: Date.current)
+
+    post add_staff_rotation_group_url(@group), params: { staff_id: orphan.id }
+    assert_response :unprocessable_entity
+    assert_match "最後のコマが始まっているため", response.parsed_body["message"]
+    assert_not_includes @group.reload.staff_ids, orphan.id
+    assert_equal before, @group.schedule_slots.count
+  end
+
+  test "出勤していない人・もうローテーションに入っている人は入れない" do
+    travel_to Time.zone.now.change(hour: 7, min: 0)
+    resting = Staff.create!(name: "検証休み太郎", employee_number: "add-staff-off")
+
+    post add_staff_rotation_group_url(@group), params: { staff_id: resting.id }
+    assert_response :unprocessable_entity
+    assert_not_includes @group.reload.staff_ids, resting.id
+
+    @staff1.work_histories.find_or_create_by!(work_date: Date.current)
+    other = RotationGroup.create!(name: "検証別グループ", start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("10:00"), slot_duration_minutes: 30)
+    post add_staff_rotation_group_url(other), params: { staff_id: @staff1.id }
+    assert_response :unprocessable_entity
+    assert_not_includes other.reload.staff_ids, @staff1.id
+  end
+
+  test "来る時刻を選んで人を足すと、その時刻から後だけ組み直す" do
+    travel_to Time.zone.now.change(hour: 7, min: 0)
+    orphan = Staff.create!(name: "検証予定太郎", employee_number: "add-staff-plan")
+    orphan.work_histories.find_or_create_by!(work_date: Date.current)
+
+    post add_staff_rotation_group_url(@group), params: { staff_id: orphan.id, arrival: "09:30" }
+    assert_response :success
+
+    assert_equal [ "09:30" ], @group.schedule_slots.where(staff_id: orphan.id).map(&:start_label)
+    assert_equal 9 * 60 + 30, @group.rotation_group_staffs.find_by(staff: orphan, work_date: Date.current).arrival_minute, "来る時刻を残す"
   end
 
   test "add_staff returns an error for an unknown staff" do
@@ -418,11 +502,13 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
 
     get board_rotation_groups_url
     assert_response :success
-    assert_select "li[data-staff-id=?]", orphan.id.to_s, text: /検証孤立花子/
+    assert_select "#unassigned-pool", text: /検証孤立花子/
 
     get rotation_group_url(@group)
     assert_response :success
-    assert_select "li[data-staff-id=?]", orphan.id.to_s, text: /検証孤立花子/
+    assert_select "#unassigned-pool", text: /検証孤立花子/
+    # 来る時刻は、［入れる］で移る出勤登録の画面で選ぶ
+    assert_select "#unassigned-pool a[href=?]", staffs_path(add: 1, return_to: rotation_group_path(@group)), text: "入れる"
   end
 
   test "board and show do not list a staff who already belongs to a group" do

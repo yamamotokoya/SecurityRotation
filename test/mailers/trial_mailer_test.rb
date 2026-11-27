@@ -41,7 +41,7 @@ class TrialMailerTest < ActionMailer::TestCase
     bodies(mail).each do |body|
       assert_includes body, "配置場所を登録する"
       assert_includes body, "その日の出勤者を選ぶ"
-      assert_includes body, "自動配置して時間割を作る"
+      assert_includes body, "配置から時間割まで作る"
       assert_includes body, "http://example.com/posts"
       assert_includes body, "http://example.com/staffs"
       assert_includes body, "http://example.com/rotation"

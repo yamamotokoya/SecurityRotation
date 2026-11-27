@@ -34,16 +34,16 @@
         <div class="manage-row" role="listitem" id="<%= dom_id(post) %>">
           <div class="manage-name">
             <%= link_to post.name, post, class: "manage-name-link" %>
-            <% if post.base_post? && !post.exception_only? %><span class="badge badge-base" title="基本の配置場所。自動でその日の「必要な配置場所」に設定されます">基本</span><% end %>
+            <% if post.base_post? %><span class="badge badge-base" title="基本の配置場所。自動でその日の「必要な配置場所」に設定されます">基本</span><% end %>
             <%= burden_skulls(post) %>
             <% if post.condition_text %><span class="manage-condition"><%= post.condition_text %></span><% end %>
+            <% if post.need_label %><span class="manage-condition" title="この時間だけ人が入ります"><%= post.need_label %>だけ</span><% end %>
+            <% if post.break_label %><span class="manage-condition" title="交代なしの配置の人の休憩の時間">休憩 <%= post.break_label %></span><% end %>
           </div>
           <div class="manage-count"><span class="manage-label">必要人数</span><%= post.required_count %>名</div>
           <div class="manage-group">
             <span class="manage-label">ローテーション</span>
-            <% if post.exception_only? %>
-              <span class="badge badge-secondary" title="ローテーションには入りません">例外専用</span>
-            <% elsif post.in_cycle? %>
+            <% if post.in_cycle? %>
               「<%= post.rotation_group_code %>」
             <% else %>
               <span class="text-muted">なし（<%= post.rotation_type_text %>）</span>

@@ -28,10 +28,10 @@ class ApplicationController < ActionController::Base
   DEMO_DATE_RANGE_DAYS = 7
   DEMO_ALLOWED_ACTIONS = {
     "rotations" => :all, "rotation_groups" => :all, "posts" => :all, "ng_pairs" => :all, "qualifications" => :all,
-    "day_templates" => :all, "schedule_slots" => :all, "work_dates" => :all, "current_sites" => :all,
+    "schedule_slots" => :all, "work_dates" => :all, "current_sites" => :all,
     "share_links" => :all, "help" => :all, "rest_histories" => :all, "demos" => :all, "day_notes" => :all,
     # 名簿の写真の読み取り(AI。1回ごとに費用がかかる)と CSV の取り込みは止める。エクセルからの貼り付けは使える
-    "staffs" => %w[index manage show new create edit update destroy paste_confirm paste_save roster join default_sort
+    "staffs" => %w[index manage show new create edit update destroy paste_confirm paste_save default_sort
                    grade_settings attend toggle_attendance],
     "sessions" => %w[destroy],
     "landing" => :all, "pages" => :all, "guides" => :all, "templates" => :all, "for_companies" => :all,
@@ -92,7 +92,7 @@ class ApplicationController < ActionController::Base
   # 夜勤の最中(暦の翌朝。例: 22:00〜翌6:00 の班の、翌日の2:00)に画面を開いたときは、いま動いている
   # 夜勤の日(前の日)を既定の作業日にする(夜勤の日付は始まった日。ShiftClock の先頭)。
   # - 前の日にその夜勤の班のコマかメンバーがあるときだけ(RotationGroup.running_night_shift)
-  # - 画面を開いたとき(GET)に決め、その日付をセッションに残す。出勤の切り替え・例外配置などの操作
+  # - 画面を開いたとき(GET)に決め、その日付をセッションに残す。出勤の切り替え・名札の入れ替えなどの操作
   #   (POST/PATCH)は、開いた画面と同じ日付で処理する(5:55 に開いて 6:01 に押しても前の日の分)
   # - 夜勤の終わりを過ぎてから画面を開いたら、今日に戻す。現場を切り替えたときも今日に戻す
   # - 利用者が日付を選んでいれば(WorkDatesController。「今日に切り替える」も)、そちらを使う
@@ -155,7 +155,7 @@ class ApplicationController < ActionController::Base
     @demo_organization = (Current.user&.organization if authenticated?)&.then { |organization| organization if organization.demo? }
   end
 
-  # 見本で使えない画面を止め、自動配置の画面へ戻して「申し込むと使える」と知らせる
+  # 見本で使えない画面を止め、配置の画面へ戻して「申し込むと使える」と知らせる
   def restrict_demo
     return unless demo_organization
     return end_demo_before(controller_name, action_name) if DEMO_ENDING_ACTIONS[controller_name]&.include?(action_name)

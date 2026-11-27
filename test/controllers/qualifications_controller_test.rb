@@ -33,7 +33,7 @@ class QualificationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ [ qualification.id, 2 ] ], target.reload.post_qualification_requirements.pluck(:qualification_id, :required_count)
   end
 
-  test "自動配置画面と時間割ボードに、資格者の過不足を表示する" do
+  test "配置の画面と時間割ボードに、資格者の過不足を表示する" do
     qualification = Qualification.create!(name: "施設警備2級")
     target = Post.create!(name: "資格表示ポスト", required_count: 1, rotation_type: "single_post")
     target.post_activations.create!(active_date: Date.current)
@@ -41,7 +41,7 @@ class QualificationsControllerTest < ActionDispatch::IntegrationTest
     staff = Staff.create!(name: "資格なしさん", staff_type: "アルバイト")
     staff.work_histories.create!(work_date: Date.current)
 
-    post rotation_path, params: { policy: "standard" }
+    post daily_plan_rotation_path, params: { policy: "standard" }
     get rotation_path
     assert_match "施設警備2級: 0/1名", response.body
 

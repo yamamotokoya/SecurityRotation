@@ -1,0 +1,8 @@
+<%# 時間割の［スタッフを追加する］(2026-11-26 作り手の決め)。出勤登録の画面の追加の流れ(staffs?add=1)へ移り、
+    休みの人を出勤にして、来る時刻とローテーションを選んで［追加する］。押したら、この画面へ戻る。
+    その日にまだ時間割が無い日は出さない(出勤登録と［配置から時間割まで作る］で足りるため)。オレンジにはしない %>
+<% if ScheduleSlot.where(work_date: Current.work_date).exists? %>
+  <%= link_to staffs_path(add: 1, return_to: request.fullpath), class: "btn btn-outline btn-sm add-staff-button no-print" do %>
+    <%= icon(:plus, small: true) %>スタッフを追加する
+  <% end %>
+<% end %>

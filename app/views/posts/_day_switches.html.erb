@@ -1,14 +1,14 @@
 <%#
-  その日に使う配置場所のスイッチの一覧(配置場所の画面と、自動配置の画面の［編集］で同じものを出す)。
+  その日に使う配置場所のスイッチの一覧(配置場所の画面と、配置の画面の［編集］で同じものを出す)。
   ローテーションごとにまとめ、見出しのスイッチでローテーションごと、行のスイッチで1カ所ずつ切り替える。
-  ローテーションに入っていない配置場所(交代あり・交代なし)は「ローテーションに入っていない配置場所」にまとめる。例外専用の配置場所は出さない(その日の必要/不要が無い)。
+  ローテーションに入っていない配置場所(交代あり・交代なし)は「ローテーションに入っていない配置場所」にまとめる。
   ローテーションの配置場所をその日だけ交代ありの配置として使う切り替えは、いちばん下の畳んだ欄に置く(ふだんは使わない)。
   locals: posts(その現場の配置場所。post_activations を先に読み、PostActivation.fill_base_posts_on! を先に呼んでおく。
                 配置場所ごとに問い合わせない), return_to(切り替えたあとに戻る URL。nil なら押した画面へ戻る)
 %>
 <%
   date = Current.work_date
-  daily_posts = posts.reject(&:exception_only?).sort_by(&:id)
+  daily_posts = posts.sort_by(&:id)
   cycle_posts = daily_posts.select(&:in_cycle?)
   posts_by_group = cycle_posts.group_by(&:rotation_group_code).sort_by(&:first)
   single_posts = daily_posts.reject(&:in_cycle?)

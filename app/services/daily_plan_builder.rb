@@ -1,10 +1,9 @@
 # その日の「配置から時間割まで」を1回で作る(ROADMAP 2-14。班長の毎朝を「出勤を付けて、ボタンを1回押す」にする)。
 #
-# 1. 自動配置(allocate。自動配置の画面の［自動配置］と同じ。RotationsController#create もこれを使う)
+# 1. 自動配置(allocate。以前の［自動で配置する］〈RotationsController#create。2026-11-26 に画面から外した〉と同じ処理)
 #    出勤者を配置場所へ割り振り(StaffAllocator)、休憩の偏りを縮める当てはめ(RestForecast.balance)をして、
 #    その日の WorkDay に保存する。待機の人を手動で班に決めた分は白紙に戻す
 # 2. 班ごとの時間割(RotationScheduleGenerator.call_grouped_by_code。［時間割を作る］と同じ)。
-#    一括で作るときと同じく、その日の例外配置は持ち越さない
 #
 # 止める条件は、今の画面と同じ(抜け道を作らない):
 # - 出勤が上限を超えた日(AttendanceLimit#exceeded?。無料・個人のプラン)は、配置も時間割も作らない
@@ -46,8 +45,9 @@ class DailyPlanBuilder
       next allocation if allocation.stopped?
 
       work_day = WorkDay.for(@date)
+      # 配置からやり直すので、その日の時間割のマスの変更は持ち越さない(ScheduleOverride の先頭)
       results = RotationScheduleGenerator.call_grouped_by_code(date: @date, assignments: work_day.assignments,
-                                                               standby: work_day.standby_groups)
+                                                               standby: work_day.standby_groups, clear_changes: true)
       groups = results.map { |r| r[:group] }
       failed = results.reject { |r| r[:success] }.map { |r| r[:group] }.compact
       allocation.status = failed.empty? ? :created : :partly_failed
@@ -57,17 +57,17 @@ class DailyPlanBuilder
     end
   end
 
-  # 自動配置だけする(limit_action: 上限の案内の「〜してください」の言葉。自動配置の画面は「実行」)
+  # 自動配置だけする(limit_action: 上限の案内の「〜してください」の言葉)。画面からは call の中でだけ使う
   def allocate(limit_action: "実行")
     limit = AttendanceLimit.new(@date)
     return Result.new(status: :limit_exceeded, message: limit.exceeded_message(limit_action), policy: @policy) if limit.exceeded?
 
     # 何度押しても同じ結果になるよう、登録の順(ID)で渡す(StaffAllocator・RestForecast.balance とも)
     staffs = Staff.attending_on(@date).order(:id).to_a
-    posts = Post.for_rotation.active_on(@date).order(:id).to_a
+    posts = Post.active_on(@date).order(:id).to_a
     if posts.empty? || staffs.empty?
       return Result.new(status: :missing, policy: @policy, missing: [ (:posts if posts.empty?), (:staffs if staffs.empty?) ].compact,
-                        posts_registered: Post.for_rotation.exists?, staffs_registered: Staff.in_current_site.exists?)
+                        posts_registered: Post.exists?, staffs_registered: Staff.in_current_site.exists?)
     end
 
     result = StaffAllocator.new(posts:, staffs:, policy: @policy, date: @date).call

@@ -1,7 +1,7 @@
 require "useragent" # 古いブラウザの判定(BrowserBlocker)が使う。allow_browser の判定より先に呼ぶこともあるので、ここで読み込む
 
 # 登録なしで触れる見本を始める・終える(決まりは DemoSite の先頭)。
-# - 始める(POST /demo): 紹介ページのボタンから。訪問者ごとに見本の会社を作り、ログインさせて自動配置の画面へ
+# - 始める(POST /demo): 紹介ページのボタンから。訪問者ごとに見本の会社を作り、ログインさせて配置の画面へ
 # - 終える(DELETE /demo): 見本の帯の「申し込む」・上の帯の「見本を終える」から。見本の会社をその場で消し、
 #   申し込みの画面(next=signup)か紹介ページへ
 class DemosController < ApplicationController

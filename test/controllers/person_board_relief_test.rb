@@ -58,24 +58,4 @@ class PersonBoardReliefTest < ActionDispatch::IntegrationTest
     assert_no_real_double_booking
     assert_no_overlap_on_person_board
   end
-
-  test "② 「配置場所は固定」の班が2つあり、休憩回しが2つの班を回る時間割では、「重なり」が出ない" do
-    groups = { "固定班" => %w[D E F], "固定班2" => %w[G H] }.map do |code, names|
-      posts = names.map { |name| active_post(name, "multi_post", code:) }
-      RotationGroup.create!(name: code, rotation_type: "multi_post", rotation_style: :stay, start_time: Time.zone.parse("08:00"),
-                            end_time: Time.zone.parse("12:00"), slot_duration_minutes: 30)
-      posts
-    end
-    keepers = groups.flatten.to_h { |post| [ post.id.to_s, [ staff("持ち場#{post.name}").id ] ] }
-    reliever = staff("休憩回し1")
-
-    RotationScheduleGenerator.call_grouped_by_code(date: @date, assignments: keepers)
-    visited = slots.select { |s| s.staff_id == reliever.id && s.duty? }.map(&:post_id).uniq
-    assert (visited & groups[0].map(&:id)).any? && (visited & groups[1].map(&:id)).any?, "休憩回しの人は両方の班に入る"
-
-    assert_no_real_double_booking
-    assert_no_overlap_on_person_board
-    # 休憩回しの人には札が付き、列は1つだけ
-    assert_select ".person-staff", text: /休憩回し1/, count: 1
-  end
 end

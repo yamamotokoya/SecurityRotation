@@ -1,7 +1,8 @@
 <% content_for :title, "スタッフからの報告" %>
 
 <div class="page-container staff-reports-page">
-  <%= link_to board_rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>時間割へ<% end %>
+  <%= render "records/tabs", current: :staff %>
+
   <div class="page-header">
     <div>
       <h1 class="page-title">スタッフからの報告</h1>

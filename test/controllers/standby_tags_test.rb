@@ -1,6 +1,6 @@
 require "test_helper"
 
-# 自動配置画面で、出勤している人の名札は、配置場所のカード・班の待機の欄・「待機（休憩を回す人）」の欄の
+# 配置の画面で、出勤している人の名札は、配置場所のカード・班の待機の欄・「待機（休憩を回す人）」の欄の
 # どこかに1回だけ出る。名札をドラッグで動かしても(drag_controller.js と同じパラメータで PATCH)、消えたり二重に出たりしない
 class StandbyTagsTest < ActionDispatch::IntegrationTest
   setup do
@@ -11,12 +11,12 @@ class StandbyTagsTest < ActionDispatch::IntegrationTest
     @date = Date.current
   end
 
-  def group(code, names, style: :rotate, minutes: 30)
+  def group(code, names, minutes: 30)
     posts = names.map do |name|
       Post.create!(name:, rotation_type: "multi_post", rotation_group_code: code, required_count: 1)
         .tap { |post| post.post_activations.create!(active_date: @date) }
     end
-    RotationGroup.create!(name: code, rotation_type: "multi_post", rotation_style: style, start_time: Time.zone.parse("08:00"),
+    RotationGroup.create!(name: code, rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
                           end_time: Time.zone.parse("17:00"), slot_duration_minutes: minutes)
     posts
   end
@@ -48,34 +48,13 @@ class StandbyTagsTest < ActionDispatch::IntegrationTest
     @east = group("東班", %w[東1 東2])
     @west = group("西班", %w[西1 西2])
     @solo = single("単独C")
-    @stay = group("固定班", %w[固定1 固定2], style: :stay)
     @fixed = single("モニター室", type: "fixed") if fixed
-    posts = [ *@east, *@west, @solo, *@stay, @fixed ].compact
+    posts = [ *@east, *@west, @solo, @fixed ].compact
     @keepers = posts.to_h { |post| [ post, staff("持ち場#{post.name}") ] }
     @waiting = 4.times.map { |i| staff("待機#{i + 1}") }
     WorkDay.create!(site: sites(:one), date: @date, assignments: @keepers.to_h { |post, s| [ post.id.to_s, [ s.id ] ] },
                     unassigned_staff_ids: @waiting.map(&:id))
     @everyone = @keepers.values + @waiting
-  end
-
-  test "再現: 「配置場所は固定」の班の配置場所の人を、別の班の待機の欄へ移しても、待機の欄の人の名札は消えない" do
-    setup_day
-    assert_every_tag_once(@everyone)
-
-    mover = @keepers[@stay.first]
-    drag!(mover, @stay.first.id.to_s, standby_list_of(@east.first))
-    assert_every_tag_once(@everyone)
-    assert_equal [ standby_list_of(@east.first) ], lists_of(mover)
-
-    # 空いた配置場所へ、待機の欄から1人移す
-    get rotation_url
-    back = @waiting.find { |s| lists_of(s) == [ "unassigned" ] } || @waiting.first
-    drag!(back, lists_of(back).first, @stay.first.id.to_s)
-    assert_every_tag_once(@everyone)
-
-    # 「配置場所は固定」の班の待機は手で決めないので、待機の班の記録に残さない
-    stay_id = RotationScheduleGenerator.cluster_id(RotationScheduleGenerator.group_key_for(@stay.first, @date))
-    assert_not WorkDay.find_by!(date: @date).standby_groups.key?(stay_id)
   end
 
   test "班で回す班・単独の配置場所の人を待機の欄へ移しても、ほかの人の名札は消えない" do

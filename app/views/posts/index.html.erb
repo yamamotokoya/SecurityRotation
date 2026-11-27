@@ -6,7 +6,7 @@
   <%= link_to rotation_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置に戻る<% end %>
 
   <%# 毎日見る画面。その日に必要な配置場所を、スイッチで切り替えるだけにする(登録・編集は別の画面) %>
-  <% needed = @posts.count { |post| !post.exception_only? && post.active_on?(Current.work_date) } %>
+  <% needed = @posts.count { |post| post.active_on?(Current.work_date) } %>
   <div class="day-posts-head">
     <div class="day-posts-title">
       <h1 class="page-title"><%= work_day_word %>の配置場所</h1>
@@ -19,11 +19,6 @@
   </p>
 
   <%= render "posts/day_switches", posts: @posts, return_to: nil %>
-
-  <details class="switch-fold day-posts-templates">
-    <summary>ひな形・ほかの日からコピー</summary>
-    <%= render "day_templates/bar" %>
-  </details>
 
   <div class="day-posts-manage">
     <%= link_to manage_posts_path, class: "btn btn-outline btn-large" do %><%= icon(:pencil, small: true) %>配置場所の登録・編集<% end %>

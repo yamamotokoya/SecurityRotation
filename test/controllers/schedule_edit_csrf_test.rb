@@ -1,8 +1,6 @@
 require "test_helper"
 
-# 時間割の人ごとの表から送るフォーム・入れ替えが、本番と同じ CSRF の確かめ(per_form_csrf_tokens)を通るか。
-# 人ごとの表の選ぶ欄は、押したマスに合わせて JS が送り先を書き換えるので、送り先ごとのトークンだと合わず 422 になっていた
-# (共通のトークンを入れて直した)。テストでは CSRF の確かめは切ってあるので、ここだけ入れて流す
+# 時間割の人ごとの表から送るフォーム・入れ替えが、本番と同じ CSRF の確かめ(per_form_csrf_tokens)を通るか。テストでは CSRF の確かめは切ってあるので、ここだけ入れて流す
 class ScheduleEditCsrfTest < ActionDispatch::IntegrationTest
   setup do
     sign_in_as users(:one) # 現場の切り替えも送るので、CSRF の確かめを入れる前に
@@ -20,23 +18,6 @@ class ScheduleEditCsrfTest < ActionDispatch::IntegrationTest
   end
 
   teardown { ActionController::Base.allow_forgery_protection = @forgery }
-
-  def page_token(selector)
-    css_select(selector).first.at_css("input[name=authenticity_token]")["value"]
-  end
-
-  test "人ごとの表の選ぶ欄のトークンで、書き換えた送り先(例外配置)へ送れる" do
-    get board_rotation_groups_url
-    assert_response :success
-    token = page_token("form.person-edit-form")
-    staff = @group.slots_on(@date).find_by!(start_time: Time.zone.parse("08:00"), slot_type: :duty).staff
-
-    patch set_staff_override_rotation_group_path(@group),
-          params: { authenticity_token: token, staff_id: staff.id, start_time: "08:00", post_id: "rest", fill_original: "0",
-                    return_to: board_rotation_groups_path(view: "person") }
-    assert_redirected_to board_rotation_groups_path(view: "person")
-    assert @group.overrides_on(@date).find_by(staff:).rest?
-  end
 
   test "人ごとの表の時刻のマスの欄(コマの長さ)のトークンで送れる" do
     get board_rotation_groups_url
@@ -57,7 +38,7 @@ class ScheduleEditCsrfTest < ActionDispatch::IntegrationTest
   end
 
   test "トークンが無いと送れない(確かめが効いていることの確認)" do
-    patch set_staff_override_rotation_group_path(@group), params: { staff_id: @staffs.first.id, start_time: "08:00", post_id: "rest" }
+    patch update_time_slot_rotation_group_path(@group), params: { start_time: "08:00", slot_duration_minutes: 30 }
     assert_response :unprocessable_entity
   end
 end

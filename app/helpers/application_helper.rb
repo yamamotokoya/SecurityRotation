@@ -68,20 +68,18 @@ module ApplicationHelper
     case controller_name
     when "rotations", "ng_pairs" then :rotation
     when "site_rules" then :board # 現場のルールは時間割の画面(共有リンクのカード)からたどる
-    when "staff_reports" then :board # スタッフからの報告も、時間割の画面(共有リンクのカード)からたどる
     when "rest_histories" then :board # 休憩が少なめの人も、時間割の画面のボタンから開く
     when "rotation_groups" then %w[board show].include?(action_name) ? :board : :groups
     # 出勤の切り替えは出勤登録の画面。登録・編集・名簿の取り込みは設定の中
     when "staffs" then action_name == "index" ? :attendance : :staff_manage
     when "posts" then action_name == "index" ? :posts : :post_manage
-    when "day_templates" then :posts
     when "relief_settings" then :relief
     when "qualifications" then :qualifications
     when "organizations" then :organization
     when "billing" then :billing
     when "funnels" then :funnel
-    when "records", "day_notes" then :records
-    when "trouble_reports", "trouble_report_comments" then :trouble_reports
+    # 「記録」の画面のタブ(時間割の記録・その日のメモ・トラブル報告・スタッフからの報告。RecordsHelper#record_tabs)
+    when "records", "day_notes", "trouble_reports", "trouble_report_comments", "staff_reports" then :records
     when "help" then :help
     end
   end

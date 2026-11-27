@@ -88,16 +88,6 @@ class ExperienceShortageMessagesTest < ActionView::TestCase
     assert_equal [ "#{b_times.join('、')} の「受付の持ち場」（A以上 1名必要）に A以上の人がいません" ], shortages(group)
   end
 
-  test "ほかの班から例外配置で A以上が入った時間は、時間の重なりで数えて知らせない" do
-    group, post = group_with_post("受付", [ staff("ふつう", grade: "B") ], min_a: 1, minutes: 60)
-    helper_group, = group_with_post("応援の班", [ staff("頼れる人", grade: "A") ], minutes: 30)
-    helper_group.schedule_overrides.create!(staff: helper_group.staffs_on(@date).first, start_time: Time.zone.parse("08:30"), work_date: @date, slot_type: :duty, post:)
-    RotationScheduleGenerator.new(helper_group, date: @date).call
-
-    assert_equal [ "08:00〜08:30、09:00〜10:00 の「受付の持ち場」（A以上 1名必要）に A以上の人がいません" ], shortages(group)
-    assert_empty shortages(helper_group), "ほかの班の配置場所は、この班の人が入った時間だけを見る(その時間は足りている)"
-  end
-
   test "夜勤の翌日の時間は「翌」を付けて出す" do
     group, = group_with_post("夜間受付", [ staff("ふつう", grade: "B") ], min_a: 1, from: "22:00", to: "06:00", minutes: 60)
     assert_equal [ "22:00〜翌06:00 の「夜間受付の持ち場」（A以上 1名必要）に A以上の人がいません" ], shortages(group)
@@ -125,19 +115,18 @@ class ExperienceShortageMessagesTest < ActionView::TestCase
                  group_caution_messages(board, nil)
   end
 
-  test "班をまたいで休憩回しを共有する班・「配置場所は固定」の班も、その時間に入っている人で数える" do
+  test "班をまたいで休憩回しを共有する班も、その時間に入っている人で数える" do
     Site.update_all(shared_relief: true)
     gate = Post.create!(name: "共有の受付", required_count: 1, rotation_type: "single_post", min_a_count: 1).tap { |p| p.post_activations.create!(active_date: @date) }
     lot = Post.create!(name: "共有の駐車場", required_count: 1, rotation_type: "single_post").tap { |p| p.post_activations.create!(active_date: @date) }
-    RotationGroup.create!(name: "固定の班", rotation_type: "multi_post", rotation_style: :stay)
-    stay = Post.create!(name: "固定の正門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "固定の班", min_a_count: 1)
+    cycle = Post.create!(name: "共有の正門", required_count: 1, rotation_type: "multi_post", rotation_group_code: "共有の班", min_a_count: 1)
       .tap { |p| p.post_activations.create!(active_date: @date) }
     people = [ staff("頼れる人", grade: "A"), staff("頼れる人2", grade: "S"), *3.times.map { |i| staff("ふつう#{i}") } ]
     people.each { |person| person.work_histories.create!(work_date: @date) }
-    result = StaffAllocator.new(posts: [ gate, lot, stay ], staffs: people, date: @date).call
+    result = StaffAllocator.new(posts: [ gate, lot, cycle ], staffs: people, date: @date).call
     RotationScheduleGenerator.call_grouped_by_code(date: @date, assignments: result.assignments)
 
-    [ gate, stay ].each do |post|
+    [ gate, cycle ].each do |post|
       group = ScheduleSlot.where(work_date: @date, post:).first.rotation_group
       lacking = ScheduleSlot.where(work_date: @date, post:, slot_type: :duty).includes(:staff).reject { |slot| %w[A S].include?(slot.staff.grade_override) }
       expected = lacking.sort_by(&:start_minute).map(&:time_range_label)

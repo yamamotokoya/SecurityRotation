@@ -18,7 +18,7 @@ class SampleDataTest < ActiveSupport::TestCase
     assert_equal 6, Staff.attending_on(@date).count
     assert_not SampleData.load!(@date), "2回目は入らない"
 
-    result = StaffAllocator.new(posts: Post.for_rotation.active_on(@date).to_a,
+    result = StaffAllocator.new(posts: Post.active_on(@date).to_a,
       staffs: Staff.attending_on(@date).to_a, date: @date).call
     results = RotationScheduleGenerator.call_grouped_by_code(date: @date, assignments: result.assignments)
     assert results.all? { |r| r[:success] }

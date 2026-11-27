@@ -109,23 +109,6 @@ class QualifiedRotationTest < ActiveSupport::TestCase
     assert_operator rests.values.max - rests.values.min, :<=, baseline, "休憩の差は資格の決まりが無いときと同じまで: #{rests}"
   end
 
-  test "例外配置で決めたコマは、資格の入れ替えでも動かさない" do
-    gate = needs_license(active_post("防災センター", "single_post"))
-    holder = staff("資格者", qualified: true)
-    plain = staff("無資格")
-    run_day!([ gate ])
-    group = slots.first.rotation_group
-    duty_at = slots.find { |slot| slot.staff == holder && slot.duty? }
-
-    # 資格者が防災センターにいるコマを、例外で休憩にし、資格の無い人を例外で防災センターに入れる
-    group.schedule_overrides.create!(staff: holder, start_time: duty_at.start_time, work_date: @date, slot_type: :rest)
-    group.schedule_overrides.create!(staff: plain, start_time: duty_at.start_time, work_date: @date, slot_type: :duty, post: gate)
-    RotationScheduleGenerator.new(group, date: @date).call
-
-    at = slots.select { |slot| slot.start_time == duty_at.start_time }.to_h { |slot| [ slot.staff.name, [ slot.slot_type, slot.post&.name ] ] }
-    assert_equal({ "資格者" => [ "rest", nil ], "無資格" => [ "duty", "防災センター" ] }, at)
-  end
-
   test "資格者を入れ替えても、NGペアが同じ配置場所に入るコマは増やさない" do
     gate = active_post("防災センター", "multi_post", code: "検証班", required: 2)
     active_post("駐車場", "multi_post", code: "検証班")

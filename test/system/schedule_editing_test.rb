@@ -1,9 +1,10 @@
 require "application_system_test_case"
 
 # 時間割の［編集する］の操作を、本物のブラウザで1回ずつ試す(画面の JS・フォームからサーバーまで届いて、表が変わること)。
-# 編集は人ごとの表が基本: マスを押して例外配置(元の配置場所を埋めるか空けたままか)・2人のマスの入れ替え・
-# 名前を2人押して1日の入れ替え・時刻のマスの分数。「見る」のときの案内・配置場所の時間割へのリンク。
-# 班ごとの画面(場所ごとの表)の名札の入れ替え・✎ も残っているので、それも1回ずつ。
+# 編集は人ごとの表が基本: マスを押すと小さな選択(slot_menu.js)が出る。「ほかの人と入れ替える」から同じ時刻の2人の入れ替え・
+# 休憩にする・時刻のマスの分数。「見る」のときの案内・配置場所の時間割へのリンク。
+# 班ごとの画面(場所ごとの表)の名札の入れ替えも1回。
+# (✎ の例外配置と、名前を2人押す1日の丸ごと入れ替えは 2026-11-26 に外した)
 # 見た目(クラス名・入れ子)を変えたときに、操作が黙って届かなくなるのを防ぐ
 class ScheduleEditingTest < ApplicationSystemTestCase
   setup do
@@ -42,27 +43,6 @@ class ScheduleEditingTest < ApplicationSystemTestCase
 
   # ---- 人ごとの表(時間割の画面の基本) ----
 
-  test "人ごとの表で、マスを押してそのコマだけ休憩にでき、元の配置場所に誰かが代わりに配置につくか選べる" do
-    gate8 = slot_at("08:00", post: @gate)
-    visit board_rotation_groups_path
-    start_editing
-
-    cell(gate8).click
-    within ".person-edit-panel" do
-      assert_text "#{gate8.staff.name}さん 08:00〜09:00 正面ゲート"
-      assert_text "元の配置場所（正面ゲート）は"
-      choose "誰かが代わりに配置につく"
-      find("select[name=post_id]").select("休憩にする")
-      click_button "このコマを変える"
-    end
-
-    assert_selector "td .person-cell-override", text: "例外"
-    override = @group.overrides_on(@date).find_by!(staff: gate8.staff)
-    assert override.rest?
-    assert_equal true, override.fill_original
-    assert_current_path board_rotation_groups_path(view: "person")
-  end
-
   test "人ごとの表で、2人のマスを押すとその時間の担当が入れ替わる" do
     gate8 = slot_at("08:00", post: @gate)
     desk8 = slot_at("08:00", post: @desk)
@@ -70,26 +50,13 @@ class ScheduleEditingTest < ApplicationSystemTestCase
     start_editing
 
     cell(gate8).click
+    within(".slot-menu") { click_button "ほかの人と入れ替える" }
     assert_selector "td.tap-swap-selected[data-edit-slot-id='#{gate8.id}']"
     cell(desk8).click
 
     # 読み込み直したあと、正面ゲートのコマは受付だった人の列に出る
     assert_selector "td[data-edit-slot-id='#{gate8.id}'][data-edit-staff-id='#{desk8.staff_id}']"
     assert_equal desk8.staff_id, gate8.reload.staff_id
-  end
-
-  test "人ごとの表で、名前を2人押すと2人の1日の担当が丸ごと入れ替わる" do
-    gate8 = slot_at("08:00", post: @gate)
-    a = gate8.staff
-    b = slot_at("08:00", post: @desk).staff
-    visit board_rotation_groups_path
-    start_editing
-
-    find("th.person-staff[data-staff-id='#{a.id}']").click
-    accept_confirm { find("th.person-staff[data-staff-id='#{b.id}']").click }
-
-    assert_selector "td[data-edit-slot-id='#{gate8.id}'][data-edit-staff-id='#{b.id}']"
-    assert_equal b.id, gate8.reload.staff_id
   end
 
   test "人ごとの表で、時刻のマスの分数を変えると、そのコマだけ交代の間隔が変わる" do
@@ -133,6 +100,7 @@ class ScheduleEditingTest < ApplicationSystemTestCase
     start_editing
 
     cell(gate8).click
+    within(".slot-menu") { click_button "ほかの人と入れ替える" }
     cell(other9).click
     assert_selector ".edit-hint-toast", text: "入れ替えられるのは、同じ時刻（08:00）のマスどうしです"
     assert_selector "td.tap-swap-selected[data-edit-slot-id='#{gate8.id}']"
@@ -141,13 +109,13 @@ class ScheduleEditingTest < ApplicationSystemTestCase
     click_button "編集する", match: :first
     assert_no_selector ".tap-swap-selected"
     assert_no_selector ".person-edit-panel:not([hidden])"
-    # 前の選びが残っていないので、次に押したマスは入れ替えではなく選ぶだけ
+    # 前の選びが残っていないので、次に押したマスは入れ替えではなく、小さな選択が出る
     cell(other9).click
-    assert_selector ".person-edit-panel:not([hidden])"
+    assert_selector ".slot-menu", text: "ほかの人と入れ替える"
     assert_equal gate8.staff_id, gate8.reload.staff_id
   end
 
-  test "夜勤の翌日のマスでも、例外配置と入れ替えができる" do
+  test "夜勤の翌日のマスでも、入れ替えと休憩への変更ができる" do
     night_post = post_named("夜間ゲート")
     night = RotationGroup.create!(name: "夜勤", rotation_type: "single_post", start_time: Time.zone.parse("22:00"),
                                   end_time: Time.zone.parse("02:00"), slot_duration_minutes: 60)
@@ -162,20 +130,18 @@ class ScheduleEditingTest < ApplicationSystemTestCase
     visit board_rotation_groups_path
     start_editing
     cell(duty).click
+    within(".slot-menu") { click_button "ほかの人と入れ替える" }
     cell(rest).click
     assert_selector "td[data-edit-slot-id='#{duty.id}'][data-edit-staff-id='#{rest.staff_id}']"
     assert_equal rest.staff_id, duty.reload.staff_id
 
     cell(duty.reload).click
-    within ".person-edit-panel" do
+    within ".slot-menu" do
       assert_text "翌00:00〜翌01:00"
-      find("select[name=post_id]").select("休憩にする")
-      click_button "このコマを変える"
+      click_button "休憩にする"
     end
-    assert_selector "td .person-cell-override", text: "例外"
-    override = night.overrides_on(@date).find_by!(staff_id: rest.staff_id)
-    assert override.rest?
-    assert override.next_day
+    assert_selector "td .place-change-mark", text: "変更"
+    assert ScheduleOverride.find_by!(staff_id: rest.staff_id).next_day
   end
 
   # ---- 班ごとの画面(場所ごとの表)。こちらの編集も残す ----
@@ -187,6 +153,7 @@ class ScheduleEditingTest < ApplicationSystemTestCase
     start_editing
 
     tag(gate8).click
+    within(".slot-menu") { click_button "ほかの人と入れ替える" }
     assert_selector "li.place-tag.tap-swap-selected[data-slot-id='#{gate8.id}']"
     tag(desk8).click
 
@@ -194,20 +161,16 @@ class ScheduleEditingTest < ApplicationSystemTestCase
     assert_equal desk8.staff_id, gate8.reload.staff_id
   end
 
-  test "班ごとの画面で、名札の ✎ から、元の配置場所を空けたままにして休憩にできる" do
+  test "班ごとの画面で、名札を押して休憩にすると「変更」の印が付き、元の配置場所は「（休憩で空き）」と出る" do
     gate8 = slot_at("08:00", post: @gate)
     visit rotation_group_path(@group)
     start_editing
 
-    within tag(gate8) do
-      find(".override-editor summary").click
-      choose "この時間は誰も配置につかない"
-      find("select[name=post_id]").select("休憩にする")
-    end
+    tag(gate8).click
+    within(".slot-menu") { click_button "休憩にする" }
 
-    assert_selector "li.place-tag-override[data-staff-id='#{gate8.staff_id}'] .place-override-mark", text: "例外"
-    override = @group.overrides_on(@date).find_by!(staff: gate8.staff)
-    assert override.rest?
-    assert_equal false, override.fill_original
+    assert_selector "li.place-tag-changed .place-change-mark", text: "変更"
+    assert_selector ".post-board-closed", text: "（休憩で空き）"
+    assert ScheduleOverride.find_by!(staff: gate8.staff).rest?
   end
 end

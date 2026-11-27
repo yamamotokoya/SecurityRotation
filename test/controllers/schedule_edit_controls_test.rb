@@ -27,24 +27,9 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
     assert_select "#rotation-board-#{group.id}[data-controller~=tap-swap]"
     assert_select "ul[data-controller=drag][data-drag-mode-value=schedule_slot][data-rotation-group-id='#{group.id}']", minimum: 1
     assert_select "ul[data-drag-mode-value=schedule_slot] > li.place-tag[data-slot-id][data-staff-id][data-action='click->tap-swap#pickSlot']", 4
-    # 2人の1日の入れ替え
-    assert_select "ul[data-controller=drag][data-drag-mode-value=swap_staff] > li.matrix-person[data-staff-id][data-staff-name][data-action='click->tap-swap#pickStaff']", 2
-    # ✎ からの例外配置(選ぶとすぐ送る)
-    assert_select "li.place-tag .override-editor form[action='#{set_staff_override_rotation_group_path(group)}']", 4 do
-      assert_select "select[name=post_id][onchange]"
-      assert_select "input[name=staff_id]"
-      assert_select "input[name=start_time]"
-    end
-    # 持ち場の名札の ✎ では、元の配置場所を埋めるか空けたままにするかも選べる(どちらも選ばなければ送らず、今までどおり)
-    assert_select "li.place-tag .override-editor form", 4 do |forms|
-      duty = forms.select { |form| form.at_css("input[name=fill_original]") }
-      assert_equal 2, duty.size
-      duty.each do |form|
-        assert_match "元の配置場所（正面ゲート）は", form.at_css("legend").text
-        assert_equal %w[1 0], form.css("input[type=radio][name=fill_original]").map { |r| r["value"] }
-        assert_nil form.at_css("input[name=fill_original][checked]")
-      end
-    end
+    # 「このローテーションの人」は見るだけ(2人の1日を丸ごと入れ替える道具は 2026-11-26 に外した)。✎(例外配置)も無い
+    assert_select "#rotation-board-#{group.id} li.matrix-person", 2
+    assert_select "[data-drag-mode-value=swap_staff], [data-action*=pickStaff], .override-editor", 0
     # 時刻のマスの分数(交代時間)の変更
     assert_select "form.time-slot-edit-form[action='#{update_time_slot_rotation_group_path(group)}']", 2 do
       assert_select "input[name=slot_duration_minutes]"
@@ -69,56 +54,18 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
       # 2人 × 2コマ。休憩のマスも押せる
       assert_select "td.person-cell-editable[data-action='click->person-edit#pick']", 4
       slot = @group.schedule_slots.find_by(start_time: Time.zone.parse("08:00"), slot_type: :duty)
-      assert_select "td[data-edit-slot-id='#{slot.id}'][data-edit-staff-id='#{slot.staff_id}'][data-edit-start='08:00'][data-edit-fill='1']" \
-                    "[data-edit-origin='正面ゲート'][data-edit-url='#{set_staff_override_rotation_group_path(@group)}']"
-      # 休憩のマス(例外なし)では、埋めるか空けたままかは出さない
-      rest = @group.schedule_slots.find_by(start_time: Time.zone.parse("08:00"), slot_type: :rest)
-      assert_select "td[data-edit-slot-id='#{rest.id}'][data-edit-fill='0']"
+      assert_select "td[data-edit-slot-id='#{slot.id}'][data-edit-staff-id='#{slot.staff_id}'][data-edit-start='08:00'][data-edit-place='正面ゲート']"
       # 時刻のマスを押すと、その時刻から始まるコマの長さの欄(中身は template。マスの中には出さない)
       assert_select "th.person-time-editable[data-action='click->person-edit#pickTime'][data-edit-time='08:00'] template.person-time-forms", 1
       assert_select ".person-time-panel.edit-only[hidden][data-person-edit-target=timePanel]"
+      # マスを押したときの欄は入れ替えの案内だけ(このコマだけ別の配置場所・休憩にする例外配置は 2026-11-26 に外した)
       assert_select ".person-edit-panel.edit-only[hidden][data-person-edit-target=panel]" do
-        assert_select "form.person-edit-form" do
-          assert_select "input[name=_method][value=patch]", 1
-          assert_select "input[name=staff_id]"
-          assert_select "input[name=start_time]"
-          assert_select "input[name=return_to][value=?]", board_rotation_groups_path(view: "person")
-          assert_select "input[type=radio][name=fill_original]", 2
-          assert_select "select[name=post_id] option[value=rest]", text: "休憩にする"
-          assert_select "select[name=post_id] option[value=standby]", text: "待機にする"
-          assert_select "button[type=submit]", text: "このコマを変える"
-        end
+        assert_select ".person-edit-hint", text: /同じ時刻のほかの人のマスを押すと、2人の担当を入れ替えます/
+        assert_select "form", 0
       end
+      # 名前(列の見出し)は押しても入れ替えない
+      assert_select "th.person-staff[data-action]", 0
     end
-  end
-
-  test "人ごとの表で、例外配置のコマには「例外」の印と今の例外の値が付き、休憩に移したあとも埋めるか空けたままかを選び直せる" do
-    slot = @group.schedule_slots.find_by!(start_time: Time.zone.parse("08:00"), slot_type: :rest)
-    @group.schedule_overrides.create!(staff: slot.staff, work_date: @date, start_time: Time.zone.parse("08:00"), slot_type: :rest, fill_original: false)
-
-    get board_rotation_groups_url(view: "person")
-    # 例外で移したマスは、元の配置場所の名前を出さない(今の配置は移し先なので)
-    assert_select "td[data-edit-slot-id='#{slot.id}'][data-edit-current=rest][data-edit-fill='1'][data-edit-fill-value='0'][data-edit-origin='']" do
-      assert_select ".person-cell-override", text: "例外"
-    end
-  end
-
-  test "休憩回しを共有する班で、ほかの班の表に入った例外のコマにも印が付き、送り先は例外のある班" do
-    other_post = Post.create!(name: "東門", rotation_type: "single_post", required_count: 1).tap { |p| p.post_activations.create!(active_date: @date) }
-    other = RotationGroup.create!(name: "東", rotation_type: "single_post", start_time: Time.zone.parse("08:00"),
-                                  end_time: Time.zone.parse("10:00"), slot_duration_minutes: 60).tap { |g| g.posts << other_post }
-    moved = @group.schedule_slots.find_by!(start_time: Time.zone.parse("08:00"), slot_type: :rest)
-    # 正面の班の例外で東門へ移した人のコマは、東の班の表に入っている
-    @group.schedule_overrides.create!(staff: moved.staff, work_date: @date, start_time: Time.zone.parse("08:00"), slot_type: :duty, post: other_post)
-    moved.update!(rotation_group: other, post: other_post, slot_type: :duty)
-
-    get board_rotation_groups_url(view: "person")
-    assert_select "td[data-edit-slot-id='#{moved.id}'][data-edit-current='#{other_post.id}'][data-edit-url='#{set_staff_override_rotation_group_path(@group)}']" do
-      assert_select ".person-cell-override", text: "例外"
-    end
-
-    get board_rotation_groups_url(view: "place")
-    assert_select "#rotation-board-#{other.id} li.place-tag-override[data-slot-id='#{moved.id}'] form[action='#{set_staff_override_rotation_group_path(@group)}']"
   end
 
   test "人ごとの表で配置場所の名前を押すと、その配置場所の時間割(縦に時刻・入る人)が出る。見るだけで、人ごとの表へ戻れる" do
@@ -139,13 +86,13 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
     assert_select ".board-toolbar a.back-link[href=?]", board_rotation_groups_path, text: /人ごとの表へ戻る/
   end
 
-  test "配置場所の時間割で、人が足りない時間は「空き」、「空けたまま」の例外で抜けた時間は「この時間は不要」" do
+  test "配置場所の時間割で、人が足りない時間は「空き」、必要な時間の外は「この時間は不要」" do
     @gate.update!(required_count: 2)
     get board_rotation_groups_url(post_id: @gate.id)
     assert_select ".post-board .place-gap", text: "空き", count: 2
 
+    @gate.update!(need_start: "09:00", need_end: "10:00")
     on8 = @group.schedule_slots.find_by!(start_time: Time.zone.parse("08:00"), slot_type: :duty)
-    @group.schedule_overrides.create!(staff: on8.staff, work_date: @date, start_time: Time.zone.parse("08:00"), slot_type: :rest, fill_original: false)
     on8.update!(slot_type: :rest, post: nil)
     get board_rotation_groups_url(post_id: @gate.id)
     rows = css_select(".post-board-table tbody tr")
@@ -153,17 +100,6 @@ class ScheduleEditControlsTest < ActionDispatch::IntegrationTest
     assert_select rows.first, ".post-board-closed", text: "（この時間は不要）"
     assert_select rows.first, ".place-gap", count: 0
     assert_select rows.last, ".place-gap", text: "空き"
-  end
-
-  test "班ごとの画面の ✎: 休憩に移したあとも埋めるか空けたままかを選び直せ、元の配置場所の名前は出さない" do
-    rest = @group.schedule_slots.find_by!(start_time: Time.zone.parse("08:00"), slot_type: :rest)
-    @group.schedule_overrides.create!(staff: rest.staff, work_date: @date, start_time: Time.zone.parse("08:00"), slot_type: :rest, fill_original: true)
-
-    get rotation_group_url(@group)
-    assert_select "li.place-tag[data-slot-id='#{rest.id}'] .override-form" do
-      assert_select "legend", text: "元の配置場所は"
-      assert_select "input[name=fill_original][value='1'][checked]"
-    end
   end
 
   test "すべての班の時間割［場所ごと］に、直すための道具がそろっている" do

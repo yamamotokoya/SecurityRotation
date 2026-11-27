@@ -1,0 +1,32 @@
+<%# 出勤登録の行の［時間割に追加］。時間割を作ったあとに出勤にした人を、何時から・どのローテーションに入るかを選んで
+    その場で入れる(RotationGroupsController#add_staff。来る時刻の決まりは RotationScheduleGenerator.arrival)。
+    時間割の画面の［スタッフを追加する］から来たとき(@add_mode)は開いておき、追加したら時間割の画面へ戻る。
+    それ以外は畳んでおき、追加したらこの画面に戻る。入れられなかったときは、どちらもこの画面へ戻る(back_to)。
+    locals: staff %>
+<% range = arrival_input_range(@add_groups) %>
+<details class="schedule-add"<%= " open" if @add_mode %>>
+  <summary class="schedule-add-summary"><span class="schedule-add-summary-label"><%= icon(:plus, small: true) %>時間割に追加</span><span class="schedule-add-note">どのローテーションにも入っていません</span></summary>
+  <%= form_with url: add_staff_to_rotation_groups_path, method: :post, class: "schedule-add-form" do |f| %>
+    <%= hidden_field_tag :staff_id, staff.id, id: nil %>
+    <%= hidden_field_tag :return_to, @add_mode ? @add_return_to : request.fullpath, id: nil %>
+    <%= hidden_field_tag :back_to, request.fullpath, id: nil %>
+    <label class="schedule-add-field">
+      <span class="schedule-add-label">何時から</span>
+      <%= tag.input type: "time", name: "arrival", id: "arrival_#{staff.id}", class: "form-control schedule-add-time", **range %>
+    </label>
+    <% if @add_groups.size == 1 %>
+      <%= hidden_field_tag :rotation_group_id, @add_groups.first.id, id: nil %>
+      <span class="schedule-add-field schedule-add-target">「<%= @add_groups.first.name %>」に入る</span>
+    <% else %>
+      <label class="schedule-add-field">
+        <span class="schedule-add-label">入るローテーション</span>
+        <%= select_tag :rotation_group_id,
+              options_for_select(@add_groups.map { |group| [ [ group.name, group.hours_label.presence ].compact.join("　"), group.id ] }),
+              include_blank: "選ぶ", required: true, id: "add_group_#{staff.id}", class: "form-control schedule-add-select" %>
+      </label>
+    <% end %>
+    <%= f.button "追加する", type: "submit", class: "btn btn-outline btn-sm schedule-add-submit",
+          aria: { label: "#{staff.name}さんを時間割に追加する" }, data: { turbo_submits_with: "追加しています" } %>
+    <p class="schedule-add-help">何時からを空けておくと、今の時刻の次の交代から入ります（時間割が始まる前なら最初から）。それより前の時間割は変えません。</p>
+  <% end %>
+</details>

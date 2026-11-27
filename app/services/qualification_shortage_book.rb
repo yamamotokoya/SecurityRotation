@@ -5,7 +5,7 @@
 # 数え方:
 # - 資格が要る配置場所に、その時間に入っている人で数える(班のメンバー全体ではない。
 #   班の中だけで回す時間割は、交代で資格の無い人が資格の要る配置場所に入ることがあるため)
-# - 同じ配置場所の人は、開始時刻ではなく時間の重なりで数える(交代時間の違う班・例外配置で入った人も合わせる)。
+# - 同じ配置場所の人は、開始時刻ではなく時間の重なりで数える(交代時間の違う班・名札の入れ替えで入った人も合わせる)。
 #   配置場所ごとに、入っている人が変わる時刻で時間を区切り、区切りごとに見る
 # - 時間割を作ったあとに手動で入れ替えたコマ・例外のコマも、今の時間割のとおりに数える
 # - 人が入っていない時間(表の「空き」)は知らせない。資格者が2名要る配置場所に1人しかいないときは、
@@ -17,7 +17,7 @@
 # - それ以外(資格者がほかの配置場所に例外で入っているなど) →「08:30〜09:00 の「正門」（…）に資格者がいません」
 # どの班に出すか:
 # - 班の配置場所(RotationGroupPost)は、その日のその配置場所の全部の時間を、その班に出す
-# - ほかの班の配置場所(例外配置で入った・班に入っていない配置場所)は、この班の人が入った時間だけを出す
+# - ほかの班の配置場所(名札の入れ替え・休憩回しで入った、班に入っていない配置場所)は、この班の人が入った時間だけを出す
 class QualificationShortageBook
   # 知らせ1行。owner_ids はその配置場所が入っている班(人ごとの表で、同じ知らせを2回並べないのに使う)。
   # resting は「資格者が休憩・待機中のため」の知らせ(班長の決めどおりの状態なので、画面では不足より弱く出す)
@@ -98,12 +98,11 @@ class QualificationShortageBook
     [ :off, "#{kinds.join("・")}中", off.map { |slot| slot.staff.name }.uniq ]
   end
 
-  # その日に休憩回しを共有している班ごとの休憩回しの人({ 班ID => [スタッフID, ...] })。共有の班・「配置場所は固定」の班の記録から
+  # その日に休憩回しを共有している班ごとの休憩回しの人({ 班ID => [スタッフID, ...] })。共有の班の記録から
   def relievers_by_group(date)
     return {} unless Current.site
 
-    records = [ *SharedReliefScheduler.shared_records(Current.site.id, date),
-                *SharedReliefScheduler.stay_records(Current.site.id, date) ].select { |r| r["group_ids"].present? }
+    records = SharedReliefScheduler.shared_records(Current.site.id, date).select { |r| r["group_ids"].present? }
     records.each_with_object(Hash.new { |h, k| h[k] = [] }) do |r, result|
       Array(r["group_ids"]).each { |group_id| result[group_id.to_i].concat(Array(r["reliever_ids"]).map(&:to_i)) }
     end

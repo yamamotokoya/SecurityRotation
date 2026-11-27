@@ -131,7 +131,7 @@ class PostsController < ApplicationController
   def toggle_group_activation
     group_code = params[:group_code].presence
     PostActivation.fill_base_posts_on!(Current.work_date)
-    posts_in_group = group_code ? Post.for_rotation.where(rotation_type: "multi_post", rotation_group_code: group_code).includes(:post_activations).to_a : []
+    posts_in_group = group_code ? Post.where(rotation_type: "multi_post", rotation_group_code: group_code).includes(:post_activations).to_a : []
 
     if posts_in_group.empty?
       back_to_switches(alert: "「#{group_code}」に入っている配置場所が見つかりません。")
@@ -151,7 +151,7 @@ class PostsController < ApplicationController
 
   private
 
-  # 切り替えたあとは、スイッチを押した画面へ戻る(自動配置の画面の［編集］からなら return_to で開いたまま戻す)
+  # 切り替えたあとは、スイッチを押した画面へ戻る(配置の画面の［編集］からなら return_to で開いたまま戻す)
   def back_to_switches(**flash_options)
     if (url = url_from(params[:return_to]))
       redirect_to url, **flash_options
@@ -192,7 +192,7 @@ class PostsController < ApplicationController
 
     if orphaned_staffs.any?
       parts << "次のスタッフはどのローテーションにも所属しなくなりました：#{orphaned_staffs.map(&:name).join('、')}。" \
-        "配置の画面で「この配置で時間割を作る」をやり直すか、ローテーションの編集から配置先を割り当ててください。"
+        "配置の画面で「この配置で時間割を作り直す」を押すか、ローテーションの編集から配置先を割り当ててください。"
     end
 
     parts.join
@@ -206,8 +206,11 @@ class PostsController < ApplicationController
       :important,
       :min_a_count,
       :rotation_type,
-      :exception_only,
       :base_post,
+      :need_start,
+      :need_end,
+      :break_start,
+      :break_end,
       :staff_guide,
       :burden,
       post_qualification_requirements_attributes: [ :id, :qualification_id, :required_count, :_destroy ]

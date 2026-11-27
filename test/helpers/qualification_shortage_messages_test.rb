@@ -100,7 +100,18 @@ class QualificationShortageMessagesTest < ActionView::TestCase
     assert_match(/資格者（資格者2さん・資格者さん）が休憩中のため/, messages_for(gate).sole)
   end
 
-  test "例外配置で資格の無い人が入ったコマも知らせ、ほかの班から入った人も合わせて数える" do
+  # 名札の入れ替えのあとの形にする(その人のその時間のコマを、休憩にする・ほかの配置場所の持ち場にする)
+  def rest_at!(group, person, time)
+    slot = group.slots_on(@date).find_by!(staff: person, start_time: Time.zone.parse(time))
+    slot.update!(slot_type: :rest, post: nil)
+  end
+
+  def duty_at!(group, person, time, post)
+    slot = group.slots_on(@date).find_by!(staff: person, start_time: Time.zone.parse(time))
+    slot.update!(slot_type: :duty, post:)
+  end
+
+  test "名札の入れ替えで資格の無い人が入ったコマも知らせ、ほかの班から入った人も合わせて数える" do
     gate = active_post("資格ゲート", "fixed").tap { |post| needs_license(post) }
     lot = active_post("駐車場", "fixed")
     holder = staff("資格者", qualified: true)
@@ -111,15 +122,13 @@ class QualificationShortageMessagesTest < ActionView::TestCase
     assert_empty messages_for(gate), "前提: 固定配置で資格者がずっと入っている"
 
     # 資格者を10:00〜だけ休憩にすると、そのコマはゲートに人がいない(空き)ので資格の知らせは出さない
-    gate_group.schedule_overrides.create!(staff: holder, start_time: Time.zone.parse("10:00"), work_date: @date, slot_type: :rest)
-    RotationScheduleGenerator.new(gate_group, date: @date).call
+    rest_at!(gate_group, holder, "10:00")
     assert_empty messages_for(gate)
 
-    # 駐車場の班の資格の無い人を、10:00〜だけ例外で資格ゲートへ入れると、知らせが出る
-    lot_group.schedule_overrides.create!(staff: helper_staff, start_time: Time.zone.parse("10:00"), work_date: @date, slot_type: :duty, post: gate)
-    RotationScheduleGenerator.new(lot_group, date: @date).call
+    # 駐車場の班の資格の無い人が、10:00〜だけ資格ゲートへ入ると、知らせが出る
+    duty_at!(lot_group, helper_staff, "10:00", gate)
     assert_equal [ "10:00〜10:30 は資格者（資格者さん）が休憩中のため、「資格ゲート」（必要な資格: 施設警備2級）に資格者がいません" ], messages_for(gate)
-    assert_equal messages_for(gate), shortages(lot_group), "例外で入った班の表にも同じ知らせが出る"
+    assert_equal messages_for(gate), shortages(lot_group), "入った人の班の表にも同じ知らせが出る"
   end
 
   test "資格者が2名要る配置場所に、資格者1人と資格の無い人がいるコマは「足りません」と出す" do
@@ -165,16 +174,13 @@ class QualificationShortageMessagesTest < ActionView::TestCase
     fill!(other_group, helper_staff)
 
     # 30分の班の人が 08:30〜09:00 だけ資格ゲートに入る。60分の班の資格者が 08:00〜09:00 にいるので、足りている
-    other_group.schedule_overrides.create!(staff: helper_staff, start_time: Time.zone.parse("08:30"), work_date: @date, slot_type: :duty, post: gate)
-    RotationScheduleGenerator.new(other_group, date: @date).call
+    duty_at!(other_group, helper_staff, "08:30", gate)
     assert_empty shortages(gate_group)
     assert_empty shortages(other_group)
 
     # 資格者を 09:00〜10:00 だけ休憩にし、無資格の人を 09:30〜10:00 だけ入れると、その30分だけ知らせる
-    gate_group.schedule_overrides.create!(staff: holder, start_time: Time.zone.parse("09:00"), work_date: @date, slot_type: :rest)
-    RotationScheduleGenerator.new(gate_group, date: @date).call
-    other_group.schedule_overrides.create!(staff: helper_staff, start_time: Time.zone.parse("09:30"), work_date: @date, slot_type: :duty, post: gate)
-    RotationScheduleGenerator.new(other_group, date: @date).call
+    rest_at!(gate_group, holder, "09:00")
+    duty_at!(other_group, helper_staff, "09:30", gate)
     expected = [ "09:30〜10:00 は資格者（ゲートの資格者さん）が休憩中のため、「60分の班の持ち場」（必要な資格: 施設警備2級）に資格者がいません" ]
     assert_equal expected, shortages(gate_group)
     assert_equal expected, shortages(other_group), "ほかの班の配置場所は、この班の人が入った時間だけ"
@@ -187,10 +193,8 @@ class QualificationShortageMessagesTest < ActionView::TestCase
     fill!(gate_group, staff("ゲートの資格者", qualified: true))
     helper_staff = staff("応援の無資格")
     fill!(other_group, helper_staff)
-    gate_group.schedule_overrides.create!(staff: gate_group.staffs_on(@date).first, start_time: Time.zone.parse("08:30"), work_date: @date, slot_type: :rest)
-    RotationScheduleGenerator.new(gate_group, date: @date).call
-    other_group.schedule_overrides.create!(staff: helper_staff, start_time: Time.zone.parse("08:30"), work_date: @date, slot_type: :duty, post: gate)
-    RotationScheduleGenerator.new(other_group, date: @date).call
+    rest_at!(gate_group, gate_group.staffs_on(@date).first, "08:30")
+    duty_at!(other_group, helper_staff, "08:30", gate)
 
     board = ->(group) { { rotation_group: group, schedule_slots: group.slots_on(@date).to_a } }
     shown = [ gate_group.id, other_group.id ]
@@ -233,21 +237,6 @@ class QualificationShortageMessagesTest < ActionView::TestCase
     assert_equal [ "08:00〜17:00 の「資格ゲート」（必要な資格: 施設警備2級）に資格者がいません（ローテーションに資格者がいません）" ], messages_for(gate)
   end
 
-  test "資格者を例外で待機にしたコマは「待機中」と出す" do
-    gate = active_post("資格ゲート", "fixed").tap { |post| needs_license(post) }
-    lot = active_post("駐車場", "fixed")
-    holder = staff("田中", qualified: true)
-    plain = staff("佐藤")
-    run_day!([ gate, lot ])
-    group = ScheduleSlot.where(work_date: @date, post: gate).first.rotation_group
-    lot_group = ScheduleSlot.where(work_date: @date, post: lot).first.rotation_group
-    group.schedule_overrides.create!(staff: holder, start_time: Time.zone.parse("12:00"), work_date: @date, slot_type: :standby)
-    RotationScheduleGenerator.new(group, date: @date).call
-    lot_group.schedule_overrides.create!(staff: plain, start_time: Time.zone.parse("12:00"), work_date: @date, slot_type: :duty, post: gate)
-    RotationScheduleGenerator.new(lot_group, date: @date).call
-
-    assert_equal [ "12:00〜12:30 は資格者（田中さん）が待機中のため、「資格ゲート」（必要な資格: 施設警備2級）に資格者がいません" ], messages_for(gate)
-  end
   test "共有の班の休憩回しの資格者の休憩がほかの班に書かれていても、「休憩中のため」と出す" do
     gate_group, gate = group_with_post("ゲートの班")
     needs_license(gate)

@@ -3,7 +3,11 @@
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
 
 <div class="page-container day-posts-page attendance-page">
-  <%= link_to rotation_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置に戻る<% end %>
+  <% if @add_mode %>
+    <%= link_to @add_return_to, class: "back-link" do %><%= icon(:arrow_left, small: true) %>時間割に戻る<% end %>
+  <% else %>
+    <%= link_to rotation_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置に戻る<% end %>
+  <% end %>
 
   <%# 毎日見る画面。1人1行のスイッチで出勤・休みを切り替えるだけにする(登録・編集は別の画面) %>
   <% attending = @attending_ids.size %>
@@ -17,7 +21,24 @@
     </p>
   </div>
   <%# 説明はこの1行だけ(「この画面でやること」の枠と同じことを2回書かない。配置場所の画面と同じ。2026-11-21 作り手の指摘) %>
-  <p class="page-subtitle day-posts-lead"><%= work_day_word %>来る人のスイッチを押して「出勤」にします。付け終わったら、下の［配置から時間割まで作る］を押します。</p>
+  <% if @add_mode %>
+    <%# 時間割の画面の［スタッフを追加する］から来たとき(StaffsController#load_schedule_additions) %>
+    <section class="schedule-add-guide" aria-labelledby="schedule-add-guide-title">
+      <h2 id="schedule-add-guide-title">時間割にスタッフを追加する</h2>
+      <ol>
+        <li>来た人のスイッチを押して「出勤」にします。</li>
+        <li>その人の行の「時間割に追加」で、何時から・どのローテーションに入るかを選び、［追加する］を押します。時間割の画面に戻ります。</li>
+      </ol>
+      <% if @unplaced_ids.any? %>
+        <p class="schedule-add-guide-count">今、出勤していてどのローテーションにも入っていない人: <strong><%= @unplaced_ids.size %>人</strong></p>
+      <% end %>
+    </section>
+  <% else %>
+    <p class="page-subtitle day-posts-lead"><%= work_day_word %>来る人のスイッチを押して「出勤」にします。付け終わったら、下の［配置から時間割まで作る］を押します。</p>
+    <% if @unplaced_ids.any? %>
+      <p class="schedule-add-alert" role="status"><%= icon(:alert, small: true) %><span>時間割を作ったあとに出勤にした人が<strong><%= @unplaced_ids.size %>人</strong>います。その人の行の「時間割に追加」で、どのローテーションに入るかを決めてください。</span></p>
+    <% end %>
+  <% end %>
 
   <% if @site_staff_count.zero? %>
     <div class="empty-state">
@@ -26,10 +47,14 @@
     </div>
   <% else %>
     <%= form_with url: staffs_path, method: :get, class: "attendance-search", role: "search" do |f| %>
+      <% if @add_mode %>
+        <%= hidden_field_tag :add, 1, id: nil %>
+        <%= hidden_field_tag :return_to, @add_return_to, id: nil %>
+      <% end %>
       <%= f.search_field :name, value: @filter.name, class: "form-control", placeholder: "名前で探す（ふりがなでも可）", aria: { label: "名前で探す" } %>
       <%= f.submit "探す", name: nil, class: "btn btn-outline btn-sm" %>
       <% if @filter.active? %>
-        <%= link_to "解除", staffs_path, class: "btn btn-outline btn-sm" %>
+        <%= link_to "解除", (@add_mode ? staffs_path(add: 1, return_to: @add_return_to) : staffs_path), class: "btn btn-outline btn-sm" %>
       <% end %>
     <% end %>
 
@@ -57,18 +82,21 @@
     </div>
 
     <%# 出勤を付け終わったら、ここから配置と時間割までまとめて作る(RotationsController#daily_plan)。
-        毎朝の仕上げなので、この画面のオレンジはこのボタンだけにする %>
+        毎朝の仕上げなので、この画面のオレンジはこのボタンだけにする。
+        時間割に人を足しているとき(@add_mode)は、1日分を作り直すボタンなので出さない %>
+    <% unless @add_mode %>
     <div class="daily-plan-card">
       <div class="daily-plan-text">
         <strong>出勤を付け終わったら</strong>
         <span class="daily-plan-count">出勤 <%= attending %>人 ／ 必要な配置場所 <%= @plan_posts_count %>カ所（必要人数 <%= @plan_required %>人）</span>
       </div>
       <% confirm = ("#{work_day_word}の配置と時間割を作り直します。手動で動かした配置や、時間割で手動で変えた分は元に戻ります。よろしいですか？" if @plan_redo) %>
-      <%# 出勤者が足りない日は、自動配置の画面と同じく、足りない人数を先に知らせてから確かめる %>
+      <%# 出勤者が足りない日は、配置の画面と同じく、足りない人数を先に知らせてから確かめる %>
       <% confirm = "#{plan_shortage_message(@plan_shortage)}#{confirm || "このまま配置と時間割を作りますか？"}" if @plan_shortage %>
       <%= button_to "配置から時間割まで作る", daily_plan_rotation_path, class: "btn btn-primary",
             form: { class: "daily-plan-form", data: { turbo_confirm: confirm }.compact } %>
     </div>
+    <% end %>
   <% end %>
 
   <div class="day-posts-manage">

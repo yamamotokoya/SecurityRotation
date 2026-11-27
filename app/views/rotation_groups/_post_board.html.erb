@@ -14,12 +14,6 @@
   grid_slots = all_slots.select { |slot| post_group_ids.include?(slot.rotation_group_id) } | post_slots
   bounds = grid_slots.flat_map { |slot| [ slot.start_minute, slot.end_minute ] }.uniq.sort
   rows = bounds.each_cons(2).map { |from, to| [ [ from, to ], post_slots.select { |slot| slot.start_minute <= from && slot.end_minute >= to } ] }
-  # 「空けたまま」の例外(ScheduleOverride#keep_open?)で人が抜けた時間。その時間はこの配置場所が要らないという班長の判断なので、
-  # 「空き」ではなく「この時間は不要」と出す(この配置場所を持つ班の例外で、抜けた人のコマの時間)
-  closed_ranges = ScheduleOverride.where(rotation_group_id: post_group_ids, work_date: date).select(&:keep_open?).filter_map do |o|
-    moved = all_slots.find { |slot| slot.staff_id == o.staff_id && slot.start_minute == o.start_minute }
-    o.start_minute...(moved&.end_minute || o.start_minute + 1)
-  end
   many_groups = post_slots.map(&:rotation_group_id).uniq.size > 1
   needed = [ post.required_count.to_i, 1 ].max
   day_start_ms = now_day_start(date)
@@ -67,8 +61,15 @@
                       </li>
                     <% end %>
                     <% if slots.size < needed %>
-                      <% if closed_ranges.any? { |range| range.cover?(from) } %>
-                        <li><span class="post-board-closed" title="この時間は、例外で「空けたまま」にしています">（この時間は不要）</span></li>
+                      <%# 配置場所の必要な時間(Post#needed_between?)の外は、「空き」ではなく「この時間は不要」と出す %>
+                      <% if !post.needed_between?(from, to) %>
+                        <li><span class="post-board-closed" title="この配置場所の必要な時間（<%= post.need_label %>）の外です">（この時間は不要）</span></li>
+                      <% elsif (vacated = vacated_label(date, post.id, from, to)) %>
+                        <%# マスの変更(休憩にする・ほかへ回す)でわざと空けた。人が足りないのではない %>
+                        <li><span class="post-board-closed" title="この時間は、マスの変更で空けています"><%= vacated %></span></li>
+                      <% elsif post.break_overlaps?(from, to) %>
+                        <%# 交代なしの配置の休憩の時間は、人が足りないのではないので「空き」と出さない %>
+                        <li><span class="post-board-closed" title="交代なしの配置の休憩の時間（<%= post.break_label %>）です">（休憩の時間）</span></li>
                       <% else %>
                         <li><span class="place-gap" title="この時間、<%= post.name %>に入る人が<%= needed - slots.size %>人足りません">空き</span></li>
                       <% end %>

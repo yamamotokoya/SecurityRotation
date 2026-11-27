@@ -34,10 +34,10 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     assert_select ".view-switch", count: 0
     assert_select ".person-table"
     assert_select ".matrix-board", count: 0
-    # 人ごとの表も［編集する］で編集できる(マスを押して配置を変える・2人のマスで入れ替える。ドラッグはしない)
+    # 人ごとの表も［編集する］で編集できる(同じ時刻の2人のマスを押して入れ替える。ドラッグはしない)
     assert_select ".schedule-page[data-controller='schedule-edit']"
     assert_select "button.schedule-edit-toggle[hidden][aria-pressed=false]", count: 1, text: "編集する"
-    assert_select ".person-board[data-controller~=person-edit][data-controller~=tap-swap]"
+    assert_select ".person-board[data-controller~=person-edit]"
     assert_select ".person-table td.person-cell-editable[data-action='click->person-edit#pick'][data-edit-slot-id]", minimum: 1
     assert_select ".person-table [data-controller~=drag]", count: 0
 
@@ -103,7 +103,6 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     assert_select ".matrix-board .matrix-title-row button.schedule-edit-toggle", count: groups
     assert_select ".schedule-edit-status", count: 1
     assert_select ".time-slot-edit-form:not(.edit-only)", count: 0
-    assert_select ".override-editor:not(.edit-only)", count: 0
     assert_select ".matrix-board .header-actions:not(.edit-only)", count: 0
     assert_select ".hint-banner.edit-only"
 
@@ -111,7 +110,7 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     assert_select ".schedule-page[data-controller='schedule-edit']"
     assert_select "button.schedule-edit-toggle", count: 2
     assert_select ".time-slot-edit-form.edit-only", minimum: 1
-    assert_select ".override-editor.edit-only", minimum: 1
+    assert_select ".override-editor", count: 0
   end
 
   test "今のコマ: 今日の表にだけ仕組みが付き、行には勤務日の0時からの分(夜勤は翌日の分)が入る" do
@@ -212,17 +211,14 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "人ごとの表の下の「どの班にも入っていない出勤の人」は、ドラッグできないので取っ手を出さない" do
+  test "「どのローテーションにも入っていない出勤の人」は、小さな知らせだけで、名札も取っ手も出さない" do
     loose = Staff.create!(name: "未配属さん")
     loose.work_histories.create!(work_date: @date)
 
-    get board_rotation_groups_url(view: "person")
-    assert_select ".unassigned-pool-list li", text: /未配属さん/ do
-      assert_select ".grip", count: 0
+    %w[person place].each do |view|
+      get board_rotation_groups_url(view:)
+      assert_select "#unassigned-pool", text: /未配属さん/
+      assert_select "#unassigned-pool .grip, #unassigned-pool li", 0
     end
-    assert_select ".unassigned-pool-list[data-controller]", count: 0
-
-    get board_rotation_groups_url(view: "place")
-    assert_select ".unassigned-pool-list[data-controller=drag] li .grip"
   end
 end

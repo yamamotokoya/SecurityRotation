@@ -1,6 +1,6 @@
 require "test_helper"
 
-# 自動配置の画面で、名札を班の待機の欄へ落としたときに送るもの(drag_controller.js)と、保存されるもの。
+# 配置の画面で、名札を班の待機の欄へ落としたときに送るもの(drag_controller.js)と、保存されるもの。
 #   - 待機の欄の上の帯・名札の間の空いたところで離す → 入れ替えずに加わる(target_slot_id なし)。もとから待機の人は残る
 #   - 待機の名札の真ん中で離す → その人と入れ替わる
 #   - 待機の名札を配置場所の名札へ → 入れ替わる
@@ -16,7 +16,7 @@ class StandbyDropTest < ActionDispatch::IntegrationTest
     RotationGroup.create!(name: "正面", rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
                           end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
     %w[伊藤 鈴木 高橋].each { |name| Staff.create!(name:).tap { |s| s.work_histories.create!(work_date: @date) } }
-    post rotation_url, params: { policy: "standard" }
+    post daily_plan_rotation_url, params: { policy: "standard" }
     get rotation_url
   end
 

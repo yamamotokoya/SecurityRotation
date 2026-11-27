@@ -92,13 +92,8 @@ Rails.application.routes.draw do
     collection do
       get :manage # スタッフの登録・編集(最初・人が増えたときの画面。一覧(index)は毎日の出勤登録)
       post :import # /staffs/import へのPOSTリクエストを許可
-      post :photo_extract # 名簿の写真をAIで読み取り、確認画面へリダイレクト
-      get  :photo_confirm # 読み取り結果の確認・修正画面を表示
-      post :photo_save    # 確認画面での修正内容をスタッフ台帳に反映
       post :paste_confirm # エクセルから貼り付けた名簿を読み、確認画面を出す
       post :paste_save    # 貼り付けた名簿の確認画面から、スタッフを登録する
-      get  :roster        # 会社の名簿から、この現場に加える人を選ぶ画面
-      post :join          # 会社の名簿にいる人を、この現場に加える
       patch :default_sort # 一覧の並び順を、この現場の既定にする
       patch :grade_settings # スタッフの評価の目安(この現場)
       post :attend        # チェックを付けた人をまとめて出勤にする
@@ -110,7 +105,9 @@ Rails.application.routes.draw do
 
   resources :ng_pairs, only: [ :index, :create, :destroy ]
 
-  resource :rotation, only: [ :show, :create, :update ] do
+  # 配置の画面(確かめる・直す)。毎朝押すのは［配置から時間割まで作る］(daily_plan)の1つ。
+  # 以前の［自動で配置する］(create。配置だけ)は 2026-11-26 に外した
+  resource :rotation, only: [ :show, :update ] do
     # 「配置から時間割まで作る」(自動配置と時間割の作成を1回で。DailyPlanBuilder#call)
     post :daily_plan
   end
@@ -130,13 +127,6 @@ Rails.application.routes.draw do
   end
   # 試用のあとにプランを選ぶ画面(Organization の先頭)
   resource :plan_choice, only: %i[show create]
-  # ★ 追加: 必要な配置場所の組み合わせのひな形と、指定日からのコピー
-  resources :day_templates, only: %i[index create update destroy] do
-    collection do
-      post :apply
-      post :copy_from_date
-    end
-  end
 
   # トップページ: ログイン中の人は配置画面、ログインしていない人には紹介ページ(LP)を出す。
   # 有効なログインの記録(cookie の session_id)があるかで振り分ける
@@ -152,21 +142,19 @@ Rails.application.routes.draw do
       patch :update_settings
       patch :update_time_slot # 時間割の特定のコマだけ交代時間を変更
       post :add_staff # 未配属の出勤メンバーをドラッグ&ドロップでこのグループに加入させる
-      patch :swap_staff_schedules # 列見出し(スタッフ名)のドラッグ&ドロップで2人のローテを丸ごと入れ替え
-      patch :set_staff_override # 特定のスタッフ・時間帯だけ配置場所を例外的に固定/解除
       get :edit_sequence   # 循環の並び順（休憩を挟んだ巡回順）編集画面
       patch :update_sequence
-      get :overview # ★ 追加：時間割マトリクスではなく、パターンの基本情報・担当ポストだけを簡単に確認する画面
     end
     collection do
       post :generate_by_code # 自動配置画面からの一括生成（rotation_group_codeごとにグループを作り分ける）
       get :board # 全グループの時間割マトリクスを1画面にまとめて表示
+      # 未配属の出勤の人の欄の［入れる］ボタン。入れるローテーションは選んだ rotation_group_id(中身は member の add_staff と同じ)
+      post :add_staff, as: :add_staff_to
     end
   end
 
   # 休憩回しの登録(設定▾の中)。休憩回しの範囲(現場ごと)と、交代ありの配置ごとの休憩に入る休憩回し
   resource :relief_setting, only: %i[show update]
-  patch "relief_setting/posts", to: "relief_settings#update_posts", as: :relief_setting_posts
 
   # 時間割の記録(その日その時間その場所に誰がいたか)と、その日のメモ
   get "records", to: "records#show", as: :records
@@ -180,6 +168,7 @@ Rails.application.routes.draw do
   resources :schedule_slots, only: [ :update ] do
     member do
       patch :swap
+      patch :change # マスを「休憩」か「必要な時間の配置場所」に変える・元に戻す(ScheduleOverride の先頭)
     end
   end
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
