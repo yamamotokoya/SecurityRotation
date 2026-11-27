@@ -56,6 +56,10 @@ export default class extends Controller {
         // 待機の欄が指の下へずれ、帯で離したつもりでも名札に重なって入れ替え(=待機の人が持ち場へ移る)
         // になることがあった
         if (this.isHoverList(evt.to)) return false
+        // 必要人数に足りない配置場所の欄にも、動かしている名札を入れない。入れ替えか加わるかは、待機の欄と同じく
+        // 指(マウス)の下の名札だけで決める(refreshHoverHighlight・onEnd)。近くの名札を相手にすると、人が1人の欄では
+        // 欄に入っただけでその人が相手になり、名札に重ねずに離しても入れ替わっていた(2026-11-27)
+        if (evt.to !== evt.from && this.hasRoom(evt.to, evt.dragged)) return false
         if (related && related.matches(itemSelector) && related !== evt.dragged) {
           if (this.lastHighlighted && this.lastHighlighted !== related) {
             this.lastHighlighted.classList.remove("drop-target-highlight")
@@ -81,6 +85,9 @@ export default class extends Controller {
         // 同じになるよう、見せていた名札があればそれを使う
         const hoverList = this.pointerSwapSelector() ? null : this.hoverListAtDrop(evt)
         const hoverTarget = hoverList ? this.hoverTargetAtDrop(evt, hoverList) : null
+        // 必要人数に足りない配置場所で離したときは、離した点に名札があるときだけ入れ替える(無ければ加わる)
+        const roomList = hoverList || this.pointerSwapSelector() ? null : this.roomListAt(this.dropPoint(evt), evt)
+        const roomTarget = roomList ? this.itemAt(roomList, this.dropPoint(evt)) : null
         this.stopPointerTracking()
 
         document.querySelectorAll(".drop-target-highlight").forEach(el => {
@@ -99,7 +106,7 @@ export default class extends Controller {
         const staffId = evt.item.dataset.staffId
         const slotId  = evt.item.dataset.slotId
         const fromId  = evt.from.dataset.dragId
-        const toId    = (hoverList || evt.to).dataset.dragId
+        const toId    = (hoverList || roomList || evt.to).dataset.dragId
 
         // 時間割の表：指(マウス)の下の名札と入れ替える。名札の無いところで離したときは何もしない
         if (this.modeValue === "schedule_slot") {
@@ -111,7 +118,7 @@ export default class extends Controller {
           return
         }
 
-        let swappedItem = hoverList ? hoverTarget : this.targetSlotItem
+        let swappedItem = hoverList ? hoverTarget : (roomList ? roomTarget : this.targetSlotItem)
         this.targetSlotItem = null
         this.lastHighlighted = null
 
@@ -120,12 +127,14 @@ export default class extends Controller {
           this.putBack(evt)
           if (hoverList === evt.from && !swappedItem) return
         }
+        // 足りない配置場所の欄で離したときも、名札はもとの欄に置いたまま(画面は送ったあと読み直す)
+        if (roomList) this.putBack(evt)
 
         // 💡 補正: ドロップ先の配置場所が必要人数で埋まっているときだけ、枠内の人を自動的に交換の相手にする。
         // 必要人数に足りない配置場所(2人必要で1人など)は、名札に重ねずに離せば加わる
         // (休憩回しへ出した人を戻すと、残っていた人と入れ替わり、人数が増えないことがあった。2026-11-27)。
         // 休憩回しの欄は人数を増やせるよう、名札に重ねたときだけ入れ替える
-        if (!swappedItem && !hoverList && evt.to && evt.to.dataset.dragSwap !== "hover" && evt.from !== evt.to) {
+        if (!swappedItem && !hoverList && !roomList && evt.to && evt.to.dataset.dragSwap !== "hover" && evt.from !== evt.to) {
           const otherItems = Array.from(evt.to.querySelectorAll("li[data-slot-id]")).filter(el => el !== evt.item)
           const capacity = parseInt(evt.to.dataset.dragCapacity || "0", 10)
           if (otherItems.length > 0 && (!capacity || otherItems.length >= capacity)) {
@@ -133,7 +142,7 @@ export default class extends Controller {
           }
         }
 
-        if (!hoverList && evt.from === evt.to && !swappedItem) return
+        if (!hoverList && !roomList && evt.from === evt.to && !swappedItem) return
 
         let targetSlotId = null
         if (swappedItem) {
@@ -274,6 +283,22 @@ export default class extends Controller {
     return list?.dataset?.dragSwap === "hover"
   }
 
+  // 点の下にある、必要人数に足りない配置場所の欄(つかんだ欄は除く)
+  roomListAt(point, evt) {
+    if (!point) return null
+    const list = document.elementFromPoint(point.x, point.y)?.closest("ul[data-drag-capacity]")
+    return list && list !== evt.from && this.hasRoom(list, evt.item) ? list : null
+  }
+
+  // 必要人数に足りない配置場所の欄か(動かしている名札・指の下の写しは数えない)
+  hasRoom(list, dragged) {
+    const capacity = parseInt(list?.dataset?.dragCapacity || "0", 10)
+    if (!capacity) return false
+    const others = Array.from(list.querySelectorAll("li[data-slot-id]"))
+      .filter(el => el !== dragged && el !== this.draggedItem && !el.classList.contains("sortable-fallback"))
+    return others.length < capacity
+  }
+
   // ドラッグ中の指(マウス)の位置を覚えておき、待機の欄・時間割の表では名札の上にいるときだけ強調する。
   // 動かしている名札は待機の欄・時間割の表の欄へは入れない(onMove)ので、ほかの名札の並びはずれない
   startPointerTracking(item) {
@@ -328,6 +353,16 @@ export default class extends Controller {
     if (!this.isHoverList(list)) {
       this.hoverShown = undefined
       this.hoverShownList = null
+      // 必要人数に足りない配置場所の欄では、指(マウス)の下の名札だけを「入れ替え」として強調する
+      const postList = this.lastPoint && document.elementFromPoint(this.lastPoint.x, this.lastPoint.y)?.closest("ul[data-drag-capacity]")
+      if (postList && !postList.contains(this.draggedItem) && this.hasRoom(postList)) {
+        const target = this.itemAt(postList, this.lastPoint)
+        if (this.lastHighlighted && this.lastHighlighted !== target) this.lastHighlighted.classList.remove("drop-target-highlight")
+        if (target) target.classList.add("drop-target-highlight")
+        this.lastHighlighted = target
+        this.targetSlotItem = null
+        return
+      }
       // 待機の欄から出たら、そこで付けた強調を消す(配置場所の欄の強調は onMove に任せる)
       if (this.lastHighlighted && this.isHoverList(this.lastHighlighted.parentNode)) {
         this.lastHighlighted.classList.remove("drop-target-highlight")
