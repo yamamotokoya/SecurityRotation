@@ -259,6 +259,44 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_equal posts.sort, group.posts.sort
   end
 
+  test "ローテーションの編集で時刻・交代の間隔を変えると、時間割を作り直して知らせ、元の画面へ戻る(夜勤になったら注意も出す)" do
+    posts = %w[検証正門 検証東口].map do |name|
+      Post.create!(name:, required_count: 1, rotation_type: "multi_post", rotation_group_code: "検証回り")
+          .tap { |post| post.post_activations.create!(active_date: Date.current) }
+    end
+    group = posts.map { |post| RotationGroup.for_post!(post) }.first
+    group.update!(start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("10:00"), slot_duration_minutes: 30)
+    group.staff_ids = [ @staff1.id, @staff2.id ]
+    RotationScheduleGenerator.new(group).call
+    assert group.slots_on(Date.current).exists?
+
+    get edit_rotation_group_url(group, return_to: board_rotation_groups_path)
+    assert_select "a.back-link[href=?]", board_rotation_groups_path
+    assert_select "input[name=return_to][value=?]", board_rotation_groups_path
+    assert_match "の時間割をこの時間で作り直します", response.body
+
+    patch rotation_group_url(group), params: {
+      return_to: board_rotation_groups_path,
+      rotation_group: { name: "検証回り", start_time: "22:00", end_time: "06:00", slot_duration_minutes: 60, post_ids: posts.map(&:id) }
+    }
+
+    assert_redirected_to board_rotation_groups_path
+    assert_equal "ローテーション「検証回り」を更新し、時間割に反映しました。", flash[:notice]
+    assert_match "（翌日の6:00まで・夜勤）として時間割を作ります", flash[:alert]
+    assert_equal 60, group.reload.slot_duration_minutes
+    starts = group.slots_on(Date.current).map(&:start_minute).uniq.sort
+    assert_equal 22 * 60, starts.first
+    assert starts.each_cons(2).all? { |a, b| b - a == 60 }, "60分ごとのコマに作り直す: #{starts.inspect}"
+    follow_redirect!
+
+    # 戻り先が無ければ、これまでどおり一覧へ
+    patch rotation_group_url(group), params: {
+      rotation_group: { name: "検証回り", start_time: "22:00", end_time: "06:00", slot_duration_minutes: 60, post_ids: posts.map(&:id) }
+    }
+    assert_redirected_to rotation_groups_url
+    assert_nil flash[:alert]
+  end
+
   test "作成画面では、ほかのグループの配置場所は選べず、交代なしの配置は出ない" do
     Post.create!(name: "モニター室", rotation_type: "fixed")
     taken = Post.create!(name: "西口", rotation_type: "multi_post", rotation_group_code: "西エリア")
@@ -270,52 +308,70 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "モニター室", response.body
   end
 
-  test "index links to the cycle edit form and the schedule settings screen" do
+  test "一覧の［編集］はローテーションの編集だけ(時間割の設定の画面は無い)" do
     @group.update!(rotation_type: "multi_post")
 
     get rotation_groups_url
     assert_response :success
 
     assert_select "a[href=?]", edit_rotation_group_path(@group), text: "編集"
-    assert_select "a[href=?]", edit_settings_rotation_group_path(@group, return_to: rotation_groups_path), text: "時間割の設定"
+    assert_no_match "時間割の設定", response.body
+    assert_not_respond_to self, :edit_settings_rotation_group_path
   end
 
-  test "settings screen's back and cancel links only follow paths inside the app" do
-    # 戻る・キャンセルのリンク先は return_to を使うが、外のサイトや javascript: は使わずに班の画面へ戻す
-    get edit_settings_rotation_group_url(@group, return_to: rotation_groups_path)
-    assert_select "a.back-link[href=?]", rotation_groups_path
-    assert_select "a[href=?]", rotation_groups_path, text: "キャンセル"
+  test "交代ありの配置の編集の戻る・キャンセルは、アプリの中の戻り先だけを使う" do
+    # 戻る・キャンセルのリンク先は return_to を使うが、外のサイトや javascript: は使わずに時間割の画面へ戻す
+    get edit_rotation_group_url(@group, return_to: board_rotation_groups_path)
+    assert_select "a.back-link[href=?]", board_rotation_groups_path
+    assert_select "a[href=?]", board_rotation_groups_path, text: "キャンセル"
+    assert_select "input[name=return_to][value=?]", board_rotation_groups_path
 
     [ "javascript:alert(1)", "//evil.example.com", "https://evil.example.com", "/\t/evil.example.com", "/\n/evil.example.com" ].each do |bad|
-      get edit_sequence_rotation_group_url(@group, return_to: bad)
+      get edit_rotation_group_url(@group, return_to: bad)
       assert_select "a.back-link[href=?]", rotation_group_path(@group)
       assert_select "a[href=?]", bad, count: 0
     end
   end
 
-  test "settings screen only manages time settings, not staff assignment" do
-    # スタッフの割り振りは配置の画面の一括生成が担うため、
-    # この画面にはスタッフ選択のチェックボックスを置かない
-    get edit_settings_rotation_group_url(@group)
+  test "交代ありの配置の編集は、時刻と交代の間隔だけ(名前・回る配置場所・スタッフは出さず、送っても変えない)" do
+    # スタッフの割り振りは配置の画面の一括生成が担い、名前と回る配置場所は配置場所の画面で決まる
+    get edit_rotation_group_url(@group)
     assert_response :success
     assert_select "input[name=?]", "rotation_group[staff_ids][]", count: 0
+    assert_select "input[name=?]", "rotation_group[name]", count: 0
+    assert_select "input[name=?]", "rotation_group[post_ids][]", count: 0
+    assert_select "input[name=?]", "rotation_group[start_time]"
+    assert_select "input[name=?]", "rotation_group[end_time]"
+    assert_select "input[name=?]", "rotation_group[slot_duration_minutes]"
 
     other_staff = Staff.create!(name: "検証次郎", employee_number: "verify-3")
 
-    patch update_settings_rotation_group_url(@group), params: {
+    patch rotation_group_url(@group), params: {
       rotation_group: {
-        start_time: "08:00", end_time: "10:00", slot_duration_minutes: 30,
+        name: "別の名前", start_time: "08:00", end_time: "10:00", slot_duration_minutes: 30,
         staff_ids: [ other_staff.id ]
       }
     }
 
-    # staff_idsを送っても無視され、元のスタッフのままであること
+    # staff_ids・名前を送っても無視され、元のままであること
     @group.reload
+    assert_equal "検証グループ", @group.name
     assert_equal [ @staff1.id, @staff2.id ].sort, @group.staff_ids.sort
   end
 
+  test "交代ありの配置の時刻・交代の間隔を変えると、時間割を作り直して知らせ、元の画面へ戻る" do
+    patch rotation_group_url(@group), params: {
+      return_to: board_rotation_groups_path,
+      rotation_group: { start_time: "08:00", end_time: "10:00", slot_duration_minutes: 60 }
+    }
+
+    assert_redirected_to board_rotation_groups_path
+    assert_equal "「検証グループ」の時間を更新し、時間割に反映しました。", flash[:notice]
+    assert_equal %w[08:00 09:00], @group.reload.schedule_slots.where(work_date: Date.current).order(:start_time).map { |slot| slot.start_time.strftime("%H:%M") }.uniq
+  end
+
   test "新しく終了時刻が開始時刻より前になったら、夜勤として作ることを注意の知らせで出す(打ち間違いに気付けるように)" do
-    patch update_settings_rotation_group_url(@group), params: {
+    patch rotation_group_url(@group), params: {
       rotation_group: { start_time: "17:00", end_time: "08:00", slot_duration_minutes: 60 }
     }
 
@@ -324,7 +380,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "開始時刻と終了時刻が同じなら、24時間の勤務と注意の知らせで出す" do
-    patch update_settings_rotation_group_url(@group), params: {
+    patch rotation_group_url(@group), params: {
       rotation_group: { start_time: "09:00", end_time: "09:00", slot_duration_minutes: 60 }
     }
 
@@ -333,7 +389,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
 
   test "もともと夜勤の班の設定を保存し直したときは、注意の知らせを出さない" do
     @group.update!(start_time: Time.zone.parse("22:00"), end_time: Time.zone.parse("06:00"))
-    patch update_settings_rotation_group_url(@group), params: {
+    patch rotation_group_url(@group), params: {
       rotation_group: { start_time: "22:00", end_time: "06:00", slot_duration_minutes: 30 }
     }
 
@@ -341,7 +397,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "交代の間隔は5分以上(4分では保存できない)" do
-    patch update_settings_rotation_group_url(@group), params: {
+    patch rotation_group_url(@group), params: {
       rotation_group: { start_time: "08:00", end_time: "17:00", slot_duration_minutes: 4 }
     }
     assert_response :unprocessable_entity
@@ -352,7 +408,7 @@ class RotationGroupsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "saving a normal day shift shows no overnight warning" do
-    patch update_settings_rotation_group_url(@group), params: {
+    patch rotation_group_url(@group), params: {
       rotation_group: { start_time: "08:00", end_time: "12:00", slot_duration_minutes: 60 }
     }
 

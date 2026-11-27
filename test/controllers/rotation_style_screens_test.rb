@@ -14,8 +14,8 @@ class RotationStyleScreensTest < ActionDispatch::IntegrationTest
     @group.post_ids = [ @gate.id, @east.id ]
   end
 
-  test "時間割の設定・編集・作る画面に、回り方の選択は出ない" do
-    [ edit_settings_rotation_group_url(@group), edit_rotation_group_url(@group), new_rotation_group_url ].each do |url|
+  test "編集・作る画面に、回り方の選択は出ない" do
+    [ edit_rotation_group_url(@group), new_rotation_group_url ].each do |url|
       get url
       assert_response :success
       assert_select "input[name=?]", "rotation_group[rotation_style]", 0

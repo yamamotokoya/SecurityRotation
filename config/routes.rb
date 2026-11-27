@@ -135,11 +135,11 @@ Rails.application.routes.draw do
   end
   get "/", to: "landing#show", as: :landing
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
+  # 前の「時間割の設定」の URL(ブックマーク・開いたままのタブ)は、ローテーションの［編集］へ(2026-11-27 に画面をまとめた)
+  get "rotation_groups/:id/edit_settings", to: redirect("/rotation_groups/%{id}/edit"), constraints: { id: /\d+/ }
   resources :rotation_groups do
     member do
       post :generate_schedule # 時間割の自動生成アクション
-      get :edit_settings   # 基本設定（交代時間・始業/終業）編集画面
-      patch :update_settings
       patch :update_time_slot # 時間割の特定のコマだけ交代時間を変更
       post :add_staff # 未配属の出勤メンバーをドラッグ&ドロップでこのグループに加入させる
       get :edit_sequence   # 循環の並び順（休憩を挟んだ巡回順）編集画面

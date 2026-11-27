@@ -44,6 +44,21 @@ export default class extends Controller {
       this.select(cell)
       return
     }
+    // 選択を開いたまま、同じ時刻のほかの人のマスを押したときも、そのまま入れ替える(「2つ押すだけ」。2026-11-27)
+    const open = document.querySelector("td.slot-menu-open[data-edit-slot-id]")
+    if (open === cell) {
+      closeSlotMenu()
+      return
+    }
+    if (open && open.dataset.editStaffId !== cell.dataset.editStaffId) {
+      if (open.dataset.editStart !== cell.dataset.editStart) {
+        showEditHint(`入れ替えられるのは、同じ時刻（${open.dataset.editStart}）のマスどうしです`)
+        return
+      }
+      closeSlotMenu()
+      this.swap(open, cell)
+      return
+    }
     openSlotMenu(cell, { onSwap: () => this.select(cell) })
   }
 

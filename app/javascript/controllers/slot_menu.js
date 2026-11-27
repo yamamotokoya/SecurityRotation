@@ -72,7 +72,7 @@ export function openSlotMenu(element, { onSwap }) {
 
   const note = document.createElement("p")
   note.className = "person-edit-hint"
-  note.textContent = "休憩にしたり回したりしたあと、元の配置場所は空けたままになります。作り直しても残ります。"
+  note.textContent = "入れ替えるときは、このまま相手の名札を押しても入れ替わります。休憩にしたり回したりしたあと、元の配置場所は空けたままになります。作り直しても残ります。"
   panel.appendChild(note)
 
   const close = document.createElement("div")

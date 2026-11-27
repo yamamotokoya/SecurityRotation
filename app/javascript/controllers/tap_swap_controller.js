@@ -39,6 +39,17 @@ export default class extends Controller {
       return
     }
     if (!selected) {
+      // 選択を開いたまま相手の名札を押したときも、そのまま入れ替える(前と同じく「2つ押すだけ」で入れ替わる。2026-11-27)
+      const open = document.querySelector("li.slot-menu-open[data-slot-id]")
+      if (open === element) {
+        closeSlotMenu()
+        return
+      }
+      if (open) {
+        closeSlotMenu()
+        this.send(`/schedule_slots/${open.dataset.slotId}/swap`, { target_slot_id: element.dataset.slotId })
+        return
+      }
       openSlotMenu(element, { onSwap: () => this.select(element) })
       return
     }

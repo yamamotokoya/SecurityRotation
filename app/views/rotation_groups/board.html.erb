@@ -116,7 +116,7 @@
         <% @unshared_groups.each do |group| %>
           <li>
             <%= group.name %>（<%= group.slot_duration_minutes %>分交代・<%= group.hours_label %>）
-            <%= link_to "時間割の設定", edit_settings_rotation_group_path(group, return_to: board_rotation_groups_path) %>
+            <%= link_to "時間の編集", edit_rotation_group_path(group, return_to: board_rotation_groups_path) %>
           </li>
         <% end %>
       </ul>

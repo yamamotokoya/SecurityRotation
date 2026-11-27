@@ -78,7 +78,7 @@
       <% if posts.size > 1 %>
         <%= link_to "ローテーション順", edit_sequence_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline btn-sm" %>
       <% end %>
-      <%= link_to "時間割の設定", edit_settings_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline btn-sm" %>
+      <%= link_to "時間の編集", edit_rotation_group_path(rotation_group, return_to: local_assigns[:return_to] || rotation_group_path(rotation_group)), class: "btn btn-outline btn-sm" %>
     </div>
   </div>
 

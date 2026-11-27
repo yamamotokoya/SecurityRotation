@@ -1,8 +1,20 @@
-<% content_for :title, "ローテーションの編集" %>
+<% cycle = @rotation_group.multi_post? %>
+<% content_for :title, cycle ? "ローテーションの編集" : "時間の編集" %>
 <div class="page-container">
-  <%= link_to rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>ローテーションの一覧へ<% end %>
+  <% if cycle && params[:return_to].blank? %>
+    <%= link_to rotation_groups_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>ローテーションの一覧へ<% end %>
+  <% else %>
+    <%= link_to safe_return_path(cycle ? rotation_groups_path : rotation_group_path(@rotation_group)), class: "back-link" do %><%= icon(:arrow_left, small: true) %>前の画面へ戻る<% end %>
+  <% end %>
   <div class="page-header">
-    <h1 class="page-title">ローテーション「<%= @rotation_group.name_in_database %>」を編集</h1>
+    <div>
+      <% if cycle %>
+        <h1 class="page-title">ローテーション「<%= @rotation_group.name_in_database %>」を編集</h1>
+      <% else %>
+        <h1 class="page-title">「<%= @rotation_group.name_in_database %>」の時間を編集</h1>
+        <p class="page-subtitle">交代ありの配置「<%= @rotation_group.name_in_database %>」の、開始・終了の時刻と交代の間隔を変えられます。担当の人は配置の画面の「配置から時間割まで作る」で決まります。</p>
+      <% end %>
+    </div>
   </div>
   <%= render "form", rotation_group: @rotation_group %>
 </div>

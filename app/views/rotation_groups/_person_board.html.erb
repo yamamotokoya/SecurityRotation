@@ -55,7 +55,7 @@
                           <% if group.posts.size > 1 %>
                             <%= link_to "ローテーション順", edit_sequence_rotation_group_path(group, return_to: person_return_to) %>
                           <% end %>
-                          <%= link_to "時間割の設定", edit_settings_rotation_group_path(group, return_to: person_return_to) %>
+                          <%= link_to "時間の編集", edit_rotation_group_path(group, return_to: person_return_to) %>
                         </span>
                       <% end %>
                     </span>

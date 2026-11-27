@@ -29,17 +29,6 @@ class RotationStyleSettingsTest < ActionDispatch::IntegrationTest
     assert RotationGroup.find_by!(name: "検証新班").rotate?
   end
 
-  test "時間割の設定で回り方を送っても保存しない(既定は「複数の配置場所を回る」)" do
-    assert @group.rotate?
-
-    patch update_settings_rotation_group_url(@group), params: {
-      rotation_group: { start_time: "08:00", end_time: "10:00", slot_duration_minutes: 30, rotation_style: "stay" }
-    }
-
-    assert_redirected_to rotation_group_url(@group)
-    assert @group.reload.rotate?
-  end
-
   test "班の編集で回り方を送っても保存しない" do
     patch rotation_group_url(@group), params: {
       rotation_group: { name: "検証固定班", start_time: "08:00", end_time: "10:00", slot_duration_minutes: 30,

@@ -1,4 +1,8 @@
+<%# 交代ありの配置(single_post)の専用グループは、時刻と交代の間隔だけを変える(名前と回る配置場所は配置場所の画面で決まる) %>
+<% cycle = rotation_group.multi_post? %>
+<% cancel_path = safe_return_path(cycle ? rotation_groups_path : rotation_group_path(rotation_group)) %>
 <%= form_with(model: rotation_group, local: true, class: "rotation-group-form") do |f| %>
+  <%= hidden_field_tag :return_to, params[:return_to] if params[:return_to].present? %>
   <% if rotation_group.errors.any? %>
     <div class="alert alert-danger">
       <h4>保存できませんでした。次の<%= rotation_group.errors.count %>点を直してください。</h4>
@@ -13,10 +17,12 @@
   <div class="form-card">
     <h3>基本設定</h3>
 
+    <% if cycle %>
     <div class="form-group">
       <%= f.label :name, "ローテーション名", class: "form-label required" %>
       <%= f.text_field :name, class: "form-control", required: true, placeholder: "例: 正面ゲート・受付" %>
     </div>
+    <% end %>
 
     <div class="form-row">
       <div class="form-group col">
@@ -33,10 +39,14 @@
       </div>
     </div>
     <p class="form-help">終了時刻が開始時刻より前なら、翌日の終了時刻として扱います（夜勤。例: 22:00〜6:00 は翌6:00まで）。同じ時刻なら24時間の勤務です。日付は始まった日の時間割になります。</p>
+    <% if rotation_group.persisted? && rotation_group.slots_on(Current.work_date).exists? %>
+      <p class="form-help">保存すると、<%= japanese_date_label(Current.work_date) %>の時間割をこの時間で作り直します。1つのコマだけ長さを変えるときは、時間割の表の見出しの分数から変えられます。</p>
+    <% end %>
   </div>
 
   <%# 特定の時間帯だけ交代時間を変える設定は、時間割画面（各コマの見出しの分数）から行う %>
 
+  <% if cycle %>
   <div class="form-card">
     <h3>回る配置場所</h3>
     <p class="form-help">
@@ -63,9 +73,10 @@
     <% end %>
     <%= hidden_field_tag "rotation_group[post_ids][]", "" %>
   </div>
+  <% end %>
 
   <div class="form-actions">
     <%= f.submit rotation_group.persisted? ? "更新する" : "ローテーションを作る", class: "btn btn-primary btn-large" %>
-    <%= link_to "キャンセル", rotation_groups_path, class: "btn btn-secondary" %>
+    <%= link_to "キャンセル", cancel_path, class: "btn btn-secondary" %>
   </div>
 <% end %>

@@ -3583,7 +3583,7 @@ tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color
 .person-cell-place:hover { text-decoration-style: solid; }
 .is-editing .person-cell-place { text-decoration: none; }
 .person-table th.tap-swap-selected { outline: 3px solid var(--navy); outline-offset: -3px; box-shadow: none; }
-/* 班の見出しの「ローテーション順」「時間割の設定」(編集するときだけ) */
+/* 班の見出しの「ローテーション順」「編集」(編集するときだけ) */
 .person-group-actions { display: inline-flex; gap: 10px; margin-left: 10px; font-weight: 700; }
 .person-group-actions a { color: var(--navy-2); }
 /* 時刻のマスの分数(コマの長さ)。編集するときは時刻の列を広げる */

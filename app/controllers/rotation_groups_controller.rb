@@ -1,5 +1,5 @@
 class RotationGroupsController < ApplicationController
-  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule edit_settings update_settings update_time_slot add_staff edit_sequence update_sequence]
+  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule update_time_slot add_staff edit_sequence update_sequence]
 
   # 時間割のコマを変える操作は、変更の記録に残す(ScheduleChangeRecording)
   include ScheduleChangeRecording
@@ -10,11 +10,13 @@ class RotationGroupsController < ApplicationController
   count_demo_first_schedule_on only: %i[generate_schedule generate_by_code]
   record_schedule_changes(only: :generate_schedule, always: true) { "ローテーション「#{@rotation_group.name}」の時間割の作成" }
   record_schedule_changes(only: :generate_by_code, always: true) { "時間割の一括作成" }
-  record_schedule_changes(only: :update_settings) { "ローテーション「#{@rotation_group.name}」の交代時間・始業・終業の変更" }
   record_schedule_changes(only: :update_time_slot) { "ローテーション「#{@rotation_group.name}」のコマの交代時間の変更" }
   record_schedule_changes(only: :update_sequence) { "ローテーション「#{@rotation_group.name}」のローテーション順の変更" }
   record_schedule_changes(only: :add_staff) { "ローテーション「#{@rotation_group.name}」にスタッフを追加" }
-  record_schedule_changes(only: :update) { "ローテーション「#{@rotation_group.name}」の変更" }
+  # 交代ありの配置(single_post)の編集は、時刻と交代の間隔だけを変える
+  record_schedule_changes(only: :update) do
+    @rotation_group.multi_post? ? "ローテーション「#{@rotation_group.name}」の変更" : "「#{@rotation_group.name}」の交代時間・始業・終業の変更"
+  end
   record_schedule_changes(only: :destroy) { "ローテーション「#{@rotation_group.name}」の削除" }
 
   # ★ 修正: 交代ありの配置・固定配置のポストにも内部管理用に専用のRotationGroupが
@@ -134,7 +136,10 @@ class RotationGroupsController < ApplicationController
     end
   end
 
-  # 循環グループの作成・編集。交代ありの配置場所を2カ所以上選んで組み合わせる
+  # 循環グループの作成・編集。交代ありの配置場所を2カ所以上選んで組み合わせる。
+  # 交代ありの配置の専用グループ(single_post)も同じ編集画面で、時刻と交代の間隔だけを変える
+  # (名前と回る配置場所は配置場所の画面で決まるので出さない)。
+  # 以前の「時間割の設定」(edit_settings)は、やることが被るので 2026-11-27 にこの画面へまとめた
   def new
     @rotation_group = RotationGroup.new(rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
                                         end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
@@ -142,9 +147,7 @@ class RotationGroupsController < ApplicationController
   end
 
   def edit
-    return redirect_to(edit_settings_rotation_group_path(@rotation_group)) unless @rotation_group.multi_post?
-
-    load_cycle_post_choices
+    load_cycle_post_choices if @rotation_group.multi_post?
   end
 
   def create
@@ -153,7 +156,7 @@ class RotationGroupsController < ApplicationController
   end
 
   def update
-    return redirect_to(edit_settings_rotation_group_path(@rotation_group)) unless @rotation_group.multi_post?
+    return update_times unless @rotation_group.multi_post?
 
     @rotation_group.assign_attributes(cycle_params)
     save_cycle(:edit, "ローテーション「%s」を更新しました。")
@@ -215,25 +218,6 @@ class RotationGroupsController < ApplicationController
     else
       names = failed.map { |r| r[:group]&.name }.compact.join("、")
       redirect_to board_rotation_groups_path, alert: "一部のローテーションで時間割の作成に失敗しました: #{names}"
-    end
-  end
-
-  # 基本設定（1コマの交代時間・始業/終業時刻）だけを編集する簡易画面
-  def edit_settings
-  end
-
-  def update_settings
-    was_overnight = @rotation_group.crosses_midnight?
-    if @rotation_group.update(rotation_group_settings_params)
-      notice = case regenerate_schedule
-      when true  then "時間割の設定を更新し、時間割に反映しました。"
-      when false then "時間割の設定は更新しましたが、時間割の再作成に失敗しました。"
-      else            "時間割の設定を更新しました。"
-      end
-
-      redirect_to url_from(params[:return_to]) || @rotation_group, notice: notice, alert: (overnight_alert(@rotation_group) unless was_overnight)
-    else
-      render :edit_settings, status: :unprocessable_entity
     end
   end
 
@@ -362,8 +346,27 @@ class RotationGroupsController < ApplicationController
     end
   end
 
+  # 交代ありの配置(single_post)の編集: 時刻と交代の間隔だけを保存し、時間割があれば作り直す
+  def update_times
+    was_overnight = @rotation_group.crosses_midnight?
+    if @rotation_group.update(rotation_group_settings_params)
+      name = @rotation_group.name
+      notice = case regenerate_schedule
+      when true  then "「#{name}」の時間を更新し、時間割に反映しました。"
+      when false then "「#{name}」の時間は更新しましたが、時間割の作り直しに失敗しました。"
+      else            "「#{name}」の時間を更新しました。"
+      end
+
+      redirect_to url_from(params[:return_to]) || @rotation_group, notice: notice, alert: (overnight_alert(@rotation_group) unless was_overnight)
+    else
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
   # 選んだ配置場所をこの循環グループに入れ、外した配置場所は交代ありの配置に戻す。
-  # 名前を変えたときも、配置場所側のグループ名をここで揃える
+  # 名前を変えたときも、配置場所側のグループ名をここで揃える。
+  # 時間割は、入っている配置場所ごとの PostGroupMembership.sync! が作り直す(名前・配置場所だけを変えたときも)。
+  # 保存のあとはその日の時間割があるかで「反映しました」を出し、return_to があれば元の画面へ戻す
   def save_cycle(form, notice)
     old_name = @rotation_group.name_in_database
     was_overnight = @rotation_group.persisted? &&
@@ -393,7 +396,9 @@ class RotationGroupsController < ApplicationController
         alerts << "ローテーション「#{skipped.join('」「')}」の時間割は作っていません。#{AttendanceLimit.new.exceeded_message('作成')}"
         flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE
       end
-      redirect_to rotation_groups_path, notice: format(notice, @rotation_group.name), alert: alerts.compact.join.presence
+      message = format(notice, @rotation_group.name)
+      message = message.sub("を更新しました。", "を更新し、時間割に反映しました。") if form == :edit && @rotation_group.slots_on(Current.work_date).exists?
+      redirect_to url_from(params[:return_to]) || rotation_groups_path, notice: message, alert: alerts.compact.join.presence
     else
       load_cycle_post_choices
       render form, status: :unprocessable_entity

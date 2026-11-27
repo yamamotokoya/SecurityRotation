@@ -26,11 +26,10 @@
         <li>「交代なしの配置」の配置場所（例: 救護室）は終日同じ人が付くので、ローテーションには入れられません。</li>
         <li>この画面ですること:
           <ul>
-            <li><strong>編集</strong>: ローテーション名と、回る配置場所の組み替え</li>
+            <li><strong>編集</strong>: ローテーション名、開始・終了の時刻、何分ごとに交代するか、回る配置場所の組み替え</li>
             <li><strong>ローテーション順</strong>: 配置場所をどの順番で回るか（例: 正面ゲート → 受付 → 搬入口 → 休憩）</li>
-            <li><strong>時間割の設定</strong>: 始業・終業の時刻と、何分ごとに交代するか</li>
           </ul>
-          時間割を作ったあとに変えると、そのローテーションの時間割が作り直されます。
+          時間割を作ったあとに保存すると、そのローテーションの時間割が作り直されます。交代ありの配置の時刻と交代の間隔は、時間割の画面の［時間の編集］で変えられます。
         </li>
         <li>メンバーの入れ替えは、<%= link_to "時間割", board_rotation_groups_path %>の画面で行います。名札(または表の上の名前)を1回押して選び、入れ替える相手を押すと入れ替わります。ドラッグでもできます。</li>
       </ul>
@@ -79,7 +78,6 @@
                   <%= link_to "ローテーション順", edit_sequence_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
                 <% end %>
                 <%= link_to "編集", edit_rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>
-                <%= link_to "時間割の設定", edit_settings_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
                 <%= link_to "削除", rotation_group_path(rotation_group), data: { turbo_method: :delete, turbo_confirm: "ローテーション「#{rotation_group.name}」を削除します。回っていた配置場所は交代ありの配置に戻ります。よろしいですか？" }, class: "btn btn-outline-danger btn-sm" %>
                 </div>
               </td>
