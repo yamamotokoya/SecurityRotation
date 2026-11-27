@@ -121,15 +121,16 @@ export default class extends Controller {
           if (hoverList === evt.from && !swappedItem) return
         }
 
-        // 💡 補正: ドロップ先の枠内に他の要素があれば自動的に交換対象として検出
-        // (班の待機メンバーの欄は人数を増やせるよう、名札に重ねたときだけ入れ替える)
-        if (!swappedItem && !hoverList && evt.to && evt.to.dataset.dragSwap !== "hover") {
-          const otherItems = evt.to.querySelectorAll("li[data-slot-id]")
-          otherItems.forEach(el => {
-            if (el !== evt.item) {
-              swappedItem = el
-            }
-          })
+        // 💡 補正: ドロップ先の配置場所が必要人数で埋まっているときだけ、枠内の人を自動的に交換の相手にする。
+        // 必要人数に足りない配置場所(2人必要で1人など)は、名札に重ねずに離せば加わる
+        // (休憩回しへ出した人を戻すと、残っていた人と入れ替わり、人数が増えないことがあった。2026-11-27)。
+        // 休憩回しの欄は人数を増やせるよう、名札に重ねたときだけ入れ替える
+        if (!swappedItem && !hoverList && evt.to && evt.to.dataset.dragSwap !== "hover" && evt.from !== evt.to) {
+          const otherItems = Array.from(evt.to.querySelectorAll("li[data-slot-id]")).filter(el => el !== evt.item)
+          const capacity = parseInt(evt.to.dataset.dragCapacity || "0", 10)
+          if (otherItems.length > 0 && (!capacity || otherItems.length >= capacity)) {
+            swappedItem = otherItems[otherItems.length - 1]
+          }
         }
 
         if (!hoverList && evt.from === evt.to && !swappedItem) return

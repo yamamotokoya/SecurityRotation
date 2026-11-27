@@ -45,7 +45,7 @@
 
   <div class="post-card-members">
     <span class="sr-only">配置している人<%= "（ドラッグで移せます）" unless work_day_closed? %></span>
-    <ul<%= ' data-controller="drag"'.html_safe unless work_day_closed? %> data-drag-id="<%= post.id %>" class="slot-list-container">
+    <ul<%= ' data-controller="drag"'.html_safe unless work_day_closed? %> data-drag-id="<%= post.id %>" data-drag-capacity="<%= post.required_count.to_i %>" class="slot-list-container">
       <% check.staffs.each do |staff| %>
         <li data-staff-id="<%= staff.id %>" data-slot-id="<%= staff.id %>" class="slot-item person-row">
           <% unless work_day_closed? %><span class="grip"><%= icon(:grip, small: true) %></span><% end %>
