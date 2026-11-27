@@ -14,6 +14,14 @@ class RotationGroup < ApplicationRecord
   # 「rotate」は Relation の rotate(配列の並べ替え)とぶつかるので、絞り込み(scope)は作らない
   enum :rotation_style, { rotate: 0, stay: 1 }, validate: true, scopes: false
 
+  # ■ 基本のローテーション(base_rotation。既定 false。ROADMAP 2-14 の1)
+  # 毎日使うローテーションの印。その日の「必要」をまだ決めていない日は、このローテーションに入っている
+  # 配置場所すべて(基本の配置場所〈Post#base_post〉でなくても)を「必要」にする(PostActivation の先頭)。
+  # 配置場所を回るローテーション(multi_post)だけに付ける。交代ありの配置の専用のもの(single_post)は、
+  # 配置場所の base_post で足りるので付けない(付いていても外す)
+  before_validation { self.base_rotation = false unless multi_post? }
+  scope :base_rotations, -> { multi_post.where(base_rotation: true) }
+
   def rotation_type_text
     case rotation_type
     when "single_post" then "単独配置"

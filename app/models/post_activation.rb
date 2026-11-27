@@ -18,6 +18,11 @@
 # - 見るだけの画面(共有リンクの並べ替え)は Post.activated_on で読み、書かない
 # - 基本の配置場所が1つも無ければ何も書かない(印も付けない)ので、あとで基本の配置場所を決めれば、
 #   まだ決めていない日にはそれが入る
+# ■ 基本のローテーション(RotationGroup#base_rotation。ROADMAP 2-14 の1)
+# まだ決めていない日は、基本のローテーションに入っている配置場所(基本の配置場所でなくても)も「必要」にする
+# (daily_base_post_ids)。入っているかは、配置場所の側のローテーション名(Post#in_cycle?)で見る。
+# 基本の配置場所と同じく、入れるのは書き込むときだけ。あとでローテーションから配置場所を外す・ローテーションを
+# 消す・印を外しても、すでに決めた日の「必要」は変えない(まだ決めていない日には、外したあとの中身が入る)。
 # 決めたかの確かめは、1つの画面(リクエスト)の中では現場・日付ごとに1回だけ(Current.checked_post_days)。
 # 配置場所を消して(Post の destroy)その日の必要が無くなったときは、手動で外したことにしない。
 # この仕組みを入れる前の日(今日より前)は、マイグレーションで決めた日にしてある。
@@ -61,7 +66,7 @@ class PostActivation < ApplicationRecord
   def self.entries_with_base_on(date)
     return entries_on(date) if Current.site.nil? || decided_on?(date)
 
-    site_posts.base_posts.ids.index_with(false)
+    daily_base_post_ids.index_with(false)
   end
 
   # その日の「必要」を決めたか(先頭の「基本の配置場所」)。今の現場の配置場所全部で見る
@@ -88,10 +93,18 @@ class PostActivation < ApplicationRecord
   # 今の現場の配置場所(呼んだ側の絞り込みを引き継がないよう、現場で絞り直す)
   def self.site_posts = Post.unscoped.where(site_id: Current.site.id)
 
+  # まだ決めていない日に「必要」にする配置場所: 基本の配置場所と、基本のローテーションに入っている配置場所
+  # (前に例外専用だった配置場所は入れない。Post.base_posts と同じ)
+  def self.daily_base_post_ids
+    group_names = RotationGroup.unscoped.base_rotations.where(site_id: Current.site.id).pluck(:name)
+    in_base_groups = site_posts.where(rotation_type: "multi_post", rotation_group_code: group_names, exception_only: false)
+    (site_posts.base_posts.ids + (group_names.empty? ? [] : in_base_groups.ids)).uniq.sort
+  end
+
   def self.write_base_posts!(date)
     return if decided_on?(date)
 
-    post_ids = site_posts.base_posts.ids
+    post_ids = daily_base_post_ids
     return if post_ids.empty?
 
     transaction(requires_new: true) do
@@ -105,5 +118,5 @@ class PostActivation < ApplicationRecord
     # 同時に開いたほかの画面が先に書いた。そちらの内容を使う(次に読むときにもう一度確かめる)
     :retry
   end
-  private_class_method :site_posts, :write_base_posts!
+  private_class_method :site_posts, :daily_base_post_ids, :write_base_posts!
 end

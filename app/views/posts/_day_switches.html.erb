@@ -15,7 +15,7 @@
   posts_by_group = cycle_posts.group_by(&:rotation_group_code).sort_by(&:first)
   single_posts = daily_posts.reject(&:in_cycle?)
   group_edit_return_to = local_assigns[:group_edit_return_to]
-  groups_by_name = group_edit_return_to ? RotationGroup.multi_post.where(name: posts_by_group.map(&:first)).index_by(&:name) : {}
+  groups_by_name = posts_by_group.empty? ? {} : RotationGroup.multi_post.where(name: posts_by_group.map(&:first)).index_by(&:name)
   # ローテーションで回す日に「必要」か(その日だけ交代ありの配置として使う配置場所は入れない)
   in_group = ->(post) { post.active_on?(date) && !post.solo_on?(date) }
   name_badges = lambda do |post|
@@ -41,8 +41,9 @@
           <div class="switch-name">
             <span class="switch-kind">ローテーション</span>
             <strong class="switch-group-name"><%= group_code %></strong>
+            <% if groups_by_name[group_code]&.base_rotation? %><span class="badge badge-base" title="基本のローテーション。入っている配置場所が、自動でその日の「必要な配置場所」に設定されます">基本</span><% end %>
             <span class="switch-meta">必要 <%= active_count %> / <%= posts_in_group.size %>カ所</span>
-            <% if (group = groups_by_name[group_code]) %>
+            <% if group_edit_return_to && (group = groups_by_name[group_code]) %>
               <%= link_to "ローテーションを編集", edit_rotation_group_path(group, return_to: group_edit_return_to),
                     class: "btn btn-outline btn-sm switch-group-edit" %>
             <% end %>

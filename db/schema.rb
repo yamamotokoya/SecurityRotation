@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_26_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_090000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -246,6 +246,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_26_120000) do
   end
 
   create_table "rotation_groups", force: :cascade do |t|
+    t.boolean "base_rotation", default: false, null: false
     t.datetime "created_at", null: false
     t.time "end_time", default: "2000-01-01 17:00:00", null: false
     t.string "name", null: false

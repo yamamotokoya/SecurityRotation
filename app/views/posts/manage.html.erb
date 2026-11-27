@@ -22,6 +22,8 @@
       <p>「＋ 配置場所を登録」から、人を配置する場所（例: 正面ゲート・受付）を登録してください。</p>
     </div>
   <% else %>
+    <%# 基本のローテーション(RotationGroup の先頭)の名前。ローテーションの欄に「基本」の印を付ける %>
+    <% base_rotation_names = RotationGroup.base_rotations.pluck(:name).to_set %>
     <%# 表にすると狭い画面で横にはみ出すので、1カ所を1行(狭い画面では2段)の並びにする %>
     <div class="manage-list" role="list" aria-label="登録した配置場所">
       <div class="manage-row manage-row-head" aria-hidden="true">
@@ -44,7 +46,7 @@
           <div class="manage-group">
             <span class="manage-label">ローテーション</span>
             <% if post.in_cycle? %>
-              「<%= post.rotation_group_code %>」
+              「<%= post.rotation_group_code %>」<% if base_rotation_names.include?(post.rotation_group_code) %><span class="badge badge-base" title="基本のローテーション。入っている配置場所が、自動でその日の「必要な配置場所」に設定されます">基本</span><% end %>
             <% else %>
               <span class="text-muted">なし（<%= post.rotation_type_text %>）</span>
             <% end %>

@@ -39,6 +39,15 @@
       </div>
     </div>
     <p class="form-help">終了時刻が開始時刻より前なら、翌日の終了時刻として扱います（夜勤。例: 22:00〜6:00 は翌6:00まで）。同じ時刻なら24時間の勤務です。日付は始まった日の時間割になります。</p>
+    <% if cycle %>
+    <%# 基本のローテーション(RotationGroup の先頭。ROADMAP 2-14 の1)。新しく作るときは外しておく %>
+    <div class="form-group">
+      <label class="checkbox-card">
+        <%= f.check_box :base_rotation, aria: { describedby: "rotation-group-base-help" } %>
+        <span>基本のローテーションに設定する<small class="checkbox-desc" id="rotation-group-base-help">毎日使うローテーションです。ローテーションに入っている配置場所が、自動でその日の「必要な配置場所」に設定されます（基本の配置場所でなくても）。土日やイベントの日は、その日だけ足したり外したりできます。<%= link_to "くわしい説明", help_path(anchor: "help-base-posts") %></small></span>
+      </label>
+    </div>
+    <% end %>
     <% if rotation_group.persisted? && rotation_group.slots_on(Current.work_date).exists? %>
       <p class="form-help">保存すると、<%= japanese_date_label(Current.work_date) %>の時間割をこの時間で作り直します。1つのコマだけ長さを変えるときは、時間割の表の見出しの分数から変えられます。</p>
     <% end %>

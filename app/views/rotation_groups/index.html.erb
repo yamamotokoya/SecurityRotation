@@ -57,10 +57,10 @@
           <% @rotation_groups.each do |rotation_group| %>
             <% candidate_posts = rotation_group.candidate_posts.to_a %>
             <tr>
-              <td class="cell-main"><strong><%= rotation_group.name %></strong></td>
+              <td class="cell-main"><strong><%= rotation_group.name %></strong><% if rotation_group.base_rotation? %> <span class="badge badge-base" title="基本のローテーション。入っている配置場所が、自動でその日の「必要な配置場所」に設定されます">基本</span><% end %></td>
               <td class="nowrap" data-label="時間設定">
                 <%= rotation_group.hours_label %>
-                （基本<%= rotation_group.slot_duration_minutes %>分交代）
+                （<%= rotation_group.slot_duration_minutes %>分ごとに交代）
               </td>
               <td data-label="回る配置場所">
                 <% if candidate_posts.any? %>

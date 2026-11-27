@@ -541,7 +541,7 @@ class RotationGroupsController < ApplicationController
 
   # 班の回り方(rotation_style)は画面から選ばない(いつも rotate。「配置場所は固定」は 2026-11-21 に画面から外した)。
   def cycle_params
-    params.require(:rotation_group).permit(:name, :start_time, :end_time, :slot_duration_minutes)
+    params.require(:rotation_group).permit(:name, :start_time, :end_time, :slot_duration_minutes, :base_rotation)
   end
 
   def rotation_group_settings_params
