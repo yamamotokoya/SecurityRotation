@@ -73,7 +73,6 @@ module ApplicationHelper
     # 出勤の切り替えは出勤登録の画面。登録・編集・名簿の取り込みは設定の中
     when "staffs" then action_name == "index" ? :attendance : :staff_manage
     when "posts" then action_name == "index" ? :posts : :post_manage
-    when "relief_settings" then :relief
     when "qualifications" then :qualifications
     when "organizations" then :organization
     when "billing" then :billing
@@ -85,7 +84,7 @@ module ApplicationHelper
   end
 
   # 設定▾の中の画面(開いているときは「設定」を今いる印にする)
-  SETTINGS_SECTIONS = %i[staff_manage post_manage groups relief qualifications organization billing].freeze
+  SETTINGS_SECTIONS = %i[staff_manage post_manage groups qualifications organization billing].freeze
 
   def nav_link(label, path, section)
     active = nav_section == section

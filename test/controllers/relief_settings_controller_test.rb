@@ -1,6 +1,6 @@
 require "test_helper"
 
-# 休憩回しの登録(設定▾の中。ReliefSettingsController の先頭)。決めるのは休憩回しの範囲(Site#shared_relief)だけ。
+# 休憩回しの範囲の切り替え(配置の画面。ReliefSettingsController の先頭)。決めるのは休憩回しの範囲(Site#shared_relief)だけ。
 # 配置場所ごとに「どのローテーションの休憩回しが入るか」を選ぶ欄は 2026-11-26 に外した
 class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
   setup do
@@ -10,44 +10,46 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     @office = Post.create!(name: "西園本部", rotation_type: "single_post")
   end
 
-  test "設定▾から開け、休憩回しの範囲だけを選ぶ1画面になっている(配置場所ごとのチェックは出ない)" do
-    get relief_setting_url
+  test "配置の画面に［全体で回す｜ローテーションごと］を出し、今の側を塗る。設定▾からは外した" do
+    get rotation_url
     assert_response :success
-    assert_select "h1", text: "休憩回しの登録"
-    assert_select "summary.nav-settings-toggle.nav-link-active"
-    assert_select ".nav-settings-panel a.is-current", text: "休憩回しの登録"
-
-    # 休憩回しの範囲(標準はすべての配置場所に入る。ROADMAP 2-16)
-    assert_select "#relief-mode h3", text: "休憩回しの範囲"
     assert_select "#relief-mode form[action=?]", relief_setting_path
-    assert_select "#relief-mode input[name=shared_relief][value='1'][checked]"
-    assert_select "#relief-mode .type-radio-card:first-of-type .type-title", text: "すべての配置場所に入る（標準）"
-    assert_select "#relief-mode .type-title", text: "ローテーションごと・配置場所ごとに付ける"
+    assert_select "#relief-mode button.is-current[name=shared_relief][value='1'][aria-pressed=true]", text: "全体で回す"
+    assert_select "#relief-mode button[name=shared_relief][value='0'][aria-pressed=false]", text: "ローテーションごと"
+    assert_select ".nav-settings-panel a", text: "休憩回しの登録", count: 0
 
-    # 配置場所ごとに休憩回しを選ぶ欄は無い
-    assert_select "#relief-posts", count: 0
-    assert_select "input[type=checkbox]", count: 0
-    assert_select "form[action=?]", "/relief_setting/posts", count: 0
-    assert_no_match(/置き場所|席|班(?!長)/, css_select("main").text)
+    # 前の画面の URL は配置の画面へ
+    get "/relief_setting"
+    assert_redirected_to "/rotation"
   end
 
-  test "休憩回しの範囲を切り替えると、今の現場だけ保存して休憩回しの登録へ戻る" do
+  test "切り替えると今の現場だけ保存して配置の画面へ戻り、手動で入れた休憩回しの振り分けは消す" do
+    work_day = WorkDay.for(Date.current)
+    work_day.update!(standby_groups: { "east" => [ 1 ] })
     patch relief_setting_url, params: { shared_relief: "0" }
-    assert_redirected_to relief_setting_url
-    assert_match "休憩回しの範囲を「ローテーションごと・配置場所ごとに付ける」にしました。次に時間割を作るときから使います。", flash[:notice]
+    assert_redirected_to rotation_url
+    assert_match(/\A休憩回しを「ローテーションごと」にしました。/, flash[:notice])
     assert_not sites(:one).reload.shared_relief?
     assert sites(:two).reload.shared_relief?, "ほかの現場の設定は変わらない"
+    assert_empty work_day.reload.standby_groups
 
-    patch relief_setting_url, params: { shared_relief: "1" }
-    assert_match "休憩回しの範囲を「すべての配置場所に入る」にしました", flash[:notice]
-    assert sites(:one).reload.shared_relief?
+    get rotation_url
+    assert_select "#relief-mode button.is-current", text: "ローテーションごと"
+    assert_select "#relief-mode .relief-switch-help", text: /ローテーションごと・交代ありの配置ごとに付けます/
   end
 
-  test "ローテーションの画面からは休憩回しの範囲の設定を外し、休憩回しの登録へのリンクだけにする" do
+  test "時間割を作ってある日に切り替えると、作り直せることを知らせる" do
+    staff = Staff.create!(name: "知らせ確認", staff_type: "アルバイト")
+    ScheduleSlot.create!(rotation_group: @west, staff:, work_date: Date.current,
+                         start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("08:30"))
+    patch relief_setting_url, params: { shared_relief: "0" }
+    assert_match "作った時間割は前のままです。［この配置で時間割を再作成する］で作り直せます。", flash[:notice]
+  end
+
+  test "ローテーションの画面には休憩回しの範囲の選択を出さず、配置の画面で切り替えると案内する" do
     get rotation_groups_url
-    assert_select "#relief-mode", count: 0
     assert_select "input[name=shared_relief]", count: 0
-    assert_select ".relief-mode-moved a[href=?]", relief_setting_path, text: "休憩回しの登録"
+    assert_select ".relief-mode-moved a[href=?]", rotation_path, text: "配置"
   end
 
   test "配置場所の編集画面には、休憩回しの説明も選択も出さない" do

@@ -154,8 +154,10 @@ Rails.application.routes.draw do
     end
   end
 
-  # 休憩回しの登録(設定▾の中)。休憩回しの範囲(現場ごと)と、交代ありの配置ごとの休憩に入る休憩回し
-  resource :relief_setting, only: %i[show update]
+  # 休憩回しの範囲(現場ごと)の切り替え。配置の画面の［全体で回す｜ローテーションごと］から送る。
+  # 前の「休憩回しの登録」の画面(設定▾の中)は 2026-11-28 に外した。開いたままのタブ・ブックマークは配置の画面へ
+  resource :relief_setting, only: :update
+  get "relief_setting", to: redirect("/rotation")
 
   # 時間割の記録(その日その時間その場所に誰がいたか)と、その日のメモ
   get "records", to: "records#show", as: :records

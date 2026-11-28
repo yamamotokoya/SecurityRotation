@@ -171,6 +171,9 @@
         });
       </script>
 
+      <%# 休憩回しの範囲の切り替え。まだ配置していない日も、作る前に選べるよう出す %>
+      <%= render "relief_mode_switch", closed: closed %>
+
       <% if @assignments.blank? %>
         <div class="empty-state">
           <h3>まだ配置していません</h3>
@@ -196,10 +199,6 @@
 
         <%= grade_legend %>
 
-        <p class="relief-mode-note">
-          休憩回しの範囲: <strong><%= Current.site.shared_relief? ? "すべての配置場所に入る" : "ローテーションごと・配置場所ごとに付ける" %></strong>
-          <%= link_to "変更", relief_setting_path %>
-        </p>
 
         <% if !closed && (suggestion = @rest_forecast&.suggestion) %>
           <%# 配置場所のカードへ落とすと、そこの人と入れ替わるだけで人数は変わらないので、落とす待機の欄を書く %>
@@ -271,7 +270,7 @@
               <% unless closed %>
               <p class="form-help standby-pool-help">
                 <% if @rest_forecast&.shared? %>
-                  時間割を作るとき、休憩回しの人は、名札に出ている所の休憩に入ります（休憩回しをローテーションごと・配置場所ごとに付けたいときは、休憩回しの範囲を<%= link_to "変更", relief_setting_path %>）。
+                  時間割を作るとき、休憩回しの人は、名札に出ている所の休憩に入ります（ローテーションごとに付けたいときは、上の［ローテーションごと］を押します）。
                 <% else %>
                   時間割を作るとき、休憩回しの人は名札に出ているローテーションへ入り、そのローテーションの休憩に順番に入ります。
                 <% end %>

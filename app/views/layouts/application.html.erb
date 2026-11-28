@@ -71,7 +71,6 @@
               <%= nav_settings_link "スタッフの登録・編集", manage_staffs_path, :staff_manage %>
               <%= nav_settings_link "配置場所の登録・編集", manage_posts_path, :post_manage %>
               <%= nav_settings_link "ローテーションの登録・編集", rotation_groups_path, :groups %>
-              <%= nav_settings_link "休憩回しの登録", relief_setting_path, :relief %>
               <%= nav_settings_link "資格", qualifications_path, :qualifications %>
               <% if Current.user&.admin? && !demo_organization %>
                 <span class="nav-settings-sep" role="separator"></span>

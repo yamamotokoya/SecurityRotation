@@ -1,16 +1,21 @@
-# 休憩回しの登録(設定▾の中。ROADMAP 2-16)。休憩回しは現場全体のきまりなので、ローテーションの画面から分けた。
-# 決めるのは休憩回しの範囲(Site#shared_relief)だけ: すべての配置場所に入る(標準)/ローテーションごと・配置場所ごとに付ける。
-# 選ぶとすぐ保存し、次に時間割を作るときから使う(作った時間割は変えない)。計算の決まりは SharedReliefScheduler の先頭。
-# 配置場所ごとに「どのローテーションの休憩回しが入るか」を選ぶ欄は、わかりにくいので 2026-11-26 に外した
+# 休憩回しの範囲(Site#shared_relief)の切り替え。配置の画面の［全体で回す｜ローテーションごと］(rotations/_relief_mode_switch)から送る。
+#   全体で回す(標準)   … 余った人(休憩回し)が、交代ありの配置も含めて現場のどこの休憩にも入る
+#   ローテーションごと … 余った人をローテーションごと・交代ありの配置ごとに付け、その中で休む
+# 現場のきまりなので、次に作る配置・時間割から使う(作った時間割は変えない)。計算の決まりは SharedReliefScheduler の先頭。
+# 範囲が変わると休憩回しの欄の分け方が変わるので、編集中の日に手動で休憩回しの欄へ入れた振り分け(WorkDay#standby_groups)は消す
+# (済んだ日は変えない)。前の「休憩回しの登録」の画面(設定▾の中)は 2026-11-28 に外し、配置の画面へまとめた
 class ReliefSettingsController < ApplicationController
-  def show
-  end
-
-  # 休憩回しの範囲(現場ごと)。すべての配置場所に入るか(標準)、ローテーションごと・配置場所ごとに付けるか
   def update
     shared = params[:shared_relief] == "1"
     Current.site.update!(shared_relief: shared)
-    mode = shared ? "すべての配置場所に入る" : "ローテーションごと・配置場所ごとに付ける"
-    redirect_to relief_setting_path, notice: "休憩回しの範囲を「#{mode}」にしました。次に時間割を作るときから使います。"
+    unless WorkDay.closed?(Current.work_date)
+      work_day = WorkDay.find_by(date: Current.work_date)
+      work_day.update!(standby_groups: {}) if work_day&.standby_groups.present?
+    end
+
+    mode = shared ? "全体で回す" : "ローテーションごと"
+    notice = "休憩回しを「#{mode}」にしました。"
+    notice += "作った時間割は前のままです。［この配置で時間割を再作成する］で作り直せます。" if ScheduleSlot.where(work_date: Current.work_date).exists?
+    redirect_to rotation_path, notice:
   end
 end

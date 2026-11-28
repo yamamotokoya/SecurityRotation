@@ -1,0 +1,19 @@
+<%# 休憩回しの範囲(Site#shared_relief)の切り替え(ReliefSettingsController の先頭)。押すとすぐ保存して読み直す。
+    今の側を紺で塗る(aria-pressed)。済んだ日は見るだけ(今の範囲を文字で出す) %>
+<% shared = Current.site.shared_relief? %>
+<div class="relief-switch" id="relief-mode">
+  <span class="relief-switch-label" id="relief-switch-label">休憩回し</span>
+  <% if local_assigns[:closed] %>
+    <strong class="relief-switch-current"><%= shared ? "全体で回す" : "ローテーションごと" %></strong>
+  <% else %>
+    <%= form_with url: relief_setting_path, method: :patch, class: "relief-switch-form", data: { turbo: false } do %>
+      <div class="relief-switch-buttons" role="group" aria-labelledby="relief-switch-label">
+        <button type="submit" name="shared_relief" value="1" class="relief-switch-button<%= " is-current" if shared %>" aria-pressed="<%= shared %>">全体で回す</button>
+        <button type="submit" name="shared_relief" value="0" class="relief-switch-button<%= " is-current" unless shared %>" aria-pressed="<%= !shared %>">ローテーションごと</button>
+      </div>
+    <% end %>
+  <% end %>
+  <p class="relief-switch-help">
+    <%= shared ? "余っている人が、ローテーションにも交代ありの配置にも、現場のどこの休憩にも入ります。" : "余っている人を、ローテーションごと・交代ありの配置ごとに付けます。付いた所の中だけで休憩に入ります。広くて移動に時間がかかる現場向けです。" %>現場のきまりなので、次に作る時間割から使います。
+  </p>
+</div>

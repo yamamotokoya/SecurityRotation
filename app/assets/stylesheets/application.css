@@ -715,7 +715,6 @@ textarea.form-control { min-height: 0; }
 .rotation-style-diagram .rs-arrow-dashed { stroke-dasharray: 4 3; }
 .rotation-style-diagram .rs-arrow-head { fill: var(--navy-2); }
 .rotation-style-diagram .rs-group { fill: none; stroke: var(--line-strong); stroke-width: 1.2; stroke-dasharray: 3 3; }
-.relief-mode-diagram { margin: 8px 0; }
 
 .checkbox-list { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .checkbox-inline { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-weight: 400; cursor: pointer; }
@@ -1152,6 +1151,20 @@ textarea.form-control { min-height: 0; }
 .policy-description-text { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.7; }
 .policy-description-text strong { color: var(--text); font-weight: 700; }
 
+/* 配置の画面の休憩回しの範囲の切り替え(rotations/_relief_mode_switch)。今の側を紺で塗る */
+.relief-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 12px 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.relief-switch-label { font-size: 14px; font-weight: 700; color: var(--navy); }
+.relief-switch-form { margin: 0; }
+.relief-switch-buttons { display: inline-flex; border: 1px solid var(--navy); border-radius: var(--radius-sm); overflow: hidden; }
+.relief-switch-button { min-height: 40px; padding: 6px 14px; border: 0; background: var(--surface); color: var(--navy);
+  font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.relief-switch-button + .relief-switch-button { border-left: 1px solid var(--navy); }
+.relief-switch-button.is-current { background: var(--navy); color: #fff; cursor: default; }
+.relief-switch-button:not(.is-current):hover { background: var(--bg); }
+.relief-switch-button:focus-visible { outline: 2px solid var(--navy-2); outline-offset: -4px; }
+.relief-switch-current { font-size: 14px; color: var(--navy); }
+.relief-switch-help { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
 .relief-mode-note { margin: 0; font-size: 13px; color: var(--muted); }
 .relief-mode-note a { font-weight: 700; margin-left: 6px; }
 .relief-mode-moved { margin: 0 0 16px; }
@@ -1934,20 +1947,10 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .rest-overview { margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); font-size: 14px; }
 .rest-unshared { margin: 0 0 16px; padding: 12px 16px; }
 .rest-unshared p, .rest-unshared ul { margin: 4px 0; }
-.relief-mode-form { display: grid; gap: 8px; }
-.relief-mode-lead { margin: -4px 0 12px; font-size: 14px; color: var(--muted); }
-.relief-mode-notes { margin: 12px 0 0; padding-left: 1.2em; font-size: 13px; line-height: 1.7; color: var(--muted); }
-@media (min-width: 760px) {
-  .relief-mode-form { grid-template-columns: 1fr 1fr; gap: 12px; }
-  .relief-mode-form noscript { grid-column: 1 / -1; }
-}
 
 /* 配置場所の「必要な時間」(11:00 〜 14:00) */
 .need-time-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .need-time-sep { color: var(--muted); }
-
-/* 休憩回しの登録(範囲を選ぶだけの1画面) */
-.relief-setting-page { max-width: 880px; }
 
 /* どのローテーションにも入っていない出勤の人の知らせ(.unassigned-pool-note)は、このファイルの終わりの方 */
 
@@ -4328,8 +4331,6 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   .manage-label::after { content: "："; }
 }
 
-/* 休憩回しの範囲の選択肢の名前は1行に収める(スマホでは字を少し小さくする。2026-11-22 作り手の声) */
-.relief-mode-card .type-title { white-space: nowrap; font-size: clamp(12px, 3.3vw, 17px); }
 
 /* ==================================================================
    「記録」の画面のタブ(時間割の記録・その日のメモ・トラブル報告・スタッフからの報告。records/_tabs)

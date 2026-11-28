@@ -6,16 +6,6 @@ class RotationGroupsHelperTest < ActionView::TestCase
     assert_not respond_to?(:rotation_style_diagram)
   end
 
-  test "休憩回しの範囲の図: ごとに付けるなら休憩回しは3人(ローテーション2つ・交代ありの配置)、すべてに入るなら1人から5か所へ矢印" do
-    own = relief_mode_diagram(:own)
-    cross = relief_mode_diagram(:cross)
-    assert_equal [ 3, 5 ], rotation_style_diagram_count(own)
-    assert_equal [ 1, 5 ], rotation_style_diagram_count(cross)
-    [ own, cross ].each do |svg|
-      %w[ローテーション1 ローテーション2 交代ありの配置].each { |name| assert_includes svg, ">#{name}</text>" }
-    end
-  end
-
   private
 
   # [休憩回しの人の数, 矢印の数]
