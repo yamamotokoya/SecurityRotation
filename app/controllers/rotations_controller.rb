@@ -230,9 +230,11 @@ class RotationsController < ApplicationController
   end
 
   # 「配置から時間割まで作る」ができたときの知らせ(notice と alert)
+  # 作れたことは時間割の画面が出ることで分かるので、「作成しました」の知らせは出さない(画面の一番上に出て、
+  # 表まで下へスクロールし直す手間になるため。作り手の声 2026-11-28)。自動で休憩の偏りを直した・作れなかった・
+  # 人数が足りないなど、画面を見ても分からないことだけを知らせる
   def daily_plan_messages(result)
-    notice = "「#{StaffAllocator::POLICIES[result.policy]}」の方針で自動配置し、ローテーションごとに#{result.groups.size}件の時間割を作成しました。"
-    notice += balanced_message(result.balanced) if result.balanced.any?
+    notice = balanced_message(result.balanced) if result.balanced.any?
     alerts = []
     if result.status == :partly_failed
       alerts << "一部のローテーションで時間割の作成に失敗しました: #{result.failed_groups.map(&:name).join("、")}"

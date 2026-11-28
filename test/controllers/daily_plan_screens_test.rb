@@ -27,7 +27,8 @@ class DailyPlanScreensTest < ActionDispatch::IntegrationTest
     post daily_plan_rotation_url, params: { policy: "standard" }
 
     assert_redirected_to board_rotation_groups_url
-    assert_match "「標準（条件を守る）」の方針で自動配置し、ローテーションごとに1件の時間割を作成しました。", flash[:notice]
+    # 作れたことは時間割の画面が出ることで分かるので、一番上の「作成しました」は出さない
+    assert_no_match(/時間割を作成しました/, flash[:notice].to_s)
     work_day = WorkDay.find_by!(date: Date.current)
     assert_equal [ @gate.id, @east.id ].sort, work_day.assignments.keys.map(&:to_i).sort
     assert ScheduleSlot.where(work_date: Date.current).exists?

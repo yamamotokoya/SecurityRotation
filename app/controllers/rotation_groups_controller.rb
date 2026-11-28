@@ -232,8 +232,8 @@ class RotationGroupsController < ApplicationController
 
     failed = results.reject { |r| r[:success] }
     if failed.empty?
-      redirect_to board_rotation_groups_path,
-        notice: "ローテーションごとに#{results.size}件の時間割を作成しました。ローテーションごとの交代時間・始業/終業時刻は各ローテーションの時間割画面から調整できます。"
+      # 作れたことは時間割の画面が出ることで分かるので、一番上の「作成しました」の知らせは出さない(2026-11-28 作り手の声)
+      redirect_to board_rotation_groups_path
     else
       names = failed.map { |r| r[:group]&.name }.compact.join("、")
       redirect_to board_rotation_groups_path, alert: "一部のローテーションで時間割の作成に失敗しました: #{names}"

@@ -27,8 +27,9 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     work_day = WorkDay.for(Date.current)
     work_day.update!(standby_groups: { "east" => [ 1 ] })
     patch relief_setting_url, params: { shared_relief: "0" }
-    assert_redirected_to rotation_url
-    assert_match(/\A休憩回しを「ローテーションごと」にしました。/, flash[:notice])
+    # 一番上の知らせは出さず、切り替えの所へ戻す(また下へスクロールし直さなくてよい)
+    assert_redirected_to rotation_url(anchor: "relief-mode")
+    assert_no_match(/休憩回し/, flash[:notice].to_s)
     assert_not sites(:one).reload.shared_relief?
     assert sites(:two).reload.shared_relief?, "ほかの現場の設定は変わらない"
     assert_empty work_day.reload.standby_groups
@@ -38,12 +39,13 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#relief-mode .relief-switch-help", text: /ローテーションごと・交代ありの配置ごとに付けます/
   end
 
-  test "時間割を作ってある日に切り替えると、作り直せることを知らせる" do
+  test "時間割を作ってある日に切り替えると、配置の画面に時間割が前のままだと知らせる" do
     staff = Staff.create!(name: "知らせ確認", staff_type: "アルバイト")
     ScheduleSlot.create!(rotation_group: @west, staff:, work_date: Date.current,
                          start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("08:30"))
+    WorkDay.for(Date.current).update!(assignments: { @office.id.to_s => [ staff.id ] })
     patch relief_setting_url, params: { shared_relief: "0" }
-    assert_match "作った時間割は前のままです。［この配置で時間割を再作成する］で作り直せます。", flash[:notice]
+    assert WorkDay.for(Date.current).schedule_outdated
   end
 
   test "ローテーションの画面には休憩回しの範囲の選択を出さず、配置の画面で切り替えると案内する" do

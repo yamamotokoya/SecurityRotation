@@ -21,7 +21,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     Staff.create!(name: "出勤太郎").work_histories.create!(work_date: Date.current)
     post daily_plan_rotation_url, params: { policy: "standard" }
     assert_redirected_to board_rotation_groups_path
-    assert_match(/標準（条件を守る）/, flash[:notice])
+    assert_no_match(/時間割を作成しました/, flash[:notice].to_s, "作れたことは時間割の画面で分かるので、一番上の知らせは出さない")
     assert ScheduleSlot.where(work_date: Date.current).exists?
 
     assert_raises(ActionController::RoutingError) do
@@ -346,7 +346,6 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     Staff.create!(name: "出勤二郎").work_histories.create!(work_date: Date.current)
 
     post daily_plan_rotation_url, params: { policy: "standard" }
-    assert_match "自動配置し", flash[:notice]
     assert_equal "出勤者が1人足りません（必要 3人 ／ 出勤 2人）。人が入らない配置場所があります。", flash[:alert]
     assert WorkDay.find_by(date: Date.current).assignments.present?
 

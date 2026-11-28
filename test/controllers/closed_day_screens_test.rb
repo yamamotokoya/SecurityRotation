@@ -71,7 +71,7 @@ class ClosedDayScreensTest < ActionDispatch::IntegrationTest
     open_day(Date.current)
     post generate_by_code_rotation_groups_url
     assert_redirected_to board_rotation_groups_url
-    assert_match "件の時間割を作成しました", flash[:notice]
+    assert ScheduleSlot.where(work_date: Date.current).exists?
     post generate_schedule_rotation_group_url(@group)
     assert_match "1日の時間割を作成しました", flash[:notice]
   end
