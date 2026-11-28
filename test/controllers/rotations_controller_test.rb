@@ -98,6 +98,46 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ a.id, b.id ], work_day.reload.assignments[gate.id.to_s]
   end
 
+  test "時間割を作ったあとに名札を動かすと、配置と時間割の画面で時間割が前の配置のままだと知らせ、作り直すと消える" do
+    PostActivation.delete_all
+    gate = Post.create!(name: "東口", required_count: 1, rotation_type: "single_post")
+    gate.post_activations.create!(active_date: Date.current)
+    a, b = %w[青木 石田].map { |n| Staff.create!(name: n, staff_type: "アルバイト").tap { |s| s.work_histories.create!(work_date: Date.current) } }
+    post daily_plan_rotation_path, params: { policy: "standard" }
+    work_day = WorkDay.find_by!(date: Date.current)
+    assert_not work_day.schedule_outdated
+    get rotation_path
+    assert_select ".schedule-outdated-note", count: 0
+
+    holder = work_day.assignments[gate.id.to_s].first
+    other = ([ a.id, b.id ] - [ holder ]).first
+    patch rotation_path, params: { staff_id: holder, target_slot_id: other, from_id: gate.id.to_s, to_id: "unassigned" }, as: :json
+    assert work_day.reload.schedule_outdated
+
+    get rotation_path
+    assert_select ".schedule-outdated-note", text: /時間割（スタッフの共有リンクも）は、まだ前の配置のままです/
+    assert_select ".schedule-outdated-note a[href='#make-schedule']"
+    assert_select "#make-schedule .btn-submit-schedule", text: "この配置で時間割を再作成する"
+    get board_rotation_groups_path
+    assert_select ".schedule-outdated-note a[href=?]", rotation_path(anchor: "make-schedule"), text: "配置に戻って作り直す"
+
+    post generate_by_code_rotation_groups_path
+    assert_not work_day.reload.schedule_outdated
+    get board_rotation_groups_path
+    assert_select ".schedule-outdated-note", count: 0
+  end
+
+  test "時間割を作る前に名札を動かしても、時間割が古いとは知らせない" do
+    gate = Post.create!(name: "西口", required_count: 1, rotation_type: "single_post")
+    a, b = %w[上田 江藤].map { |n| Staff.create!(name: n, staff_type: "アルバイト").tap { |s| s.work_histories.create!(work_date: Date.current) } }
+    ScheduleSlot.where(work_date: Date.current).delete_all
+    work_day = WorkDay.find_or_create_by!(date: Date.current)
+    work_day.update!(assignments: { gate.id.to_s => [ a.id ] }, unassigned_staff_ids: [ b.id ])
+    patch rotation_path, params: { staff_id: a.id, target_slot_id: b.id, from_id: gate.id.to_s, to_id: "unassigned" }, as: :json
+    assert_response :success
+    assert_not work_day.reload.schedule_outdated
+  end
+
   test "配置のカードに、点数の代わりに評価の札と配置場所の条件を出す" do
     PostActivation.delete_all # ほかの配置場所はこの日は使わない
     gate = Post.create!(name: "正面ゲート", required_count: 2, rotation_type: "single_post", important: true, min_a_count: 1)

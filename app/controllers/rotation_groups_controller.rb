@@ -227,6 +227,8 @@ class RotationGroupsController < ApplicationController
       redirect_to rotation_path, alert: "配置場所またはスタッフが登録されていないため、時間割を作成できませんでした。"
       return
     end
+    # 今の配置で作り直したので、「時間割が前の配置のまま」の印は消す(WorkDay の先頭)
+    Current.work_day.update!(schedule_outdated: false)
 
     failed = results.reject { |r| r[:success] }
     if failed.empty?

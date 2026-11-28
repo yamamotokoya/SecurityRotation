@@ -38,6 +38,12 @@
   <% if work_day_closed? %>
     <%= render "shared/closed_day_note" %>
   <% else %>
+    <%# 時間割を作ったあとに配置の画面で名札を動かした(WorkDay の先頭)。時間割はまだ前の配置のまま %>
+    <% if Current.work_day.schedule_outdated %>
+      <div class="alert alert-warning schedule-outdated-note no-print">
+        配置の画面で配置が変わっています。この時間割（スタッフの共有リンクも）は、まだ前の配置のままです。<%= link_to "配置に戻って作り直す", rotation_path(anchor: "make-schedule") %>
+      </div>
+    <% end %>
     <%= onboarding_hint(Current.work_day.share_token ? :board_shared : :board) %>
   <% end %>
 

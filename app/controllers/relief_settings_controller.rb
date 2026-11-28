@@ -8,14 +8,16 @@ class ReliefSettingsController < ApplicationController
   def update
     shared = params[:shared_relief] == "1"
     Current.site.update!(shared_relief: shared)
+    schedule_exists = ScheduleSlot.where(work_date: Current.work_date).exists?
     unless WorkDay.closed?(Current.work_date)
       work_day = WorkDay.find_by(date: Current.work_date)
-      work_day.update!(standby_groups: {}) if work_day&.standby_groups.present?
+      # 時間割を作ってある日は、時間割が前の範囲のままになったことを覚えておく(WorkDay の先頭)
+      work_day&.update!(standby_groups: {}, schedule_outdated: work_day.schedule_outdated || schedule_exists)
     end
 
     mode = shared ? "全体で回す" : "ローテーションごと"
     notice = "休憩回しを「#{mode}」にしました。"
-    notice += "作った時間割は前のままです。［この配置で時間割を再作成する］で作り直せます。" if ScheduleSlot.where(work_date: Current.work_date).exists?
+    notice += "作った時間割は前のままです。［この配置で時間割を再作成する］で作り直せます。" if schedule_exists
     redirect_to rotation_path, notice:
   end
 end

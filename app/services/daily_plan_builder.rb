@@ -48,6 +48,8 @@ class DailyPlanBuilder
       # 配置からやり直すので、その日の時間割のマスの変更は持ち越さない(ScheduleOverride の先頭)
       results = RotationScheduleGenerator.call_grouped_by_code(date: @date, assignments: work_day.assignments,
                                                                standby: work_day.standby_groups, clear_changes: true)
+      # 今の配置で作り直したので、「時間割が前の配置のまま」の印は消す(WorkDay の先頭)
+      work_day.update!(schedule_outdated: false)
       groups = results.map { |r| r[:group] }
       failed = results.reject { |r| r[:success] }.map { |r| r[:group] }.compact
       allocation.status = failed.empty? ? :created : :partly_failed

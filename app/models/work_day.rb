@@ -4,6 +4,11 @@
 #
 # assignments は { "ポストID(文字列)" => [スタッフID, ...] } の形式
 # (以前 session[:assignments] に入れていたものと同じ形)。
+#
+# schedule_outdated: 時間割を作ったあとに、配置の画面で名札を動かした(か休憩回しの範囲を切り替えた)印。
+# 時間割はまだ前の配置のまま(スタッフの共有リンクも前のまま)なので、配置の画面と時間割の画面の上で知らせ、
+# 作り直しへ案内する。まとめて時間割を作り直す(［この配置で時間割を再作成する］・［配置から時間割まで作る］)と消える。
+# 時間割の画面でマスを変えるのは時間割そのものを直すことなので、この印は付けない(2026-11-28)
 class WorkDay < ApplicationRecord
   include SiteScoped
   validates :date, presence: true, uniqueness: { scope: :site_id }

@@ -95,6 +95,11 @@
         <div class="alert alert-warning">
           前回の配置のあとに、<%= work_day_word %>必要な配置場所か出勤の人が変わりました。下の配置は古いままなので、「配置から時間割まで作る」をもう一度押してください。
         </div>
+      <% elsif @work_day.schedule_outdated && @schedule_exists && @assignments.present? && !closed %>
+        <%# 時間割を作ったあとに名札を動かした(WorkDay の先頭)。作り直すボタンはカードの下の1つ(オレンジ) %>
+        <div class="alert alert-warning schedule-outdated-note">
+          配置を変えました。時間割（スタッフの共有リンクも）は、まだ前の配置のままです。直し終わったら、<%= link_to "［この配置で時間割を再作成する］", "#make-schedule" %>を押してください。
+        </div>
       <% end %>
 
       <%# 毎朝押すのは［配置から時間割まで作る］の1つ(ROADMAP 2-14。自動配置と時間割の作成を続けて行う)。

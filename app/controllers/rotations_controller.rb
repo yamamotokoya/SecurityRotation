@@ -182,8 +182,10 @@ class RotationsController < ApplicationController
     end
     [ from_id, to_id ].each { |p_id| notes[p_id]["warnings"] = [] if notes[p_id] }
 
+    # 時間割を作ってある日は、時間割が前の配置のままになったことを覚えておく(WorkDay の先頭)
     work_day.update!(assignments: assignments, unassigned_staff_ids: unassigned, assignment_notes: notes,
-                     standby_groups: standby.reject { |_, ids| ids.empty? })
+                     standby_groups: standby.reject { |_, ids| ids.empty? },
+                     schedule_outdated: work_day.schedule_outdated || ScheduleSlot.where(work_date: Current.work_date).exists?)
 
     render json: { status: "success" }
   rescue => e

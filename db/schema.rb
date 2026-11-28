@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_090000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -487,6 +487,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_090000) do
     t.date "date", null: false
     t.string "policy"
     t.boolean "posts_decided", default: false, null: false
+    t.boolean "schedule_outdated", default: false, null: false
     t.string "share_token"
     t.json "shared_relief", default: {}, null: false
     t.integer "site_id", null: false
