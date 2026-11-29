@@ -46,6 +46,8 @@
         <%# 毎日使う画面を左から、最初に決める画面は「設定▾」にまとめる。
             スマホでは、毎日の画面を1列に並べて横にスクロールし、設定▾はその右に固定する
             (スクロールする枠の中に置くと、開いた中身が切れて見えるため)。使い方・ログアウトはロゴの段の右 %>
+        <%# 現場の登録(SiteSetupsController)では、まだ現場が無いので、メニューと日付の帯は出さない(ログアウトだけ) %>
+        <% unless content_for?(:before_site) %>
         <div class="navbar-menu">
           <%# 開いている画面の名前は見える位置まで送る(nav-scroll) %>
           <div class="navbar-links" data-controller="nav-scroll">
@@ -82,12 +84,13 @@
             </div>
           </details>
         </div>
+        <% end %>
         <div class="nav-account" id="nav-account">
           <%# 運営者(サービスの持ち主)だけ。LP を見た人から支払いまでの数(FunnelsController) %>
           <% if Current.user&.operator? %>
             <%= nav_link "数字", funnel_path, :funnel %>
           <% end %>
-          <%= nav_link "使い方", help_path, :help %>
+          <%= nav_link "使い方", help_path, :help unless content_for?(:before_site) %>
           <% if demo_organization %>
             <%= button_to "見本を終える", demo_path, method: :delete, class: "nav-link", form_class: "nav-logout-form" %>
           <% else %>
@@ -102,7 +105,7 @@
       <%= render "demos/band", organization: demo_organization %>
     <% end %>
 
-    <% if authenticated? %>
+    <% if authenticated? && !content_for?(:before_site) %>
       <%# ★ 追加: 編集中の現場と日付。前日に翌日分を準備するときに取り違えないよう、
           今日以外を編集しているときは帯の色を変えて目立たせる %>
       <% other_day = Current.work_date != Date.current %>

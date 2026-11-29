@@ -37,6 +37,7 @@ class PostsController < ApplicationController
 
     if @post.save
       flash_skipped_schedules(PostGroupMembership.sync!(@post))
+      add_to_decided_days_if_base(@post)
       redirect_to manage_posts_path, notice: "配置場所「#{@post.name}」を作成しました。"
     else
       build_blank_requirement(@post)
@@ -45,10 +46,15 @@ class PostsController < ApplicationController
   end
 
   def update
+    was_base = PostActivation.base_post?(@post.id)
     if @post.update(post_params)
       flash_skipped_schedules(PostGroupMembership.sync!(@post))
-      # return_to があればそこへ、なければ登録・編集の画面へ
-      redirect_to url_from(params[:return_to]) || manage_posts_path, notice: "配置場所の情報を更新しました。"
+      add_to_decided_days_if_base(@post, was_base:)
+      # return_to があればそこへ、なければ登録・編集の画面へ。
+      # 登録・編集の一覧の行で時間だけ直したとき(inline)は、その行へ戻すだけにする
+      # (上に知らせを出すと、見えない所に出るだけなので)
+      notice = params[:inline].present? ? nil : "配置場所の情報を更新しました。"
+      redirect_to url_from(params[:return_to]) || manage_posts_path, notice: notice
     else
       build_blank_requirement(@post)
       render :edit, status: :unprocessable_entity
@@ -157,6 +163,16 @@ class PostsController < ApplicationController
   end
 
   private
+
+  # 基本にした(か基本のローテーションに入った)ときは、もう決めた日のうち今日以降の日にも「必要」で足す
+  # (PostActivation の先頭の「あとで基本にしたとき」)
+  # 新しく基本になったときだけ足す(前から基本で、交代のしかたなどを変えただけのときは足さない。
+  # 決めた日に手動で「不要」にしていた分を「必要」に戻さないように)
+  def add_to_decided_days_if_base(post, was_base: false)
+    return if was_base
+
+    PostActivation.add_base_posts_to_decided_days!([ post.id ])
+  end
 
   # 切り替えたあとは、スイッチを押した画面へ戻る(配置の画面の［編集］からなら return_to で開いたまま戻す)
   def back_to_switches(**flash_options)

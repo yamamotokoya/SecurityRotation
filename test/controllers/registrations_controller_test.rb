@@ -4,15 +4,14 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
   include ActionMailer::TestHelper
 
   def signup_params(**overrides)
-    { signup: { email_address: "new@example.com", password: "password123", site_name: "○○ビル", terms_agreed: "1", website: "" }.merge(overrides) }
+    { signup: { email_address: "new@example.com", password: "password123", terms_agreed: "1", website: "" }.merge(overrides) }
   end
 
-  test "申し込むと会社・現場・管理者ができ、14日目の終わりまでのお試しが付き、確認のメールが届く" do
+  test "申し込むと会社・管理者ができ、14日目の終わりまでのお試しが付き、確認のメールが届き、現場の登録へ進む" do
     assert_emails 1 do
       perform_enqueued_jobs { post signup_url, params: signup_params }
     end
-    assert_redirected_to rotation_url(anchor: "onboarding")
-    assert_match(/\A登録しました。2週間（\d+月\d+日\(.\)まで）は、法人プランと同じく、すべての機能を無料で使えます。/, flash[:notice])
+    assert_redirected_to new_site_setup_url
 
     user = User.find_by!(email_address: "new@example.com")
     assert user.admin?
@@ -23,12 +22,63 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     assert_in_delta Time.current, organization.trial_started_at, 1.minute
     assert_equal (Date.current + 13).in_time_zone.change(hour: 23, min: 59, sec: 59), organization.trial_ends_at
     assert_nil organization.trial_extended_at
-    assert_equal [ "○○ビル" ], organization.sites.pluck(:name)
+    assert_empty organization.sites, "現場は、次の現場の登録で作る"
+    assert_equal Organization::UNNAMED, organization.name
 
-    # そのままログインしていて、自分の現場が開く
+    # 現場を作る前にほかの画面を開いても、現場の登録へ戻す
+    get posts_url
+    assert_redirected_to new_site_setup_url
+
+    get new_site_setup_url
+    assert_response :success
+    assert_select "input[name='site[name]']"
+    assert_select "input[name='site[start_time]'][value='08:00']"
+    assert_select "input[name='site[end_time]'][value='17:00']"
+
+    post site_setup_url, params: { site: { name: "○○ビル", start_time: "09:00", end_time: "18:00" } }
+    assert_redirected_to rotation_url(anchor: "onboarding")
+    assert_match(/\A現場「○○ビル」を登録しました。2週間（\d+月\d+日\(.\)まで）は、法人プランと同じく、すべての機能を無料で使えます。\z/, flash[:notice])
+    site = organization.sites.sole
+    assert_equal "09:00〜18:00", site.hours_label
+    assert_equal "○○ビル", organization.reload.name, "仮の会社名は現場名にそろえる"
+
+    # そのままログインしていて、自分の現場が開く。現場の登録はもう開かない
     get posts_url
     assert_response :success
     assert_no_match "FixturePostOne", response.body
+    get new_site_setup_url
+    assert_redirected_to rotation_url
+  end
+
+  test "現場の登録を通らずに会社の設定で現場を足しても、仮の会社名を現場名にそろえる" do
+    post signup_url, params: signup_params
+    organization = User.find_by!(email_address: "new@example.com").organization
+    post organization_sites_url, params: { site: { name: "△△ホール" } }
+    assert_equal "△△ホール", organization.reload.name
+  end
+
+  test "現場の登録を二重に送っても、現場は1つだけ" do
+    post signup_url, params: signup_params
+    organization = User.find_by!(email_address: "new@example.com").organization
+    organization.sites.create!(name: "先に作った現場") # 1つ目の送信が先に済んだ
+    assert_no_difference -> { organization.sites.count } do
+      post site_setup_url, params: { site: { name: "○○ビル", start_time: "09:00", end_time: "18:00" } }
+    end
+    assert_redirected_to rotation_url
+  end
+
+  test "現場の登録で、現場名か始業・終業が無ければ作らずにエラーを出す" do
+    post signup_url, params: signup_params
+    organization = User.find_by!(email_address: "new@example.com").organization
+
+    post site_setup_url, params: { site: { name: "", start_time: "09:00", end_time: "18:00" } }
+    assert_response :unprocessable_content
+    assert_match "現場名を入力してください", response.body
+
+    post site_setup_url, params: { site: { name: "○○ビル", start_time: "", end_time: "" } }
+    assert_response :unprocessable_content
+    assert_match "始業を入れてください", response.body
+    assert_empty organization.sites.reload
   end
 
   test "見えない入力欄に何か入っていたら作らない" do

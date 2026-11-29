@@ -97,7 +97,7 @@
         </div>
       <% elsif @work_day.schedule_outdated && @schedule_exists && @assignments.present? && !closed %>
         <%# 時間割を作ったあとに名札を動かした(WorkDay の先頭)。作り直すボタンはカードの下の1つ(オレンジ) %>
-        <div class="alert alert-warning schedule-outdated-note">
+        <div class="alert alert-warning schedule-outdated-note" id="schedule-outdated">
           配置を変えました。時間割（スタッフの共有リンクも）は、まだ前の配置のままです。直し終わったら、<%= link_to "［この配置で時間割を再作成する］", "#make-schedule" %>を押してください。
         </div>
       <% end %>

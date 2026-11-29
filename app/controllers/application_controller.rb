@@ -140,7 +140,10 @@ class ApplicationController < ActionController::Base
     Current.site = sites.find_by(id: session[:site_id]) || sites.first
     return if Current.site || allowed_without_site?
 
-    if Current.user.admin?
+    if Current.user.admin? && !Current.user.organization.sites.exists?
+      # 申し込んだばかりで、まだ現場が無い(Signup の先頭)。まず現場の登録へ
+      redirect_to new_site_setup_path
+    elsif Current.user.admin?
       redirect_to organization_path, alert: "現場を1つ以上登録してください。"
     else
       render plain: "担当の現場がありません。会社の管理者に、担当の現場を設定してもらってください。", status: :forbidden

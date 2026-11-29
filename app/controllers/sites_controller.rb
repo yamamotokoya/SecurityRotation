@@ -12,6 +12,7 @@ class SitesController < ApplicationController
 
     site = Current.user.organization.sites.new(params.expect(site: [ :name ]))
     if site.save
+      Current.user.organization.name_after_first_site!(site)
       session[:site_id] = site.id
       redirect_to organization_path, notice: "現場「#{site.name}」を追加しました。画面の上の現場の切り替えで選べます。"
     else
@@ -20,10 +21,11 @@ class SitesController < ApplicationController
   end
 
   def update
-    if @site.update(params.expect(site: [ :name ]))
-      redirect_to organization_path, notice: "現場名を「#{@site.name}」に変更しました。"
+    # 現場名と始業・終業(Site の先頭)。始業・終業を変えても、もう作ったローテーションの時刻は変えない
+    if @site.update(params.expect(site: %i[name start_time end_time]))
+      redirect_to organization_path, notice: "現場「#{@site.name}」を変更しました。"
     else
-      redirect_to organization_path, alert: "現場名を入れてください。"
+      redirect_to organization_path, alert: @site.errors.full_messages.join("。")
     end
   end
 

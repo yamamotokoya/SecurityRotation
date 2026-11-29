@@ -224,7 +224,7 @@ class RestForecast
       post = @posts.find { |p| @key_by_post[p.id] == key }
       name = key.first == "multi_post" && !key.last.to_s.start_with?("SINGLE_POST_") ? key.last : post.name
       group = RotationGroup.find_by(name:) ||
-        RotationGroup.new(name:, rotation_type: key.first, start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
+        RotationGroup.new(name:, rotation_type: key.first, start_time: (Current.site || Site.new).default_start_time, end_time: (Current.site || Site.new).default_end_time, slot_duration_minutes: 30)
       group.rotation_type = post.rotation_type_on(@date) if group.new_record?
       [ key, group ]
     end

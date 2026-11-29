@@ -157,9 +157,22 @@ class RotationGroupsController < ApplicationController
   # 交代ありの配置の専用グループ(single_post)も同じ編集画面で、時刻と交代の間隔だけを変える
   # (名前と回る配置場所は配置場所の画面で決まるので出さない)。
   # 以前の「時間割の設定」(edit_settings)は、やることが被るので 2026-11-27 にこの画面へまとめた
+  # 配置場所の登録・編集の画面で選んだ配置場所(post_ids)があれば、最初からチェックを入れ、
+  # 名前も配置場所の名前をつないだものにしておく(posts/manage の［選んだ配置場所でローテーションを作る］。2026-11-28)
   def new
-    @rotation_group = RotationGroup.new(rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
-                                        end_time: Time.zone.parse("17:00"), slot_duration_minutes: 30)
+    # 時刻は現場の始業・終業から始める(Site の先頭)
+    @rotation_group = RotationGroup.new(rotation_type: "multi_post", start_time: Current.site.default_start_time,
+                                        end_time: Current.site.default_end_time, slot_duration_minutes: 30)
+    picked = picked_cycle_posts
+    if (params.key?(:post_ids) || params[:from] == "manage") && picked.size < RotationGroup::MIN_CYCLE_POSTS
+      redirect_to manage_posts_path(anchor: "make-rotation"),
+                  alert: "ローテーションにする配置場所を、#{RotationGroup::MIN_CYCLE_POSTS}カ所以上選んでください。"
+      return
+    end
+    if picked.any?
+      @rotation_group.chosen_posts = picked
+      @rotation_group.name = picked.map(&:name).join("・")
+    end
     load_cycle_post_choices
   end
 
@@ -360,8 +373,8 @@ class RotationGroupsController < ApplicationController
 
       RotationGroup.find_or_create_by!(name: post.name) do |g|
         g.rotation_type = "single_post"
-        g.start_time = Time.zone.parse("08:00")
-        g.end_time = Time.zone.parse("17:00")
+        g.start_time = Current.site.default_start_time
+        g.end_time = Current.site.default_end_time
         g.slot_duration_minutes = 30
       end.post_ids |= [ post.id ]
     end
@@ -412,6 +425,12 @@ class RotationGroupsController < ApplicationController
     end
 
     if saved
+      # 基本のローテーションにした・基本のローテーションに配置場所を入れたときは、もう決めた日のうち
+      # 今日以降の日にも「必要」で足す(PostActivation の先頭の「あとで基本にしたとき」)
+      if @rotation_group.base_rotation?
+        added = @rotation_group.saved_change_to_base_rotation? ? @rotation_group.chosen_posts : @rotation_group.chosen_posts - members_before
+        PostActivation.add_base_posts_to_decided_days!(added.map(&:id))
+      end
       alerts = [ (overnight_alert(@rotation_group) unless was_overnight) ]
       # 出勤が上限を超えた日に、時間割を一から作らなかった班(PostGroupMembership の先頭)
       if skipped.any?
@@ -431,6 +450,14 @@ class RotationGroupsController < ApplicationController
 
   # 循環グループに入れられる配置場所: 交代ありの配置場所と、このグループに入っている配置場所。
   # ほかの循環グループに入っている配置場所は、どこで使っているかを出して選べないようにする
+  # 配置場所の登録・編集の画面で選んだ、まだどのローテーションにも入っていない交代ありの配置場所(並びは選んだ画面と同じ名前の順)
+  def picked_cycle_posts
+    ids = Array(params[:post_ids]).map(&:to_i).reject(&:zero?)
+    return [] if ids.empty?
+
+    Post.where(id: ids, rotation_type: %w[single_post multi_post]).order(:name).reject(&:in_cycle?)
+  end
+
   def load_cycle_post_choices
     own_name = @rotation_group.name_in_database
     posts = Post.where(rotation_type: %w[single_post multi_post]).order(:name).to_a

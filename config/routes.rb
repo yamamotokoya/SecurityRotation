@@ -78,6 +78,8 @@ Rails.application.routes.draw do
     resources :photos, only: :show, controller: "trouble_report_photos"
   end
   # 現場のルール(今の現場)。責任者・管理者が書き、スタッフは共有リンクの画面で読む
+  # 現場の登録(初めて使う人が申し込みのすぐあとに、現場名と始業・終業を決めて最初の現場を作る)
+  resource :site_setup, only: %i[new create], path: "site/setup"
   resource :site_rule, only: %i[edit update]
   resources :posts do
     member do

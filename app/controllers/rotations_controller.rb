@@ -13,8 +13,8 @@ class RotationsController < ApplicationController
     # 班が1つも無い場合は、最初の班を作成
     @rotation_group = RotationGroup.first_or_create!(
       name: "本日のローテーション",
-      start_time: Time.zone.parse("08:00"),
-      end_time: Time.zone.parse("17:00"),
+      start_time: Current.site.default_start_time,
+      end_time: Current.site.default_end_time,
       slot_duration_minutes: 30
     )
 

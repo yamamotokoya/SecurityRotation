@@ -24,20 +24,30 @@
 
   <h3 class="section-heading">現場</h3>
   <p class="form-help">時間割は現場ごとに作ります。配置場所・出勤・時間割・NGペア・スタッフの備考は現場ごとに分かれ、ほかの現場からは見えません。</p>
+  <p class="form-help">始業・終業は、新しく作るローテーション・配置場所の時刻の初めの値です。変えても、もう作ったローテーションの時刻は変わりません（ローテーションの画面で直します）。</p>
   <% if @organization.personal? && @organization.in_trial? %>
     <p class="form-help trial-features-note">お試し中は、法人プランと同じく現場やログインできる人を足せます。試用が終わると、使えるのはいちばん先に作った現場と、いちばん先に登録した管理者だけになります（足した現場・人のデータは消えずに残り、法人プランにするとまた使えます）。</p>
   <% end %>
   <div class="table-card">
     <div class="table-wrapper">
       <table class="data-table table-stack">
-        <thead><tr><th>現場名</th><th>スタッフ</th><th>操作</th></tr></thead>
+        <thead><tr><th>現場名と始業・終業</th><th>スタッフ</th><th>操作</th></tr></thead>
         <tbody>
           <% @sites.each do |site| %>
             <tr>
               <td class="cell-main">
-                <%= form_with model: site, url: organization_site_path(site), method: :patch, class: "template-bar-form" do |f| %>
+                <%# 始業・終業は、新しく作るローテーションの初めの時刻(Site の先頭) %>
+                <%= form_with model: site, url: organization_site_path(site), method: :patch, class: "template-bar-form site-hours-form" do |f| %>
                   <%= f.text_field :name, class: "form-control", required: true, aria: { label: "現場名" } %>
-                  <%= f.submit "名前を変更", class: "btn btn-outline btn-sm" %>
+                  <span class="need-time-row">
+                    <%= f.time_field :start_time, value: site.start_time&.strftime("%H:%M"), class: "form-control form-control-narrow", aria: { label: "「#{site.name}」の始業" } %>
+                    <span class="need-time-sep">〜</span>
+                    <%= f.time_field :end_time, value: site.end_time&.strftime("%H:%M"), class: "form-control form-control-narrow", aria: { label: "「#{site.name}」の終業" } %>
+                  </span>
+                  <%= f.submit "変更", class: "btn btn-outline btn-sm" %>
+                <% end %>
+                <% unless site.hours_set? %>
+                  <p class="form-help">始業・終業を決めていないので、新しいローテーションは<%= site.hours_label %>で作ります。</p>
                 <% end %>
               </td>
               <td data-label="スタッフ"><%= site.site_staffs.size %>名

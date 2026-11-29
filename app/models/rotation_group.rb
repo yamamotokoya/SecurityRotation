@@ -185,8 +185,9 @@ class RotationGroup < ApplicationRecord
 
       group = find_or_create_by!(name: name) do |g|
         g.rotation_type = type
-        g.start_time = Time.zone.parse("08:00")
-        g.end_time = Time.zone.parse("17:00")
+        # 時刻は現場の始業・終業から始める(Site の先頭。決めていない現場は 8:00〜17:00)
+        g.start_time = Current.site&.default_start_time || Time.zone.parse(Site::DEFAULT_START)
+        g.end_time = Current.site&.default_end_time || Time.zone.parse(Site::DEFAULT_END)
         g.slot_duration_minutes = 30
       end
       group.update!(rotation_type: type) unless group.rotation_type == type

@@ -1,12 +1,14 @@
 # 個人での申し込み(/signup)の入力。会社・現場・管理者のユーザーをまとめて作り、
-# 試用(Organization::TRIAL_DAYS 日。延長の決まりは Organization の先頭)を付ける。会社名は現場名と同じにしておき、あとで会社の設定で変えられる。
+# 試用(Organization::TRIAL_DAYS 日。延長の決まりは Organization の先頭)を付ける。
+# 現場は作らない。申し込みのあと「現場の登録」(SiteSetupsController)で、現場名と始業・終業を決めてから作る
+# (2026-11-28 作り手の声。申し込みの入力を減らし、最初に現場の時間を決めてもらう)。
+# 会社名は、それまで Organization::UNNAMED にしておき、現場の登録で現場名と同じにする(あとで会社の設定で変えられる)。
 class Signup
   include ActiveModel::Model
   include ActiveModel::Attributes
 
   attribute :email_address, :string
   attribute :password, :string
-  attribute :site_name, :string
   attribute :terms_agreed, :boolean
   # 申し込みの来た元。見本(DemoSite の先頭)の帯の「申し込む」から来たときだけ "demo"。
   # 会社の signup_source に残し、/numbers の「見本から申し込んだ」で数える
@@ -16,7 +18,6 @@ class Signup
 
   validates :email_address, presence: { message: "を入れてください" },
     format: { with: URI::MailTo::EMAIL_REGEXP, message: "の形が正しくありません", allow_blank: true }
-  validates :site_name, presence: { message: "を入れてください" }
   validates :password, length: { minimum: 8, maximum: 72, message: "は8文字以上にしてください" }
   validates :terms_agreed, acceptance: { message: "に同意してください" }
   validate :email_not_taken
@@ -24,7 +25,7 @@ class Signup
   attr_reader :user
 
   def self.human_attribute_name(attr, options = {})
-    { "email_address" => "メールアドレス", "password" => "パスワード", "site_name" => "現場名",
+    { "email_address" => "メールアドレス", "password" => "パスワード",
       "terms_agreed" => "利用規約とプライバシーポリシー" }.fetch(attr.to_s) { super }
   end
 
@@ -38,10 +39,9 @@ class Signup
     return false unless valid?
 
     ActiveRecord::Base.transaction do
-      organization = Organization.start_personal_trial(name: site_name.strip)
+      organization = Organization.start_personal_trial(name: Organization::UNNAMED)
       organization.signup_source = "demo" if source == "demo"
       organization.save!
-      organization.sites.create!(name: site_name.strip)
       @user = organization.users.create!(email_address:, password:, role: "admin")
     end
     true

@@ -1081,6 +1081,10 @@ textarea.form-control { min-height: 0; }
 .caution-text { overflow-wrap: anywhere; }
 /* 「気をつけること」から飛んできた配置場所のカード。上の帯に隠れないよう少し下げて止め、枠で示す */
 .post-card { scroll-margin-top: 88px; }
+/* 配置の画面で、休憩回しを切り替えたあとに戻る所(ReliefSettingsController)。広い幅では上の帯(.navbar)が
+   画面に固定されるので、その下に隠れないよう帯の分だけ下で止める(2026-11-28 作り手の声) */
+#schedule-outdated, #relief-mode { scroll-margin-top: 76px; }
+@media (max-width: 960px) { #schedule-outdated, #relief-mode { scroll-margin-top: 12px; } }
 .post-card:target { outline: 2px solid var(--warn); outline-offset: 2px; }
 @media (max-width: 1023px) { .post-card { scroll-margin-top: 12px; } }
 
@@ -4320,6 +4324,21 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .manage-label { display: none; }
 .manage-actions { justify-self: end; }
 .manage-note { margin: 12px 0 0; font-size: 13px; }
+/* 配置場所の登録・編集で、選んだ配置場所からローテーションを作る(posts/manage) */
+.make-rotation-form { margin: 0; }
+.make-rotation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px;
+  scroll-margin-top: 76px; }
+.make-rotation-help { margin: 0; flex: 1 1 280px; font-size: 13px; color: var(--muted); }
+.manage-pick { width: 20px; height: 20px; margin: 0; accent-color: var(--navy); flex: none; }
+.manage-pick-space { width: 20px; flex: none; }
+/* 行の中で決める必要な時間・休憩の時間。保存したら、この行に戻って少し色を付ける */
+.manage-row { scroll-margin-top: 76px; }
+.manage-row:target { background: var(--group-bg); }
+.manage-time { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; font-size: 13px; }
+.manage-time-label { color: var(--muted); font-weight: 700; }
+.manage-time .need-time-row { flex: none; flex-wrap: nowrap; gap: 6px; }
+.manage-time .form-control { width: 7.5em; min-width: 0; height: 36px; padding: 4px 8px; font-size: 14px; }
+.manage-time-help { color: var(--muted); font-size: 12px; }
 @media (max-width: 640px) {
   .manage-row-head { display: none; }
   .manage-row { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 12px 12px 16px; }
@@ -4327,9 +4346,11 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   .manage-count { grid-column: 1; grid-row: 2; color: var(--muted); font-size: 13px; }
   .manage-group { grid-column: 1; grid-row: 3; color: var(--muted); font-size: 13px; }
   .manage-actions { grid-column: 2; grid-row: 1 / span 3; }
+  .manage-time { grid-column: 1 / -1; grid-row: 4; margin-top: 6px; }
   .manage-label { display: inline; margin-right: 6px; }
   .manage-label::after { content: "："; }
 }
+@media (max-width: 960px) { .manage-row { scroll-margin-top: 12px; } }
 
 
 /* ==================================================================

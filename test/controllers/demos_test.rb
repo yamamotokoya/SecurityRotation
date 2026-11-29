@@ -217,7 +217,7 @@ class DemosTest < ActionDispatch::IntegrationTest
     end
     assert_select "input[type=hidden][name=?][value=demo]", "signup[source]"
 
-    post signup_url, params: { signup: { email_address: "from-demo@example.com", password: "password123", site_name: "自分の現場",
+    post signup_url, params: { signup: { email_address: "from-demo@example.com", password: "password123",
                                          terms_agreed: "1", source: "demo" } }
     created = User.find_by!(email_address: "from-demo@example.com").organization
     assert_equal "demo", created.signup_source

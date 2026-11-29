@@ -1,0 +1,42 @@
+<% content_for :title, "現場の登録" %>
+<% content_for :before_site, true %>
+
+<div class="page-container auth-page site-setup">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">現場の登録</h1>
+      <p class="page-subtitle">はじめに、時間割を作る現場の名前と、ふだんの始業・終業の時刻を決めます。</p>
+    </div>
+  </div>
+
+  <%= form_with model: @site, url: site_setup_path, scope: :site do |f| %>
+    <% if @site.errors.any? %>
+      <div class="flash flash-alert" role="alert">
+        <%= icon(:alert) %><span><%= @site.errors.full_messages.join("。") %></span>
+      </div>
+    <% end %>
+
+    <div class="form-card">
+      <div class="form-group">
+        <%= f.label :name, "現場名", class: "form-label" %>
+        <%= f.text_field :name, required: true, autofocus: true, placeholder: "例: ○○ビル", class: "form-control" %>
+      </div>
+      <div class="form-group need-time-group">
+        <span class="form-label" id="site-hours-label">始業・終業</span>
+        <div class="need-time-row" role="group" aria-labelledby="site-hours-label">
+          <%= f.time_field :start_time, value: @site.start_time&.strftime("%H:%M"), required: true, class: "form-control form-control-narrow", "aria-label": "始業" %>
+          <span class="need-time-sep">〜</span>
+          <%= f.time_field :end_time, value: @site.end_time&.strftime("%H:%M"), required: true, class: "form-control form-control-narrow", "aria-label": "終業" %>
+        </div>
+        <p class="form-help">
+          あとで作るローテーションや配置場所は、この時刻から始まります。配置場所ごと・ローテーションごとに、あとから直せます。夜勤なら、終業を始業より前の時刻にします（例: 22:00〜06:00 は、次の日の朝 6:00 まで）。
+        </p>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <%= f.submit "この現場で始める", class: "btn btn-primary btn-large" %>
+    </div>
+  <% end %>
+  <p class="form-help">現場が2つ以上あるときは、あとで会社の設定から足せます。</p>
+</div>

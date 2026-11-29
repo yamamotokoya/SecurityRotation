@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_120000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -371,6 +371,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_090000) do
 
   create_table "sites", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.time "end_time"
     t.integer "grade_a_days", default: 90, null: false
     t.integer "grade_b_days", default: 30, null: false
     t.integer "grade_drop_gap_days", default: 90, null: false
@@ -382,6 +383,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_090000) do
     t.boolean "shared_relief", default: true, null: false
     t.boolean "staff_reports_enabled", default: false, null: false
     t.string "staff_sort", default: "name", null: false
+    t.time "start_time"
     t.datetime "updated_at", null: false
     t.index ["organization_id"], name: "index_sites_on_organization_id"
   end

@@ -165,6 +165,13 @@ class Organization < ApplicationRecord
   scope :without_demos, -> { where(demo_expires_at: nil) }
 
   validates :name, presence: true
+  # 申し込みのあと、現場の登録(SiteSetupsController)が済むまでの会社名(Signup の先頭)
+  UNNAMED = "（現場の登録前）".freeze
+
+  # 申し込みのときの仮の会社名を、最初に作った現場の名前にそろえる(現場の登録・会社の設定のどちらで作っても)
+  def name_after_first_site!(site)
+    update!(name: site.name) if name == UNNAMED
+  end
 
   def self.start_personal_trial(name:, now: Time.current)
     new(name:, plan: "personal", trial_started_at: now, trial_ends_at: trial_end_for(now.to_date, TRIAL_DAYS))

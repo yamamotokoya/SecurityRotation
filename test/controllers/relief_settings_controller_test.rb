@@ -46,6 +46,10 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
     WorkDay.for(Date.current).update!(assignments: { @office.id.to_s => [ staff.id ] })
     patch relief_setting_url, params: { shared_relief: "0" }
     assert WorkDay.for(Date.current).schedule_outdated
+    # 切り替えの所へ戻すと知らせが画面の外になるので、知らせの所へ戻す
+    assert_redirected_to rotation_url(anchor: "schedule-outdated")
+    follow_redirect!
+    assert_select "#schedule-outdated", text: /まだ前の配置のままです/
   end
 
   test "ローテーションの画面には休憩回しの範囲の選択を出さず、配置の画面で切り替えると案内する" do

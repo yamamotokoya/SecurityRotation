@@ -21,9 +21,8 @@ class RegistrationsController < ApplicationController
     if @signup.save
       start_new_session_for @signup.user
       UserMailer.email_verification(@signup.user).deliver_later
-      redirect_to rotation_path(anchor: "onboarding"),
-        notice: "登録しました。#{Organization.trial_label}（#{helpers.japanese_date_label(@signup.user.organization.trial_ends_at.to_date)}まで）は、" \
-                "法人プランと同じく、すべての機能を無料で使えます。確認のメールを送ったので、リンクを開いてください。"
+      # 次は現場の登録(現場名と始業・終業)。試用の知らせは、現場を作ったあとに出す
+      redirect_to new_site_setup_path
     else
       render :new, status: :unprocessable_content
     end
@@ -32,7 +31,7 @@ class RegistrationsController < ApplicationController
   private
 
   def signup_params
-    params.expect(signup: %i[email_address password site_name terms_agreed website source])
+    params.expect(signup: %i[email_address password terms_agreed website source])
   end
 
   def require_signup_enabled

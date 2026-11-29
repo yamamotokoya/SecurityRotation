@@ -29,9 +29,24 @@
 # - 切: ローテーションごと・配置場所ごとに付ける。余った人をローテーションごと(交代ありの配置ごと)に配り、その中で休む
 # くわしくは SharedReliefScheduler の先頭。変えると、次に時間割を作るときから使う(作った時間割は変わらない)
 #
+# ■ 現場の始業・終業(start_time・end_time。2026-11-28 作り手の声)
+# ふだんの勤務の時間(例: 9:00〜18:00)。新しく作るローテーション・交代ありの配置・交代なしの配置の時刻は、
+# この時間から始まる(RotationGroupsController#new・RotationGroup.for_post!)。そのあと個別に直せる。
+# 現場の時間をあとで変えても、もう作ったローテーションの時刻は変えない(その日の時間割と食い違わないように)。
+# 配置場所の「必要な時間」が空なら、そのローテーションの時間ずっと(Post の先頭)。
+# 終業が始業以前なら翌日の終業(22:00〜06:00 は 22:00〜翌06:00。RotationGroup の夜勤と同じ決まり)。
+# 空の現場(この決まりの前に作った現場)は、今までどおり 8:00〜17:00 で作る。
+# 初めて使う人は、申し込みのあと「現場の登録」(SiteSetupsController)で、現場名と一緒に決める。
+#
 # ■ トラブル報告(法人プランだけ。くわしくは TroubleReport の先頭)
 # 現場を消すと、その現場のトラブル報告・コメント・写真(ファイルも)が一緒に消える。
 class Site < ApplicationRecord
+  DEFAULT_START = "08:00"
+  DEFAULT_END = "17:00"
+
+  attribute :start_time, WallClockTime.new
+  attribute :end_time, WallClockTime.new
+
   belongs_to :organization
   has_many :site_memberships, dependent: :destroy
   has_many :site_staffs, dependent: :destroy
@@ -60,6 +75,9 @@ class Site < ApplicationRecord
   end
 
   validates :name, presence: true
+  validate :hours_both_or_none
+  # 現場の登録(SiteSetupsController)では、始業・終業も入れてもらう
+  validates :start_time, :end_time, presence: { message: "を入れてください" }, on: :setup
 
   RULES_MAX = 3000
   normalizes :rules_text, with: ->(text) { text.gsub("\r\n", "\n").strip.presence }
@@ -86,5 +104,23 @@ class Site < ApplicationRecord
   # 現場と、その中のデータ(配置場所・時間割・出勤など)をすべて消す。会社の名簿のスタッフは残す
   def destroy_with_data!
     Current.set(site: self) { destroy! }
+  end
+
+  # 始業・終業を決めた現場か
+  def hours_set? = start_time.present? && end_time.present?
+
+  # 新しく作るローテーションの始業・終業(決めていない現場は 8:00〜17:00)
+  def default_start_time = start_time || Time.zone.parse(DEFAULT_START)
+  def default_end_time = end_time || Time.zone.parse(DEFAULT_END)
+
+  # 「09:00〜18:00」「22:00〜翌06:00」(決めていない現場は 8:00〜17:00)
+  def hours_label = RotationGroup.new(start_time: default_start_time, end_time: default_end_time).hours_label
+
+  private
+
+  def hours_both_or_none
+    return if start_time.present? == end_time.present?
+
+    errors.add(:base, "始業と終業は、両方とも入れてください（決めないなら両方とも空にします）")
   end
 end

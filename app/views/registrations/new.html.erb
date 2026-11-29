@@ -23,12 +23,8 @@
 
     <div class="form-card">
       <div class="form-group">
-        <%= f.label :site_name, "現場名", class: "form-label" %>
-        <%= f.text_field :site_name, required: true, autofocus: true, placeholder: "例: ○○ビル", class: "form-control" %>
-      </div>
-      <div class="form-group">
         <%= f.label :email_address, "メールアドレス", class: "form-label" %>
-        <%= f.email_field :email_address, required: true, autocomplete: "username", class: "form-control" %>
+        <%= f.email_field :email_address, required: true, autofocus: true, autocomplete: "username", class: "form-control" %>
       </div>
       <div class="form-group">
         <%= f.label :password, "パスワード（8文字以上）", class: "form-label" %>
@@ -52,6 +48,7 @@
     <div class="form-actions">
       <%= f.submit "無料で始める", class: "btn btn-primary btn-large" %>
     </div>
+    <p class="form-help">次の画面で、現場の名前と始業・終業の時刻を決めます。</p>
   <% end %>
 
   <p class="auth-note text-muted">すでに登録済みの方は <%= link_to "ログイン", new_session_path %></p>

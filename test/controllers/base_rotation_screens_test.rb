@@ -75,11 +75,13 @@ class BaseRotationScreensTest < ActionDispatch::IntegrationTest
     get posts_url
     assert PostActivation.exists?(post: @desk, active_date: @today)
 
-    patch rotation_group_url(group), params: { rotation_group: { post_ids: [ @gate.id, Post.create!(name: "検証東口", rotation_type: "single_post").id ] } }
+    east = Post.create!(name: "検証東口", rotation_type: "single_post")
+    patch rotation_group_url(group), params: { rotation_group: { post_ids: [ @gate.id, east.id ] } }
     assert_not @desk.reload.in_cycle?
     assert PostActivation.exists?(post: @desk, active_date: @today), "外した日(今日)の「必要」はそのまま"
+    assert PostActivation.exists?(post: east, active_date: @today), "基本のローテーションに入れた配置場所は、決めた日(今日)にも入る(2026-11-28)"
     delete rotation_group_url(group)
-    assert_equal [ @gate, @desk ].map(&:id).sort, PostActivation.where(active_date: @today).pluck(:post_id).sort
+    assert_equal [ @gate, @desk, east ].map(&:id).sort, PostActivation.where(active_date: @today).pluck(:post_id).sort
 
     patch work_date_path, params: { date: (@today + 1).iso8601 }
     get posts_url
