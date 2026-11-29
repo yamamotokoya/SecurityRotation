@@ -172,6 +172,16 @@ class Post < ApplicationRecord
   # 一日中いる配置場所か(必要な時間を決めていない)
   def all_day? = need_start_minute.nil? || need_end_minute.nil?
 
+  # 勤務の時間 ["09:00", "18:00"](この配置場所のローテーションの始業・終業。まだ無ければ現場の始業・終業。Site の先頭)。
+  # 配置場所の登録・編集の一覧で、必要な時間が空のときに欄へ入れて見せる(そのまま保存すれば空のまま。PostsController#update)。
+  # groups は名前で引ける RotationGroup(一覧でまとめて読んだもの。無ければここで探す)
+  def working_hours(groups = nil)
+    key = in_cycle? ? rotation_group_code : name
+    group = groups ? groups[key] : RotationGroup.find_by(name: key)
+    times = group&.start_time && group.end_time ? [ group.start_time, group.end_time ] : [ Current.site.default_start_time, Current.site.default_end_time ]
+    times.map { |time| time.strftime("%H:%M") }
+  end
+
   # 「11:00〜14:00」「22:00〜翌02:00」。一日中なら nil
   def need_label = (all_day? ? nil : "#{ShiftClock.label(need_start_minute)}〜#{ShiftClock.label(need_end_minute)}")
 

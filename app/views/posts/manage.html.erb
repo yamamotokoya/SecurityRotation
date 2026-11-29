@@ -80,18 +80,21 @@
           <%# 交代ありの配置は「必要な時間」、交代なしの配置は「休憩の時間」を、この行でそのまま決められる(Post の先頭)。
               保存したらこの行に戻る。もう片方と、交代なしの配置の必要な時間は、［編集］の画面で決める(2026-11-28 作り手の声) %>
           <% kind = post.rotation_type == "fixed" ? :break : :need %>
+          <%# 必要な時間が空なら、勤務の時間(始業・終業)を入れて見せる。そのまま保存しても空のまま(一日中) %>
+          <% work_start, work_end = post.working_hours(groups_by_name) if kind == :need %>
+          <% start_value = post.public_send(:"#{kind}_start").presence || (kind == :need && post.all_day? ? work_start : nil) %>
+          <% end_value = post.public_send(:"#{kind}_end").presence || (kind == :need && post.all_day? ? work_end : nil) %>
           <%= form_with model: post, url: post_path(post), method: :patch, local: true, class: "manage-time", data: { turbo: false } do |f| %>
             <%= hidden_field_tag :return_to, manage_posts_path(anchor: dom_id(post)) %>
             <%= hidden_field_tag :inline, "1" %>
             <span class="manage-time-label" id="<%= dom_id(post, kind) %>_label"><%= kind == :break ? "休憩の時間" : "必要な時間" %></span>
             <span class="need-time-row" role="group" aria-labelledby="<%= dom_id(post, kind) %>_label">
-              <%= f.time_field :"#{kind}_start", value: post.public_send(:"#{kind}_start"), id: "#{dom_id(post, kind)}_start", class: "form-control form-control-narrow", "aria-label": "「#{post.name}」の#{kind == :break ? '休憩' : '必要な時間'}の始まり" %>
+              <%= f.time_field :"#{kind}_start", value: start_value, id: "#{dom_id(post, kind)}_start", class: "form-control form-control-narrow", "aria-label": "「#{post.name}」の#{kind == :break ? '休憩' : '必要な時間'}の始まり" %>
               <span class="need-time-sep">〜</span>
-              <%= f.time_field :"#{kind}_end", value: post.public_send(:"#{kind}_end"), id: "#{dom_id(post, kind)}_end", class: "form-control form-control-narrow", "aria-label": "「#{post.name}」の#{kind == :break ? '休憩' : '必要な時間'}の終わり" %>
+              <%= f.time_field :"#{kind}_end", value: end_value, id: "#{dom_id(post, kind)}_end", class: "form-control form-control-narrow", "aria-label": "「#{post.name}」の#{kind == :break ? '休憩' : '必要な時間'}の終わり" %>
             </span>
             <%= f.submit "保存", class: "btn btn-outline btn-sm", "aria-label": "「#{post.name}」の#{kind == :break ? '休憩の時間' : '必要な時間'}を保存" %>
-            <% hours = groups_by_name[post.in_cycle? ? post.rotation_group_code : post.name]&.hours_label.presence || Current.site.hours_label %>
-            <span class="manage-time-help"><%= kind == :break ? "空なら休憩を決めません" : "空なら#{hours}のあいだずっと" %></span>
+            <span class="manage-time-help"><%= kind == :break ? "空なら休憩を決めません" : (post.all_day? ? "始業・終業のまま（一日中）" : "決めた時間だけ") %></span>
           <% end %>
         </div>
       <% end %>

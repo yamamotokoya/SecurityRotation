@@ -47,7 +47,7 @@ class PostsController < ApplicationController
 
   def update
     was_base = PostActivation.base_post?(@post.id)
-    if @post.update(post_params)
+    if @post.update(inline_post_params)
       flash_skipped_schedules(PostGroupMembership.sync!(@post))
       add_to_decided_days_if_base(@post, was_base:)
       # return_to があればそこへ、なければ登録・編集の画面へ。
@@ -219,6 +219,18 @@ class PostsController < ApplicationController
     end
 
     parts.join
+  end
+
+  # 配置場所の登録・編集の一覧(inline)では、必要な時間の欄に勤務の時間(始業・終業)を入れて見せている。
+  # その時刻のまま保存したら、空(一日中)として扱う。始業・終業をあとで変えても、古い時刻が残らないように
+  def inline_post_params
+    permitted = post_params
+    return permitted unless params[:inline].present? && permitted.key?(:need_start)
+
+    if [ permitted[:need_start], permitted[:need_end] ] == @post.working_hours
+      permitted[:need_start] = permitted[:need_end] = ""
+    end
+    permitted
   end
 
   # 循環グループへの出し入れは循環グループの画面で行う。ここで選べる型は交代ありの配置と固定配置だけ

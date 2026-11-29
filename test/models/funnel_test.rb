@@ -23,6 +23,8 @@ class FunnelTest < ActiveSupport::TestCase
     @idle = signup!("何もしていない", created_at: 3.days.ago)
     @late = signup!("試用のあとで作った", created_at: 20.days.ago)
     @old = signup!("期間の前", created_at: 60.days.ago)
+    # 申し込んだが、現場の登録で止まった会社(現場が無い)
+    travel_to(2.days.ago) { Organization.start_personal_trial(name: Organization::UNNAMED).save! }
 
     ScheduleChangeLog.create!(site: @started.sites.first, work_date: Date.current, summary: "時間割の一括作成", created_at: 9.days.ago)
     ScheduleChangeLog.create!(site: @idle.sites.first, work_date: Date.current, summary: "名札の入れ替え")
@@ -40,10 +42,10 @@ class FunnelTest < ActiveSupport::TestCase
                                  billing_cycle: "monthly", payment_method: "invoice")
   end
 
-  test "個人の流れ: LP → 申し込みの画面 → 申し込み → 使い始めた → 支払い" do
+  test "個人の流れ: LP → 申し込みの画面 → 申し込み → 現場を登録した → 使い始めた → 支払い" do
     steps = Funnel.new(@range).personal_steps
-    assert_equal [ 100, 12, 4, 2, 2 ], steps.map(&:count)
-    assert_equal [ nil, 12, 33, 50, 100 ], steps.map(&:rate)
+    assert_equal [ 100, 12, 5, 4, 2, 2 ], steps.map(&:count)
+    assert_equal [ nil, 12, 42, 80, 50, 100 ], steps.map(&:rate)
   end
 
   test "法人の流れ: LP → 法人の申し込みの画面 → 法人の申し込み" do
@@ -86,7 +88,7 @@ class FunnelTest < ActiveSupport::TestCase
 
   test "1つ前が0なら割合を出さない" do
     steps = Funnel.new((Date.current - 100)..(Date.current - 90)).personal_steps
-    assert_equal [ 0, 0, 0, 0, 0 ], steps.map(&:count)
+    assert_equal [ 0, 0, 0, 0, 0, 0 ], steps.map(&:count)
     assert steps.map(&:rate).all?(&:nil?)
   end
 
