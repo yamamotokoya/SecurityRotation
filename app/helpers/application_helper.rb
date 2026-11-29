@@ -32,6 +32,7 @@ module ApplicationHelper
   # 飾りなので読み上げない(意味は横の文字で伝える)
   ICON_PATHS = {
     check: "M5 12.5l4.5 4.5L19 7.5",
+    minus: "M7 12h10",
     alert: "M12 4.5l8.5 15h-17z M12 10v4.5 M12 17.2v.1",
     info: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z M12 11v5 M12 8v.1",
     chevron_left: "M14.5 6l-6 6 6 6",

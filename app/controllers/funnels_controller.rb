@@ -4,8 +4,7 @@
 # - ログインしていない人・運営者でない人には、画面が無いのと同じ「見つからない」(404)を返す
 # - 期間は既定で直近30日(今日を含む)。直近7日・今週・先週・今月・先月か、日付を選ぶ(最長 MAX_DAYS 日)
 class FunnelsController < ApplicationController
-  allow_unauthenticated_access
-  before_action :require_operator
+  include OperatorOnly
 
   MAX_DAYS = 366
   PRESETS = {
@@ -19,12 +18,6 @@ class FunnelsController < ApplicationController
   end
 
   private
-
-  def require_operator
-    return if authenticated? && Current.user.operator?
-
-    render file: Rails.public_path.join("404.html"), status: :not_found, layout: false, content_type: "text/html"
-  end
 
   def selected_range
     today = Date.current
@@ -55,6 +48,4 @@ class FunnelsController < ApplicationController
   rescue ArgumentError
     nil
   end
-
-  def allowed_without_site? = true
 end

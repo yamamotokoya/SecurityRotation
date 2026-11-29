@@ -1,0 +1,72 @@
+<% content_for :title, "申し込みの一覧" %>
+<%# 運営者だけが見る申し込みの一覧(OperatorSignupsController の先頭) %>
+<div class="page-container signup-list-page">
+  <%= link_to funnel_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>数字へ<% end %>
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">申し込みの一覧</h1>
+      <p class="page-subtitle">申し込んだ会社と、届いた法人の申し込みです。運営者だけに見えています。自分で試した申し込みには［テストにする］を押すと、数字の画面の数から外れます（消えません。もう一度押せば戻ります）。</p>
+    </div>
+  </div>
+
+  <h2 class="section-heading">個人の申し込み（<%= @organizations.size %>社<%= "・新しい#{OperatorSignupsController::LIMIT}社まで" if @organizations.size >= OperatorSignupsController::LIMIT %>）</h2>
+  <% if @organizations.empty? %>
+    <p class="text-muted">まだ申し込みはありません。</p>
+  <% else %>
+    <div class="signup-list">
+      <% @organizations.each do |organization| %>
+        <% admin = organization.users.select(&:admin?).min_by(&:id) %>
+        <% progress = @progress[organization.id] %>
+        <article class="card signup-item<%= ' is-test' if organization.test_marked %>" id="organization-<%= organization.id %>">
+          <div class="signup-item-head">
+            <div>
+              <p class="signup-item-name"><%= organization.name %><% if organization.test_marked %> <span class="badge badge-warning">テスト</span><% end %></p>
+              <p class="signup-item-meta"><%= l(organization.created_at, format: "%Y年%-m月%-d日 %H:%M") %>に申し込み<% if organization.corporate? %>・今は法人プラン<% elsif organization.in_trial? %>・試用は<%= japanese_date_label(organization.trial_ends_at.to_date) %>まで<% else %>・試用は終わり<% end %></p>
+            </div>
+            <%= button_to (organization.test_marked ? "テストを外す" : "テストにする"), operator_signup_test_path(organization), method: :patch, params: { test_marked: !organization.test_marked },
+                  class: "btn btn-outline btn-sm", form_class: "inline-form", form: { data: { turbo: false } } %>
+          </div>
+          <dl class="signup-item-fields">
+            <div><dt>管理者のメール</dt><dd><%= admin&.email_address || "なし" %><%= "（確認済み）" if admin&.email_verified? %></dd></div>
+            <div><dt>現場</dt><dd><%= organization.sites.map(&:name).join("・").presence || "まだ無い" %></dd></div>
+          </dl>
+          <ol class="signup-steps" aria-label="進み具合">
+            <% [ [ :site, "現場を登録した" ], [ :started, "試用中に時間割を作った" ], [ :paid, "支払いを登録した" ], [ :answered, "アンケートに答えた" ] ].each do |key, label| %>
+              <li class="<%= progress[key] ? 'is-done' : 'is-todo' %>"><%= icon(progress[key] ? :check : :minus, small: true) %><%= label %><span class="sr-only"><%= progress[key] ? "（済み）" : "（まだ）" %></span></li>
+            <% end %>
+          </ol>
+        </article>
+      <% end %>
+    </div>
+  <% end %>
+
+  <h2 class="section-heading">法人の申し込み（<%= @applications.size %>件）</h2>
+  <% if @applications.empty? %>
+    <p class="text-muted">まだ届いていません。</p>
+  <% else %>
+    <div class="signup-list">
+      <% @applications.each do |application| %>
+        <article class="card signup-item<%= ' is-test' if application.test_marked %>" id="application-<%= application.id %>">
+          <div class="signup-item-head">
+            <div>
+              <p class="signup-item-name"><%= application.company_name %>　<%= application.office_name %><% if application.test_marked %> <span class="badge badge-warning">テスト</span><% end %></p>
+              <p class="signup-item-meta"><%= l(application.created_at, format: "%Y年%-m月%-d日 %H:%M") %>に届いた</p>
+            </div>
+            <%= button_to (application.test_marked ? "テストを外す" : "テストにする"), operator_application_test_path(application), method: :patch, params: { test_marked: !application.test_marked },
+                  class: "btn btn-outline btn-sm", form_class: "inline-form", form: { data: { turbo: false } } %>
+          </div>
+          <dl class="signup-item-fields">
+            <div><dt>担当の方</dt><dd><%= application.contact_name %></dd></div>
+            <div><dt>メール</dt><dd><%= application.email_address %></dd></div>
+            <% if application.phone.present? %><div><dt>電話</dt><dd><%= application.phone %></dd></div><% end %>
+            <% if application.industry.present? %><div><dt>業種</dt><dd><%= application.industry %></dd></div><% end %>
+            <% if application.daily_attendance.present? %><div><dt>1日の出勤人数</dt><dd><%= application.daily_attendance %></dd></div><% end %>
+            <div><dt>支払い</dt><dd><%= application.billing_cycle_label %>・<%= application.payment_method_label %></dd></div>
+            <% if application.current_account_email.present? %><div><dt>今のアカウント</dt><dd><%= application.current_account_email %></dd></div><% end %>
+            <% if application.message.present? %><div class="is-wide"><dt>一言</dt><dd class="signup-item-message"><%= application.message %></dd></div><% end %>
+          </dl>
+        </article>
+      <% end %>
+    </div>
+  <% end %>
+</div>

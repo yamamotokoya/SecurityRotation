@@ -1,5 +1,7 @@
 # 運営者の数字の画面(FunnelsController)で出す、入口から支払いまでの数。期間(日付の範囲)ごとに数える。
 #
+# 運営者が「テスト」の印を付けた会社・法人の申し込み(test_marked。Organization の not_test)は、どの数にも入れない。
+#
 # 個人の流れ:
 # 1. LP を見た人: DailyPageVisit の landing の人数(日ごとに数えた延べ人数)。サイト内から開いた分は入れない
 # 2. 申し込みの画面を開いた人: DailyPageVisit の signup の人数
@@ -214,10 +216,24 @@ class Funnel
   def for_company_visitors = visits("for_company").sum(:visitors)
   def for_company_views = visits("for_company").sum(:views)
 
+  # 運営者の申し込みの一覧(OperatorSignupsController)で、会社ごとの進み具合を出す。
+  # 数字と同じ数え方で、テストの印の付いた会社も含めて見る
+  def self.progress_for(organizations)
+    ids = organizations.map(&:id)
+    funnel = new(Date.current..Date.current)
+    started = ids.empty? ? Set.new : funnel.started_ids_among(ids).to_set
+    with_site = Site.where(organization_id: ids).distinct.pluck(:organization_id).to_set
+    answered = Feedback.unscoped.where(organization_id: ids).distinct.pluck(:organization_id).to_set
+    organizations.to_h do |organization|
+      [ organization.id, { site: with_site.include?(organization.id), started: started.include?(organization.id),
+                           paid: funnel.paid_registered?(organization), answered: answered.include?(organization.id) } ]
+    end
+  end
+
   # 今の契約(期間に関係なく、今の時点)。お試し中でも支払いを登録した会社は「支払い登録済み」に入れ、
   # 「お試し中(支払い未登録)」とは重ねない
-  def current_paid_personal = Organization.personal.where(subscription_status: Organization::PAID_STATUSES).count
-  def current_corporate = Organization.corporate.count
+  def current_paid_personal = Organization.not_test.personal.where(subscription_status: Organization::PAID_STATUSES).count
+  def current_corporate = Organization.not_test.corporate.count
 
   def current_in_trial = current_in_trial_scope.count
 
@@ -260,24 +276,27 @@ class Funnel
   # アンケートの答えの内訳(期間に届いた分)。{ 質問 => { 答え => 件数 } }
   def answer_counts
     @answer_counts ||= Feedback::QUESTIONS.keys.to_h do |key|
-      [ key, Feedback.unscoped.where(created_at: time_range).where.not(key => nil).group(key).count ]
+      [ key, real_feedbacks.where.not(key => nil).group(key).count ]
     end
   end
 
   # 使っている人の声(期間に届いた一言。会社をまたいで見るので unscoped)
   def feedbacks
-    @feedbacks ||= Feedback.unscoped.includes(:organization).where(created_at: time_range)
+    @feedbacks ||= real_feedbacks.includes(:organization)
       .order(created_at: :desc, id: :desc).limit(FEEDBACK_LIMIT).to_a
   end
 
   def feedback_count
-    @feedback_count ||= Feedback.unscoped.where(created_at: time_range).count
+    @feedback_count ||= real_feedbacks.count
   end
 
   private
 
+  # 期間に届いたアンケート(テストの印の付いた会社の分は外す。会社をまたいで見るので unscoped)
+  def real_feedbacks = Feedback.unscoped.where(created_at: time_range, organization_id: Organization.not_test.select(:id))
+
   def current_in_trial_scope
-    Organization.personal.where(trial_ends_at: Time.current..)
+    Organization.not_test.personal.where(trial_ends_at: Time.current..)
                 .where("subscription_status IS NULL OR subscription_status NOT IN (?)", Organization::PAID_STATUSES)
   end
 
@@ -293,23 +312,21 @@ class Funnel
   def page_visitors(page) = page == "landing" ? landing_visitors : visits(page).sum(:visitors)
 
   def signup_organizations
-    @signup_organizations ||= Organization.where(created_at: time_range).where.not(trial_ends_at: nil).pluck(:id)
+    @signup_organizations ||= Organization.not_test.where(created_at: time_range).where.not(trial_ends_at: nil).pluck(:id)
   end
 
   def started_organization_ids
-    @started_organization_ids ||= begin
-      ids = signup_organizations
-      if ids.empty?
-        []
-      else
-        from_logs = within_trial(ScheduleChangeLog.unscoped.joins(join_sql(:schedule_change_logs)), :schedule_change_logs, ids)
-                      .where("schedule_change_logs.summary LIKE ?", SCHEDULE_CREATED_SUMMARY)
-        from_slots = within_trial(ScheduleSlot.unscoped.joins("INNER JOIN rotation_groups ON rotation_groups.id = schedule_slots.rotation_group_id")
-                                 .joins(join_sql(:rotation_groups)), :schedule_slots, ids)
-        from_records = within_trial(ScheduleRecord.unscoped.joins(join_sql(:schedule_records)), :schedule_records, ids)
-        [ from_logs, from_slots, from_records ].flat_map { |scope| scope.distinct.pluck("organizations.id") }.uniq
-      end
-    end
+    @started_organization_ids ||= signup_organizations.empty? ? [] : started_ids_among(signup_organizations)
+  end
+
+  # ids の会社のうち、試用中に時間割を作った会社(個人の流れの「使い始めた」と同じ数え方)
+  def started_ids_among(ids)
+    from_logs = within_trial(ScheduleChangeLog.unscoped.joins(join_sql(:schedule_change_logs)), :schedule_change_logs, ids)
+                  .where("schedule_change_logs.summary LIKE ?", SCHEDULE_CREATED_SUMMARY)
+    from_slots = within_trial(ScheduleSlot.unscoped.joins("INNER JOIN rotation_groups ON rotation_groups.id = schedule_slots.rotation_group_id")
+                             .joins(join_sql(:rotation_groups)), :schedule_slots, ids)
+    from_records = within_trial(ScheduleRecord.unscoped.joins(join_sql(:schedule_records)), :schedule_records, ids)
+    [ from_logs, from_slots, from_records ].flat_map { |scope| scope.distinct.pluck("organizations.id") }.uniq
   end
 
   # 現場ごとのデータは、ログイン中の現場で絞る決まり(SiteScoped)があるので、会社までは SQL で直接つなぐ
@@ -326,7 +343,7 @@ class Funnel
                 .where("subscription_status IS NULL OR subscription_status NOT IN (?)", UNPAID_STATUSES).count
   end
 
-  def corporate_applications = CorporateApplication.where(created_at: time_range).count
+  def corporate_applications = CorporateApplication.not_test.where(created_at: time_range).count
 
   def build_steps(*rows)
     previous = nil
@@ -336,4 +353,7 @@ class Funnel
       Step.new(key:, label:, count:, rate:)
     end
   end
+
+  # 申し込みの一覧(progress_for)から使う
+  public :started_ids_among, :paid_registered?
 end

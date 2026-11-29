@@ -36,6 +36,10 @@ Rails.application.routes.draw do
   get "for-company", to: "for_companies#show", as: :for_company
   # 運営者だけが見る数字の画面(LP を見た人から支払いまで)。ほかの人には「見つからない」を返す
   get "numbers", to: "funnels#show", as: :funnel
+  # 運営者の申し込みの一覧(個人の申し込みと法人の申し込み)と、テストの印の付け外し
+  get "numbers/signups", to: "operator_signups#index", as: :operator_signups
+  patch "numbers/signups/organizations/:id/test", to: "operator_signups#mark_organization", as: :operator_signup_test
+  patch "numbers/signups/applications/:id/test", to: "operator_signups#mark_application", as: :operator_application_test
   # 検索エンジン向け(出す・出さないページは SearchEnginesController の先頭)
   get "robots.txt", to: "search_engines#robots", format: false, as: :robots
   get "sitemap.xml", to: "search_engines#sitemap", format: false, as: :sitemap

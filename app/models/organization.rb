@@ -160,6 +160,10 @@ class Organization < ApplicationRecord
 
   enum :plan, { personal: "personal", corporate: "corporate", complimentary: "complimentary" }, validate: true
 
+  # 運営者が「テスト」の印を付けた会社(test_marked。運営者の申し込みの一覧で付け外しする)。
+  # 自分で試した申し込みが数字の画面(Funnel)の数に混ざらないように、Funnel はこの印の無い会社だけを数える
+  scope :not_test, -> { where(test_marked: false) }
+
   # 見本の会社(DemoSite の先頭)
   scope :demos, -> { where.not(demo_expires_at: nil) }
   scope :without_demos, -> { where(demo_expires_at: nil) }

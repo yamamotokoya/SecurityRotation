@@ -1,6 +1,7 @@
 # 法人プランの申し込み(/apply)。ログインしなくても送れる。
 # 運営者はこれを見て連絡し、Stripe から請求書を送り、rake の organizations:corporate で切り替える。
-# どの会社(organization)にも属さない、運営者向けの受付記録
+# どの会社(organization)にも属さない、運営者向けの受付記録。
+# 運営者が試しに送った分は「テスト」の印(test_marked)を付け、数字の画面(Funnel)の数から外す
 class CorporateApplication < ApplicationRecord
   BILLING_CYCLES = { "monthly" => "月払い", "yearly" => "年払い" }.freeze
   PAYMENT_METHODS = { "card" => "カード", "invoice" => "請求書" }.freeze
@@ -27,6 +28,8 @@ class CorporateApplication < ApplicationRecord
   validates :industry, inclusion: { in: INDUSTRIES }, allow_blank: true
   validates :phone, :daily_attendance, length: { maximum: 50 }
   validates :message, length: { maximum: 2000 }
+
+  scope :not_test, -> { where(test_marked: false) }
 
   def self.human_attribute_name(attr, options = {})
     { "company_name" => "会社名", "office_name" => "事業所名", "contact_name" => "担当者名",

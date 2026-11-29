@@ -45,7 +45,7 @@ class ApplicationController < ActionController::Base
   PLAN_CHOICE_SKIP = %w[
     plan_choices billing corporate_applications for_companies sessions passwords email_verifications trial_mail_stops
     registrations landing pages guides templates search_engines shared_schedules shared_reports stripe_webhooks
-    funnels demos help feedbacks
+    funnels operator_signups demos help feedbacks
   ].freeze
 
   private
