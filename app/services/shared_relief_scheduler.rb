@@ -537,6 +537,18 @@ class SharedReliefScheduler
       end
     end
 
+    # 持ち場の人で自分の席が無い人(必要な時間の外の席に当たった人)は、まず自分の班の空いた席へ(資格が足りる・NGペアの
+    # 相手がいない席だけ)。ほかの班の席へは、自分の班に空いた席が無いときだけ回る(作り手の決め 2026-12-01。
+    # 本番で、弁天門の持ち場の人が池之端門の席へ何度も回り、池之端門の人に見えていた)
+    floaters.select { |staff| @home_group[staff.id] }.each do |staff|
+      seat = free_seats(t, filled).select { |s| s.group == @home_group[staff.id] && fit_cost(staff, s, filled) < 1000 && seat_qualified?(staff, s) }
+                                  .min_by { |s| fit_cost(staff, s, filled) }
+      next unless seat
+
+      filled[seat] = staff
+      floaters.delete(staff)
+    end
+
     # 4. 空いた席を、休憩回しの人で埋める(資格が要る席から先に)
     free_seats(t, filled).sort_by { |seat| requirement_for(seat.post).empty? ? 1 : 0 }.each do |seat|
       staff = floaters.min_by { |candidate| fit_cost(candidate, seat, filled) }
@@ -868,6 +880,9 @@ class SharedReliefScheduler
 
   def requirement_for(post) = @requirements.fetch(post.id, [])
 
+  # その席の資格(Qualification の決まり)を、その人が全部持っているか
+  def seat_qualified?(staff, seat) = requirement_for(seat.post).all? { |req| @qualification_book.qualified?(staff, req.qualification_id) }
+
   def fit_cost(staff, seat, filled)
     cost = 0
     previous = @previous_seat[staff.id]
@@ -951,9 +966,13 @@ class SharedReliefScheduler
 
   # 休憩のコマは、持ち場の人は自分の班に、休憩回しの人はその日いちばん多く入った班に書く
   # (来た時刻から後だけ組み直したときは、前のコマに出ている人も班のメンバーに残す)
+  # 班のメンバーは、持ち場の人なら自分の班だけ(ほかの班の席へ回ったコマがあっても、その班のメンバーにはしない。
+  # 人ごとの表で、ほかの班の見出しの下に並ばないように。作り手の決め 2026-12-01)。休憩回しの人は、今までどおり入った席の班
   def write_memberships
     members = Hash.new { |h, k| h[k] = [] }
-    @kept_slots.each { |slot| members[@groups.find { |group| group.id == slot.rotation_group_id }] << slot.staff_id }
+    @kept_slots.each do |slot|
+      members[@home_group[slot.staff_id] || @groups.find { |group| group.id == slot.rotation_group_id }] << slot.staff_id
+    end
     rows = []
     @slots_written.each do |staff_id, slots|
       staff = @people.find { |person| person.id == staff_id }
@@ -964,7 +983,7 @@ class SharedReliefScheduler
         group = slot[:group] || rest_group
         rows << { rotation_group: group, work_date: @date, staff:, post: slot[:post], start_time: slot[:start_time],
                   end_time: slot[:end_time], next_day: ShiftClock.next_day?(slot[:start_time]), slot_type: slot[:slot_type] }
-        members[group] << staff.id
+        members[@home_group[staff_id] || group] << staff.id
       end
     end
     # コマはまとめて書く(ScheduleSlot.insert_built!)

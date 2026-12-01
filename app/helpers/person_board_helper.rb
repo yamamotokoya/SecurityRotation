@@ -8,7 +8,9 @@
 # ■ 列の並び
 # 班の並び(配置の画面と同じ。RotationDisplayOrder)→ 班の中は場所ごとの表と同じ並び
 # (名前順)。
-# ほかの班へ休憩回しで入る人は、最初に出てくる班の列に1回だけ出す。
+# ほかの班へ休憩回しで入る人は、1回だけ出す。出すのは、その人のコマがいちばん多い班の列(同じなら先に出てくる班)。
+# 持ち場の人がほかの班の配置場所へ1コマだけ回っても、自分の班の見出しの下に並ぶ(作り手の声 2026-12-01。
+# 弁天門の人が池之端門の見出しの下に並び、マスがすべて「弁天門へ」になっていた)。
 # 全体の休憩回しの人(班をまたいで全部の班を回る人。どの班にも属さない)は、班の列に入れず、
 # 右端に「全体の休憩回し」のまとまりとして並べる(OVERALL_RELIEF)。
 #
@@ -139,12 +141,19 @@ module PersonBoardHelper
     seen = Set.new
     site_id = boards.first&.dig(:rotation_group)&.site_id
     overall_ids = site_id ? shared_reliever_ids_on(site_id, date) : Set.new
-    columns = boards.flat_map do |board|
+    # 人ごとに、コマがいちばん多い班(同じなら先に出てくる班)
+    home = {}
+    boards.each_with_index do |board, i|
+      board[:schedule_slots].group_by(&:staff_id).each do |staff_id, list|
+        home[staff_id] = [ -list.size, i ] if !home[staff_id] || ([ -list.size, i ] <=> home[staff_id]).negative?
+      end
+    end
+    columns = boards.each_with_index.flat_map do |board, i|
       group = board[:rotation_group]
       staffs = board[:schedule_slots].map(&:staff).compact.uniq.sort_by { |staff| staff.name.to_s }
       staffs.filter_map do |staff|
         next if overall_ids.include?(staff.id)
-        next unless seen.add?(staff.id)
+        next unless home[staff.id].last == i && seen.add?(staff.id)
 
         Column.new(staff:, group:, reliever: false)
       end

@@ -288,7 +288,8 @@ class RotationScheduleGenerator
     # 休憩回しを共有する班では、待機の人は班をまたいで回るので、手で決めた班は使わない
     shared_ids = shared_cluster_ids(posts, date)
     standby = (standby || {}).reject { |cluster, _| shared_ids.include?(cluster) }
-    cluster_data, surplus = build_cluster_data(posts, staffs, assignments || {}, score_book:, date:, hold_surplus: true, standby:)
+    cluster_data, surplus = build_cluster_data(posts, staffs, assignments || {}, score_book:, date:, hold_surplus: true, standby:,
+                                               shared_ids:)
 
     groups = cluster_data.to_h do |key, data|
       rotation_group = find_or_create_group_for_cluster(key, data)
@@ -438,8 +439,10 @@ class RotationScheduleGenerator
     # standby: 待機の人を手で班に決めた分。その班に先に入れ、残りの人だけを自動で振り分ける
     # spans: 班の勤務時間の覚え(cluster_span。何度も試す呼び出し側〈RestForecast〉が同じ Hash を渡して、読み直しを減らす)
     # ng_pairs: NGペアを同じローテーションに入れないときの組(rotation_ng_pairs。何度も試す呼び出し側は1回だけ作って渡す)
+    # shared_ids: 休憩回しを全体で回す(共有する)班の cluster_id(shared_cluster_ids)。その班は、待機から最低人数を埋めるとき、
+    #   特定時間の配置(Post#spot?)の分を数えない(下の Step 1)。regular_needs はその人数の覚え(spans と同じく、何度も試す呼び出し側が渡す)
     def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date, hold_surplus: false, standby: {}, spans: {},
-                           ng_pairs: nil)
+                           ng_pairs: nil, shared_ids: [], regular_needs: {})
       post_groups = posts.group_by { |p| group_key_for(p, date) }
       ng_pairs ||= rotation_ng_pairs(posts)
 
@@ -481,8 +484,13 @@ class RotationScheduleGenerator
       # Step 1: 各グループの「最低必要人数」を満たすようプールから補充。
       # 重要な配置場所を含む班を先に埋める(D 以外の人を、ほかの班に先に使われないように)
       # ローテーションごとの現場では、ローテーションにいる人と NGペアの人を後回しにする(ほかにいなければ入れる。distribute_relievers!)
+      # 休憩回しを全体で回す班は、通常の配置(名札の付く配置場所)の同時に要る人数までだけ埋める。特定時間の配置には
+      # その時間に休んでいる人(全体の休憩回し・ほかの持ち場の人)が入るので、その分の人を特定のローテーションに
+      # 固定しない(作り手の決め 2026-12-01。本番で、待機の人が1人だけ「池之端門の休憩要員」になっていた)。
+      # ローテーションごとの現場は今までどおり、特定時間の配置の分も数える(その分の人はローテーションの休憩回しになる)
       cluster_data.sort_by.with_index { |(_, data), i| [ data[:posts].any?(&:important?) ? 0 : 1, i ] }.each do |key, data|
-        missing_count = data[:required_count] - data[:staffs].size
+        floor = shared_ids.include?(cluster_id(key)) ? (regular_needs[key] ||= regular_need(data, date, *spans[key])) : data[:required_count]
+        missing_count = floor - data[:staffs].size
         next unless missing_count > 0 && unassigned_staffs.any?
 
         # 重要な配置場所を含む班へは、D(要注意人物)の人を後回しにする(ほかにいなければ入れる)
@@ -588,6 +596,12 @@ class RotationScheduleGenerator
         return holder if holder
       end
       nil
+    end
+
+    # 通常の配置(特定時間の配置〈Post#spot?〉を除いた配置場所)の同時に要る人数。from・to は班の勤務時間(cluster_span)
+    def regular_need(data, date, from, to)
+      regular = data[:posts].reject { |post| post.spot?(date) }
+      regular.size == data[:posts].size ? data[:required_count] : Post.peak_need(regular, from, to)
     end
 
     # NGペアを同じローテーションに入れない現場(休憩回しが「ローテーションごと」。Site の先頭)なら、NGペアの組

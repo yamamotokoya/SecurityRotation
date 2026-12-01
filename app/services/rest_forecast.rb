@@ -13,6 +13,8 @@
 # 「必要人数が足りない分を埋める人」(:fill)にし、残り(特定時間の配置の分を含む)は休憩回し(:rest)にする。
 # 画面の「必要人数」(seats。同時に要る人数)と休憩の割合(need。延べの人数)は、特定時間の配置の分も数えたまま
 # (その時間は実際に人が要り、そのぶん休憩が減るため。ローテーションに入る人数もこれで決まる)。
+# 休憩回しが「全体で回す」日は、特定時間の配置の分の待機の人も、特定のローテーションではなく全体の休憩回し(:shared)になる
+# (RotationScheduleGenerator.build_cluster_data の shared_ids)。
 #
 # 休憩回しを共有するまとまり(現場の設定 Site#shared_relief が入=標準の日。コマの刻みごとに分かれる。
 # SharedReliefScheduler.shared_bundles)は、まとまりごとに1つの見込み([:shared, まとまりの番号])にする。
@@ -57,8 +59,8 @@ class RestForecast
     @open_posts = @posts.select { |post| post.open_on?(date) && !@shared_keys.include?(@key_by_post[post.id]) }
     @posts -= @open_posts
     @key_by_post = @key_by_post.except(*@open_posts.map(&:id))
-    shared_ids = @shared_keys.map { |key| RotationScheduleGenerator.cluster_id(key) }
-    @standby = (standby || {}).reject { |cluster, _| shared_ids.include?(cluster) }.transform_values { |ids| Array(ids).map(&:to_i) }
+    @shared_ids = @shared_keys.map { |key| RotationScheduleGenerator.cluster_id(key) }
+    @standby = (standby || {}).reject { |cluster, _| @shared_ids.include?(cluster) }.transform_values { |ids| Array(ids).map(&:to_i) }
     @destinations = {}
     @units = units_for(@assignments, @standby, track: true)
   end
@@ -172,7 +174,8 @@ class RestForecast
   def cluster_state(assignments, standby)
     cluster_data, surplus = RotationScheduleGenerator.build_cluster_data(@posts, @staffs, assignments, score_book: @score_book,
                                                                          date: @date, hold_surplus: true, standby:, spans: @spans,
-                                                                         ng_pairs: rotation_ng_pairs)
+                                                                         ng_pairs: rotation_ng_pairs, shared_ids: @shared_ids,
+                                                                         regular_needs: (@regular_needs ||= {}))
     surplus_ids = surplus.map(&:id)
     shared_bundles = @shared_bundles.map { |keys| keys & cluster_data.keys }
     relievers = RotationScheduleGenerator.distribute_relievers!(cluster_data, surplus, shared_bundles:, qualifications: qualification_context,
