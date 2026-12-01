@@ -78,7 +78,7 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
     rows.each { |row| assert_equal names.size, row.css("td").size }
   end
 
-  test "人ごと: 続けて同じ休憩は1行ずつ「休憩」をくり返し、長さ「60分」は続きの最初の行だけに出す" do
+  test "人ごと: 続けて同じ休憩は1行ずつ「休憩」をくり返し、長さはまとめずにマスごとに出す" do
     staff = @day.staffs_on(@date).first
     slots = @day.slots_on(@date).where(staff:).order(:start_time).to_a
     slots.first(2).each { |slot| slot.update!(slot_type: :rest, post: nil) }
@@ -92,7 +92,7 @@ class ScheduleViewsTest < ActionDispatch::IntegrationTest
       assert_equal "休憩", cell.at_css(".person-cell-label").text.strip
       assert_match "08:00〜09:00", cell["title"]
     end
-    assert_equal [ "60分", nil, nil ], cells.map { |cell| cell.at_css(".person-cell-minutes")&.text&.strip }
+    assert_equal [ "30分", "15分", "15分" ], cells.map { |cell| cell.at_css(".person-cell-minutes")&.text&.strip }
   end
 
   test "場所ごと・班ごと: 交代時間の入力・✎・設定のボタンは編集するときだけ出す印(edit-only)が付き、［編集する］は画面の上と各班の見出しの横" do

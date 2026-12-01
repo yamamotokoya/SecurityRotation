@@ -141,7 +141,7 @@
                       <td class="<%= (klass << "person-cell-off" << cell.slot.color_class << ("person-cell-editable" if edit_data)).compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"
                           title="<%= column.staff.name %>さん <%= time_range %> <%= cell.label %>"<%= tag.attributes(data: edit_data) if edit_data %>>
                         <span class="person-cell-label"><%= cell.label %></span>
-                        <% if cell.first? %><small class="person-cell-minutes"><%= cell.run.minutes %>分</small><% end %>
+                        <small class="person-cell-minutes"><%= cell.minutes %>分</small>
                         <% if cell.own_slot && slot_changed?(cell.own_slot) %><small class="place-change-mark" title="この時間だけ変えています（作り直しても残ります）">変更</small><% end %>
                       </td>
                     <% else %>

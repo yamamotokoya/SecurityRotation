@@ -32,8 +32,11 @@ module PersonBoardHelper
   Cell = Struct.new(:run, :row, :start_minute, :end_minute, :own_slot, keyword_init: true) do
     delegate :kind, :slot, :label, :slots, to: :run
     def empty? = kind == :none
-    # 続きの最初の行か(長さはここにだけ出す)
+    # 続きの最初の行か
     def first? = row == run.row
+    # このマス(その行)の長さ。休憩・待機が続いても、まとめた長さではなくマスごとの長さを出す
+    # (1マス目に「60分」と出すと、そのマスが60分に見えるため。2026-12-01 作り手の声)
+    def minutes = end_minute - start_minute
   end
   # 重なり: 誰が・いつ(勤務日の0時からの分)・どのコマ
   Overlap = Struct.new(:staff, :start_minute, :end_minute, :slots, keyword_init: true)
