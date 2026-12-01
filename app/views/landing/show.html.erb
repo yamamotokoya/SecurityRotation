@@ -17,7 +17,7 @@
   check_icon = '<svg class="lp-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>'.html_safe
 %>
 <% content_for :title, "ローテポン | シフト表の次の、毎朝の配置と休憩回しを自動で" %>
-<% content_for :description, "シフト表で決まったその日の出勤者を、配置場所と休憩に割り振る時間割を自動で作るサービスです。商業施設・病院・大型施設などの常駐警備のように、1日10〜30人ほどが交代で入る現場の班長の、毎朝の段取りを減らします。スタッフはアプリもログインもいらず、リンクを開くだけ。初期費用0円。班長が個人で月#{number_with_delimiter(Organization::MONTHLY_PRICE_YEN)}円から始められます（1日#{free_limit}人までは無料）。まずは#{trial_label}無料、アンケートに答えるとさらに#{extension_label}。" %>
+<% content_for :description, "シフト表で決まったその日の出勤者を、配置場所と休憩に割り振る時間割を自動で作るサービスです。商業施設・病院・大型施設などの常駐警備のように、1日10〜30人ほどが交代で入る現場の責任者の、毎朝の段取りを減らします。スタッフはアプリもログインもいらず、リンクを開くだけ。初期費用0円。まずは#{trial_label}無料、アンケートに答えるとさらに#{extension_label}。" %>
 
 <%# 1. ファーストビュー(紺の背景。上のメニューもこの中に置く)。機能より先に「責任者の負担が減る」ことを言う %>
 <%# 見本(DemoSite の先頭)の時間が終わった・混み合っているときのお知らせ %>
@@ -30,12 +30,12 @@
   <section class="lp-hero">
     <div class="lp-wrap lp-hero-inner">
       <div class="lp-hero-text">
-        <%# 狙う相手(ROADMAP「方針と期限」): 常駐の施設警備で1日10〜30人の現場の班長。ほかの交代制の現場は締め出さない。
+        <%# 狙う相手(ROADMAP「方針と期限」): 常駐の施設警備で1日10〜30人の現場の責任者(2026-12-01 から「班長」とは書かない)。ほかの交代制の現場は締め出さない。
             スマホで言葉の途中で折り返さないよう、句ごとに分ける %>
         <p class="lp-industries"><span>商業施設・病院・大型施設など、</span><span>1日10〜30人ほどの常駐警備の現場に。</span><span>交代で人を回す、ほかの現場にも。</span></p>
         <%# 名乗るのは「シフト表の次にある、毎朝の配置と休憩回し」。シフト管理システム・管制システム・AI自動配置とは名乗らない %>
         <h1 class="lp-catch"><span>シフト表ができたら、</span><br><span>配置と休憩回しは</span><span>自動で。</span></h1>
-        <p class="lp-sub-lead">班長の毎朝の段取りを減らす、配置と休憩回しの時間割づくり。</p>
+        <p class="lp-sub-lead">現場のリーダーの毎朝の段取りを減らす、配置と休憩回しの時間割づくり。</p>
         <p class="lp-sub">その日の出勤者を選ぶと、登録したローテーション順に沿って、交代と休憩まで入った時間割を作ります。朝礼の前に配置表と休憩の順番を組み直していた時間を、現場を見る時間に回せます。</p>
         <%# 他社との差として言う4つ(ROADMAP「方針と期限」の「差として言うこと」)。
             NGペア・自動配置・評価や資格の考慮は他社にもあるので、ここには出さず「できること」の中で書く。
@@ -45,7 +45,7 @@
           <li><%= check_icon %><span>スタッフはアプリもログインもいらない。リンクを開くだけ</span></li>
           <% if signup_enabled? %>
             <li><%= check_icon %><span>初期費用0円。申し込んだその場で使い始められる</span></li>
-            <li><%= check_icon %><span>班長が個人で、月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円から始められる（1日<%= free_limit %>人までは無料）</span></li>
+            <li><%= check_icon %><span>まずは<%= trial_label %>、無料で試せる（アンケートに答えると最大<%= Organization.extended_total_label %>）</span></li>
           <% else %>
             <li><%= check_icon %><span>初期費用0円。法人プランは請求書払いも選べる</span></li>
           <% end %>
@@ -91,7 +91,7 @@
   <%# 2. こんな悩み %>
   <section class="lp-section">
     <div class="lp-wrap">
-      <h2 class="lp-h2">班長の朝、こんなことはありませんか？</h2>
+      <h2 class="lp-h2">現場の朝、こんなことはありませんか？</h2>
       <div class="lp-grid2">
         <div class="lp-pain">
           <svg class="lp-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -123,7 +123,7 @@
           </svg>
           <div class="lp-pain-text">
             <h3>応援のスタッフへの説明に追われる</h3>
-            <p>「次はどこですか？」「何時から休憩ですか？」日ごとに顔が変わる応援の人に、同じ説明を何度も。班長が自分の仕事に集中できない。</p>
+            <p>「次はどこですか？」「何時から休憩ですか？」日ごとに顔が変わる応援の人に、同じ説明を何度も。現場の責任者が自分の仕事に集中できない。</p>
           </div>
         </div>
         <div class="lp-pain">
@@ -466,7 +466,7 @@
     <div class="lp-wrap">
       <h2 class="lp-h2">まずは、1つの現場から<br class="lp-br">始めてみませんか？</h2>
       <% if signup_enabled? %>
-        <p class="lp-lead">初期費用は0円。申し込んだその場から使えます。まずは班長が個人で使ってみて、自分の現場で役立つと分かってから、会社での導入を相談できます。料金はすべて税込です。</p>
+        <p class="lp-lead">初期費用は0円。申し込んだその場から使えます。まずは無料で試して、自分の現場で役立つと分かってから、会社での導入を相談できます。料金はすべて税込です。</p>
       <% else %>
         <p class="lp-lead">初期費用は0円。大がかりなシステムの導入はいりません。料金はすべて税込です。</p>
       <% end %>
@@ -489,7 +489,7 @@
           <h3>個人</h3>
           <p class="lp-price">月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %><small>円</small></p>
           <div class="lp-price-subs"><p class="lp-price-sub">1日あたり約<%= daily_price_yen(Organization::MONTHLY_PRICE_YEN) %>円</p></div>
-          <p class="lp-plan-catch">班長が個人で、自分の現場から始められます。</p>
+          <p class="lp-plan-catch">現場の責任者が個人で、自分の現場から始められます。</p>
           <ul>
             <li>1日の出勤 <strong><%= personal_limit %>人</strong>まで</li>
             <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ・ログインは<%= Organization::PERSONAL_USER_LIMIT %>人</li>
@@ -675,7 +675,7 @@
     <div class="lp-wrap lp-narrow">
       <h2 class="lp-h2">明日の朝の配置と休憩回し、<br>ローテポンで作ってみませんか？</h2>
       <% if signup_enabled? %>
-        <p>初期費用0円。班長が個人で、月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円から始められます（1日<%= free_limit %>人までは無料）。</p>
+        <p>初期費用0円。スタッフはアプリもログインもいりません。</p>
       <% else %>
         <p>初期費用0円。スタッフはアプリもログインもいりません。</p>
       <% end %>

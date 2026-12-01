@@ -109,10 +109,13 @@ class TrialMailerTest < ActionMailer::TestCase
 
   test "試用の終わりの案内: 請求が遅れる期日は、支払いの画面の境目(試用の終わりの49時間前)の前の日" do
     # 試用の終わりは12月1日 20:00、境目は11月29日 19:00。11月28日は一日中いつ登録しても遅れる
-    assert_equal Date.new(2026, 11, 28), @organization.charge_deferred_signup_last_date
-    assert @organization.defers_first_charge?(Time.zone.local(2026, 11, 28, 23, 59, 59))
-    assert @organization.defers_first_charge?(Time.zone.local(2026, 11, 29, 18, 59))
-    assert_not @organization.defers_first_charge?(Time.zone.local(2026, 11, 29, 19, 0))
+    # (試用中かどうかは今の時刻で見るので、試用中の日に固定して確かめる。本当の日付が試用の終わりを過ぎても落ちないように)
+    travel_to(Time.zone.local(2026, 11, 26, 9, 0)) do
+      assert_equal Date.new(2026, 11, 28), @organization.charge_deferred_signup_last_date
+      assert @organization.defers_first_charge?(Time.zone.local(2026, 11, 28, 23, 59, 59))
+      assert @organization.defers_first_charge?(Time.zone.local(2026, 11, 29, 18, 59))
+      assert_not @organization.defers_first_charge?(Time.zone.local(2026, 11, 29, 19, 0))
+    end
 
     travel_to(Time.zone.local(2026, 11, 28, 9, 0)) do
       assert_includes TrialMailer.trial_ending(@user).text_part.body.to_s, "11月28日（土）までに登録すれば"
@@ -124,9 +127,11 @@ class TrialMailerTest < ActionMailer::TestCase
 
   test "試用の終わりの案内: 境目が真夜中ちょうどでも、期日はその前の日" do
     @organization.update!(trial_ends_at: Time.zone.local(2026, 12, 3, 1, 0)) # 境目は11月30日 24:00 = 12月1日 0:00
-    assert_equal Date.new(2026, 11, 30), @organization.charge_deferred_signup_last_date
-    assert @organization.defers_first_charge?(Time.zone.local(2026, 11, 30, 23, 59, 59))
-    assert_not @organization.defers_first_charge?(Time.zone.local(2026, 12, 1, 0, 0))
+    travel_to(Time.zone.local(2026, 11, 26, 9, 0)) do
+      assert_equal Date.new(2026, 11, 30), @organization.charge_deferred_signup_last_date
+      assert @organization.defers_first_charge?(Time.zone.local(2026, 11, 30, 23, 59, 59))
+      assert_not @organization.defers_first_charge?(Time.zone.local(2026, 12, 1, 0, 0))
+    end
   end
 
   test "支払いを登録したときに請求を遅らせるかは、案内メールの期日と同じ境目で決める" do

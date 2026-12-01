@@ -167,7 +167,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
 
   test "ファーストビューは、シフト表の次の配置と休憩回しと名乗り、他社との差の4点を出す" do
     get root_url
-    assert_select ".lp-hero .lp-sub-lead", text: "班長の毎朝の段取りを減らす、配置と休憩回しの時間割づくり。"
+    assert_select ".lp-hero .lp-sub-lead", text: "現場のリーダーの毎朝の段取りを減らす、配置と休憩回しの時間割づくり。"
     assert_select ".lp-hero .lp-sub", text: /交代と休憩まで入った時間割を作ります。/
     # 差として言う4つ(ROADMAP「方針と期限」)
     assert_select ".lp-hero .lp-hero-checks li", count: 4
@@ -175,7 +175,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select ".lp-hero .lp-hero-checks li", text: "交代と休憩まで入った時間割を、自動で作る"
     assert_select ".lp-hero .lp-hero-checks li", text: "スタッフはアプリもログインもいらない。リンクを開くだけ"
     assert_select ".lp-hero .lp-hero-checks li", text: "初期費用0円。申し込んだその場で使い始められる"
-    assert_select ".lp-hero .lp-hero-checks li", text: "班長が個人で、月#{Organization::MONTHLY_PRICE_YEN}円から始められる（1日#{Organization::FREE_ATTENDANCE_LIMIT}人までは無料）"
+    assert_select ".lp-hero .lp-hero-checks li", text: "まずは#{Organization.trial_label}、無料で試せる（アンケートに答えると最大#{Organization.extended_total_label}）"
     # 評価・資格・NGペアは、ファーストビューの売りには出さない
     hero = css_select(".lp-hero-text").text
     %w[評価 資格 一緒にできない].each { |word| assert_not_includes hero, word }
@@ -188,7 +188,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
 
   test "悩みは4つをアイコン付きのカードで出し、ローテポンに任せる呼びかけで締める" do
     get root_url
-    assert_select "h2", text: "班長の朝、こんなことはありませんか？"
+    assert_select "h2", text: "現場の朝、こんなことはありませんか？"
     assert_select ".lp-grid2 .lp-pain", count: 4
     assert_select ".lp-grid2 .lp-pain svg.lp-icon", count: 4
     %w[シフト表はあっても、配置は毎朝組み直し 休憩回しの順番を考えるのが大変 応援のスタッフへの説明に追われる 配置の判断が自分にしかできない].each do |title|
@@ -246,7 +246,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     end
     # 悩みの欄のすぐ後、できることの前に置く
     body = response.body
-    assert body.index("班長の朝、こんなことはありませんか？") < body.index("lp-compare-section")
+    assert body.index("現場の朝、こんなことはありませんか？") < body.index("lp-compare-section")
     assert body.index("lp-compare-section") < body.index('id="features"')
     # 時間が何分・何割減るといった数字は載せない
     compare = css_select(".lp-compare-section").text
@@ -284,7 +284,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
 
   test "料金の表の下に、お試しは無料・カード不要と、そのまま無料プランで使い続けられることを出す" do
     get root_url
-    assert_select ".lp-plans > .lp-plan:nth-of-type(2) .lp-plan-catch", text: "班長が個人で、自分の現場から始められます。"
+    assert_select ".lp-plans > .lp-plan:nth-of-type(2) .lp-plan-catch", text: "現場の責任者が個人で、自分の現場から始められます。"
     assert_select ".lp-plan-corp .lp-plan-catch", text: "1日10〜30人の現場に。現場数・出勤人数・ログイン人数の上限なし。事業所単位で導入できます。"
     assert_select ".lp-trial-box strong", text: "まずは2週間無料。使ってみてのアンケートに答えると、さらに2週間（合計4週間）。"
     assert_select ".lp-trial-box p", text: /クレジットカードの登録も不要です。お試しのあとは、法人・個人・無料から選べます。/
@@ -371,7 +371,7 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
   test "最後の呼びかけで、もう一度お試しに誘う" do
     get root_url
     assert_select ".lp-final h2", text: "明日の朝の配置と休憩回し、ローテポンで作ってみませんか？"
-    assert_select ".lp-final p", text: "初期費用0円。班長が個人で、月#{Organization::MONTHLY_PRICE_YEN}円から始められます（1日#{Organization::FREE_ATTENDANCE_LIMIT}人までは無料）。"
+    assert_select ".lp-final p", text: "初期費用0円。スタッフはアプリもログインもいりません。"
     assert_select ".lp-final .lp-final-trial strong", text: "まずは2週間、無料で体験。アンケートに答えると、さらに2週間。"
     assert_select ".lp-final .lp-cta a[href='#{signup_path}']"
   end

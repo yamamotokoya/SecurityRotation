@@ -35,7 +35,7 @@
       <p class="form-help">休憩の取り方、無線の使い方、交代のときの声かけなど。1行に1つずつ書くと読みやすくなります。</p>
       <div class="form-group">
         <%= f.textarea :rules_text, class: "form-control rules-textarea", rows: 14, maxlength: Site::RULES_MAX,
-              placeholder: "例:\n・休憩に入るとき・戻ったときは、無線で班長に伝える\n・持ち場は、交代の人が来てから離れる\n・私物のスマホは休憩所でだけ使う" %>
+              placeholder: "例:\n・休憩に入るとき・戻ったときは、無線で現場の責任者に伝える\n・持ち場は、交代の人が来てから離れる\n・私物のスマホは休憩所でだけ使う" %>
         <p class="form-help"><%= Site::RULES_MAX %>字まで。改行はそのまま出ます。空にすると共有リンクの画面には出ません。</p>
         <p class="guide-caution"><%= icon(:alert, small: true) %><span>共有リンクを知っている人なら誰でも読めます。社外秘のことは書かないでください。</span></p>
       </div>
