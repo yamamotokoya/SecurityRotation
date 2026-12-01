@@ -60,6 +60,9 @@ module RotationsHelper
       post_caution_texts(post, post_assignment_check(post)).each { |text| add.call(text, post) }
     end
     important_caution_texts(posts, forecast).each { |text| add.call(text) }
+    ng_rotation_caution_texts(posts, forecast).each do |text, places|
+      places.empty? ? add.call(text) : places.each { |post| add.call(text, post) }
+    end
     rest_unit_caution_texts(posts, forecast).each { |text| add.call(text) }
     items.values
   end
@@ -83,7 +86,8 @@ module RotationsHelper
 
   # 自動配置のときの知らせのうち、今の顔ぶれで数え直せる種類(A以上の不足)は、自動配置のあとに
   # 手動で動かすと数が古くなる。それは出さず、今の数で数えた知らせ(post_caution_texts)だけを出す
-  RECOUNTED_WARNING_PREFIXES = [ "A以上が足りません" ].freeze
+  # NGペアが同じローテーションに入った知らせも、手動で動かすと古くなるので、今の顔ぶれで数え直す(ng_rotation_caution_texts)
+  RECOUNTED_WARNING_PREFIXES = [ "A以上が足りません", /\ANGペアの.+さんと.+さんが同じローテーション「/ ].freeze
 
   # 自動配置のときに残した知らせ(数え直せる種類を除く)。配置のカードと「気をつけること」の両方で使う
   def saved_assignment_warnings(post)
@@ -101,6 +105,30 @@ module RotationsHelper
 
       reason = @ng_pair_reasons[key].presence
       "一緒にできない組み合わせ（#{a.name}さんと#{b.name}さん#{"・#{reason}" if reason}）が入っています"
+    end
+  end
+
+  # 休憩回しが「ローテーションごと」の現場(Site の先頭)で、NGペアの2人が同じローテーションに(名札・休憩回しで)入るとき。
+  # 自動では分けるが、分けられなかったときと、手動で名札を動かして同じローテーションに入れたとき(止めない)に出す。
+  # 戻り値: [[文, その2人の名札がある配置場所], ...](休憩回しの人は配置場所に名札が無いので、配置場所に足さない)
+  def ng_rotation_caution_texts(posts, forecast)
+    return [] if Current.site.nil? || Current.site.shared_relief?
+
+    @ng_pair_ids ||= NgPair.pluck(:staff_id, :ng_staff_id).map(&:sort).to_set
+    return [] if @ng_pair_ids.empty?
+
+    posts.group_by { |post| RotationScheduleGenerator.group_key_for(post, Current.work_date) }.flat_map do |key, cluster_posts|
+      next [] unless RotationScheduleGenerator.rotation_key?(key)
+
+      place_of = {}
+      cluster_posts.each { |post| post_assignment_check(post).staffs.each { |staff| place_of[staff] ||= post } }
+      members = place_of.keys
+      members += forecast.standby_members_for(cluster_posts.first).map(&:first) if forecast && !forecast.shared_post?(cluster_posts.first)
+      members.uniq.combination(2).filter_map do |a, b|
+        next unless @ng_pair_ids.include?([ a.id, b.id ].sort)
+
+        [ StaffAllocator.ng_in_rotation_warning(a, b, key.last), [ place_of[a], place_of[b] ].compact.uniq ]
+      end
     end
   end
 

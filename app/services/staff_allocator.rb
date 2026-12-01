@@ -2,7 +2,13 @@
 #
 # 配置場所の条件(Post の先頭)とスタッフの評価 S〜D(Staff の先頭)を守るように、1枠ずつ埋める。
 # どの方針でも守ること(守れないときは警告を残す):
-# - NGペアは同じ配置場所に入れない
+# - NGペアは同じ配置場所に入れない。休憩回しが「ローテーションごと」の現場(Site#shared_relief? が切。Site の先頭)では、
+#   同じローテーション(同じ rotation_group_code の配置場所すべて)にも入れない(作り手の決め 2026-12-01)。
+#   ローテーションの全員が交代でローテーションのすべての配置場所を回り、休憩もローテーションの中で回すので、
+#   同じローテーションにいれば一緒に組む時間が出るため。どうしても入れる人がいなければ、配置場所の中だけ見て入れ、
+#   警告「NGペアの◯◯さんと◯◯さんが同じローテーション「◯◯」に入っています」を残す。
+#   休憩回しが「全体で回す」現場では、時間割で同じ時間に同じ配置場所にしないので、配置場所の中だけ見る。
+#   交代ありの配置・交代なしの配置はローテーションではないので、配置場所の中だけ見る
 # - 資格が必要な配置場所には、必要な人数の有資格者を入れる
 # - 重要な配置場所に、評価 D(要注意人物)の人を入れない(入れられる人がいなければ空けておく)。
 #   班で回す配置場所は、時間割で班の全員が班のすべての持ち場を回るので、重要な配置場所を
@@ -17,6 +23,7 @@
 # 理由の1行目は、その人に決まった本当の決め手を「〜ため(なので・よう)、C の佐藤さんを選択」の形で書く
 # (目安40字前後)。決め手は次の順に見る:
 # - NGペア・D の人を外したことで選ぶ人が変わったとき → 「鈴木さんと NGペアの田中さんを避け、…」
+#   (同じローテーションの別の配置場所にいる人との NGペアなら「同じローテーションの鈴木さんと NGペアの田中さんを避け、…」)
 # - 方針に関係なく守る条件で絞ったとき(資格・A以上の人数・C・D だけにしない・初めての人だけにしない)
 #   → 「この配置場所に必要な資格（普通救命講習）を持つ…」「2人の配置場所が C・D だけにならないよう、…」
 # - あとの配置場所の「A以上◯人」に A以上を残したとき → 「A以上を「正門」に残すため、…」
@@ -60,6 +67,13 @@ class StaffAllocator
     POLICIES.key?(policy) ? policy : DEFAULT_POLICY
   end
 
+  # NGペアが同じローテーションに入ったときの知らせ(自動配置・休憩回し・配置の画面の「気をつけること」で同じ文にする。
+  # 2人は登録の順に並べる)
+  def self.ng_in_rotation_warning(a, b, rotation_name)
+    first, second = [ a, b ].sort_by(&:id)
+    "NGペアの#{first.name}さんと#{second.name}さんが同じローテーション「#{rotation_name}」に入っています"
+  end
+
   def initialize(posts:, staffs:, policy: DEFAULT_POLICY, date: Current.work_date)
     # 渡された順(SQL の並びなど)で結果が変わらないよう、登録の順(ID)にそろえてから選ぶ
     @posts = posts.sort_by(&:id)
@@ -71,6 +85,8 @@ class StaffAllocator
     @key_by_post = @posts.to_h { |post| [ post.id, RotationScheduleGenerator.group_key_for(post, date) ] }
     @important_by_key = @posts.group_by { |post| @key_by_post[post.id] }.transform_values { |ps| ps.select(&:important?) }
     @ng_pairs = NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set
+    # NGペアを同じローテーションにも入れない現場か(休憩回しが「ローテーションごと」。先頭)
+    @ng_apart_in_rotation = @ng_pairs.any? && !(@posts.first&.site || Current.site || Site.new).shared_relief?
     @qualification_book = QualificationBook.new(@staffs)
     @requirements = QualificationBook.requirements_by_post(@posts.map(&:id))
     # ローテーションごとの同時に要る人数(先頭の「必要な時間」)。ここまでしか、そのローテーションの配置場所へ入れない
@@ -147,6 +163,11 @@ class StaffAllocator
         warn(post, "NGペアの組み合わせのため、これ以上配置できる人がいません")
         break
       end
+      # 同じローテーションの別の配置場所にいる人とも NGペアにしない(ローテーションごとの現場。先頭)。
+      # 外すと誰も残らなければ、配置場所の中だけ見て入れる(選んだあとで警告を残す)
+      mates = rotation_mates(post)
+      apart = candidates.reject { |s| ng_with_any?(s, mates) }
+      candidates = apart if apart.any?
       ng_excluded = @available - candidates
 
       # 重要な配置場所(を含む班)には、D の人を入れない(これは方針に関係なく守る)
@@ -171,6 +192,7 @@ class StaffAllocator
       end
 
       note(post, chosen, lines)
+      warn_ng_in_rotation(post, chosen, mates)
       current << chosen
       @available.delete(chosen)
     end
@@ -206,8 +228,12 @@ class StaffAllocator
     return if would == chosen
 
     if ng_excluded.include?(would)
-      partner = current.find { |s| ng_with_any?(would, [ s ]) }
-      [ "#{partner.name}さんと NGペアの#{would.name}さんを避け、#{who(chosen)}を選択" ]
+      if (partner = current.find { |s| ng_with_any?(would, [ s ]) })
+        [ "#{partner.name}さんと NGペアの#{would.name}さんを避け、#{who(chosen)}を選択" ]
+      else
+        partner = rotation_mates(post).find { |s| ng_with_any?(would, [ s ]) }
+        [ "同じローテーションの#{partner.name}さんと NGペアの#{would.name}さんを避け、#{who(chosen)}を選択" ]
+      end
     elsif d_excluded.include?(would)
       [ "#{guarded_place(post)}に D の人は入れないため、#{who(chosen)}を選択" ]
     end
@@ -387,6 +413,25 @@ class StaffAllocator
 
     if req_count >= 2 && current.size >= 2 && current.all? { |s| c_or_d?(s) }
       warn(post, "B以上の人が残っていないため、C・D だけの組み合わせです")
+    end
+  end
+
+  # その配置場所と同じローテーションの、ほかの配置場所にもう入った人(NGペアを同じローテーションに入れない現場だけ。先頭)。
+  # 交代ありの配置・交代なしの配置・単独で使う日の配置場所はローテーションではないので空
+  def rotation_mates(post)
+    return [] unless @ng_apart_in_rotation
+
+    key = @key_by_post[post.id]
+    return [] unless RotationScheduleGenerator.rotation_key?(key)
+
+    ids = @posts_by_key.fetch(key, []).reject { |p| p.id == post.id }.flat_map { |p| @assignments[p.id.to_s] }
+    @staffs.select { |s| ids.include?(s.id) }
+  end
+
+  # どうしても入れる人がいなくて、同じローテーションに NGペアの相手がいる人を入れたときの警告
+  def warn_ng_in_rotation(post, chosen, mates)
+    mates.select { |s| ng_with_any?(chosen, [ s ]) }.each do |partner|
+      warn(post, self.class.ng_in_rotation_warning(partner, chosen, @key_by_post[post.id].last))
     end
   end
 

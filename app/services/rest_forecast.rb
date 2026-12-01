@@ -171,10 +171,12 @@ class RestForecast
   # 時間割を作るときと同じ振り分けで、各班の人と、班をまたぐ休憩回しの人を出す
   def cluster_state(assignments, standby)
     cluster_data, surplus = RotationScheduleGenerator.build_cluster_data(@posts, @staffs, assignments, score_book: @score_book,
-                                                                         date: @date, hold_surplus: true, standby:, spans: @spans)
+                                                                         date: @date, hold_surplus: true, standby:, spans: @spans,
+                                                                         ng_pairs: rotation_ng_pairs)
     surplus_ids = surplus.map(&:id)
     shared_bundles = @shared_bundles.map { |keys| keys & cluster_data.keys }
-    relievers = RotationScheduleGenerator.distribute_relievers!(cluster_data, surplus, shared_bundles:, qualifications: qualification_context)
+    relievers = RotationScheduleGenerator.distribute_relievers!(cluster_data, surplus, shared_bundles:, qualifications: qualification_context,
+                                                                ng_pairs: rotation_ng_pairs)
     [ cluster_data, surplus_ids, relievers ]
   end
 
@@ -387,6 +389,9 @@ class RestForecast
 
   # 余った人の振り分けで使う資格の決まりと帳面。提案のために何度も試すので、1回だけ作る
   def qualification_context = (@qualification_context ||= RotationScheduleGenerator.qualification_context(@posts, @staffs))
+
+  # NGペアを同じローテーションに入れない現場の組(時間割を作るときと同じ振り分けにする。RotationScheduleGenerator.distribute_relievers!)
+  def rotation_ng_pairs = (@rotation_ng_pairs ||= RotationScheduleGenerator.rotation_ng_pairs(@posts))
 
   def ng_pairs = (@ng_pairs ||= NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set)
 

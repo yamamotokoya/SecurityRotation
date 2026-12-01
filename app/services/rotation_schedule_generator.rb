@@ -437,8 +437,11 @@ class RotationScheduleGenerator
     # hold_surplus: true なら、余った人を班に配らずに [cluster_data, 余った人] を返す
     # standby: 待機の人を手で班に決めた分。その班に先に入れ、残りの人だけを自動で振り分ける
     # spans: 班の勤務時間の覚え(cluster_span。何度も試す呼び出し側〈RestForecast〉が同じ Hash を渡して、読み直しを減らす)
-    def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date, hold_surplus: false, standby: {}, spans: {})
+    # ng_pairs: NGペアを同じローテーションに入れないときの組(rotation_ng_pairs。何度も試す呼び出し側は1回だけ作って渡す)
+    def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date, hold_surplus: false, standby: {}, spans: {},
+                           ng_pairs: nil)
       post_groups = posts.group_by { |p| group_key_for(p, date) }
+      ng_pairs ||= rotation_ng_pairs(posts)
 
       already_assigned_ids = assignments.values.flatten.map(&:to_i).uniq
       unassigned_staffs = staffs.reject { |s| already_assigned_ids.include?(s.id) }
@@ -477,21 +480,27 @@ class RotationScheduleGenerator
 
       # Step 1: 各グループの「最低必要人数」を満たすようプールから補充。
       # 重要な配置場所を含む班を先に埋める(D 以外の人を、ほかの班に先に使われないように)
-      cluster_data.values.sort_by.with_index { |data, i| [ data[:posts].any?(&:important?) ? 0 : 1, i ] }.each do |data|
+      # ローテーションごとの現場では、ローテーションにいる人と NGペアの人を後回しにする(ほかにいなければ入れる。distribute_relievers!)
+      cluster_data.sort_by.with_index { |(_, data), i| [ data[:posts].any?(&:important?) ? 0 : 1, i ] }.each do |key, data|
         missing_count = data[:required_count] - data[:staffs].size
         next unless missing_count > 0 && unassigned_staffs.any?
 
         # 重要な配置場所を含む班へは、D(要注意人物)の人を後回しにする(ほかにいなければ入れる)
         important = data[:posts].any?(&:important?)
         sorted_pool = unassigned_staffs.sort_by { |s| [ important && s.caution? ? 1 : 0, *score_book.sort_key(s) ] }
-        added = sorted_pool.shift(missing_count)
-        data[:staffs].concat(added)
-        added.each { |s| unassigned_staffs.delete(s) }
+        missing_count.times do
+          break if sorted_pool.empty?
+
+          added = sorted_pool.find { |s| !ng_in_rotation?(key, data[:staffs], s, ng_pairs) } || sorted_pool.first
+          sorted_pool.delete(added)
+          data[:staffs] << added
+          unassigned_staffs.delete(added)
+        end
       end
 
       return [ cluster_data, unassigned_staffs ] if hold_surplus
 
-      distribute_surplus!(cluster_data, unassigned_staffs)
+      distribute_surplus!(cluster_data, unassigned_staffs, ng_pairs:)
       cluster_data
     end
 
@@ -502,8 +511,8 @@ class RotationScheduleGenerator
     # ままになるだけ)。分配先の候補から外し、必要人数ぶんだけで完結させる。
     # 休憩要員は交代で班の持ち場に入るので、評価 D(要注意人物)の人は、重要な配置場所の
     # ない班へ先に回す(どの班にも重要な配置場所があるときは、ほかの人と同じに回す)。
-    def distribute_surplus!(cluster_data, surplus)
-      distribute_relievers!(cluster_data, surplus)
+    def distribute_surplus!(cluster_data, surplus, ng_pairs: nil)
+      distribute_relievers!(cluster_data, surplus, ng_pairs:)
     end
 
     # distribute_surplus! と同じ振り分けで、休憩回しを共有するまとまり(shared_bundles: [[班のキー, ...], ...]。
@@ -512,14 +521,23 @@ class RotationScheduleGenerator
     # 班の中だけで回す班に資格が要る配置場所があれば、その班へ回すときに資格者を先に選ぶ(qualified_stand_in。
     # 班ごとの人数は変えず、だれを回すかだけ変える)
     # qualifications: 資格の決まりと資格の帳面(qualification_context)。何度も試す呼び出し側(RestForecast)は1回だけ作って渡す
-    def distribute_relievers!(cluster_data, surplus, shared_bundles: [], qualifications: nil)
+    #
+    # ■ NGペア(作り手の決め 2026-12-01。StaffAllocator の先頭)
+    # 休憩回しが「ローテーションごと」の現場(Site#shared_relief? が切)では、NGペアの相手がいるローテーションへは回さない
+    # (相手のいないローテーション・交代ありの配置のうち、今の決まりでいちばん人が足りない所へ)。どこにも回せなければ
+    # 今の決まりで回す(配置の画面の「気をつけること」に「NGペアの◯◯さんと◯◯さんが同じローテーション「◯◯」に入っています」が出る。
+    # RotationsHelper#ng_rotation_caution_texts)。資格者を代わりに回すとき(qualified_stand_in)も、相手のいる人は選ばない。
+    # 全体で回す現場は今までどおり(時間割で、同じ時間に同じ配置場所にしないだけ)。
+    # ng_pairs: rotation_ng_pairs の組。何度も試す呼び出し側(RestForecast)は1回だけ作って渡す
+    def distribute_relievers!(cluster_data, surplus, shared_bundles: [], qualifications: nil, ng_pairs: nil)
       surplus = surplus.dup
       qualifications ||= qualification_context(cluster_data.values.flat_map { |data| data[:posts] }, cluster_data.values.flat_map { |data| data[:staffs] } + surplus)
+      ng_pairs ||= rotation_ng_pairs(cluster_data.values.flat_map { |data| data[:posts] })
       relievers = shared_bundles.map { [] }
       pooled_keys = shared_bundles.flatten(1)
       # 「人数 ÷ 必要人数」の必要人数は、延べで数えた平均の人数(need。一日中の配置場所だけなら必要人数の合計)
-      units = cluster_data.reject { |key, data| data[:type] == "fixed" || pooled_keys.include?(key) }.values
-        .map { |data| { data:, size: -> { data[:staffs].size }, required: data[:need] || data[:required_count], important: data[:posts].any?(&:important?) } }
+      units = cluster_data.reject { |key, data| data[:type] == "fixed" || pooled_keys.include?(key) }
+        .map { |key, data| { key:, data:, size: -> { data[:staffs].size }, required: data[:need] || data[:required_count], important: data[:posts].any?(&:important?) } }
       shared_bundles.each_with_index do |keys, i|
         bundle_data = cluster_data.values_at(*keys).compact
         next if bundle_data.empty?
@@ -531,14 +549,17 @@ class RotationScheduleGenerator
       while surplus.any?
         staff = surplus.shift
         choices = units
-        if staff.caution? && units.any? { |unit| !unit[:important] }
-          choices = units.reject { |unit| unit[:important] }
+        # NGペアの相手がいるローテーションへは回さない(どこにも回せなければ今の決まりで回す)
+        apart = choices.reject { |unit| unit[:data] && ng_in_rotation?(unit[:key], unit[:data][:staffs], staff, ng_pairs) }
+        choices = apart if apart.any?
+        if staff.caution? && choices.any? { |unit| !unit[:important] }
+          choices = choices.reject { |unit| unit[:important] }
         end
         target = choices.min_by { |unit| unit[:size].call.to_f / [ unit[:required], 1 ].max }
         break unless target
 
         # 資格が要る配置場所の班で、資格者が足りなければ、この人の代わりに余った人の中の資格者を回す(人数の振り分けは変えない)
-        if target[:data] && (holder = qualified_stand_in(target, staff, surplus, qualifications))
+        if target[:data] && (holder = qualified_stand_in(target, staff, surplus, qualifications, ng_pairs))
           surplus.delete(holder)
           surplus.unshift(staff)
           staff = holder
@@ -551,7 +572,7 @@ class RotationScheduleGenerator
     # 班の中だけで回す班に資格が要る配置場所があり、その資格の資格者が「席の数 + 1人」(1人が休んでも資格の要る
     # 配置場所に資格者が残る人数)に足りないとき、次に回す人(staff)が資格者でなければ、余った人の中から代わりの資格者を選ぶ
     # (重要な配置場所のある班へは D の人を選ばない)。代わりがいなければ nil
-    def qualified_stand_in(unit, staff, surplus, qualifications)
+    def qualified_stand_in(unit, staff, surplus, qualifications, ng_pairs = Set.new)
       requirements = qualifications.requirements.values_at(*unit[:data][:posts].map(&:id)).compact.flatten
       return if requirements.empty?
 
@@ -560,10 +581,27 @@ class RotationScheduleGenerator
         have = unit[:data][:staffs].count { |member| book.qualified?(member, qid) }
         next if have >= reqs.sum(&:required_count) + 1 || book.qualified?(staff, qid)
 
-        holder = surplus.find { |other| book.qualified?(other, qid) && !(unit[:important] && other.caution?) }
+        holder = surplus.find do |other|
+          book.qualified?(other, qid) && !(unit[:important] && other.caution?) &&
+            !ng_in_rotation?(unit[:key], unit[:data][:staffs], other, ng_pairs)
+        end
         return holder if holder
       end
       nil
+    end
+
+    # NGペアを同じローテーションに入れない現場(休憩回しが「ローテーションごと」。Site の先頭)なら、NGペアの組
+    # ({[スタッフID, 相手のID], ...}。両方の向き)。全体で回す現場・NGペアの無い現場は空
+    def rotation_ng_pairs(posts)
+      site = posts.first&.site || Current.site || Site.new
+      return Set.new if site.shared_relief?
+
+      NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set
+    end
+
+    # その班がローテーションで、NGペアの相手(ng_pairs)がもう入っているか
+    def ng_in_rotation?(key, members, staff, ng_pairs)
+      ng_pairs.any? && rotation_key?(key) && members.any? { |member| ng_pairs.include?([ staff.id, member.id ]) }
     end
 
     # 余った人の振り分け(distribute_relievers!)で使う、資格の決まり({ 配置場所ID => [決まり] })と資格の帳面。
@@ -589,6 +627,9 @@ class RotationScheduleGenerator
       site_id = RotationGroup.unscoped.where(id: group_ids).pick(:site_id)
       SharedReliefScheduler.save!(site_id, date, {}) if site_id
     end
+
+    # ローテーション(循環グループ)の班のキーか。交代ありの配置・交代なしの配置・単独で使う日はローテーションではない
+    def rotation_key?(key) = key.first == "multi_post" && !key.last.to_s.start_with?("SINGLE_POST_")
 
     # その日の使い方で分ける。循環グループに入っていても、単独で使う日はその配置場所だけで回す
     def group_key_for(post, date = Current.work_date)
