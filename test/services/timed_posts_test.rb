@@ -304,12 +304,14 @@ class TimedPostsTest < ActiveSupport::TestCase
       start = (0...4).find { |shift| later.each_with_index.all? { |name, i| name == cycle[(i + shift) % 4] } }
       assert start, "#{staff.name}: #{later.join(' ')}"
     end
-    # 小獣館開館は、出口の次の順番の人が入る
-    opening = all.find { |slot| slot.duty? && slot.post.name == "小獣館開館" }
-    assert_equal "池之端門出口", flow(opening.staff, 9 * 60 + 30, 10 * 60, all).first
-    # 16:00 以降は、入口を飛ばして順番どおりに時間だけの配置場所へ進む
-    at_four = all.find { |slot| slot.duty? && slot.post.name == "観覧通路入口" }
-    assert_equal %w[池之端門出口 観覧通路入口 アイアイ(池門側)], flow(at_four.staff, 15 * 60 + 30, 17 * 60, all)
+    # 時間だけの配置場所(小獣館開館・観覧通路入口)には、出口を終えた人を続けて進めず、休んでいた人が入る
+    # (作り手の決め 2026-12-01 の2回目。順番の続きで送ると、その前を回った人だけ仕事が長く続いたため)
+    { "小獣館開館" => 9 * 60 + 30, "観覧通路入口" => 15 * 60 + 30 }.each do |name, before|
+      extra = all.find { |slot| slot.duty? && slot.post.name == name }
+      assert_equal [ "休" ], flow(extra.staff, before, before + 30, all), "#{name} の前のコマは休憩中"
+      exit_staff = all.find { |slot| slot.duty? && slot.post.name == "池之端門出口" && slot.start_minute == before }.staff
+      assert_equal [ "休" ], flow(exit_staff, before + 30, before + 60, all), "出口を終えた人は #{name} へ進まず休む"
+    end
   end
 
   test "ローテーション順に「休憩」を挟んでいれば、必要な時間のあるローテーションでもその位置で休む" do
@@ -349,5 +351,83 @@ class TimedPostsTest < ActiveSupport::TestCase
       assert_equal flow(b, 9 * 60, 16 * 60, all).map { |name| same[name] }, flow(a, 9 * 60, 16 * 60, all).map { |name| same[name] },
                    "#{a.name} と #{b.name} は同じ回り方"
     end
+  end
+  # ---- 休憩の偏りを縮める(作り手の声 2026-12-01。本番で、池之端門の4人の1日の休憩が 150〜270分と2時間ずれた) ----
+
+  # 作り手の本番の登録の形(2026-12-01 の上野の現場の写し。名前は置き換え)。休憩回しは「ローテーションごと」。
+  # 池之端門 9:30〜17:00(入口〈9:00〜16:00〉・出口〈9:00〜17:00〉・小獣館開館〈10:00〜10:30〉・小獣館閉館〈16:30〜16:45〉・
+  # 観覧通路入口〈16:00〜16:30〉・アイアイ(池門側)〈16:30〜17:00〉)に4人。
+  # 弁天門 8:30〜17:00(入口〈8:30〜16:00〉・出口・観覧通路出口〈16:00〜16:30〉・ビバリウム閉館〈16:00〜16:30〉・
+  # アイアイ(弁天側)〈16:30〜17:00〉)に4人。ローテーション順は既定の並び(登録した順)。配置の画面の配置は本番と同じ
+  def build_production
+    ike = rotation("池之端門入口・池之端門出口", "09:30", "17:00")
+    ben = rotation("弁天門入口・弁天門出口", "08:30", "17:00")
+    ike_code, ben_code = ike.name, ben.name
+    posts = {
+      "池之端門入口" => place("池之端門入口", code: ike_code, from: "09:00", to: "16:00"),
+      "池之端門出口" => place("池之端門出口", code: ike_code, from: "09:00", to: "17:00"),
+      "弁天門入口" => place("弁天門入口", code: ben_code, from: "08:30", to: "16:00"),
+      "弁天門出口" => place("弁天門出口", code: ben_code),
+      "小獣館開館" => place("小獣館開館", code: ike_code, from: "10:00", to: "10:30"),
+      "小獣館閉館" => place("小獣館閉館", code: ike_code, from: "16:30", to: "16:45"),
+      "観覧通路入口" => place("観覧通路入口", code: ike_code, from: "16:00", to: "16:30"),
+      "観覧通路出口" => place("観覧通路出口", code: ben_code, from: "16:00", to: "16:30"),
+      "ビバリウム閉館" => place("ビバリウム閉館", code: ben_code, from: "16:00", to: "16:30"),
+      "アイアイ(池門側)" => place("アイアイ(池門側)", code: ike_code, from: "16:30", to: "17:00"),
+      "アイアイ(弁天側)" => place("アイアイ(弁天側)", code: ben_code, from: "16:30", to: "17:00")
+    }
+    %w[池之端門入口 弁天門入口 小獣館開館 小獣館閉館 ビバリウム閉館 アイアイ(弁天側)].each { |name| posts[name].update!(important: true) }
+    # (ローテーションに足した順。本番の rotation_group_posts の並び)
+    ike.posts = posts.values_at("池之端門入口", "池之端門出口", "小獣館開館", "小獣館閉館", "観覧通路入口", "アイアイ(池門側)")
+    ben.posts = posts.values_at("弁天門入口", "弁天門出口", "観覧通路出口", "アイアイ(弁天側)", "ビバリウム閉館")
+    @rotation_posts = posts.values_at("池之端門入口", "池之端門出口", "弁天門入口", "弁天門出口")
+    @timed_posts = posts.values - @rotation_posts
+    attend(8)
+    s = @staffs
+    ike.set_staffs_on!(@date, s[0..3].map(&:id))
+    ben.set_staffs_on!(@date, s[4..7].map(&:id))
+    assignments = posts.transform_values { [] }.transform_keys { |name| posts[name].id.to_s }
+    { "池之端門入口" => s[0], "池之端門出口" => s[1], "小獣館開館" => s[2], "弁天門入口" => s[5], "弁天門出口" => s[4], "ビバリウム閉館" => s[6] }
+      .each { |name, staff| assignments[posts[name].id.to_s] = [ staff.id ] }
+    WorkDay.for(@date).update!(assignments:)
+    [ ike, ben ]
+  end
+
+  # 人ごとの1日の休憩(分)
+  def rest_minutes(staffs, all = slots)
+    staffs.to_h { |staff| [ staff.name, all.select { |slot| slot.staff_id == staff.id && slot.rest? }.sum { |slot| slot.end_minute - slot.start_minute } ] }
+  end
+
+  # (直す前は 池之端門 150・180・270・240分、弁天門 270・240・240・210分)
+  test "作り手の本番の形: 池之端門・弁天門とも、1日の休憩の差が1コマ(30分)以内で、配置場所が空かず、入口の次は出口" do
+    groups = build_production
+    groups.each { |group| assert RotationScheduleGenerator.new(group, date: @date).call }
+    all = slots
+    assert_rotation_posts_covered(all)
+    assert_no_double_booking(all)
+    assert_everyone_rests(all)
+    groups.zip([ @staffs[0..3], @staffs[4..7] ]).each do |group, members|
+      rests = rest_minutes(members, all)
+      assert_operator rests.values.max - rests.values.min, :<=, 30, "#{group.name}: #{rests}"
+      members.each do |staff|
+        day = flow(staff, 0, 16 * 60, all)
+        entrance = group.name.split("・").first
+        day.each_cons(2) { |a, b| assert_equal group.name.split("・").last, b, "#{staff.name}: #{day.join(' ')}" if a == entrance }
+      end
+    end
+  end
+
+  test "時間だけの配置場所は、休んでいる人がいなければ、順番の最後を終えた人が続けて入る(空けない)" do
+    group = rotation("池門", "09:00", "17:00")
+    group.posts = [ place("入口", code: "池門", from: "09:00", to: "16:00"), place("出口", code: "池門"), place("見回り", code: "池門", from: "16:00", to: "16:30") ]
+    attend(2)
+    group.set_staffs_on!(@date, @staffs.map(&:id))
+    generator = RotationScheduleGenerator.new(group, date: @date)
+    assert generator.call
+    at_four = slots.select { |slot| slot.start_minute == 16 * 60 && slot.duty? }
+    assert_equal %w[出口 見回り], at_four.map { |slot| slot.post.name }.sort
+    exit_before = slots.find { |slot| slot.start_minute == 15 * 60 + 30 && slot.duty? && slot.post.name == "出口" }
+    assert_equal "見回り", at_four.find { |slot| slot.staff_id == exit_before.staff_id }.post.name, "出口を終えた人が順番の続きで入る"
+    assert_no_double_booking
   end
 end
