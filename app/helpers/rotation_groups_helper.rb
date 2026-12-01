@@ -190,6 +190,14 @@ module RotationGroupsHelper
       # 前の日・次の日の時間割と同じ人の時間が重なる(夜勤明けなど)。作るのは止めずに知らせる(CrossDayOverlap)
       messages.concat(Array(board[:cross_day_warnings]).map { |message| [ message, "rest-warning" ] })
 
+      # どこにも組み込まない必要な時間のある配置場所で、休憩中の人がいなくて空いた時間(OpenPostFiller の先頭)
+      gap_date = schedule_slots.first&.work_date || Current.work_date
+      open_posts = group.posts.select { |post| post.open_on?(gap_date) }
+      OpenPostFiller.gaps(gap_date, posts: open_posts).group_by(&:first).each do |post, gaps|
+        ranges = gaps.map { |_, from, to| "#{ShiftClock.label(from)}〜#{ShiftClock.label(to)}" }.join("・")
+        messages << [ "「#{post.name}」の#{ranges}は、休憩中の人がいないため空いています。出勤を増やすか、ほかの配置の時間を見直してください。", "rest-warning" ]
+      end
+
       date = schedule_slots.first&.work_date
       [ messages, date ? qualification_shortage_entries(group, date) : [], date ? experience_shortage_entries(group, date) : [] ]
     end

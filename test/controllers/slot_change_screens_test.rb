@@ -10,7 +10,9 @@ class SlotChangeScreensTest < ActionDispatch::IntegrationTest
     @gate = Post.create!(name: "正面ゲート", rotation_type: "single_post", required_count: 1).tap { |p| p.post_activations.create!(active_date: @date) }
     @group = RotationGroup.create!(name: "正面", rotation_type: "single_post", start_time: Time.zone.parse("08:00"),
                                    end_time: Time.zone.parse("12:00"), slot_duration_minutes: 60).tap { |g| g.posts << @gate }
-    @patrol = Post.create!(name: "閉館の見回り", rotation_type: "single_post", required_count: 1, need_start: "10:00", need_end: "11:00")
+    # どこにも組み込まない必要な時間の配置場所には、その時間に休憩中の人が自動で入る(OpenPostFiller。2026-12-01)。
+    # ここでは休憩中の人が1人しかいないので、2人の配置場所にして1人分を空けておき、手動で回す先に出す
+    @patrol = Post.create!(name: "閉館の見回り", rotation_type: "single_post", required_count: 2, need_start: "10:00", need_end: "11:00")
                   .tap { |p| p.post_activations.create!(active_date: @date) }
     @allday = Post.create!(name: "一日中の受付", rotation_type: "single_post", required_count: 1).tap { |p| p.post_activations.create!(active_date: @date) }
     @people = %w[伊藤 鈴木].map { |n| Staff.create!(name: n) }
@@ -56,7 +58,7 @@ class SlotChangeScreensTest < ActionDispatch::IntegrationTest
 
     get rotation_group_url(@group)
     choices = JSON.parse(css_select("li.place-tag[data-slot-id='#{ten.id}']").first["data-choices"])
-    assert_empty choices, "必要人数1の見回りに1人入っているので出さない"
+    assert_empty choices, "必要人数2の見回りに、休憩中の人と見回りの人の2人が入っているので出さない"
 
     patch change_schedule_slot_path(ten), params: { to: @patrol.id.to_s }, as: :json
     assert_response :unprocessable_entity
@@ -125,5 +127,24 @@ class SlotChangeScreensTest < ActionDispatch::IntegrationTest
     @people.each { |person| person.work_histories.create!(work_date: @date) }
     DailyPlanBuilder.new(date: @date).call
     assert_not ScheduleOverride.exists?(work_date: @date)
+  end
+
+  test "休憩中の人が入った配置場所のマスを休憩にすると、その人のローテーションで休憩になり、その時刻は空けたまま。名札の入れ替えはできない" do
+    open_slot = ScheduleSlot.find_by!(work_date: @date, post: @patrol, slot_type: :duty)
+    person = open_slot.staff
+    patch change_schedule_slot_path(open_slot), params: { to: "rest" }, as: :json
+    assert_response :success
+    assert @group.slots_on(@date).find_by!(staff: person, start_time: Time.zone.parse("10:00")).rest?
+    assert_not ScheduleSlot.where(work_date: @date, post: @patrol, slot_type: :duty).exists?, "抜けた時刻はほかの人を自動で入れない"
+
+    get rotation_group_url(@group)
+    assert_response :success
+
+    eight = duty_at("08:00")
+    other = ScheduleSlot.create!(rotation_group: RotationGroup.find_by!(name: "閉館の見回り"), staff: Staff.create!(name: "別の人"), post: @patrol,
+                                 work_date: @date, slot_type: :duty, start_time: eight.start_time, end_time: eight.end_time)
+    patch swap_schedule_slot_path(other), params: { target_slot_id: eight.id }, as: :json
+    assert_response :unprocessable_entity
+    assert_match "入れ替えができません", response.parsed_body["message"]
   end
 end

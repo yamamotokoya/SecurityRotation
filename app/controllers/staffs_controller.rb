@@ -12,8 +12,9 @@ class StaffsController < ApplicationController
     # 出勤を付け終わったら、この画面から［配置から時間割まで作る］を押せるようにする(ROADMAP 2-14)
     plan_posts = Post.active_on(Current.work_date).to_a
     @plan_posts_count = plan_posts.size
-    # 必要人数は、その日の必要な配置場所の必要人数の合計(DailyPlanBuilder.staff_shortage と同じ数え方)
-    @plan_required = plan_posts.sum { |post| post.required_count.to_i }
+    # 必要人数は、その日の必要な配置場所の同時に要る人数(DailyPlanBuilder.staff_shortage と同じ数え方。
+    # 必要な時間のある配置場所は、その時間だけ数える。一日中の配置場所だけなら必要人数の合計)
+    @plan_required = Post.peak_need(plan_posts)
     # 出勤者が足りないときは、押す前の確認に配置の画面と同じ一文を出す
     @plan_shortage = DailyPlanBuilder.staff_shortage(plan_posts, @attending_ids.size)
     @plan_redo = Current.work_day.assignments.present? || ScheduleSlot.where(work_date: Current.work_date).exists?

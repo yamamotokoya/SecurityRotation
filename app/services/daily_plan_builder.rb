@@ -94,9 +94,11 @@ class DailyPlanBuilder
                groups: [], failed_groups: [])
   end
 
-  # 配置場所の必要人数の合計と出勤者の数。出勤者が少なければ { required:, attending:, short: } を返す(足りていれば nil)
+  # 同時に要る人数と出勤者の数。出勤者が少なければ { required:, attending:, short: } を返す(足りていれば nil)。
+  # 必要な時間のある配置場所は、その時間だけ数える(Post.peak_need。いちばん多く要る時刻の人数。
+  # 一日中の配置場所だけなら、今までどおり必要人数の合計)
   def self.staff_shortage(posts, attending)
-    required = posts.sum { |post| post.required_count.to_i }
+    required = Post.peak_need(posts)
     return nil if posts.empty? || attending.zero? || attending >= required
 
     { required:, attending:, short: required - attending }

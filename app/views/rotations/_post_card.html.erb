@@ -65,9 +65,17 @@
   <p class="post-card-meta">
     <%= post_condition_summary(post, check) %>
   </p>
+  <%# 必要な時間のある配置場所は、その時間にだれが入るか(Post の先頭の「必要な時間」)。時間割で空いた時間があれば知らせる %>
+  <% if (timed_note = timed_post_note(post)) %>
+    <p class="post-card-meta"><%= timed_note %></p>
+  <% end %>
+  <% if (gap_note = open_post_gap_note(post)) %>
+    <p class="qual-status qual-status-short"><%= gap_note %></p>
+  <% end %>
 
-  <%# 単独の配置場所は、それ自体が1つの班。班の中で休憩を回すときは、待機メンバーをこのカードに出す %>
-  <% if solo && @rest_forecast && !fixed && !@rest_forecast.shared_post?(post) %>
+  <%# 単独の配置場所は、それ自体が1つの班。班の中で休憩を回すときは、待機メンバーをこのカードに出す
+      (どこにも組み込まない必要な時間のある配置場所は、休憩中の人が入るので待機の欄は無い) %>
+  <% if solo && @rest_forecast && !fixed && !@rest_forecast.shared_post?(post) && !@rest_forecast.open_post?(post) %>
     <%= render "standby_list", cluster_id: @rest_forecast.cluster_id_for(post), members: @rest_forecast.standby_members_for(post) %>
   <% end %>
 </div>

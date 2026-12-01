@@ -2,7 +2,11 @@
 #
 # 休憩の偏りは「班に何人入れるか」の段階で生まれる(班の中では、余っている人が順番に
 # 休むので公平)。時間割を作るときと同じ振り分け(RotationScheduleGenerator.build_cluster_data)
-# で各班の人数を見積もり、休憩の割合 (人数 − 席) ÷ 人数 を出す。
+# で各班の人数を見積もり、休憩の割合 (人数 − 延べの人数) ÷ 人数 を出す。
+# 人数は時間で数える(Post の先頭の「必要な時間」): 画面の「必要人数」は同時に要る人数、休憩の割合は延べの人数
+# (必要な時間だけ要る配置場所は、その時間の分だけ数える)。一日中の配置場所だけなら、どちらも必要人数の合計。
+# どのローテーションにも組み込まない必要な時間のある配置場所(Post#open_on?)は、休憩中の人が入るので班に数えない
+# (その分、時間割の休憩は見込みより少し減る)。
 # 偏りが大きければ、1人を別の班へ移す・待機の人を入れる、のうち差がいちばん縮まる1手を提案する。
 #
 # 休憩回しを共有するまとまり(現場の設定 Site#shared_relief が入=標準の日。コマの刻みごとに分かれる。
@@ -12,8 +16,9 @@ class RestForecast
   # 提案するのは、休憩の割合の差がこれ以上縮まるときだけ
   MIN_IMPROVEMENT = 5
 
-  Unit = Struct.new(:label, :people, :seats, :fixed, :shared, keyword_init: true) do
-    def rate = people.positive? ? (([ people - seats, 0 ].max * 100.0) / people).round : 0
+  # seats: 同時に要る人数(画面の「必要人数」)。need: 延べで数えた平均の人数(休憩の割合に使う。一日中の配置場所だけなら seats と同じ)
+  Unit = Struct.new(:label, :people, :seats, :need, :fixed, :shared, keyword_init: true) do
+    def rate = people.positive? ? (([ people - (need || seats), 0 ].max * 100.0) / people).round : 0
     def no_relief? = !fixed && rate.zero?
   end
 
@@ -31,6 +36,7 @@ class RestForecast
   #   自動配置の当てはめ(balance)だけで使う。手動の提案では、従ったあとに配置場所が空のまま残るので選ばない
   def initialize(posts, staffs, assignments, standby: {}, date: Current.work_date, unassigned: nil, refill: false)
     @posts = posts.to_a
+    @spans = {}
     @unassigned = unassigned&.map(&:to_i)
     @refill = refill
     @staffs = staffs.to_a
@@ -40,6 +46,11 @@ class RestForecast
     @key_by_post = @posts.to_h { |post| [ post.id, RotationScheduleGenerator.group_key_for(post, date) ] }
     @shared_bundles = find_shared_keys
     @shared_keys = @shared_bundles.flatten(1)
+    # どこにも組み込まない、必要な時間のある配置場所(休憩回しを共有するまとまりに入らないもの)は、専用の人を取らず、
+    # 時間割を作るときに休憩中の人が入る(OpenPostFiller)。見込みの班には数えない
+    @open_posts = @posts.select { |post| post.open_on?(date) && !@shared_keys.include?(@key_by_post[post.id]) }
+    @posts -= @open_posts
+    @key_by_post = @key_by_post.except(*@open_posts.map(&:id))
     shared_ids = @shared_keys.map { |key| RotationScheduleGenerator.cluster_id(key) }
     @standby = (standby || {}).reject { |cluster, _| shared_ids.include?(cluster) }.transform_values { |ids| Array(ids).map(&:to_i) }
     @destinations = {}
@@ -124,6 +135,9 @@ class RestForecast
 
   def shared? = @shared_keys.any?
 
+  # どこにも組み込まない、必要な時間のある配置場所か(休憩中の人が入る。配置の画面のカードで、人数の不足として出さない)
+  def open_post?(post) = @open_posts.any? { |open| open.id == post.id }
+
   # その配置場所の班が、休憩回しを班をまたいで共有する班か
   def shared_post?(post) = @shared_keys.include?(@key_by_post[post.id])
 
@@ -151,7 +165,7 @@ class RestForecast
   # 時間割を作るときと同じ振り分けで、各班の人と、班をまたぐ休憩回しの人を出す
   def cluster_state(assignments, standby)
     cluster_data, surplus = RotationScheduleGenerator.build_cluster_data(@posts, @staffs, assignments, score_book: @score_book,
-                                                                         date: @date, hold_surplus: true, standby:)
+                                                                         date: @date, hold_surplus: true, standby:, spans: @spans)
     surplus_ids = surplus.map(&:id)
     shared_bundles = @shared_bundles.map { |keys| keys & cluster_data.keys }
     relievers = RotationScheduleGenerator.distribute_relievers!(cluster_data, surplus, shared_bundles:, qualifications: qualification_context)
@@ -162,7 +176,8 @@ class RestForecast
     units = cluster_data.each_with_object({}) do |(key, data), result|
       next if @shared_keys.include?(key)
 
-      result[key] = Unit.new(label: label_for(key, data), people: data[:staffs].size, seats: data[:required_count], fixed: data[:type] == "fixed", shared: false)
+      result[key] = Unit.new(label: label_for(key, data), people: data[:staffs].size, seats: data[:required_count], need: data[:need],
+                             fixed: data[:type] == "fixed", shared: false)
     end
     @shared_bundles.each_with_index do |keys, i|
       keys &= cluster_data.keys
@@ -173,7 +188,8 @@ class RestForecast
       label = "休憩回しを共有するまとまり"
       label += "（#{keys.map { |key| label_for(key, cluster_data[key]) }.join('・')}）" if @shared_bundles.size >= 2
       units[[ :shared, i ]] = Unit.new(label:, people: bundle_data.sum { |d| d[:staffs].size } + relievers[i].size,
-                                       seats: bundle_data.sum { |d| d[:required_count] }, fixed: false, shared: true)
+                                       seats: bundle_data.sum { |d| d[:required_count] }, need: bundle_data.sum { |d| d[:need] },
+                                       fixed: false, shared: true)
     end
     units
   end

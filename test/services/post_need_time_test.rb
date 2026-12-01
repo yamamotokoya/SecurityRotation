@@ -81,15 +81,16 @@ class PostNeedTimeTest < ActiveSupport::TestCase
 
   # ---- 時間割 ----
 
-  test "交代ありの配置: 必要な時間だけ人が入り、ほかのコマは配置場所のコマを作らず休憩になる" do
-    group("お昼の窓口", "08:00", "12:00", type: "single_post")
+  # どのローテーションにも組み込まない配置場所は、専用の人を取らず、その時間に休憩中の人が入る(OpenPostFiller。2026-12-01 の決め)
+  test "交代ありの配置: 必要な時間だけ、ローテーションで休憩中の人が入り、ほかのコマは配置場所のコマを作らない" do
+    group("正面", "08:00", "12:00")
+    active_post("正門", type: "multi_post", code: "正面")
     window = active_post("お昼の窓口", need_start: "09:00", need_end: "11:00")
-    2.times { |i| staff("窓口#{i + 1}") }
+    3.times { |i| staff("正面#{i + 1}") }
 
     assert generate!.all? { |result| result[:success] }
     assert_equal %w[09:00 10:00], duty_labels(window)
-    off = slots.select { |slot| slot.start_minute < 9 * 60 || slot.start_minute >= 11 * 60 }
-    assert off.all?(&:rest?), "必要な時間の外は休憩"
+    assert slots.none? { |slot| slot.post_id == window.id && (slot.start_minute < 9 * 60 || slot.start_minute >= 11 * 60) }, "必要な時間の外は入らない"
     assert_no_double_booking
   end
 
@@ -121,9 +122,10 @@ class PostNeedTimeTest < ActiveSupport::TestCase
   end
 
   test "夜勤: 「01:00〜03:00」は夜勤の翌01:00〜翌03:00 のコマにだけ入る" do
-    group("夜間巡回", "22:00", "06:00", type: "single_post")
+    group("夜勤", "22:00", "06:00")
+    active_post("夜間の正門", type: "multi_post", code: "夜勤")
     patrol = active_post("夜間巡回", need_start: "01:00", need_end: "03:00")
-    2.times { |i| staff("夜勤#{i + 1}") }
+    3.times { |i| staff("夜勤#{i + 1}") }
 
     assert generate!.all? { |result| result[:success] }
     assert_equal %w[翌01:00 翌02:00], duty_labels(patrol)

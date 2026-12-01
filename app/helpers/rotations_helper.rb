@@ -22,7 +22,8 @@ module RotationsHelper
       PostCheck.new(
         staffs: staffs,
         a_count: a_count,
-        count_ok: staffs.size >= post.required_count.to_i,
+        # 必要な時間のある配置場所(交代あり)は、その時間に交代で入る(ローテーションの人か、休憩中の人)ので、人数の不足として出さない
+        count_ok: staffs.size >= post.required_count.to_i || timed_by_turns?(post),
         a_ok: a_count >= post.min_a_count.to_i,
         # 重要な配置場所(を含む班)に D(要注意人物)の人が入ったとき
         caution_ok: important_posts_in_cluster(post).empty? || staffs.none? { |s| @score_book.caution?(s) },
@@ -113,9 +114,32 @@ module RotationsHelper
     end
   end
 
+  # 必要な時間のある、交代ありの配置場所か(その時間に交代で人が入る。Post の先頭の「必要な時間」)
+  def timed_by_turns?(post) = !post.all_day? && post.rotation_type_on(Current.work_date) != "fixed"
+
+  # 必要な時間のある配置場所に、だれが入るかの一言(配置のカード)。一日中の配置場所・交代なしの配置は nil
+  def timed_post_note(post)
+    return unless timed_by_turns?(post)
+
+    if post.open_on?(Current.work_date)
+      "#{post.need_label}は、休憩中の人が交代で入ります（専用の人は取りません）"
+    else
+      "#{post.need_label}は、ローテーションの人が交代で入ります"
+    end
+  end
+
+  # どこにも組み込まない必要な時間のある配置場所で、時間割で人が入らなかった時間(OpenPostFiller.gaps)の一言
+  def open_post_gap_note(post)
+    return unless post.open_on?(Current.work_date)
+
+    @open_post_gaps ||= OpenPostFiller.gaps(Current.work_date).group_by(&:first)
+    ranges = Array(@open_post_gaps[post]).map { |_, from, to| "#{ShiftClock.label(from)}〜#{ShiftClock.label(to)}" }
+    "時間割では、#{ranges.join("・")} は休憩中の人がいないため空いています" if ranges.any?
+  end
+
   # 配置場所の条件と、今の顔ぶれでの数(配置のカードの下の行)
   def post_condition_summary(post, check)
-    parts = [ "必要 #{post.required_count}人（今 #{check.staffs.size}人）" ]
+    parts = [ timed_by_turns?(post) ? "必要 #{post.required_count}人（#{post.need_label}）" : "必要 #{post.required_count}人（今 #{check.staffs.size}人）" ]
     parts << "A以上 #{post.min_a_count}人（今 #{check.a_count}人）" if post.min_a_count.to_i.positive?
     parts.join("・")
   end

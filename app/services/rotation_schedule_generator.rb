@@ -21,10 +21,18 @@
 #   資格の無い人が入ってよい(警備の現場では、資格者が現場にいれば休憩はできる、というユーザーの決め)。
 #   そのコマは時間割の画面で知らせる(QualificationShortageBook。責任者の画面だけ)
 # - NGペアが同じ配置場所になる入れ替えはしない。固定配置は入れ替えない
-# ■ 配置場所の必要な時間(Post の先頭の「必要な時間」。2026-11-26。例外配置〈✎〉の代わり)
-# ローテーション順どおりに回したうえで、そのコマが配置場所の必要な時間と重ならなければ、その配置場所に入るはずだった人は
-# 休憩にする(その配置場所のコマは作らない。交代なしの配置は待機にする。休憩の数に入れず、休憩は休憩の時間で決めるため)。
-# ローテーション順は変えないので、休憩が増える人は順番に回る。
+# ■ 配置場所の必要な時間(Post の先頭の「必要な時間」。2026-11-26。例外配置〈✎〉の代わり。2026-12-01 に作り直し)
+# - 必要な時間のある配置場所を組み込んだローテーション(timed_rotation?)は、その班だけのまとまりで SharedReliefScheduler を
+#   使って回す(共有の記録は書かない。record: false。「休憩回しを共有中」とも出さない)。コマごとに、必要な時間に入る
+#   配置場所の席だけを作り、班の人は巡回順序どおりに(前に入った席の次の席へ)入り、空いた席を休んでいる人で埋め、
+#   余っている人のうち休憩の少ない人から休む。必要な時間の外の配置場所の分の人は、ほかの配置場所か休憩に回る
+#   (作り手の決め 2026-12-01。ローテーション順どおりに回して外れた人を休憩にするだけだと、ほかの配置場所が空いていたため)。
+#   巡回順序の「休憩」の印は使わない(休憩の位置は自動で決める)。一日中の配置場所だけのローテーションは今までどおり
+# - どのローテーションにも組み込まない、必要な時間のある配置場所(Post#open_on?)は、班として回さず、全部の班の時間割を
+#   作ったあとに、その時間に休憩中の人を入れる(OpenPostFiller)。班の時間割を作り直すたびに入れ直す(fill_open)
+# - 交代なしの配置は今までどおり、必要な時間の外は待機(休憩の数に入れず、休憩は休憩の時間で決めるため)
+# ローテーションに入る人数(build_cluster_data)は時間で数える: 最低これだけ入れるのは同時に要る人数、余った人を配るときの
+# 「人数 ÷ 必要人数」は延べの人数(Post の先頭の「必要な時間」。一日中の配置場所だけなら今までと同じ)。
 # ■ 時間割のマスの変更(ScheduleOverride の先頭。休憩・必要な時間の配置場所)
 # その人のその時刻は変更どおりにし、抜けた配置場所はだれも入れずに空けておく(資格者の入れ替えでも動かさない)。
 # 作り直しても残る(来た時刻から後だけ組み直すときも)。
@@ -67,7 +75,10 @@ class RotationScheduleGenerator
   # from_minute: 来た時刻(勤務日の0時からの分。arrival_minute)。これより前に始まるコマは残し、後ろだけ作り直す。
   # nil なら1日分を作り直す
   # arrivals: その日の来た時刻({ スタッフID => 分 })。省略したらメンバーの行から読む(RotationGroupStaff.arrivals_on)
-  def initialize(rotation_group, date: Current.work_date, assignments: nil, from_minute: nil, arrivals: nil)
+  # fill_open: false なら、作ったあとに、どこにも組み込まない必要な時間のある配置場所へ人を入れ直さない
+  # (一括で作るとき〈call_grouped_by_code〉は、全部の班を作ってから1回だけ入れる)
+  def initialize(rotation_group, date: Current.work_date, assignments: nil, from_minute: nil, arrivals: nil, fill_open: true)
+    @fill_open = fill_open
     @group = rotation_group
     @date = date
     @from_minute = from_minute
@@ -91,9 +102,46 @@ class RotationScheduleGenerator
     @assignments = (assignments || {}).select { |post_id, _| post_ids.include?(post_id.to_s.to_i) }
   end
 
+  # 班の作り直しと、どこにも組み込まない配置場所への入れ直しは、1つのトランザクションで書く(途中で失敗したら両方戻す)
   def call
-    # 休憩回しを班をまたいで共有した日は、共有した班ごと作り直す
-    return SharedReliefScheduler.regenerate!(@group, @date, from_minute: @from_minute) if SharedReliefScheduler.shared_on?(@group, @date)
+    from_minute = @from_minute
+    ScheduleSlot.transaction do
+      # 入れ直すのは、作り直す班の人(作り直す前と後のメンバー)にかかわる分だけ(OpenPostFiller の先頭)
+      members = -> { RotationScheduleGenerator.bundle_for(@group, @date).flat_map { |group| group.staffs_on(@date).ids } }
+      staff_ids = open_group? ? nil : members.()
+      success =
+        if SharedReliefScheduler.shared_on?(@group, @date)
+          # 休憩回しを班をまたいで共有した日は、共有した班ごと作り直す
+          SharedReliefScheduler.regenerate!(@group, @date, from_minute: @from_minute)
+        elsif open_group?
+          # どこにも組み込まない必要な時間のある配置場所は、休憩中の人を入れ直すだけ(OpenPostFiller)
+          true
+        elsif timed_rotation?
+          timed_rotation_call
+        else
+          generate_own
+        end
+      # 休憩中の人が変わるので、どこにも組み込まない必要な時間のある配置場所に入れ直す(OpenPostFiller の先頭)
+      OpenPostFiller.refill!(@date, from_minute:, staff_ids: staff_ids && (staff_ids | members.())) if success && @fill_open
+      success
+    end
+  end
+
+  # どこにも組み込まない、必要な時間のある配置場所だけの班(OpenPostFiller が人を入れる)
+  def open_group? = @posts.any? && @posts.all? { |post| post.open_on?(@date) }
+
+  # 必要な時間のある配置場所を組み込んだローテーション(クラスの先頭の「必要な時間のある配置場所を組み込んだローテーション」)
+  def timed_rotation? = !@group.fixed? && @posts.any? { |post| !post.all_day? }
+
+  private def timed_rotation_call
+    return false if @staffs.empty? || @posts.empty?
+
+    regulars = @staffs.sort_by { |staff| @score_book.sort_key(staff) }
+    SharedReliefScheduler.new([ @group ], regulars: { @group.id => regulars }, relievers: [], date: @date,
+                                          from_minute: @from_minute, arrivals: @arrivals, record: false).call
+  end
+
+  private def generate_own
     return false if @staffs.empty? || @posts.empty?
 
     ScheduleSlot.transaction do
@@ -250,21 +298,31 @@ class RotationScheduleGenerator
     shared_bundles = SharedReliefScheduler.shared_bundles(groups.values.uniq, date)
     shared_key_bundles = shared_bundles.map { |bundle| groups.select { |_, group| bundle.include?(group) }.keys }
     shared_keys = shared_key_bundles.flatten(1)
+    # どこにも組み込まない、必要な時間のある配置場所(休憩回しを共有するまとまりに入らないもの)は、班として回さず、
+    # 全部の班を作ったあとに休憩中の人を入れる(OpenPostFiller)。その班に入っていた人は、余った人に戻す
+    open_keys = cluster_data.select { |key, data| data[:open] && !shared_keys.include?(key) }.keys
+    open_keys.each { |key| surplus.concat(cluster_data.delete(key)[:staffs]) }
     relievers = distribute_relievers!(cluster_data, surplus, shared_bundles: shared_key_bundles)
     clear_shared_relief!(groups.values.map(&:id), date)
+    open_keys.each { |key| clear_schedule_on!([ groups[key].id ], date) }
 
     results = cluster_data.filter_map do |key, data|
       rotation_group = groups[key]
       rotation_group.set_staffs_on!(date, data[:staffs].map(&:id))
       next if shared_keys.include?(key)
 
-      { group: rotation_group, success: new(rotation_group, date: date, arrivals:).call }
+      { group: rotation_group, success: new(rotation_group, date: date, arrivals:, fill_open: false).call }
     end
 
     shared_bundles.zip(shared_key_bundles, relievers).each do |bundle, keys, bundle_relievers|
       regulars = keys.to_h { |key| [ groups[key].id, cluster_data[key][:staffs] ] }
       success = SharedReliefScheduler.new(bundle, regulars:, relievers: bundle_relievers, date:, arrivals:).call
       results.concat(bundle.map { |group| { group:, success: } })
+    end
+
+    if open_keys.any?
+      OpenPostFiller.refill!(date)
+      results.concat(open_keys.map { |key| { group: groups[key], success: true } })
     end
 
     # ★ 追加: 本日「不要」なポストも、現在選択しているグループ自体の存在・
@@ -375,7 +433,8 @@ class RotationScheduleGenerator
 
     # hold_surplus: true なら、余った人を班に配らずに [cluster_data, 余った人] を返す
     # standby: 待機の人を手で班に決めた分。その班に先に入れ、残りの人だけを自動で振り分ける
-    def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date, hold_surplus: false, standby: {})
+    # spans: 班の勤務時間の覚え(cluster_span。何度も試す呼び出し側〈RestForecast〉が同じ Hash を渡して、読み直しを減らす)
+    def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date, hold_surplus: false, standby: {}, spans: {})
       post_groups = posts.group_by { |p| group_key_for(p, date) }
 
       already_assigned_ids = assignments.values.flatten.map(&:to_i).uniq
@@ -385,12 +444,18 @@ class RotationScheduleGenerator
       post_groups.each do |key, group_posts|
         assigned = group_posts.flat_map { |p| assignments[p.id.to_s] || assignments[p.id] || [] }.map(&:to_i).uniq
         group_staffs = staffs.select { |s| assigned.include?(s.id) }
-        req_count = group_posts.sum { |p| p.required_count.presence || 1 }
+        # 人数は時間で数える(Post の先頭の「必要な時間」)。required_count は同時に要る人数(最低これだけは入れる)、
+        # need は延べで数えた平均の人数(休憩の割合と、余った人の振り分けに使う)。一日中の配置場所だけなら、どちらも必要人数の合計
+        from, to = spans[key] ||= cluster_span(key, group_posts)
+        open = group_posts.all? { |p| p.open_on?(date) }
 
         cluster_data[key] = {
           posts: group_posts,
           staffs: group_staffs,
-          required_count: req_count,
+          # どのローテーションにも組み込まない、必要な時間のある配置場所は、専用の人を取らない(休憩中の人が入る。OpenPostFiller)
+          required_count: open ? 0 : Post.peak_need(group_posts, from, to),
+          need: Post.average_need(group_posts, from, to),
+          open:,
           type: group_posts.first.rotation_type_on(date).presence || "multi_post",
           # 循環グループに入っている配置場所を、この日は交代ありの配置として使う
           solo: group_posts.first.solo_on?(date)
@@ -449,14 +514,15 @@ class RotationScheduleGenerator
       qualifications ||= qualification_context(cluster_data.values.flat_map { |data| data[:posts] }, cluster_data.values.flat_map { |data| data[:staffs] } + surplus)
       relievers = shared_bundles.map { [] }
       pooled_keys = shared_bundles.flatten(1)
+      # 「人数 ÷ 必要人数」の必要人数は、延べで数えた平均の人数(need。一日中の配置場所だけなら必要人数の合計)
       units = cluster_data.reject { |key, data| data[:type] == "fixed" || pooled_keys.include?(key) }.values
-        .map { |data| { data:, size: -> { data[:staffs].size }, required: data[:required_count], important: data[:posts].any?(&:important?) } }
+        .map { |data| { data:, size: -> { data[:staffs].size }, required: data[:need] || data[:required_count], important: data[:posts].any?(&:important?) } }
       shared_bundles.each_with_index do |keys, i|
         bundle_data = cluster_data.values_at(*keys).compact
         next if bundle_data.empty?
 
         units << { data: nil, into: relievers[i], size: -> { bundle_data.sum { |d| d[:staffs].size } + relievers[i].size },
-                   required: bundle_data.sum { |d| d[:required_count] }, important: bundle_data.any? { |d| d[:posts].any?(&:important?) } }
+                   required: bundle_data.sum { |d| d[:need] || d[:required_count] }, important: bundle_data.any? { |d| d[:posts].any?(&:important?) } }
       end
 
       while surplus.any?
@@ -503,6 +569,16 @@ class RotationScheduleGenerator
     def qualification_context(posts, staffs)
       requirements = QualificationBook.requirements_by_post(posts.map(&:id).uniq)
       QualificationContext.new(requirements:, book: QualificationBook.new(requirements.empty? ? [] : staffs))
+    end
+
+    # 班(cluster のキー)の勤務時間(勤務日の0時からの分 [始まり, 終わり])。人数を時間で数えるときに使う。
+    # 班の RotationGroup があればその始業・終業、まだ無ければ現場の始業・終業(Site の先頭)
+    def cluster_span(key, posts)
+      name = key.first == "multi_post" && !key.last.to_s.start_with?("SINGLE_POST_") ? key.last : posts.first.name
+      group = RotationGroup.find_by(name:)
+      group = nil unless group&.start_time && group.end_time
+      group ||= RotationGroup.new(start_time: (Current.site || Site.new).default_start_time, end_time: (Current.site || Site.new).default_end_time)
+      [ group.day_minute(group.start_time), group.day_minute(group.end_time, ending: true) ]
     end
 
     # その日の休憩回しの共有の記録を消す(一括生成で作り直す前に、古い共有で作り直さないように)
@@ -693,7 +769,11 @@ class RotationScheduleGenerator
 
   # マスの変更で抜けて空いた配置場所を、変更の行に書く(表で「（休憩で空き）」と出すため。ScheduleOverride の先頭)
   def record_vacated!(change_vacated)
+    post_ids = @posts.map(&:id)
     change_vacated.each do |change, post|
+      # この班の外の配置場所(どこにも組み込まない必要な時間の配置場所。OpenPostFiller)から抜けた変更は、そのまま残す
+      next if change.vacated_post_id && !post_ids.include?(change.vacated_post_id)
+
       change.update_column(:vacated_post_id, post&.id) if change.vacated_post_id != post&.id
     end
   end

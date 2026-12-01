@@ -9,6 +9,10 @@ class ScheduleSlotsController < ApplicationController
 
   # テキスト入力等での単体更新用
   def update
+    if open_post_slot?(@schedule_slot)
+      return render json: { status: "error", errors: [ OPEN_POST_SWAP_MESSAGE ] }, status: :unprocessable_entity
+    end
+
     if @schedule_slot.update(schedule_slot_params)
       warn_early_arrivals([ @schedule_slot ])
       render json: { status: "success", slot: @schedule_slot }
@@ -46,11 +50,15 @@ class ScheduleSlotsController < ApplicationController
   # 選べる配置場所は、そのコマの時刻に「必要な時間」が重なる、その日に必要な配置場所だけ(SlotChoices)。
   # 変えたら、そのローテーションの時間割を、変えたマスの時刻から後だけ作り直す(休憩回しを共有していれば、まとまりごと)。
   # それより前のコマ(済んだ時間・手動の入れ替え)は変えない(来た時刻から後だけ組み直すのと同じ。2026-11-27)。抜けた配置場所は空けたまま
+  # どこにも組み込まない必要な時間の配置場所(OpenPostFiller)のマスを変えたときは、その人のローテーションのマスとして変え、
+  # そのローテーションを作り直す(その配置場所は、抜けた時刻を空けたままにする。ScheduleOverride の先頭の決まりと同じ)
   def change
     slot = @schedule_slot
     to = params[:to].to_s
     @change_summary = "#{slot.staff&.name}さん #{slot.start_label}"
-    if (message = change_error(slot, to))
+    group = editable_group(slot)
+    message = group ? change_error(slot, to, group) : "この人のローテーションが見つからないため、変えられません。"
+    if message
       render json: { status: "error", message: }, status: :unprocessable_entity
       return
     end
@@ -61,11 +69,11 @@ class ScheduleSlotsController < ApplicationController
       unless to == "reset"
         attrs = to == "rest" ? { slot_type: :rest, post: nil } : { slot_type: :duty, post: Post.find(to) }
         # 抜ける配置場所は、変えたときに入っていた配置場所(作り直すときに、その時の持ち場で書き直す)
-        slot.rotation_group.schedule_overrides.create!(attrs.merge(staff_id: slot.staff_id, work_date: slot.work_date,
+        group.schedule_overrides.create!(attrs.merge(staff_id: slot.staff_id, work_date: slot.work_date,
                                                                    start_time: slot.start_time, next_day: slot.next_day,
                                                                    vacated_post_id: (slot.post_id if slot.duty?)))
       end
-      raise ActiveRecord::Rollback unless RotationScheduleGenerator.new(slot.rotation_group, date: slot.work_date,
+      raise ActiveRecord::Rollback unless RotationScheduleGenerator.new(group, date: slot.work_date,
                                                                         assignments: WorkDay.for(slot.work_date).assignments,
                                                                         from_minute: slot.start_minute).call
 
@@ -82,11 +90,27 @@ class ScheduleSlotsController < ApplicationController
 
   private
 
-  def change_error(slot, to)
+  # どこにも組み込まない必要な時間の配置場所(OpenPostFiller)のコマか
+  def open_post_slot?(slot) = OpenPostFiller.targets(slot.work_date).values.any? { |group| group.id == slot.rotation_group_id }
+
+  OPEN_POST_SWAP_MESSAGE = "休憩中の人が入る配置場所のコマは、名札の入れ替えができません。名札を押して「休憩にする」などで変えてください。".freeze
+
+  # マスの変更を書くローテーション。どこにも組み込まない配置場所のコマなら、その人のローテーション(無ければ nil)
+  def editable_group(slot)
+    return slot.rotation_group unless open_post_slot?(slot)
+
+    open_ids = OpenPostFiller.targets(slot.work_date).values.map(&:id)
+    home_id = ScheduleSlot.where(work_date: slot.work_date, staff_id: slot.staff_id).where.not(rotation_group_id: open_ids)
+                          .group(:rotation_group_id).order(Arel.sql("COUNT(*) DESC")).count.keys.first ||
+      RotationGroupStaff.where(work_date: slot.work_date, staff_id: slot.staff_id).where.not(rotation_group_id: open_ids).pick(:rotation_group_id)
+    RotationGroup.find_by(id: home_id)
+  end
+
+  def change_error(slot, to, group = slot.rotation_group)
     return "名札が見つかりません。" unless slot.staff
     return nil if to == "reset"
 
-    group_ids = RotationScheduleGenerator.bundle_for(slot.rotation_group, slot.work_date).map(&:id)
+    group_ids = RotationScheduleGenerator.bundle_for(group, slot.work_date).map(&:id)
     arrival = RotationGroupStaff.arrivals_on(slot.work_date, group_ids:)[slot.staff_id]
     return "#{RotationGroupStaff.arrival_text(slot.staff, arrival)}ます。来る時刻より前のコマは変えられません。" if arrival && slot.start_minute < arrival
     return nil if to == "rest"
@@ -127,6 +151,7 @@ class ScheduleSlotsController < ApplicationController
 
   def swap_error(slot_a, slot_b)
     return "別の日の時間割とは入れ替えられません。" if slot_a.work_date != slot_b.work_date
+    return OPEN_POST_SWAP_MESSAGE if open_post_slot?(slot_a) || open_post_slot?(slot_b)
     if slot_a.rotation_group_id != slot_b.rotation_group_id && slot_a.real_range != slot_b.real_range
       return "別のローテーションとは、時間帯がまったく同じコマどうしでのみ入れ替えられます。"
     end

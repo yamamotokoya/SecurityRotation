@@ -33,11 +33,20 @@
 # ■ 必要な時間(need_start_minute・need_end_minute。2026-11-26。例外配置〈✎〉と例外専用の配置場所の代わり)
 # その配置場所に人が要る時間(例: 11:00〜14:00 のお昼の窓口、16:30〜17:00 の閉館の見回り)。空なら一日中。
 # 勤務日の0時からの分で持つ。終わりが始まり以前なら翌日の時刻(22:00〜02:00 は 22:00〜翌02:00)。
-# 時間割は、この時間と重なるコマだけ、その配置場所に人を回す(RotationScheduleGenerator・SharedReliefScheduler)。
-# 重ならないコマはその配置場所のコマを作らず、入るはずだった人は休憩(交代なしの配置は待機)になる。
-# 交代ありの配置・ローテーションの中の配置場所・交代なしの配置のどれにも効く。
+# 時間割は、この時間と重なるコマだけ、その配置場所に人を回す(少しでも重なれば要る。16:30〜16:45 なら 16:30〜17:00 のコマ)。
 # 夜勤の班のコマ(翌02:00 は 26:00)とも、日をまたいだ同じ時刻として比べる(needed_between?)。
-# 自動配置(StaffAllocator)と休憩の見込み(RestForecast)は、今までどおり必要人数で数える(一日中いる前提の見込み)。
+# だれが入るかは、登録の仕方で決まる(作り手の決め 2026-12-01。「同じ人が通しで入る」の決まりは作らない。交代で入ってよい):
+# (A) ローテーションに組み込んだ配置場所(multi_post + rotation_group_code)は、そのローテーションの人が交代で受け持つ。
+#     必要な時間の外は、その人たちはローテーションのほかの配置場所・休憩に回る(RotationScheduleGenerator の先頭)
+# (B) どのローテーションにも組み込まない配置場所(交代ありの配置。open_on?)は、専用の人を取らず、その時間に休憩に
+#     なっている人(その時刻に勤務時間内のローテーションの人)が入る(OpenPostFiller)。休憩回しが現場全体の日に、
+#     休憩回しを共有するまとまりに入ったときは、休憩回しの人が入る(SharedReliefScheduler。同じ形)
+# 交代なしの配置は今までどおり(専用の人が入り、必要な時間の外は待機)。
+# 人数は時間で数える(自動配置〈StaffAllocator〉・ローテーションに入る人数〈RotationScheduleGenerator.build_cluster_data〉・
+# 休憩の見込み〈RestForecast〉・「◯人足りない」〈DailyPlanBuilder.staff_shortage〉):
+# - 同時に要る人数(peak_need): その時刻に要る配置場所の必要人数の合計の、いちばん多い時刻の人数
+# - 延べの人数(average_need): 「必要人数 × 要る時間」の合計 ÷ 勤務時間。休憩の割合 (人数 − これ) ÷ 人数 に使う
+# 一日中の配置場所だけなら、どちらも必要人数の合計(今までと同じ数・同じ結果)。
 #
 # ■ 休憩の時間(break_start_minute・break_end_minute。交代なしの配置だけ。2026-11-26。作り手の決め 案1)
 # 交代なしの配置(お昼に閉める窓口など)の人の休憩(例: 12:00〜13:00)。空なら決めない(今までどおり休憩は入らない)。
@@ -192,6 +201,53 @@ class Post < ApplicationRecord
 
     [ -ShiftClock::DAY_MINUTES, 0, ShiftClock::DAY_MINUTES ].any? do |shift|
       from < need_end_minute + shift && to > need_start_minute + shift
+    end
+  end
+
+  # その時刻(勤務日の0時からの分)に、この配置場所の人が要るか(必要な時間の中か。一日中なら いつも)
+  def needed_at?(minute)
+    return true if all_day?
+
+    [ -ShiftClock::DAY_MINUTES, 0, ShiftClock::DAY_MINUTES ].any? { |shift| minute >= need_start_minute + shift && minute < need_end_minute + shift }
+  end
+
+  # from〜to のうち、この配置場所に人が要る分数(一日中なら to − from)
+  def needed_minutes_within(from, to)
+    return to - from if all_day?
+
+    [ -ShiftClock::DAY_MINUTES, 0, ShiftClock::DAY_MINUTES ].sum do |shift|
+      [ [ to, need_end_minute + shift ].min - [ from, need_start_minute + shift ].max, 0 ].max
+    end
+  end
+
+  # どのローテーションにも組み込まない、必要な時間のある配置場所か(先頭の「必要な時間」の (B))。
+  # 専用の人は取らず、その時間に休憩中の人が入る(OpenPostFiller)。交代なしの配置は今までどおり(専用の人が入る)
+  def open_on?(date = Current.work_date) = !all_day? && rotation_type_on(date) != "fixed" && cycle_code_on(date).nil?
+
+  class << self
+    # 同時に要る人数(先頭の「必要な時間」)。from〜to(勤務日の0時からの分。nil なら時刻を問わない)の中で、
+    # 要る人数の合計がいちばん多い時刻の人数。一日中の配置場所だけなら必要人数の合計と同じ
+    def peak_need(posts, from = nil, to = nil)
+      posts = posts.to_a
+      return 0 if posts.empty?
+
+      points = posts.reject(&:all_day?).flat_map do |post|
+        [ -ShiftClock::DAY_MINUTES, 0, ShiftClock::DAY_MINUTES ].map { |shift| post.need_start_minute + shift }
+      end
+      points = points.select { |minute| from.nil? || (minute >= from && minute < to) }
+      points << from if from
+      points = [ nil ] if points.empty?
+      points.map do |minute|
+        posts.sum { |post| minute.nil? || post.needed_at?(minute) ? post.required_count.to_i : 0 }
+      end.max
+    end
+
+    # 延べで数えた、平均して同時に要る人数(from〜to の間の「必要人数 × 要る分数」の合計 ÷ 長さ)。
+    # 休憩の割合 (人数 − これ) ÷ 人数 に使う。一日中の配置場所だけなら必要人数の合計と同じ
+    def average_need(posts, from, to)
+      return posts.sum { |post| post.required_count.to_i }.to_f if to <= from
+
+      posts.sum { |post| post.required_count.to_i * post.needed_minutes_within(from, to) }.to_f / (to - from)
     end
   end
 

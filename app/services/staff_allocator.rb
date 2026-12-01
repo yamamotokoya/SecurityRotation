@@ -26,6 +26,12 @@
 # 同じ配置場所・同じ出勤・同じ方針なら、何度配置しても同じ人が同じ所に入り、同じ理由になる
 # (渡された順に左右されないよう、配置場所もスタッフも登録の順(ID)に並べ直してから選ぶ。乱数・時刻は使わない)。
 #
+# ■ 必要な時間のある配置場所(Post の先頭の「必要な時間」。作り手の決め 2026-12-01)
+# 人数は時間で数える。どのローテーションにも組み込まない配置場所(Post#open_on?)には専用の人を入れない(その時間に
+# 休憩中の人が入る。OpenPostFiller)。ローテーションの中の配置場所は、ローテーションの同時に要る人数までだけ入れる
+# (一日中の配置場所から、そのあとは必要な時間の早い順。残りの時間はローテーションの人が交代で入る)。
+# 一日中の配置場所だけなら、今までと同じ人数・同じ順に入れる。
+#
 # 戻り値の notes は { "ポストID" => { "reasons" => { "スタッフID" => [理由, ...] },
 #                                    "warnings" => [警告, ...] } }
 class StaffAllocator
@@ -62,6 +68,12 @@ class StaffAllocator
     @ng_pairs = NgPair.pluck(:staff_id, :ng_staff_id).flat_map { |a, b| [ [ a, b ], [ b, a ] ] }.to_set
     @qualification_book = QualificationBook.new(@staffs)
     @requirements = QualificationBook.requirements_by_post(@posts.map(&:id))
+    # ローテーションごとの同時に要る人数(先頭の「必要な時間」)。ここまでしか、そのローテーションの配置場所へ入れない
+    @posts_by_key = @posts.group_by { |post| @key_by_post[post.id] }
+    @peak_by_key = @posts_by_key.to_h do |key, ps|
+      from, to = RotationScheduleGenerator.cluster_span(key, ps)
+      [ key, Post.peak_need(ps, from, to) ]
+    end
   end
 
   def call
@@ -94,14 +106,28 @@ class StaffAllocator
   # 条件のきつい配置場所から先に埋める(有資格者・A以上・D でない人が、
   # 条件のない配置場所に先に使われてしまわないように)。
   # 資格が必要 → A以上の人数が多い → 重要 → 重要な配置場所を含む班 → それ以外(登録の順)
+  # 一日中の配置場所を先に、必要な時間のある配置場所はそのあとに時間の早い順(ローテーションの同時に要る人数まで入れるので、
+  # 一日中いる配置場所と、朝から要る配置場所を先に埋める。一日中の配置場所だけなら並びは今までと同じ)
   def ordered_posts
     @posts.each_with_index.sort_by do |post, i|
-      [ requirements_for(post).empty? ? 1 : 0, -post.min_a_count.to_i, post.important? ? 0 : 1, guarded?(post) ? 0 : 1, i ]
+      [ post.all_day? ? 0 : 1, post.need_start_minute.to_i,
+        requirements_for(post).empty? ? 1 : 0, -post.min_a_count.to_i, post.important? ? 0 : 1, guarded?(post) ? 0 : 1, i ]
     end.map(&:first)
   end
 
+  # この配置場所に入れる人数。必要な時間のある配置場所は、時間で数える(先頭の「必要な時間」):
+  # - どのローテーションにも組み込まない配置場所(Post#open_on?)には、専用の人を入れない(休憩中の人が入る。OpenPostFiller)
+  # - ローテーションの中の配置場所は、そのローテーションの同時に要る人数を超えない分だけ(残りはローテーションの人が交代で入る)
+  def seats_for(post)
+    return 0 if post.open_on?(@date)
+
+    key = @key_by_post[post.id]
+    room = @peak_by_key.fetch(key, 0) - @posts_by_key.fetch(key, []).sum { |p| @assignments[p.id.to_s].size }
+    [ post.required_count.to_i, room ].min
+  end
+
   def fill_post(post)
-    req_count = post.required_count.to_i
+    req_count = seats_for(post)
     return if req_count <= 0 || @available.empty?
 
     current = []

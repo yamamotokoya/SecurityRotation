@@ -107,7 +107,9 @@ class SlotChangeTest < ActiveSupport::TestCase
     change!(worker, 11 * 60, patrol)
 
     assert_equal patrol.id, at(11 * 60, worker).post_id
-    assert_equal 2, duty_at(11 * 60, patrol).size, "見回りの人と、回した人"
+    # どこにも組み込まない必要な時間の配置場所には専用の人は付かず(OpenPostFiller。2026-12-01)、回した人で埋まるので、
+    # 休憩中の人をもう1人入れない
+    assert_equal [ worker.id ], duty_at(11 * 60, patrol).map(&:staff_id), "回した人だけ"
     assert_empty duty_at(11 * 60, post), "元の配置場所は空けたまま"
     assert_no_double_booking
   end

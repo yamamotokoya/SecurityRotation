@@ -25,8 +25,8 @@
 # 持ち場の人は自分の班の勤務時間だけ時間割に入る。休憩回しの人は、2つ以上の班が動いている時間(重なっている間)だけ
 # 入る。たとえば ローテーション 8:30〜17:00 と交代ありの配置 8:00〜17:00 なら、8:00〜8:30 は交代ありの配置の人だけが
 # 働き(始業直後で休憩は要らない時間)、8:30〜17:00 は休憩回しが両方の休憩に入る。
-# 配置の画面の休憩の見込み(RestForecast)は、まとまり全体の「(人数 − 必要人数) ÷ 人数」で出す
-# (重なっていない時間の分だけ、実際の時間割とは少しずれる)。
+# 配置の画面の休憩の見込み(RestForecast)は、まとまり全体の「(人数 − 延べの人数) ÷ 人数」で出す
+# (延べの人数は Post の先頭の「必要な時間」。重なっていない時間の分だけ、実際の時間割とは少しずれる)。
 # 余った人をどのまとまりに何人付けるかは、まとまり(と、どこともそろわないローテーション・交代ありの配置)ごとの
 # 「人数 ÷ 必要人数」がいちばん小さい所へ1人ずつ足して決める(RotationScheduleGenerator.distribute_relievers!)。
 # 休憩の割合は (人数 − 必要人数) ÷ 人数 なので、こうすると休憩の割合がまとまりどうしでもなるべくそろう
@@ -45,6 +45,15 @@
 # このコマは空けたままにする(ほかの人で埋めない。休ませる人がその分減る)。変えた人は資格者の入れ替えでも動かさない。
 # 配置場所の必要な時間(Post の先頭の「必要な時間」)の外のコマでは、その配置場所の席は作らない(休ませる人がその分増える。
 # 持ち場の人の席が無いコマは、その人も休憩回しと同じに扱い、空いた席に入るか休む)。
+# どのローテーションにも組み込まない必要な時間のある配置場所(Post#open_on?)がまとまりに入ったときは、専用の持ち場の人を
+# 付けず(自動配置でも取らない)、その時間に空いている人が入る(OpenPostFiller と同じ形)。
+#
+# ■ 1つの班だけで回す(record: false。2026-12-01)
+# 休憩回しが「ローテーションごと」の日でも、必要な時間のある配置場所を組み込んだローテーションは、その班だけのまとまりで
+# ここを使って回す(RotationScheduleGenerator の先頭)。そのときは:
+# - 共有の記録(WorkDay#shared_relief)を書かない(作り直しは RotationScheduleGenerator から。「休憩回しを共有中」とも出さない)
+# - 班の全員を持ち場の人にし、働くたびに、前に入った席の巡回順序の次の席へ進む(コマの番号で進めると、
+#   休憩と仕事が1コマおきの人がずっと同じ配置場所になるため)
 #
 # 共有するのは、固定配置でなく、上の「共有できる」班どうしだけ(shared_bundles で束ねる)。
 # 巡回順序に「休憩」の印がある班も共有する。共有する日は休憩の位置を自動で決めるので、
@@ -74,7 +83,10 @@ class SharedReliefScheduler
   # 休憩回しの人として扱う
   # from_minute: 来た時刻(勤務日の0時からの分)。これより前に始まるコマは残し、後ろだけ作り直す。nil なら1日分
   # arrivals: その日の来た時刻({ スタッフID => 分 })。省略したらメンバーの行から読む(RotationGroupStaff.arrivals_on)
-  def initialize(groups, regulars:, relievers:, date: Current.work_date, from_minute: nil, arrivals: nil)
+  # record: false なら、共有の記録(WorkDay#shared_relief)を書かない。必要な時間のある配置場所を組み込んだローテーションを、
+  # その班だけで回すとき(RotationScheduleGenerator の先頭)。休憩回しを共有したことにはしない(「共有中」とも出さない)
+  def initialize(groups, regulars:, relievers:, date: Current.work_date, from_minute: nil, arrivals: nil, record: true)
+    @record = record
     @groups = groups.sort_by(&:id)
     @date = date
     @from_minute = from_minute
@@ -218,7 +230,14 @@ class SharedReliefScheduler
         return new(bundles.first, regulars: regulars.slice(*groups.map(&:id)), relievers:, date:, from_minute:, arrivals:).call
       end
 
-      required = ->(gs) { gs.sum { |g| g.posts.sum { |p| p.required_count.presence || 1 } } }
+      # 人数は時間で数える(延べの人数。Post の先頭の「必要な時間」。一日中の配置場所だけなら必要人数の合計)
+      required = lambda do |gs|
+        gs.sum do |g|
+          next g.posts.sum { |p| p.required_count.presence || 1 } unless g.start_time && g.end_time
+
+          Post.average_need(g.posts, g.day_minute(g.start_time), g.day_minute(g.end_time, ending: true))
+        end
+      end
       dropped = groups - bundles.flatten
       # 記録の後に班へ足した人(当日の朝に足した人など。記録の持ち場にも休憩回しにもいない班のメンバー)は、
       # 足した班に残す。共有から外れた班はメンバーを書き直すので、ここで拾っておかないと時間割から落ちる
@@ -280,7 +299,7 @@ class SharedReliefScheduler
       record = { "group_ids" => @groups.map(&:id),
                  "regulars" => @regulars.to_h { |group, staffs| [ group.id.to_s, staffs.map(&:id) ] },
                  "reliever_ids" => @floaters.map(&:id) }
-      self.class.save_shared!(@groups.first.site_id, @date, record)
+      self.class.save_shared!(@groups.first.site_id, @date, record) if @record
     end
     true
   end
@@ -319,19 +338,24 @@ class SharedReliefScheduler
     @groups.each do |group|
       given = @given_regulars.fetch(group.id, [])
       seats = @seats_by_group[group]
-      @regulars[group] = given.first(seats.size)
-      extras.concat(given.drop(seats.size))
+      # 1つの班だけで回すとき(record: false)は、班の全員が持ち場の人(巡回順序どおりに回り、余っている人が順番に休む)
+      keep = @record ? seats.size : given.size
+      @regulars[group] = given.first(keep)
+      extras.concat(given.drop(keep))
     end
     # 班のメンバーなのにどちらにも入っていない人(あとから班に加えた人など)も休憩回しにする。
     # ただし、共有していない班にその日入っている人(共有から外れた班へ配り直した人など)は除く
     known_ids = (@regulars.values.flatten + @relievers + extras).map(&:id)
-    elsewhere_ids = RotationGroupStaff.where(work_date: @date).where.not(rotation_group_id: @groups.map(&:id)).pluck(:staff_id)
+    # (どこにも組み込まない必要な時間の配置場所の班〈OpenPostFiller〉は、休憩中に入っただけなので「ほかの班」に数えない)
+    open_ids = OpenPostFiller.targets(@date).values.map(&:id)
+    elsewhere_ids = RotationGroupStaff.where(work_date: @date).where.not(rotation_group_id: @groups.map(&:id) + open_ids).pluck(:staff_id)
     extras.concat(@groups.flat_map { |group| group.staffs_on(@date).to_a }.uniq.reject { |staff| known_ids.include?(staff.id) || elsewhere_ids.include?(staff.id) })
     @floaters = (@relievers + extras).uniq
     @people = (@regulars.values.flatten + @floaters).uniq
 
     @rests = Hash.new(0)
     @streak = Hash.new(0)
+    @last_seat_index = {}
     @previous_seat = {}
     @slots_written = Hash.new { |h, k| h[k] = [] }
 
@@ -397,10 +421,13 @@ class SharedReliefScheduler
       change = @changes[[ staff.id, time_key ]]
       next unless change
 
+      # まとまりの外の配置場所(どこにも組み込まない必要な時間の配置場所。OpenPostFiller)から抜けた変更は、その配置場所を
+      # 空けたままにする(OpenPostFiller が空ける)。まとまりの席は閉じない
+      outside = change.vacated_post_id && @seats_by_group.values.flatten.none? { |seat| seat.post.id == change.vacated_post_id }
       # 空ける席: 持ち場の人なら自分の席。休憩回しの人は、変えたときに入っていた配置場所(vacated_post_id)の席を1つ
-      home = home_seat(staff, t)
+      home = outside ? nil : home_seat(staff, t)
       home = nil unless home && @active_seats.include?(home)
-      home ||= free_seats(t, filled).find { |seat| seat.post.id == change.vacated_post_id } if change.vacated_post_id
+      home ||= free_seats(t, filled).find { |seat| seat.post.id == change.vacated_post_id } if change.vacated_post_id && !outside
       @closed_seats << home if home
       change.update_column(:vacated_post_id, home.post.id) if home && change.vacated_post_id != home.post.id
       if change.off_duty?
@@ -569,6 +596,11 @@ class SharedReliefScheduler
 
     seats = @seats_by_group[group]
     index = @regulars[group].index(staff)
+    # 共有の記録を書かない(1つの班だけで回す)ときは、その人が前に入った席の、巡回順序の次の席へ進む
+    # (コマの番号で進めると、休憩と仕事が1コマおきの人は、ずっと同じ席になるため)
+    last = @last_seat_index[staff.id] unless @record
+    return seats[(last + 1) % seats.size] if last
+
     seats[(t - @start_offsets.fetch(group, []).fetch(index, index)) % seats.size]
   end
 
@@ -627,6 +659,7 @@ class SharedReliefScheduler
       @previous_seat.delete(staff.id)
     else
       @streak[staff.id] += 1
+      @last_seat_index[staff.id] = seat.index if seat
       @previous_seat[staff.id] = seat
     end
     @slots_written[staff.id] << { group:, post:, slot_type:, start_time:, end_time: }
@@ -642,6 +675,7 @@ class SharedReliefScheduler
         seats = @seats_by_group[@groups.find { |group| group.id == slot.rotation_group_id }] || []
         @streak[slot.staff_id] += 1
         @previous_seat[slot.staff_id] = seats.find { |seat| seat.post.id == slot.post_id }
+        @last_seat_index[slot.staff_id] = @previous_seat[slot.staff_id]&.index
       else
         @rests[slot.staff_id] += 1
         @streak[slot.staff_id] = 0

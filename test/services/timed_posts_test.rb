@@ -1,0 +1,271 @@
+require "test_helper"
+
+# 特定の時間だけ要る配置場所(Post の先頭の「必要な時間」。作り手の決め 2026-12-01)。
+# (A) ローテーションに組み込めば、そのローテーションの人が交代で受け持つ(必要な時間の外は、ほかの配置場所・休憩に回る)
+# (B) どこにも組み込まなければ、その時間に休憩中の人が入る(専用の人は取らない。OpenPostFiller)
+# 休憩回しは「ローテーションごと」(Site#shared_relief = false)の現場で確かめる(実際の現場は、ローテーションどうしが離れている)
+class TimedPostsTest < ActiveSupport::TestCase
+  setup do
+    @date = Date.current + 3
+    Current.work_date = @date
+    sites(:one).update!(start_time: "08:30", end_time: "17:00", shared_relief: false)
+    Current.site = sites(:one).reload
+  end
+
+  def rotation(name, from, to)
+    RotationGroup.create!(name:, rotation_type: "multi_post", start_time: Time.zone.parse(from), end_time: Time.zone.parse(to), slot_duration_minutes: 30)
+  end
+
+  def place(name, code: nil, from: nil, to: nil, type: code ? "multi_post" : "single_post")
+    Post.create!(name:, rotation_type: type, rotation_group_code: code, required_count: 1, need_start: from.to_s, need_end: to.to_s)
+      .tap { |post| post.post_activations.create!(active_date: @date) }
+  end
+
+  def attend(count)
+    @staffs = (1..count).map { |i| Staff.create!(name: "出勤#{i}").tap { |s| s.work_histories.create!(work_date: @date) } }
+  end
+
+  def plan! = DailyPlanBuilder.new(date: @date).call
+
+  def slots = ScheduleSlot.where(work_date: @date).includes(:post, :rotation_group).to_a
+
+  # 作り手の形(仮の時刻): 現場 8:30〜17:00。ローテA 8:30〜17:00 に配置1〈8:30〜16:00〉・配置2、
+  # ローテB 9:30〜17:00 に配置3〈9:30〜16:00〉・配置4。特定の時間の配置場所7つ。出勤8名
+  TRIAL = [ [ "開門正門", "08:30", "09:30", "A" ], [ "開門東門", "08:30", "09:30", "A" ], [ "搬入", "10:00", "11:00", "A" ],
+            [ "昼窓口", "11:00", "13:00", "A" ], [ "昼案内", "12:00", "13:00", "B" ], [ "閉門見回", "16:00", "17:00", "A" ],
+            [ "閉門西", "16:00", "17:00", "B" ] ].freeze
+
+  def build_trial(inside:)
+    rotation("A", "08:30", "17:00")
+    rotation("B", "09:30", "17:00")
+    @rotation_posts = [ place("配置1", code: "A", from: "08:30", to: "16:00"), place("配置2", code: "A"),
+                        place("配置3", code: "B", from: "09:30", to: "16:00"), place("配置4", code: "B") ]
+    @timed_posts = TRIAL.map { |name, from, to, code| place(name, code: (code if inside), from:, to:) }
+    attend(8)
+  end
+
+  # 作り手の実際の現場の形: ローテ「池門」9:00〜17:00(池門入口〈9:00〜16:00〉・池門出口)、
+  # ローテ「弁天」8:30〜17:00(弁天入口〈8:30〜16:00〉・弁天出口)。特定の時間の配置場所7つ。出勤8名。
+  # inside: true なら、アイアイ(池門側)は池門に、アイアイ(弁天側)は弁天に組み込む(ほかの5つはどこにも組み込まない)
+  REAL = [ [ "小獣館開館", "10:00", "10:30", nil ], [ "小獣館閉館", "16:30", "16:45", nil ], [ "ビバリウム閉館", "16:00", "16:30", nil ],
+           [ "アイアイ(池門側)", "16:30", "16:45", "池門" ], [ "アイアイ(弁天側)", "16:30", "16:45", "弁天" ],
+           [ "観覧通路入口", "16:00", "16:30", nil ], [ "観覧通路出口", "16:00", "16:30", nil ] ].freeze
+
+  def build_real(inside:)
+    rotation("池門", "09:00", "17:00")
+    rotation("弁天", "08:30", "17:00")
+    @rotation_posts = [ place("池門入口", code: "池門", from: "09:00", to: "16:00"), place("池門出口", code: "池門"),
+                        place("弁天入口", code: "弁天", from: "08:30", to: "16:00"), place("弁天出口", code: "弁天") ]
+    @timed_posts = REAL.map { |name, from, to, code| place(name, code: (code if inside), from:, to:) }
+    attend(8)
+  end
+
+  # ローテーションの配置場所は、そのローテーションの勤務時間のうち必要な時間に、どのコマも空かない
+  def assert_rotation_posts_covered(all = slots)
+    (@rotation_posts + @timed_posts.select(&:in_cycle?)).each do |post|
+      group = RotationGroup.find_by!(name: post.rotation_group_code)
+      RotationScheduleGenerator.new(group, date: @date).time_slots.each do |from, to|
+        from, to = ShiftClock.slot_minute(from), ShiftClock.slot_minute(to)
+        next unless post.needed_between?(from, to)
+
+        assert all.any? { |slot| slot.duty? && slot.post_id == post.id && slot.start_minute <= from && slot.end_minute >= to },
+               "#{post.name} の #{ShiftClock.label(from)} が空いている"
+      end
+    end
+  end
+
+  # どこにも組み込まない配置場所は、必要な時間のあいだ、だれかが入っている
+  def assert_open_posts_covered
+    assert_empty OpenPostFiller.gaps(@date).map { |post, from, to| "#{post.name} #{ShiftClock.label(from)}〜#{ShiftClock.label(to)}" }
+  end
+
+  def assert_no_double_booking(all = slots)
+    all.group_by(&:staff_id).each do |staff_id, list|
+      list.combination(2).each do |a, b|
+        assert_not a.start_minute < b.end_minute && b.start_minute < a.end_minute,
+                   "#{Staff.find(staff_id).name} が #{a.start_label} に二重に入っている"
+      end
+    end
+  end
+
+  def assert_everyone_rests(all = slots)
+    @staffs.each do |staff|
+      assert all.any? { |slot| slot.staff_id == staff.id && slot.rest? }, "#{staff.name} にも休憩が回る"
+    end
+  end
+
+  def assert_whole_shape(result)
+    assert_equal :created, result.status
+    assert_nil result.shortage, "「足りない」と出ない"
+    all = slots
+    assert_rotation_posts_covered(all)
+    assert_open_posts_covered
+    assert_no_double_booking(all)
+    assert_everyone_rests(all)
+  end
+
+  test "(A) 仮の時刻: ローテーションに組み込むと、配置1〜4も特定の時間の配置場所も空かず、全員に休憩が回り、足りないと出ない" do
+    build_trial(inside: true)
+    assert_whole_shape(plan!)
+    # 特定の時間の配置場所の分の人を、それぞれ専用に取らない(ローテAは同時に要る4人まで。8:30〜9:30 の4か所)
+    assignments = WorkDay.for(@date).assignments
+    assert_equal 4, %w[配置1 配置2 開門正門 開門東門 搬入 昼窓口 閉門見回].sum { |name| assignments[Post.find_by!(name:).id.to_s].size }
+    assert_empty SharedReliefScheduler.shared_records(sites(:one).id, @date), "休憩回しを共有したことにはしない"
+  end
+
+  test "(B) 仮の時刻: どこにも組み込まないと、専用の人を取らず、その時間に休憩中の人が入る" do
+    build_trial(inside: false)
+    result = plan!
+    assert_whole_shape(result)
+    assignments = WorkDay.for(@date).assignments
+    assert(@timed_posts.all? { |post| assignments[post.id.to_s].empty? }, "自動配置で専用の人を取らない")
+    # 特定の時間の配置場所に入ったのは、どれもローテーションのメンバー(その時刻に勤務時間内の人)
+    members = RotationGroup.where(name: %w[A B]).flat_map { |group| group.staffs_on(@date).ids }
+    assert(slots.select { |slot| @timed_posts.map(&:id).include?(slot.post_id) }.all? { |slot| members.include?(slot.staff_id) })
+  end
+
+  test "(A) 実際の現場: アイアイを池門・弁天に組み込み、ほかの5つはどこにも組み込まない" do
+    build_real(inside: true)
+    assert_whole_shape(plan!)
+  end
+
+  test "(B) 実際の現場: 7つともどこにも組み込まない" do
+    build_real(inside: false)
+    assert_whole_shape(plan!)
+  end
+
+  test "15分だけの必要な時間(16:30〜16:45)は、重なる 16:30 のコマに1人ずつ入り、空き・二重にならない" do
+    build_real(inside: false)
+    plan!
+    at = slots.select { |slot| slot.start_minute == 16 * 60 + 30 && slot.duty? }
+    %w[小獣館閉館 アイアイ(池門側) アイアイ(弁天側) 池門出口 弁天出口].each do |name|
+      assert_equal 1, at.count { |slot| slot.post.name == name }, "16:30 の #{name} は1人"
+    end
+    assert_equal at.size, at.map(&:staff_id).uniq.size
+  end
+
+  test "ローテーションの時間割を1つだけ作り直しても、特定の時間の配置場所に入れ直し、二重にならない" do
+    build_trial(inside: false)
+    plan!
+    RotationScheduleGenerator.new(RotationGroup.find_by!(name: "B"), date: @date).call
+    all = slots
+    assert_no_double_booking(all)
+    assert_open_posts_covered
+    assert_rotation_posts_covered(all)
+  end
+
+  test "休憩中の人がいない時間は空けて、空いている時間として知らせる" do
+    rotation("A", "08:30", "17:00")
+    @rotation_posts = [ place("配置1", code: "A"), place("配置2", code: "A") ]
+    @timed_posts = [ place("昼窓口", from: "12:00", to: "13:00") ]
+    attend(2)
+    plan!
+    gaps = OpenPostFiller.gaps(@date)
+    assert_equal [ [ "昼窓口", 12 * 60, 13 * 60 ] ], gaps.map { |post, from, to| [ post.name, from, to ] }
+    assert_no_double_booking
+  end
+
+  test "人数を時間で数える: 同時に要る人数・延べの人数。一日中の配置場所だけなら必要人数の合計と同じ" do
+    all_day = [ Post.new(required_count: 2), Post.new(required_count: 1) ]
+    assert_equal 3, Post.peak_need(all_day)
+    assert_equal 3.0, Post.average_need(all_day, 8 * 60, 17 * 60)
+
+    timed = all_day + [ Post.new(required_count: 1, need_start_minute: 16 * 60, need_end_minute: 17 * 60) ]
+    assert_equal 4, Post.peak_need(timed)
+    assert_in_delta 3 + 1 / 9.0, Post.average_need(timed, 8 * 60, 17 * 60), 0.001
+    assert_equal({ required: 4, attending: 3, short: 1 }, DailyPlanBuilder.staff_shortage(timed, 3))
+    assert_nil DailyPlanBuilder.staff_shortage(timed, 4)
+  end
+
+  test "一日中の配置場所だけの現場は、自動配置・見込み・足りない人数が今までどおり" do
+    rotation("A", "08:30", "17:00")
+    posts = [ place("配置1", code: "A"), place("配置2", code: "A"), place("駐車場") ]
+    attend(5)
+    result = StaffAllocator.new(posts:, staffs: @staffs, date: @date).call
+    assert_equal [ 1, 1, 1 ], posts.map { |post| result.assignments[post.id.to_s].size }
+    forecast = RestForecast.new(posts, @staffs, result.assignments, date: @date)
+    unit = forecast.for_post(posts.first)
+    assert_equal unit.seats, unit.need
+    assert_equal({ required: 3, attending: 2, short: 1 }, DailyPlanBuilder.staff_shortage(posts, 2))
+  end
+
+  # ---- レビューの指摘(2026-12-01) ----
+
+  def open_duties(post) = slots.select { |slot| slot.duty? && slot.post_id == post.id }
+
+  def at_minute(list, minute) = list.select { |slot| slot.start_minute <= minute && minute < slot.end_minute }
+
+  test "マスの変更で休憩中の人を (B) の配置場所へ回したら、埋まっている分として数え、もう1人は入れない" do
+    build_trial(inside: false)
+    plan!
+    carry = Post.find_by!(name: "搬入")
+    a = RotationGroup.find_by!(name: "A")
+    mover = a.slots_on(@date).find { |slot| slot.start_minute == 10 * 60 && slot.rest? }&.staff || a.staffs_on(@date).first
+    a.schedule_overrides.create!(staff: mover, work_date: @date, start_time: Time.zone.parse("10:00"), slot_type: :duty, post: carry)
+    RotationScheduleGenerator.call_grouped_by_code(date: @date, assignments: WorkDay.for(@date).assignments)
+    at_ten = at_minute(open_duties(carry), 10 * 60)
+    assert_equal [ mover.id ], at_ten.map(&:staff_id), "回した人だけ。自動でもう1人入れない"
+    assert_no_double_booking
+  end
+
+  test "(B) の配置場所のコマを休憩にすると、その人のローテーションで休憩になり、その時刻の配置場所は空けたまま" do
+    build_trial(inside: false)
+    plan!
+    carry = Post.find_by!(name: "搬入")
+    slot = at_minute(open_duties(carry), 10 * 60).first
+    home = RotationGroupStaff.where(work_date: @date, staff_id: slot.staff_id).where(rotation_group_id: RotationGroup.where(name: %w[A B]).ids).first.rotation_group
+    home.schedule_overrides.create!(staff_id: slot.staff_id, work_date: @date, start_time: slot.start_time, slot_type: :rest, vacated_post_id: carry.id)
+    RotationScheduleGenerator.new(home, date: @date, from_minute: slot.start_minute).call
+    assert_empty at_minute(open_duties(carry), slot.start_minute), "抜けた時刻は空けたまま(ほかの人を自動で入れない)"
+    assert slots.any? { |s| s.staff_id == slot.staff_id && s.start_minute == slot.start_minute && s.rest? && s.rotation_group_id == home.id }
+    assert_empty OpenPostFiller.gaps(@date).select { |post, from, _| post == carry && from == slot.start_minute }, "わざと空けた時刻は空きとして知らせない"
+    assert_no_double_booking
+  end
+
+  test "1つの班を作り直しても、ほかの班の人が入っている (B) のコマは変えない" do
+    build_trial(inside: false)
+    plan!
+    a_ids = RotationGroup.find_by!(name: "A").staffs_on(@date).ids
+    keep = ->(all) { all.select { |slot| slot.duty? && @timed_posts.map(&:id).include?(slot.post_id) && a_ids.include?(slot.staff_id) }.map { |slot| [ slot.staff_id, slot.post_id, slot.start_minute ] }.sort }
+    before = keep.(slots)
+    assert before.any?
+    RotationScheduleGenerator.new(RotationGroup.find_by!(name: "B"), date: @date).call
+    assert_equal before, keep.(slots), "ローテA の人の担当はそのまま"
+    assert_no_double_booking
+    assert_open_posts_covered
+  end
+
+  test "(B) の重要な配置場所には D の人を入れず、資格の要る配置場所には資格者だけを入れる(いなければ空けて知らせる)" do
+    build_trial(inside: false)
+    Post.find_by!(name: "搬入").update!(important: true)
+    window = Post.find_by!(name: "昼窓口")
+    window.post_qualification_requirements.create!(qualification: Qualification.create!(name: "救命講習"), required_count: 1)
+    @staffs.each { |staff| staff.update!(grade_override: "D") }
+    plan!
+    assert_empty open_duties(Post.find_by!(name: "搬入")), "D の人しかいないので空けたまま"
+    assert_empty open_duties(window), "資格者がいないので空けたまま"
+    gap_names = OpenPostFiller.gaps(@date).map { |post, _, _| post.name }.uniq
+    assert_includes gap_names, "搬入"
+    assert_includes gap_names, "昼窓口"
+  end
+
+  test "1日の休憩が0になる人は出さない(最後の1コマの休憩は取らない)" do
+    group = RotationGroup.create!(name: "A", rotation_type: "multi_post", start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("11:00"), slot_duration_minutes: 60)
+    @rotation_posts = [ place("配置1", code: "A"), place("配置2", code: "A") ]
+    @timed_posts = [ place("見回り", from: "08:00", to: "11:00") ]
+    attend(3)
+    plan!
+    @staffs.each { |staff| assert slots.any? { |slot| slot.staff_id == staff.id && slot.rest? }, "#{staff.name} の休憩が残る" }
+    assert OpenPostFiller.gaps(@date).any?, "取れない時間は空きとして知らせる"
+    assert group.slots_on(@date).exists?
+  end
+
+  test "班を1つだけ作り直しても(時間割を作る・人を足す)、出勤の人が時間割から抜けない" do
+    build_trial(inside: false)
+    plan!
+    RotationScheduleGenerator.new(RotationGroup.find_by!(name: "A"), date: @date, assignments: WorkDay.for(@date).assignments).call
+    assert_equal @staffs.map(&:id).sort, slots.map(&:staff_id).uniq.sort
+    assert_no_double_booking
+    assert_open_posts_covered
+  end
+end
