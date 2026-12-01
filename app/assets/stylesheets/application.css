@@ -1252,6 +1252,15 @@ textarea.form-control { min-height: 0; }
 
 .post-card-meta { margin: 8px 0 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
 
+/* ローテーションの中の、特定時間の配置。休憩中のスタッフが入るので名札の欄は無く、地の色で通常の配置と分ける */
+.spot-posts { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.spot-posts-title { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--navy); }
+.post-card.post-card-spot { background-color: var(--bg); }
+.post-card-spot .post-card-header { margin-bottom: 6px; }
+.post-card-spot-need { margin: 0; font-size: 14px; font-weight: 700; color: var(--text); }
+.post-card-spot .post-card-meta { margin-top: 4px; }
+.post-card-spot-left { margin: 8px 0 0; font-size: 12px; color: var(--warn-text); line-height: 1.6; overflow-wrap: anywhere; }
+
 .post-card-members { margin: 0; }
 .post-card-members-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
 

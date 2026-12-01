@@ -8,6 +8,11 @@
 # どのローテーションにも組み込まない必要な時間のある配置場所(Post#open_on?)は、休憩中の人が入るので班に数えない
 # (その分、時間割の休憩は見込みより少し減る)。
 # 偏りが大きければ、1人を別の班へ移す・待機の人を入れる、のうち差がいちばん縮まる1手を提案する。
+# ローテーションの中の特定時間の配置(Post#spot?。必要な時間が始業〜終業の50%以下)には名札が付かないので、
+# 「名札を付ける人数」(regular_seats)は通常の配置だけで数える。待機から入る人のうち、この人数の不足を埋める人だけを
+# 「必要人数が足りない分を埋める人」(:fill)にし、残り(特定時間の配置の分を含む)は休憩回し(:rest)にする。
+# 画面の「必要人数」(seats。同時に要る人数)と休憩の割合(need。延べの人数)は、特定時間の配置の分も数えたまま
+# (その時間は実際に人が要り、そのぶん休憩が減るため。ローテーションに入る人数もこれで決まる)。
 #
 # 休憩回しを共有するまとまり(現場の設定 Site#shared_relief が入=標準の日。コマの刻みごとに分かれる。
 # SharedReliefScheduler.shared_bundles)は、まとまりごとに1つの見込み([:shared, まとまりの番号])にする。
@@ -17,7 +22,8 @@ class RestForecast
   MIN_IMPROVEMENT = 5
 
   # seats: 同時に要る人数(画面の「必要人数」)。need: 延べで数えた平均の人数(休憩の割合に使う。一日中の配置場所だけなら seats と同じ)
-  Unit = Struct.new(:label, :people, :seats, :need, :fixed, :shared, keyword_init: true) do
+  # regular_seats: 名札を付ける人数(通常の配置だけの同時に要る人数。特定時間の配置が無ければ seats と同じ)
+  Unit = Struct.new(:label, :people, :seats, :need, :fixed, :shared, :regular_seats, keyword_init: true) do
     def rate = people.positive? ? (([ people - (need || seats), 0 ].max * 100.0) / people).round : 0
     def no_relief? = !fixed && rate.zero?
   end
@@ -177,7 +183,7 @@ class RestForecast
       next if @shared_keys.include?(key)
 
       result[key] = Unit.new(label: label_for(key, data), people: data[:staffs].size, seats: data[:required_count], need: data[:need],
-                             fixed: data[:type] == "fixed", shared: false)
+                             fixed: data[:type] == "fixed", shared: false, regular_seats: regular_seats(key, data))
     end
     @shared_bundles.each_with_index do |keys, i|
       keys &= cluster_data.keys
@@ -189,7 +195,7 @@ class RestForecast
       label += "（#{keys.map { |key| label_for(key, cluster_data[key]) }.join('・')}）" if @shared_bundles.size >= 2
       units[[ :shared, i ]] = Unit.new(label:, people: bundle_data.sum { |d| d[:staffs].size } + relievers[i].size,
                                        seats: bundle_data.sum { |d| d[:required_count] }, need: bundle_data.sum { |d| d[:need] },
-                                       fixed: false, shared: true)
+                                       fixed: false, shared: true, regular_seats: keys.sum { |key| regular_seats(key, cluster_data[key]) })
     end
     units
   end
@@ -211,13 +217,26 @@ class RestForecast
 
   def unit_key(key) = shared_unit_key(key) || key
 
-  # 班に入る待機の人のうち、席の不足を埋める人を :fill、残りを :rest(休憩要員)とする
+  # 名札を付ける人数(通常の配置だけの同時に要る人数。先頭)。特定時間の配置(Post#spot?)の分は数えない
+  def regular_seats(key, data)
+    @regular_seats ||= {}
+    @regular_seats[key] ||= begin
+      regular = data[:posts].reject { |post| spot_post?(post) }
+      regular.size == data[:posts].size ? data[:required_count] : Post.peak_need(regular, *(@spans[key] ||= RotationScheduleGenerator.cluster_span(key, data[:posts])))
+    end
+  end
+
+  # ローテーションの中の特定時間の配置か(Post#spot?。1回だけ調べる)
+  def spot_post?(post) = (@spot_ids ||= @posts.select { |p| p.spot?(@date) }.map(&:id).to_set).include?(post.id)
+
+  # 班に入る待機の人のうち、名札を付ける人数(regular_seats)の不足を埋める人を :fill、残りを :rest(休憩要員)とする
+  # (特定時間の配置の分の人は、名札が付かないので休憩回し。先頭)
   def track_destinations(cluster_data, _surplus_ids, relievers, assignments)
     assigned_ids = assignments.values.flatten
     @destination_keys = {}
     cluster_data.each do |key, data|
       from_standby = data[:staffs].reject { |staff| assigned_ids.include?(staff.id) }
-      missing = [ data[:required_count] - (data[:staffs].size - from_standby.size), 0 ].max
+      missing = [ regular_seats(key, data) - (data[:staffs].size - from_standby.size), 0 ].max
       from_standby.each_with_index do |staff, i|
         @destination_keys[staff.id] = key
         @destinations[staff.id] = Destination.new(label: label_for(key, data), kind: i < missing ? :fill : :rest)

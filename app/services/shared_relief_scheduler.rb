@@ -54,9 +54,10 @@
 # - 共有の記録(WorkDay#shared_relief)を書かない(作り直しは RotationScheduleGenerator から。「休憩回しを共有中」とも出さない)
 # - ローテーション順を守る(作り手の決め 2026-12-01。休憩の少ない人から休ませると、4人で2か所のとき
 #   「入口 → 休 → 出口 → 休」と仕事1コマ・休憩1コマの交互になっていたため。schedule_cycle_slot_time)。
-#   配置場所は2つに分けて扱う:
-#   - 順番で回る配置場所(一日中の配置場所。その班のコマの半分より多く要るもの。入口〈9:00〜16:00〉・出口など)
-#   - 時間だけの配置場所(それより短い時間だけ要るもの。小獣館開館・観覧通路入口・アイアイ など)
+#   配置場所は2つに分けて扱う(分け方は Post#spot? の1か所で決める。Post の先頭の「必要な時間」):
+#   - 通常の配置(順番で回る配置場所。一日中か、必要な時間がローテーションの始業〜終業の50%より長いもの。入口〈9:00〜16:00〉・出口など)
+#   - 特定時間の配置(時間だけの配置場所。必要な時間が50%以下のもの。ちょうど50%も。小獣館開館・観覧通路入口・アイアイ など)。
+#     名札(専用の人)は付かない(StaffAllocator)
 #   1. 前のコマで順番の k 番目の配置場所にいた人は、次のコマは、順番で次の(そのコマで必要な)順番で回る配置場所へ進む。
 #      順番の最後の配置場所を終えた人(次に必要な配置場所が無い人)は休憩に入る(時間だけの配置場所へは続けて進めない)
 #   2. ローテーション順に「休憩」(＋休憩を挟む)があれば、その位置で休憩に入り、次のコマは印の次へ進む
@@ -380,15 +381,12 @@ class SharedReliefScheduler
       key = slot.map { |time| ShiftClock.slot_minute(time) }
       @groups.select { |group| by_group[group].any? { |pair| pair.map { |time| ShiftClock.slot_minute(time) } == key } }
     end
-    # 順番で回る配置場所(先頭の「1つの班だけで回す」の「一日中の配置場所」): その班のコマの半分より多く要る配置場所
-    @main_post_ids = by_group.to_h do |group, list|
-      minutes = list.map { |pair| pair.map { |time| ShiftClock.slot_minute(time) } }
-      [ group, group.posts.select { |post| minutes.count { |from, to| post.needed_between?(from, to) } * 2 > minutes.size }.map(&:id).to_set ]
-    end
+    # 特定時間の配置(先頭の「1つの班だけで回す」。Post#spot?。ローテーションの始業〜終業の50%以下しか要らない配置場所)
+    @spot_post_ids = @groups.to_h { |group| [ group, group.posts.select { |post| post.spot?(@date, group:) }.map(&:id).to_set ] }
   end
 
-  # 順番で回る配置場所の席か(そうでなければ、時間だけの配置場所の席)
-  def main_seat?(seat) = @main_post_ids.fetch(seat.group, Set.new).include?(seat.post.id)
+  # 通常の配置(順番で回る配置場所)の席か(そうでなければ、特定時間の配置の席)
+  def main_seat?(seat) = !@spot_post_ids.fetch(seat.group, Set.new).include?(seat.post.id)
 
   # そのコマに時間割に入る人。持ち場の人は自分の班が動いている時間だけ、休憩回しの人は2つ以上の班が動いている時間だけ
   # (1班だけのまとまりでは、その班の時間ずっと)

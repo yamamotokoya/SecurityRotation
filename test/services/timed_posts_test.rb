@@ -107,9 +107,12 @@ class TimedPostsTest < ActiveSupport::TestCase
   test "(A) 仮の時刻: ローテーションに組み込むと、配置1〜4も特定の時間の配置場所も空かず、全員に休憩が回り、足りないと出ない" do
     build_trial(inside: true)
     assert_whole_shape(plan!)
-    # 特定の時間の配置場所の分の人を、それぞれ専用に取らない(ローテAは同時に要る4人まで。8:30〜9:30 の4か所)
+    # 名札は通常の配置(配置1・配置2)だけ。特定時間の配置には付けず、その分の人はローテAの休憩回しに入る
+    # (ローテAに入る人数は、同時に要る4人〈8:30〜9:30 の4か所〉のまま)
     assignments = WorkDay.for(@date).assignments
-    assert_equal 4, %w[配置1 配置2 開門正門 開門東門 搬入 昼窓口 閉門見回].sum { |name| assignments[Post.find_by!(name:).id.to_s].size }
+    assert_equal [ 1, 1 ], %w[配置1 配置2].map { |name| assignments[Post.find_by!(name:).id.to_s].size }
+    assert_equal 0, %w[開門正門 開門東門 搬入 昼窓口 閉門見回].sum { |name| assignments[Post.find_by!(name:).id.to_s].size }
+    assert_operator RotationGroup.find_by!(name: "A").staffs_on(@date).count, :>=, 4
     assert_empty SharedReliefScheduler.shared_records(sites(:one).id, @date), "休憩回しを共有したことにはしない"
   end
 
@@ -429,5 +432,79 @@ class TimedPostsTest < ActiveSupport::TestCase
     exit_before = slots.find { |slot| slot.start_minute == 15 * 60 + 30 && slot.duty? && slot.post.name == "出口" }
     assert_equal "見回り", at_four.find { |slot| slot.staff_id == exit_before.staff_id }.post.name, "出口を終えた人が順番の続きで入る"
     assert_no_double_booking
+  end
+
+  # ---- 特定時間の配置と通常の配置(作り手の決め 2026-12-01 の3回目。Post#spot?) ----
+
+  test "特定時間の配置: 必要な時間がローテーションの始業〜終業の50%以下なら特定時間、ちょうど50%も特定時間、少しでも長ければ通常" do
+    rotation("昼", "08:00", "18:00") # 600分
+    assert place("半分", code: "昼", from: "08:00", to: "13:00").spot?, "ちょうど50%(300分)は特定時間"
+    assert_not place("半分より長い", code: "昼", from: "08:00", to: "13:05").spot?, "50%より長ければ通常"
+    assert place("閉館", code: "昼", from: "16:00", to: "16:30").spot?
+    assert_not place("一日中", code: "昼").spot?, "一日中は通常"
+    # 勤務時間の外にはみ出した分は数えない(6:00〜13:00 でも、ローテの中は 8:00〜13:00 の300分)
+    assert place("朝から", code: "昼", from: "06:00", to: "13:00").spot?
+    # 作り手の例: ローテ 8:30〜17:00 の弁天門入口 8:30〜16:00 は通常、ビバリウム閉館 16:00〜16:30 は特定時間
+    rotation("弁天", "08:30", "17:00")
+    assert_not place("弁天門入口", code: "弁天", from: "08:30", to: "16:00").spot?
+    assert place("ビバリウム閉館", code: "弁天", from: "16:00", to: "16:30").spot?
+  end
+
+  test "特定時間の配置: 日をまたぐローテーション・22:00〜翌02:00 の必要な時間でも、正しく長さを比べる" do
+    rotation("夜", "22:00", "06:00") # 22:00〜翌06:00 の480分
+    assert place("夜の前半", code: "夜", from: "22:00", to: "02:00").spot?, "240分はちょうど50%"
+    assert_not place("夜の前半より長い", code: "夜", from: "22:00", to: "02:30").spot?
+    assert_not place("夜中から朝", code: "夜", from: "01:00", to: "06:00").spot?, "翌01:00〜翌06:00 の300分"
+    assert place("夜中の見回り", code: "夜", from: "02:00", to: "04:00").spot?
+    rotation("当務", "09:00", "09:00") # 24時間
+    assert place("夜間の受付", code: "当務", from: "21:00", to: "07:00").spot?, "600分は24時間の50%以下"
+    assert_not place("長い受付", code: "当務", from: "07:00", to: "23:00").spot?, "960分"
+  end
+
+  test "特定時間の配置: ローテーションに入っていない・単独で使う日・ローテーションが無い・始業終業が無いときは false" do
+    assert_not place("どこにも入れない", from: "16:00", to: "16:30").spot?, "交代ありの配置は open_on? の扱い"
+    assert_not place("ローテが無い", code: "無いローテ", from: "16:00", to: "16:30").spot?
+    rotation("昼", "08:00", "18:00")
+    solo = place("単独の日", code: "昼", from: "16:00", to: "16:30")
+    solo.post_activations.find_by!(active_date: @date).update!(solo: true)
+    assert_not solo.reload.spot?, "その日だけ単独で使うときはローテーションに入っていない"
+    # (保存したローテーションには始業・終業の既定があるので、保存前のもので確かめる)
+    assert_not Post.find_by!(name: "単独の日").tap { |post| post.post_activations.update_all(solo: false) }.reload
+                   .spot?(@date, group: RotationGroup.new(name: "昼", start_time: nil, end_time: nil))
+  end
+
+  test "作り手の本番の形を自動で配置すると、特定時間の配置に名札が付かず、その分の人はローテーションの休憩回しに入り、休憩の差は30分以内" do
+    groups = build_production
+    result = plan!
+    assert_equal :created, result.status
+    assignments = WorkDay.for(@date).assignments
+    @timed_posts.each { |post| assert_empty assignments[post.id.to_s], "#{post.name} に名札が付かない" }
+    @rotation_posts.each { |post| assert_equal 1, assignments[post.id.to_s].size, "#{post.name} に名札が1人" }
+
+    # ローテーションに入る人数は今までどおり(同時に要る3人＋余った人。8人を4人ずつ)
+    members = groups.map { |group| group.staffs_on(@date).to_a }
+    assert_equal [ 4, 4 ], members.map(&:size)
+    # 名札の付かない人は、配置の画面でそのローテーションの休憩回し(「必要人数が足りない」ではない)
+    posts = Post.active_on(@date).order(:id).to_a
+    forecast = RestForecast.new(posts, @staffs, assignments, date: @date, unassigned: WorkDay.for(@date).unassigned_staff_ids)
+    tagged = assignments.values.flatten
+    members.flatten.reject { |staff| tagged.include?(staff.id) }.each do |staff|
+      assert_equal :rest, forecast.destination_for(staff)&.kind, "#{staff.name} は休憩回し"
+    end
+    groups.each do |group|
+      unit = forecast.for_post(group.posts.first)
+      assert_equal 2, unit.regular_seats, "#{group.name}: 名札を付ける人数は通常の配置の2人"
+      assert_equal 3, unit.seats, "#{group.name}: 同時に要る人数は特定時間の配置も数えた3人"
+    end
+
+    all = slots
+    assert_rotation_posts_covered(all)
+    assert_no_double_booking(all)
+    assert_everyone_rests(all)
+    @timed_posts.each { |post| assert all.any? { |slot| slot.duty? && slot.post_id == post.id }, "#{post.name} にはだれかが入る" }
+    groups.zip(members).each do |group, list|
+      rests = rest_minutes(list, all)
+      assert_operator rests.values.max - rests.values.min, :<=, 30, "#{group.name}: #{rests}"
+    end
   end
 end

@@ -220,8 +220,10 @@
           <% group_codes.each do |group_code| %>
             <% posts_in_group = posts_by_group[group_code] || [] %>
             <% next if posts_in_group.empty? %>
-            <% group_assigned_count = posts_in_group.sum { |p| post_assignment_check(p).staffs.size } %>
-            <% group_required_count = posts_in_group.sum { |p| p.required_count.to_i } %>
+            <%# 通常の配置と、特定時間の配置(その時間の休憩中のスタッフが入る)に分ける。見出しの数は通常の配置だけで数える %>
+            <% spot_posts, regular_posts = posts_in_group.partition { |p| spot_post?(p) } %>
+            <% group_assigned_count = regular_posts.sum { |p| post_assignment_check(p).staffs.size } %>
+            <% group_required_count = regular_posts.sum { |p| p.required_count.to_i } %>
 
             <section class="cluster-card" aria-label="ローテーション「<%= group_code %>」">
               <div class="cluster-header">
@@ -230,16 +232,26 @@
                   <h2 class="cluster-title"><%= group_code %></h2>
                 </div>
                 <span class="cluster-status">
-                  <span>配置 <%= group_assigned_count %> ／ <%= group_required_count %>人・<%= posts_in_group.size %>カ所を順に回る</span>
+                  <span>配置 <%= group_assigned_count %> ／ <%= group_required_count %>人・<%= regular_posts.size %>カ所を順に回る</span>
                   <% if (forecast = @rest_forecast&.for_post(posts_in_group.first)) %>
                     <%= render "rest_forecast", unit: forecast %>
                   <% end %>
                 </span>
               </div>
 
-              <div class="post-card-grid">
-                <%= render partial: "post_card", collection: posts_in_group, as: :post %>
-              </div>
+              <% if regular_posts.any? %>
+                <div class="post-card-grid">
+                  <%= render partial: "post_card", collection: regular_posts, as: :post %>
+                </div>
+              <% end %>
+              <% if spot_posts.any? %>
+                <section class="spot-posts" aria-label="特定時間の配置">
+                  <h3 class="spot-posts-title">特定時間の配置</h3>
+                  <div class="post-card-grid">
+                    <%= render partial: "spot_post_card", collection: spot_posts, as: :post %>
+                  </div>
+                </section>
+              <% end %>
               <%# 班の中で休憩を回すときは、この班の待機メンバーをカードの中に出す %>
               <% if @rest_forecast && !@rest_forecast.shared_post?(posts_in_group.first) %>
                 <%= render "standby_list", cluster_id: @rest_forecast.cluster_id_for(posts_in_group.first),

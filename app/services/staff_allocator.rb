@@ -28,8 +28,13 @@
 #
 # ■ 必要な時間のある配置場所(Post の先頭の「必要な時間」。作り手の決め 2026-12-01)
 # 人数は時間で数える。どのローテーションにも組み込まない配置場所(Post#open_on?)には専用の人を入れない(その時間に
-# 休憩中の人が入る。OpenPostFiller)。ローテーションの中の配置場所は、ローテーションの同時に要る人数までだけ入れる
-# (一日中の配置場所から、そのあとは必要な時間の早い順。残りの時間はローテーションの人が交代で入る)。
+# 休憩中の人が入る。OpenPostFiller)。
+# ローテーションの中の特定時間の配置(Post#spot?。必要な時間がローテーションの始業〜終業の50%以下。作り手の決め 2026-12-01 の3回目)
+# にも名札(専用の人)を付けない。本番で、ビバリウム閉館(16:00〜16:30)に名札が付いた人が、一日中その配置場所の人に見えていた。
+# その分の人は、ローテーションの休憩回し(余った人・待機)になる: ローテーションに入る人数(同時に要る人数・延べの人数。
+# RotationScheduleGenerator.build_cluster_data)は特定時間の配置の分も数えたままなので、名札の付かない分は待機から足され、
+# 時間割では、そのコマに休んでいる人が特定時間の配置に入る(SharedReliefScheduler の「1つの班だけで回す」)。
+# 通常の配置には、ローテーションの同時に要る人数までだけ入れる(一日中の配置場所から、そのあとは必要な時間の早い順)。
 # 一日中の配置場所だけなら、今までと同じ人数・同じ順に入れる。
 #
 # 戻り値の notes は { "ポストID" => { "reasons" => { "スタッフID" => [理由, ...] },
@@ -74,6 +79,8 @@ class StaffAllocator
       from, to = RotationScheduleGenerator.cluster_span(key, ps)
       [ key, Post.peak_need(ps, from, to) ]
     end
+    # 名札を付けない配置場所(どこにも組み込まない必要な時間のある配置場所と、ローテーションの中の特定時間の配置)
+    @no_tag_ids = @posts.select { |post| post.open_on?(date) || post.spot?(date) }.map(&:id).to_set
   end
 
   def call
@@ -117,9 +124,10 @@ class StaffAllocator
 
   # この配置場所に入れる人数。必要な時間のある配置場所は、時間で数える(先頭の「必要な時間」):
   # - どのローテーションにも組み込まない配置場所(Post#open_on?)には、専用の人を入れない(休憩中の人が入る。OpenPostFiller)
-  # - ローテーションの中の配置場所は、そのローテーションの同時に要る人数を超えない分だけ(残りはローテーションの人が交代で入る)
+  # - ローテーションの中の特定時間の配置(Post#spot?)にも入れない(その分の人はローテーションの休憩回しになる。先頭)
+  # - 通常の配置は、そのローテーションの同時に要る人数を超えない分だけ(残りはローテーションの人が交代で入る)
   def seats_for(post)
-    return 0 if post.open_on?(@date)
+    return 0 if @no_tag_ids.include?(post.id)
 
     key = @key_by_post[post.id]
     room = @peak_by_key.fetch(key, 0) - @posts_by_key.fetch(key, []).sum { |p| @assignments[p.id.to_s].size }

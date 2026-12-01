@@ -66,6 +66,9 @@ module RotationsHelper
 
   # 配置場所のカードに出ている知らせを、カードと同じ中身で(配置場所の名前は付けない)
   def post_caution_texts(post, check)
+    # 特定時間の配置は名札で数えない(カードにも印を出さない)
+    return [] if spot_post?(post)
+
     texts = []
     texts << "#{post.required_count.to_i - check.staffs.size}人足りません" unless check.count_ok
     check.qualification_coverage.each do |req, count|
@@ -117,12 +120,19 @@ module RotationsHelper
   # 必要な時間のある、交代ありの配置場所か(その時間に交代で人が入る。Post の先頭の「必要な時間」)
   def timed_by_turns?(post) = !post.all_day? && post.rotation_type_on(Current.work_date) != "fixed"
 
+  # ローテーションの中の、特定時間の配置か(必要な時間が、そのローテーションの始業〜終業の50%以下。Post#spot?)。
+  # その時間の休憩中のスタッフが入るので、名札の欄を出さず、名札で数えない
+  def spot_post?(post) = post.respond_to?(:spot?) && post.spot?
+
+  # 特定時間の配置と、ローテーションに入っていない時間だけの配置場所に、だれが入るかの一言
+  def spot_post_note = "この時間の休憩中のスタッフが配置されます。"
+
   # 必要な時間のある配置場所に、だれが入るかの一言(配置のカード)。一日中の配置場所・交代なしの配置は nil
   def timed_post_note(post)
     return unless timed_by_turns?(post)
 
-    if post.open_on?(Current.work_date)
-      "#{post.need_label}は、休憩中の人が交代で入ります（専用の人は取りません）"
+    if post.open_on?(Current.work_date) || spot_post?(post)
+      spot_post_note
     else
       "#{post.need_label}は、ローテーションの人が交代で入ります"
     end

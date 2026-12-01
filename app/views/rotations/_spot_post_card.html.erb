@@ -1,0 +1,23 @@
+<%# ローテーションの中の、特定時間の配置(Post#spot?)。その時間の休憩中のスタッフが入るので、名札の欄(ドラッグで落とす所)と
+    「足りている」などの印は出さない。前の自動配置で人が入ったままのときは、その名前だけを知らせる(組み直すと休憩回しに移る) %>
+<% left_staffs = post_assignment_check(post).staffs %>
+
+<div id="post-card-<%= post.id %>" class="post-card post-card-spot">
+  <div class="post-card-header">
+    <div class="post-card-title">
+      <h3><%= render "posts/staff_guide", post: post %></h3>
+      <%= burden_skulls(post) %>
+      <% if post.important? %><span class="pill pill-warn" title="要注意の人は自動では入れません">重要</span><% end %>
+      <%= link_to "編集", edit_post_path(post, return_to: rotation_path), class: "post-card-edit", aria: { label: "「#{post.name}」を編集" } %>
+    </div>
+  </div>
+
+  <p class="post-card-spot-need">必要 <%= post.required_count.to_i %>人（<%= post.need_label %>）</p>
+  <p class="post-card-meta"><%= spot_post_note %></p>
+
+  <% if left_staffs.any? %>
+    <p class="post-card-spot-left">
+      今は<%= left_staffs.map { |staff| "#{staff.name}さん" }.join("・") %>が入っています。配置を自動で組み直すと、休憩回しに移ります。
+    </p>
+  <% end %>
+</div>

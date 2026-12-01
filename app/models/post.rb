@@ -41,6 +41,13 @@
 # (B) どのローテーションにも組み込まない配置場所(交代ありの配置。open_on?)は、専用の人を取らず、その時間に休憩に
 #     なっている人(その時刻に勤務時間内のローテーションの人)が入る(OpenPostFiller)。休憩回しが現場全体の日に、
 #     休憩回しを共有するまとまりに入ったときは、休憩回しの人が入る(SharedReliefScheduler。同じ形)
+#     ローテーションの中の配置場所は、2つに分ける(作り手の決め 2026-12-01 の3回目。spot?):
+#     - 特定時間の配置: 必要な時間(ローテーションの勤務時間と重なる分)の長さが、そのローテーションの始業〜終業の
+#       長さの50%以下のもの(ちょうど50%も特定時間)。例: ローテ 8:30〜17:00 の ビバリウム閉館 16:00〜16:30。
+#       名札(専用の人)は付けない。自動配置はその分の人を、ローテーションの休憩回し(余った人・待機)に入れる
+#       (StaffAllocator)。時間割では、そのコマに休んでいる人が入る(SharedReliefScheduler の「1つの班だけで回す」)
+#     - 通常の配置: それ以外(一日中・50%より長い)。例: 同じローテの 弁天門入口 8:30〜16:00。名札を付け、ローテーション順に回る
+#     ローテーションに入る人数は変えない(下の「同時に要る人数」「延べの人数」。特定時間の配置の分も数える)
 # 交代なしの配置は今までどおり(専用の人が入り、必要な時間の外は待機)。
 # 人数は時間で数える(自動配置〈StaffAllocator〉・ローテーションに入る人数〈RotationScheduleGenerator.build_cluster_data〉・
 # 休憩の見込み〈RestForecast〉・「◯人足りない」〈DailyPlanBuilder.staff_shortage〉):
@@ -218,6 +225,26 @@ class Post < ApplicationRecord
     [ -ShiftClock::DAY_MINUTES, 0, ShiftClock::DAY_MINUTES ].sum do |shift|
       [ [ to, need_end_minute + shift ].min - [ from, need_start_minute + shift ].max, 0 ].max
     end
+  end
+
+  # ローテーションの中の、特定時間の配置か(先頭の「必要な時間」の「特定時間の配置と通常の配置」)。
+  # その日に回るローテーションの始業〜終業のうち、この配置場所に人が要る分数が、半分(50%)以下なら特定時間の配置。
+  # 夜勤(日をまたぐ班)・22:00〜翌02:00 の必要な時間も、勤務日の0時からの分で比べる(needed_minutes_within)。
+  # 一日中の配置場所・ローテーションに入っていない配置場所(その日だけ単独で使う日も)・ローテーションが見つからないとき・
+  # 始業か終業が無いときは false。
+  # group: その日のローテーション(呼び出し側がもう読んでいれば渡す。省略すればここで探す)
+  def spot?(date = Current.work_date, group: nil)
+    return false if all_day?
+
+    code = cycle_code_on(date) or return false
+    group ||= RotationGroup.multi_post.find_by(name: code)
+    return false unless group&.start_time && group.end_time
+
+    from = group.day_minute(group.start_time)
+    to = group.day_minute(group.end_time, ending: true)
+    return false if to <= from
+
+    needed_minutes_within(from, to) * 2 <= to - from
   end
 
   # どのローテーションにも組み込まない、必要な時間のある配置場所か(先頭の「必要な時間」の (B))。
