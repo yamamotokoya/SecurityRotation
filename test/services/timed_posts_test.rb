@@ -268,4 +268,86 @@ class TimedPostsTest < ActiveSupport::TestCase
     assert_no_double_booking
     assert_open_posts_covered
   end
+
+  # ---- ローテーション順を守る(作り手の声 2026-12-01。本番で、仕事1コマ・休憩1コマの交互になっていた) ----
+
+  # 作り手の実際のローテーション「池之端門入口・池之端門出口」9:00〜17:00 の形。メンバー4人
+  def build_ikenohata(sequence: nil, members: 4)
+    group = rotation("池門", "09:00", "17:00")
+    posts = [ place("池之端門入口", code: "池門", from: "09:00", to: "16:00"), place("池之端門出口", code: "池門"),
+              place("小獣館開館", code: "池門", from: "10:00", to: "10:30"), place("小獣館閉館", code: "池門", from: "16:30", to: "16:45"),
+              place("観覧通路入口", code: "池門", from: "16:00", to: "16:30"), place("アイアイ(池門側)", code: "池門", from: "16:30", to: "16:45") ]
+    group.update!(sequence_items: sequence || posts.map { |post| { "type" => "post", "post_id" => post.id } })
+    @rotation_posts = posts.first(2)
+    @timed_posts = posts.drop(2)
+    attend(members)
+    posts
+  end
+
+  # 人ごとの、from〜to のコマの並び(配置場所の名前か「休」)
+  def flow(staff, from, to, all = slots)
+    all.select { |slot| slot.staff_id == staff.id && slot.start_minute >= from && slot.start_minute < to }
+       .sort_by(&:start_minute).map { |slot| slot.duty? ? slot.post.name : "休" }
+  end
+
+  test "必要な時間のあるローテーションでも、ローテーション順どおり「入口 → 出口 → 休 → 休」と回る(仕事1コマ・休憩1コマの交互にしない)" do
+    build_ikenohata
+    assert_whole_shape(plan!)
+    all = slots
+    cycle = %w[池之端門入口 池之端門出口 休 休]
+    @staffs.each do |staff|
+      day = flow(staff, 9 * 60, 16 * 60, all)
+      # 入口の次は、いつも出口
+      day.each_cons(2) { |a, b| assert_equal "池之端門出口", b, "#{staff.name}: #{day.join(' ')}" if a == "池之端門入口" }
+      # 小獣館開館(10:00〜10:30)が済んだあとは、4コマの決まった回り方
+      later = flow(staff, 11 * 60, 16 * 60, all)
+      start = (0...4).find { |shift| later.each_with_index.all? { |name, i| name == cycle[(i + shift) % 4] } }
+      assert start, "#{staff.name}: #{later.join(' ')}"
+    end
+    # 小獣館開館は、出口の次の順番の人が入る
+    opening = all.find { |slot| slot.duty? && slot.post.name == "小獣館開館" }
+    assert_equal "池之端門出口", flow(opening.staff, 9 * 60 + 30, 10 * 60, all).first
+    # 16:00 以降は、入口を飛ばして順番どおりに時間だけの配置場所へ進む
+    at_four = all.find { |slot| slot.duty? && slot.post.name == "観覧通路入口" }
+    assert_equal %w[池之端門出口 観覧通路入口 アイアイ(池門側)], flow(at_four.staff, 15 * 60 + 30, 17 * 60, all)
+  end
+
+  test "ローテーション順に「休憩」を挟んでいれば、必要な時間のあるローテーションでもその位置で休む" do
+    # 5人で「入口 → 休憩 → 出口」なら、入口 → 休 → 出口 → 休 → 休 …(余った2人の分は、順番の最後のあとに休む)
+    posts = build_ikenohata(sequence: [], members: 5)
+    entrance, exit = posts.first(2)
+    sequence = [ { "type" => "post", "post_id" => entrance.id }, { "type" => "rest" }, { "type" => "post", "post_id" => exit.id } ] +
+               posts.drop(2).map { |post| { "type" => "post", "post_id" => post.id } }
+    RotationGroup.find_by!(name: "池門").update!(sequence_items: sequence)
+    assert_whole_shape(plan!)
+    all = slots
+    cycle = %w[池之端門入口 休 池之端門出口 休 休]
+    @staffs.each do |staff|
+      later = flow(staff, 11 * 60, 16 * 60, all)
+      assert (0...5).any? { |shift| later.each_with_index.all? { |name, i| name == cycle[(i + shift) % 5] } }, "#{staff.name}: #{later.join(' ')}"
+    end
+  end
+
+  test "必要な時間の配置場所が要らない時間は、一日中の配置場所だけのローテーションと同じ回り方になる" do
+    timed = rotation("時間あり", "09:00", "17:00")
+    plain = rotation("一日中", "09:00", "17:00")
+    timed_posts = [ place("正門", code: "時間あり"), place("東門", code: "時間あり"), place("閉門見回", code: "時間あり", from: "16:00", to: "17:00") ]
+    plain_posts = [ place("西門", code: "一日中"), place("北門", code: "一日中") ]
+    timed.posts = timed_posts
+    plain.posts = plain_posts
+    grades = %w[S A B C]
+    members = ->(prefix) { grades.map { |grade| Staff.create!(name: "#{prefix}#{grade}", grade_override: grade).tap { |s| s.work_histories.create!(work_date: @date) } } }
+    timed_staffs, plain_staffs = members.("時"), members.("一")
+    timed.set_staffs_on!(@date, timed_staffs.map(&:id))
+    plain.set_staffs_on!(@date, plain_staffs.map(&:id))
+
+    assert RotationScheduleGenerator.new(timed, date: @date).call
+    assert RotationScheduleGenerator.new(plain, date: @date).call
+    all = slots
+    same = { "正門" => "1番目", "東門" => "2番目", "西門" => "1番目", "北門" => "2番目", "休" => "休" }
+    timed_staffs.zip(plain_staffs).each do |a, b|
+      assert_equal flow(b, 9 * 60, 16 * 60, all).map { |name| same[name] }, flow(a, 9 * 60, 16 * 60, all).map { |name| same[name] },
+                   "#{a.name} と #{b.name} は同じ回り方"
+    end
+  end
 end

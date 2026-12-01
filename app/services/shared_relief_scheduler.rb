@@ -52,12 +52,23 @@
 # 休憩回しが「ローテーションごと」の日でも、必要な時間のある配置場所を組み込んだローテーションは、その班だけのまとまりで
 # ここを使って回す(RotationScheduleGenerator の先頭)。そのときは:
 # - 共有の記録(WorkDay#shared_relief)を書かない(作り直しは RotationScheduleGenerator から。「休憩回しを共有中」とも出さない)
-# - 班の全員を持ち場の人にし、働くたびに、前に入った席の巡回順序の次の席へ進む(コマの番号で進めると、
-#   休憩と仕事が1コマおきの人がずっと同じ配置場所になるため)
+# - ローテーション順を守る(作り手の決め 2026-12-01。休憩の少ない人から休ませると、4人で2か所のとき
+#   「入口 → 休 → 出口 → 休」と仕事1コマ・休憩1コマの交互になっていたため。schedule_cycle_slot_time):
+#   1. 前のコマで順番の k 番目の配置場所にいた人は、次のコマは、順番で次の(そのコマで必要な)配置場所へ進む。
+#      順番の最後の配置場所を終えた人(次に必要な配置場所が無い人)は休憩に入る
+#   2. ローテーション順に「休憩」(＋休憩を挟む)があれば、その位置で休憩に入り、次のコマは印の次へ進む
+#   3. 空いた配置場所(とくに順番の最初の配置場所)には、休んでいる人のうち休憩が長く続いている人
+#      (同じなら1日の休憩が多い人)を入れる。足した人・遅く来た人は、来たコマで先に入る
+#   4. 必要な時間の外の配置場所は順番から飛ばす(16:00 以降の入口など)。時間だけの配置場所は、そのコマで必要なら
+#      順番どおりそこへ進む(出口 → 観覧通路入口 → アイアイ など)
+#   5. 資格者・D の人の入れ替え・NGペア・マスの変更・二重にしないことは、ほかの回し方と同じ
+#   6. 1コマ目は、一日中の配置場所だけのローテーション(RotationScheduleGenerator)と同じ並びから始める(start_places)。
+#      必要な時間の配置場所が1つも要らない時間は、一日中の配置場所だけのローテーションと同じ回り方になる
+#      (4人で2か所なら「入口 → 出口 → 休 → 休」)
 #
 # 共有するのは、固定配置でなく、上の「共有できる」班どうしだけ(shared_bundles で束ねる)。
 # 巡回順序に「休憩」の印がある班も共有する。共有する日は休憩の位置を自動で決めるので、
-# 巡回順序の休憩の印は使わず、持ち場を回る順番だけを使う。
+# 巡回順序の休憩の印は使わず、持ち場を回る順番だけを使う(1つの班だけで回すときは、印の位置で休む)。
 #
 # 「配置場所は固定」の回り方(rotation_style の stay)は 2026-11-21 に画面から外し、データも rotate に変えたので、
 # 2026-11-26 に計算からも外した(持ち場の人も、いつも巡回順序どおりに回る)。
@@ -74,7 +85,10 @@
 # - 遅く来た人は、どの作り直しでも来た時刻(RotationGroupStaff#arrival_minute)より前のコマに入れない。
 #   同じ人がその日いくつかの班のメンバーになるので、来た時刻は作り直す前に人ごとに読み、メンバーを書き直したあとに書き戻す
 class SharedReliefScheduler
-  Seat = Struct.new(:group, :post, :index, keyword_init: true)
+  # 席(position はローテーション順の中の位置。「休憩」の印も数える)
+  Seat = Struct.new(:group, :post, :index, :position, keyword_init: true)
+  # ローテーション順の「休憩」の印(1つの班だけで回すときに使う)
+  Mark = Struct.new(:position, keyword_init: true)
 
   # groups: 共有する RotationGroup
   # regulars: { group_id => [スタッフ, ...] } 各班の持ち場の人(評価が高い順)
@@ -355,7 +369,9 @@ class SharedReliefScheduler
 
     @rests = Hash.new(0)
     @streak = Hash.new(0)
-    @last_seat_index = {}
+    @rest_streak = Hash.new(0) # 続けて休んでいるコマの数
+    @position = {} # 1つの班だけで回すときの、ローテーション順の中の位置(席か「休憩」の印。休んでいる人の中なら無し)
+    @cycle_started = false
     @previous_seat = {}
     @slots_written = Hash.new { |h, k| h[k] = [] }
 
@@ -395,16 +411,26 @@ class SharedReliefScheduler
     end
   end
 
-  # 班の巡回順序から、休憩を除いた席(必要人数ぶん)を並べる
+  # 班の巡回順序から、休憩を除いた席(必要人数ぶん)を並べる。
+  # 「休憩」の印も入れた並び(@items_by_group)も残す(1つの班だけで回すときに、その位置で休むため)
   def seats_for(group)
     posts = group.posts.to_a
     by_id = posts.index_by(&:id)
-    group.normalized_sequence_items(posts).filter_map { |item| by_id[item["post_id"]] if item["type"] == "post" }
-      .flat_map { |post| Array.new(post.required_count.presence || 1) { post } }
-      .each_with_index.map { |post, index| Seat.new(group:, post:, index:) }
+    items = []
+    group.normalized_sequence_items(posts).each do |item|
+      if item["type"] == "rest"
+        items << Mark.new(position: items.size)
+      elsif (post = by_id[item["post_id"]])
+        (post.required_count.presence || 1).times { items << Seat.new(group:, post:, position: items.size) }
+      end
+    end
+    (@items_by_group ||= {})[group] = items
+    items.grep(Seat).each_with_index.map { |seat, index| seat.tap { seat.index = index } }
   end
 
   def schedule_slot_time(t, start_time, end_time)
+    return schedule_cycle_slot_time(t, start_time, end_time) unless @record
+
     time_key = ShiftClock.slot_minute(start_time)
     filled = {} # seat => staff
 
@@ -482,6 +508,142 @@ class SharedReliefScheduler
       record(staff, group, post, slot_type, start_time, end_time, nil)
     end
     resting.each { |staff| record(staff, nil, nil, :rest, start_time, end_time, nil) }
+  end
+
+  # 1つの班だけで回すとき(record: false)の1コマ(先頭の「1つの班だけで回す」)。
+  # 1. 前のコマで働いていた人(と「休憩」の印で休んでいた人)は、ローテーション順で次の、このコマで要る配置場所へ進む。
+  #    要らない配置場所は飛ばす。先に「休憩」の印があればそこで休み、順番の最後まで行けば休んでいる人の中へ入る
+  #    (順番の先にいる人から決める。同じ席へ2人が進むときは、先にいる人が入り、もう1人はその先へ)
+  # 2. 空いた配置場所(順番の前から)に、休んでいる人のうち休憩が長く続いている人(同じなら1日の休憩が多い人)を入れる
+  #    (足した人・遅く来た人は、来たコマで先に入れる。足りなければ「休憩」の印で休んでいる人から)
+  # 3. 資格者・D の人の入れ替え(satisfy_qualifications!・keep_caution_off_important!)は、ほかの回し方と同じ
+  def schedule_cycle_slot_time(t, start_time, end_time)
+    from, to = ShiftClock.slot_minute(start_time), ShiftClock.slot_minute(end_time)
+    items = @items_by_group[@groups.first]
+    @active_seats = @active_groups[t].flat_map { |group| @seats_by_group[group] }.select { |seat| seat.post.needed_between?(from, to) }
+    present = present_at(t)
+    seed_arrivals(present)
+
+    # 1. ローテーション順で進む先(席・「休憩」の印・nil〈休んでいる人の中〉)
+    claimed = {} # 席 => 人
+    @cycle_target = @cycle_started ? {} : start_places(present, items)
+    if @cycle_started
+      present.select { |staff| @position[staff.id] }.sort_by { |staff| -@position[staff.id] }.each do |staff|
+        @cycle_target[staff.id] = next_place(items, @position[staff.id]) { |seat| @active_seats.include?(seat) && !claimed.key?(seat) }
+      end
+    end
+    @cycle_started = true
+    @cycle_target.each { |staff_id, place| claimed[place] = staff_id if place.is_a?(Seat) }
+
+    # 時間割のマスの変更(ScheduleOverride の先頭)。変えた人が進むはずだった席は、このコマは空けたまま
+    filled = {}
+    @busy = {}
+    @closed_seats = Set.new
+    present.each do |staff|
+      change = @changes[[ staff.id, from ]]
+      next unless change
+
+      target = @cycle_target.delete(staff.id)
+      claimed.delete(target) if target.is_a?(Seat)
+      # (まとまりの外の配置場所〈OpenPostFiller〉から抜けた変更は、その配置場所を空けたままにする。班の席は閉じない)
+      outside = change.vacated_post_id && @seats_by_group.values.flatten.none? { |seat| seat.post.id == change.vacated_post_id }
+      home = target.is_a?(Seat) && !outside ? target : nil
+      home ||= free_seats(t, filled).find { |seat| seat.post.id == change.vacated_post_id && !claimed.key?(seat) } if change.vacated_post_id && !outside
+      @closed_seats << home if home
+      change.update_column(:vacated_post_id, home.post.id) if home && change.vacated_post_id != home.post.id
+      if change.off_duty?
+        @busy[staff] = [ nil, nil, change.slot_type.to_sym ]
+      else
+        seat = free_seats(t, filled).select { |s| s.post.id == change.post_id }.min_by { |s| claimed.key?(s) ? 1 : 0 }
+        if seat
+          # (その席へ進むはずだった人は、休んでいる人の中へ)
+          @cycle_target[claimed.delete(seat)] = nil if claimed.key?(seat)
+          filled[seat] = staff
+        end
+        @busy[staff] = [ seat&.group, change.post, :duty ]
+      end
+    end
+
+    available = present.reject { |staff| @busy.key?(staff) }
+    available.each do |staff|
+      place = @cycle_target[staff.id]
+      filled[place] = staff if place.is_a?(Seat)
+    end
+    marked = available.select { |staff| @cycle_target[staff.id].is_a?(Mark) }
+    pool = available.select { |staff| @cycle_target[staff.id].nil? }
+
+    # 2. 空いた配置場所に、休んでいる人を入れる(休憩が長く続いている人から)
+    free_seats(t, filled).sort_by(&:position).each do |seat|
+      candidates = pool.any? ? pool : marked
+      staff = candidates.min_by do |candidate|
+        [ ng_at?(candidate, seat.post, filled, except: nil) ? 1 : 0, @arrived_now.include?(candidate.id) ? 0 : 1,
+          -@rest_streak[candidate.id], -@rests[candidate.id], rest_order(candidate, t) ]
+      end
+      if staff
+        filled[seat] = staff
+        candidates.delete(staff)
+      else
+        @warnings << "#{ShiftClock.label(from)} の「#{seat.post.name}」に入れる人がいません"
+      end
+    end
+    resting = pool + marked
+    satisfy_qualifications!(filled, resting)
+    keep_caution_off_important!(filled, resting, t)
+
+    filled.each { |seat, staff| record(staff, seat.group, seat.post, :duty, start_time, end_time, seat) }
+    @busy.each do |staff, (group, post, slot_type)|
+      next if filled.value?(staff)
+
+      record(staff, group, post, slot_type, start_time, end_time, nil)
+    end
+    resting.each { |staff| record(staff, nil, nil, :rest, start_time, end_time, nil) }
+
+    # 次のコマのための、ローテーション順の中の位置
+    filled.each { |seat, staff| @position[staff.id] = seat.position }
+    (@busy.keys - filled.values).each { |staff| @position.delete(staff.id) }
+    resting.each do |staff|
+      place = @cycle_target[staff.id]
+      place.is_a?(Mark) ? @position[staff.id] = place.position : @position.delete(staff.id)
+    end
+  end
+
+  # ローテーション順で、位置 from_position の次に進む先。先に「休憩」の印があればその印、
+  # 入れる席(usable)があればその席、順番の最後まで行けば nil(休んでいる人の中へ)
+  def next_place(items, from_position)
+    items.drop(from_position + 1).find { |item| item.is_a?(Mark) || yield(item) }
+  end
+
+  # 1つの班だけで回すときの1コマ目の回り始め。一日中の配置場所だけのローテーション(RotationScheduleGenerator)と同じ並び:
+  # このコマで要る席と「休憩」の印を順番どおりに並べ、余った人の分の休憩を後ろに足して、配置の画面の配置どおりの席から、
+  # 配置が無ければ評価の順に (0 − 番号) の役割から始める。休憩の役割の人は、休憩が続いている数も同じにする
+  # (後ろの休憩ほど長く休んでいるので、次に順番の最初の配置場所へ入る)
+  def start_places(present, items)
+    roles = items.select { |item| item.is_a?(Mark) || @active_seats.include?(item) }
+    roles += Array.new([ present.size - roles.count { |role| role.is_a?(Seat) }, 0 ].max) { nil }
+    return {} if roles.empty?
+
+    by_post = (WorkDay.find_by(date: @date)&.assignments || {}).to_h { |post_id, ids| [ post_id.to_s.to_i, Array(ids).map(&:to_i) ] }
+    starts = {}
+    roles.each_with_index do |role, index|
+      next unless role.is_a?(Seat)
+
+      staff = present.find { |s| !starts.key?(s) && by_post.fetch(role.post.id, []).include?(s.id) }
+      starts[staff] = index if staff
+    end
+    if starts.empty?
+      present.each_with_index { |staff, i| starts[staff] = (-i) % roles.size }
+    else
+      free = (0...roles.size).reject { |index| starts.value?(index) }
+      (present - starts.keys).zip(free).each { |staff, index| starts[staff] = index if index }
+    end
+
+    starts.to_h do |staff, index|
+      unless roles[index].is_a?(Seat)
+        resting = (1...roles.size).take_while { |back| !roles[(index - back) % roles.size].is_a?(Seat) }.size
+        @rest_streak[staff.id] = resting
+      end
+      [ staff.id, roles[index] ]
+    end
   end
 
   # 資格が必要な持ち場に、そのコマで資格者が足りなければ入れ替える。
@@ -591,16 +753,14 @@ class SharedReliefScheduler
 
   # 今までの生成と同じ向きで、時間が進むほど巡回順序を前へ進む
   def home_seat(staff, t)
+    # 1つの班だけで回すときは、このコマにローテーション順で進んだ席(schedule_cycle_slot_time)
+    return (@cycle_target[staff.id] if @cycle_target[staff.id].is_a?(Seat)) unless @record
+
     group = @home_group[staff.id]
     return unless group
 
     seats = @seats_by_group[group]
     index = @regulars[group].index(staff)
-    # 共有の記録を書かない(1つの班だけで回す)ときは、その人が前に入った席の、巡回順序の次の席へ進む
-    # (コマの番号で進めると、休憩と仕事が1コマおきの人は、ずっと同じ席になるため)
-    last = @last_seat_index[staff.id] unless @record
-    return seats[(last + 1) % seats.size] if last
-
     seats[(t - @start_offsets.fetch(group, []).fetch(index, index)) % seats.size]
   end
 
@@ -655,33 +815,50 @@ class SharedReliefScheduler
     # 待機も休憩として数える(RestSummary と同じ)
     if slot_type == :rest || slot_type == :standby
       @rests[staff.id] += 1
+      @rest_streak[staff.id] += 1
       @streak[staff.id] = 0
       @previous_seat.delete(staff.id)
     else
       @streak[staff.id] += 1
-      @last_seat_index[staff.id] = seat.index if seat
+      @rest_streak[staff.id] = 0
       @previous_seat[staff.id] = seat
     end
     @slots_written[staff.id] << { group:, post:, slot_type:, start_time:, end_time: }
   end
 
   # 残した前のコマを、これまでの休憩・続けて働いた数・前の席として読み込む(書き直しはしない)
+  # 1つの班だけで回すときは、ローテーション順の中の位置も読み込む(休憩のコマは、前の位置の次が「休憩」の印ならその印)
   def replay_kept(slots)
-    slots.each do |slot|
+    @cycle_started = true
+    taken = Set.new
+    slots.sort_by { |slot| slot.duty? ? 0 : 1 }.each do |slot|
       next unless @people.any? { |person| person.id == slot.staff_id }
 
-      @seen << slot.staff_id
+      id = slot.staff_id
+      @seen << id
       if slot.duty?
         seats = @seats_by_group[@groups.find { |group| group.id == slot.rotation_group_id }] || []
-        @streak[slot.staff_id] += 1
-        @previous_seat[slot.staff_id] = seats.find { |seat| seat.post.id == slot.post_id }
-        @last_seat_index[slot.staff_id] = @previous_seat[slot.staff_id]&.index
+        @streak[id] += 1
+        @rest_streak[id] = 0
+        @previous_seat[id] = seats.find { |seat| seat.post.id == slot.post_id && !taken.include?(seat) }
+        taken << @previous_seat[id] if @previous_seat[id]
+        @previous_seat[id] ? @position[id] = @previous_seat[id].position : @position.delete(id)
       else
-        @rests[slot.staff_id] += 1
-        @streak[slot.staff_id] = 0
-        @previous_seat.delete(slot.staff_id)
+        @rests[id] += 1
+        @rest_streak[id] += 1
+        @streak[id] = 0
+        @previous_seat.delete(id)
+        replay_rest_position(id, slot)
       end
     end
+  end
+
+  def replay_rest_position(staff_id, slot)
+    return if @record
+
+    from = @position[staff_id]
+    place = from && next_place(@items_by_group[@groups.first], from) { |seat| seat.post.needed_between?(slot.start_minute, slot.end_minute) }
+    place.is_a?(Mark) ? @position[staff_id] = place.position : @position.delete(staff_id)
   end
 
   # 途中から時間割に入る人(足した人・遅く来た人)のこれまでの休憩を、そのコマにいる前からの人の
