@@ -154,10 +154,11 @@ class PageVisitCountingTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "数えるための Cookie は付けない(付くのは今までのセッションの Cookie だけ)" do
+  test "数えるための Cookie は付けない(付くのは今までのセッションの Cookie と、申し込みの来た元の Cookie だけ)" do
     visit "/"
-    names = response.headers["Set-Cookie"].to_s.split("\n").map { |c| c.split("=", 2).first }
-    assert_equal [], names - [ "_security_rotation_session" ]
+    names = Array(response.headers["Set-Cookie"]).flat_map { |c| c.to_s.split("\n") }.map { |c| c.split("=", 2).first }
+    # first_touch は人数を数えるためではなく、申し込みに来た元を写すため(FirstTouch の先頭)
+    assert_equal [], names - [ "_security_rotation_session", "first_touch" ]
   end
 
   private

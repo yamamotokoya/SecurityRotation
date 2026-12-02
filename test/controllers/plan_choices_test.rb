@@ -30,37 +30,54 @@ class PlanChoicesTest < ActionDispatch::IntegrationTest
     assert_select ".account-notice a[href=?]", plan_choice_path, text: "プランを選ぶ"
   end
 
-  test "選ぶ画面: 3つのプラン・法人の機能が使えなくなること・データは残ること・あとで決める。オレンジは1つだけ" do
+  test "選ぶ画面: 「会社に頼む」が中心。個人・無料は下に短く。法人の機能が使えなくなること・データは残ること・あとで決める" do
     sign_in_as users(:one)
     get plan_choice_path
-    assert_select ".plan-choice-card", 3
-    assert_select ".plan-choice-name", text: "法人プラン"
-    assert_select ".plan-choice-name", text: "個人プラン"
-    assert_select ".plan-choice-name", text: "無料プラン"
-    assert_select ".plan-choice-note", text: /法人の機能（2つ目からの現場・足したログインできる人・CSV の書き出し・トラブル報告）は、法人プランにするまで使えません。データは消えずに残っています。/
-    assert_select "a[href=?]", rotation_path, text: "あとで決める（今は無料プランのまま使う）"
-    assert_select "a[href=?]", for_company_path
+    assert_select ".plan-choice-card", 1
+    assert_select ".plan-choice-main .plan-choice-name", text: "現場で役に立ったなら、会社に頼んで法人プランで使い続ける"
+    assert_select ".plan-choice-main", text: /試用中に足した現場・ログインできる人が、そのまま使えます/
+    assert_select ".plan-choice-main", text: /CSV の書き出し・トラブル報告も/
+    # オレンジは「会社に頼む」の1つだけ。同じカードに法人の申し込みを枠線で
     assert_select ".btn-primary", 1
+    assert_select ".plan-choice-main .btn-primary", text: "会社に頼む（会社に渡す1枚を開く）"
+    assert_select ".plan-choice-main form:has(.btn-primary) input[name=to][value=for_company]"
+    assert_select ".plan-choice-main .btn-outline", text: "法人プランを申し込む"
+    assert_select ".plan-choice-other .btn-outline", text: "個人プランにする（お支払いの画面へ）"
+    assert_select ".plan-choice-other .btn-outline", text: "このまま無料で使う（1日10人まで）"
+    assert_select ".plan-choice-note", text: /法人の機能（2つ目からの現場・足したログインできる人・CSV の書き出し・トラブル報告）は、法人プランにするまで使えません。データは消えずに残っています。/
+    assert_select "a[href=?]", rotation_path, text: "あとで決める"
   end
 
-  test "オレンジのボタンは、試用中の1日の出勤の最大人数で決める(10人以下は無料・11〜20人は個人・21人以上は法人)" do
+  test "試用中の1日の出勤の最大人数は出すが、オレンジは人数に関係なく「会社に頼む」。個人プランへ誘う文は出さない" do
     sign_in_as users(:one)
     get plan_choice_path
     assert_select ".plan-choice-max strong", text: "0人"
-    assert_select ".btn-primary", text: "無料プランで続ける"
+    assert_select ".btn-primary", text: "会社に頼む（会社に渡す1枚を開く）"
 
     attend!(11)
     get plan_choice_path
     assert_select ".plan-choice-max strong", text: "11人"
-    assert_select ".btn-primary", text: "個人プランにする（お支払いの画面へ）"
-    assert_select ".plan-choice-card.is-suggested .plan-choice-name", text: "個人プラン"
+    assert_select ".btn-primary", text: "会社に頼む（会社に渡す1枚を開く）"
+    assert_select ".plan-choice-max", text: /合っています/, count: 0
 
-    attend!(10, date: Date.current - 3)
     attend!(21, date: Date.current - 5)
     get plan_choice_path
     assert_select ".plan-choice-max strong", text: "21人"
-    assert_select ".btn-primary", text: "法人プランを申し込む"
     assert_select ".btn-primary", 1
+  end
+
+  test "「会社に頼む」を押すと法人を選んだ扱いにして、会社に渡す1枚へ。帯の「プランを選ぶ」は消える" do
+    sign_in_as users(:one)
+    post plan_choice_path, params: { choice: "corporate", to: "for_company" }
+    assert_redirected_to for_company_path
+    @organization.reload
+    assert_equal "corporate", @organization.plan_choice
+    assert @organization.plan_chosen_at.present?
+    assert @organization.personal?
+
+    get rotation_path
+    assert_response :success
+    assert_select ".account-notice a[href=?]", plan_choice_path, count: 0
   end
 
   test "選ぶと会社に残し、法人 → 法人の申し込み、個人 → 支払いの画面、無料 → 元の画面へ" do

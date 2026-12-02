@@ -5,7 +5,7 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">申し込みの一覧</h1>
-      <p class="page-subtitle">申し込んだ会社と、届いた法人の申し込みです。運営者だけに見えています。自分で試した申し込みには［テストにする］を押すと、数字の画面の数から外れます（消えません。もう一度押せば戻ります）。</p>
+      <p class="page-subtitle">申し込んだ会社と、届いた法人の申し込みです。運営者だけに見えています。「来た元」は、その人がはじめてこのサイトに来たときの入口です（リンクの印 utm_source か、来る前のサイト。60日のうちの最初の1回）。自分で試した申し込みには［テストにする］を押すと、数字の画面の数から外れます（消えません。もう一度押せば戻ります）。</p>
     </div>
   </div>
 
@@ -29,6 +29,7 @@
           <dl class="signup-item-fields">
             <div><dt>管理者のメール</dt><dd><%= admin&.email_address || "なし" %><%= "（確認済み）" if admin&.email_verified? %></dd></div>
             <div><dt>現場</dt><dd><%= organization.sites.map(&:name).join("・").presence || "まだ無い" %></dd></div>
+            <%= render "first_touch", record: organization %>
           </dl>
           <ol class="signup-steps" aria-label="進み具合">
             <% [ [ :site, "現場を登録した" ], [ :started, "試用中に時間割を作った" ], [ :paid, "支払いを登録した" ], [ :answered, "アンケートに答えた" ] ].each do |key, label| %>
@@ -57,6 +58,7 @@
           </div>
           <dl class="signup-item-fields">
             <div><dt>担当の方</dt><dd><%= application.contact_name %></dd></div>
+            <%= render "first_touch", record: application %>
             <div><dt>メール</dt><dd><%= application.email_address %></dd></div>
             <% if application.phone.present? %><div><dt>電話</dt><dd><%= application.phone %></dd></div><% end %>
             <% if application.industry.present? %><div><dt>業種</dt><dd><%= application.industry %></dd></div><% end %>

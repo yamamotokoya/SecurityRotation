@@ -81,12 +81,12 @@
       <h2 id="funnel-plan-choice" class="funnel-card-title">試用のあとに選ぶ画面</h2>
       <dl class="funnel-now-list">
         <div><dt>選ぶ画面を出した</dt><dd><%= choice[:shown] %>社</dd></div>
-        <div><dt>法人プランを選んだ</dt><dd><%= choice[:corporate] %>社</dd></div>
+        <div><dt>法人プランを選んだ（会社に頼む・法人の申し込み）</dt><dd><%= choice[:corporate] %>社</dd></div>
         <div><dt>個人プランを選んだ（実際に支払いを登録した）</dt><dd><%= choice[:personal] %>社（<%= choice[:personal_paid] %>社）</dd></div>
         <div><dt>無料プランを選んだ</dt><dd><%= choice[:free] %>社</dd></div>
         <div><dt>選ばなかった（無料プランのまま）</dt><dd><%= choice[:not_chosen] %>社</dd></div>
       </dl>
-      <p class="form-help">この期間に申し込んだ会社のうち、試用が終わって選ぶ画面を出した会社です。「法人プランを選んだ」は申し込みの画面へ進んだ数で、申し込みが届いた数は上の「法人プラン」で見ます。</p>
+      <p class="form-help">この期間に申し込んだ会社のうち、試用が終わって選ぶ画面を出した会社です。「法人プランを選んだ」は「会社に頼む」（会社に渡す1枚へ）か法人の申し込みの画面へ進んだ数で、申し込みが届いた数は上の「法人プラン」で見ます。</p>
     </section>
   </div>
 

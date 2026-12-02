@@ -32,7 +32,7 @@
 #   申し込みの画面・法人の申し込みの画面は、LP から進むのが本来の道なので、サイト内からでも人数に入れる。
 #   現場の手引きも、一覧や LP のフッターから記事へ進むのが本来の道なので、サイト内からでも人数に入れる。
 #   ひな形のダウンロードも、記事から押すのが本来の道なので、サイト内からでも人数に入れる
-# - 公式アカウント(X・Threads・Instagram)に載せるリンクには ?utm_source=x・threads・instagram を付ける。
+# - 公式アカウント(X・Threads・Instagram・YouTube・TikTok)に載せるリンクには ?utm_source=x・threads・instagram・youtube・tiktok を付ける。
 #   数字の画面では SNS_UTM_SOURCES の名前で分けて出す(Funnel#sns_rows)
 #
 # 数えないもの: ロボット(UA に bot・crawler・spider など)、ログインしている人、
@@ -70,7 +70,7 @@ class DailyPageVisit < ApplicationRecord
     "perplexity.ai" => /\A([a-z0-9-]+\.)*perplexity\.ai\z/
   }.freeze
   # 公式アカウントのリンクに付ける utm_source と、数字の画面での名前
-  SNS_UTM_SOURCES = { "x" => "X", "threads" => "Threads", "instagram" => "Instagram" }.freeze
+  SNS_UTM_SOURCES = { "x" => "X", "threads" => "Threads", "instagram" => "Instagram", "youtube" => "YouTube", "tiktok" => "TikTok" }.freeze
 
   SOURCE_LABELS = { DIRECT => "直接（ブックマーク・アプリなど）", INTERNAL => "サイト内", OTHER_SITE => "その他のサイト",
                     OTHER => "その他", SHARE_UTM_SOURCE => "共有リンクから", "google" => "Google", "yahoo" => "Yahoo!" }.merge(SNS_UTM_SOURCES).freeze

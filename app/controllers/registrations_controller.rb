@@ -14,7 +14,7 @@ class RegistrationsController < ApplicationController
   end
 
   def create
-    @signup = Signup.new(signup_params)
+    @signup = Signup.new(signup_params.to_h.merge(FirstTouch.attributes(cookies)))
     # ボットには成功したように見せて、何も作らない
     return redirect_to new_session_path if @signup.bot?
 

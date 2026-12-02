@@ -1,6 +1,6 @@
 # 法人プランの申し込み(/apply)。ログインしなくても開ける(あとで紹介ページからもつなぐ)。
 # 最初に個人か法人かを選んでもらい、個人ならその場で申し込める画面(/signup・/billing)へ案内する。
-# 法人は受付記録を残し、運営者と申し込んだ人にメールを送る。請求書の送付と切り替えは運営者が手で行う
+# 法人は受付記録を残し(来た元も。FirstTouch の先頭)、運営者と申し込んだ人にメールを送る。請求書の送付と切り替えは運営者が手動で行う
 class CorporateApplicationsController < ApplicationController
   allow_unauthenticated_access
   include PageVisitCounting
@@ -19,6 +19,7 @@ class CorporateApplicationsController < ApplicationController
 
     @applicant_type = "corporate"
     @application = CorporateApplication.new(application_params)
+    @application.assign_attributes(first_touch_attributes)
     # ボットには成功したように見せて、何も残さない
     if @application.bot?
       Rails.logger.info("[法人プランの申し込み] 見えない入力欄に入力があったので捨てました ip=#{request.remote_ip}")
@@ -41,6 +42,16 @@ class CorporateApplicationsController < ApplicationController
   def application_params
     params.expect(corporate_application: %i[company_name office_name contact_name email_address phone billing_cycle
                                             payment_method industry daily_attendance current_account_email message hp_check])
+  end
+
+  # 来た元(FirstTouch の先頭)。Cookie が無ければ、ログインしている会社の値
+  def first_touch_attributes
+    # ログイン中は、自分の会社に残っている来た元を先に使う(事務所の共用のパソコンでは、cookie が別の人のものでありうる)
+    if authenticated?
+      own = Current.user.organization.slice(:first_touch_source, :first_touch_page).symbolize_keys
+      return own if own[:first_touch_source].present?
+    end
+    FirstTouch.attributes(cookies)
   end
 
   # 個人プランでログイン中の人が開いたら、メールアドレスを入れておく

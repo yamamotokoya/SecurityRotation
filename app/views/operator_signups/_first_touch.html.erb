@@ -1,0 +1,3 @@
+<%# 申し込みの来た元(はじめて来たときの入口。FirstTouch の先頭)。分からないときは「不明」 %>
+<% page = FirstTouch.page_label(record.first_touch_page) %>
+<div class="signup-first-touch"><dt>来た元</dt><dd><%= FirstTouch.source_label(record.first_touch_source) %><% if page %><span class="text-muted">（最初に開いたのは<%= page %>）</span><% end %></dd></div>

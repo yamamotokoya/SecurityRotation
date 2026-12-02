@@ -33,8 +33,8 @@
 #     法人プランに切り替えれば(rake の organizations:corporate)、残っていたデータはそのまま全部使える
 #   - お試しのあと、支払いが無ければ無料プラン。1日の出勤 FREE_ATTENDANCE_LIMIT 人まで
 #   - お試しが終わって最初に管理者が画面を開いたとき、1回だけ「プランを選ぶ画面」を全面で出す
-#     (PlanChoicesController。試用の終わりから PLAN_CHOICE_DAYS 日のうち。法人 → /apply、個人 → 支払いの画面、
-#     無料 → そのまま)。出したあとは、選ぶまで PLAN_CHOICE_BANNER_DAYS 日、上の帯に「プランを選ぶ」を出す。
+#     (PlanChoicesController。試用の終わりから PLAN_CHOICE_DAYS 日のうち。会社に頼む → /for-company、
+#     法人の申し込み → /apply、個人 → 支払いの画面、無料 → そのまま)。出したあとは、選ぶまで PLAN_CHOICE_BANNER_DAYS 日、上の帯に「プランを選ぶ」を出す。
 #     選ばなければ無料プランのまま。支払いを登録した会社・法人・見本には出さない
 #   - 月 MONTHLY_PRICE_YEN 円を払えば、1日の出勤 PERSONAL_ATTENDANCE_LIMIT 人まで
 #     (カード払い。Stripe Checkout で申し込む)
@@ -45,8 +45,14 @@
 #     が届き、subscription_status が canceled になれば無料プランになる。
 #     解約予定になったとき・取り消したときは、会社の管理者全員にお知らせのメールを送る
 #     (StripeSubscriptionSync で、保存済みの値と Stripe の最新の値が変わったときだけ)
-#   - 選ぶ画面で目立たせる(オレンジの)ボタンは、試用中の1日・1現場の出勤の最大人数(trial_max_attendance)で決める:
-#     PERSONAL_ATTENDANCE_LIMIT 人を超えたら法人、FREE_ATTENDANCE_LIMIT 人を超えたら個人、それ以下は無料
+#   - 選ぶ画面は「会社に頼む」が中心(2026-12-02。仕事の道具に個人で月額を払う人は少ないので、収益は法人から取る):
+#     - 目立たせる(オレンジの)ボタンは、人数に関係なく「会社に頼む」の1つだけ。押すと法人を選んだ扱い(corporate)にして
+#       「会社に頼む」ための1枚(/for-company)へ。同じカードに、法人プランの申し込み(/apply。これも corporate)を枠線で置く
+#     - 文は「現場で役に立ったなら、会社に頼んで法人プランで使い続ける」。試用中に足した現場・ログインできる人・
+#       CSV・トラブル報告がそのまま使えることを添える
+#     - 個人プラン(月 MONTHLY_PRICE_YEN 円)はカードにせず、下に短い案内とボタン1つ。無料は「このまま無料で使う」
+#     - 試用中の1日・1現場の出勤の最大人数(trial_max_attendance)は、何人だったかを出すだけにする
+#       (前は、この人数で法人・個人・無料のどれをオレンジにするかを決めていた。個人プランへ誘う文は出さない)
 # - corporate(法人): 1事業所(支社・営業所ごと)に1契約。月 CORPORATE_MONTHLY_PRICE_YEN 円、
 #   年払いは CORPORATE_YEARLY_PRICE_YEN 円。現場・出勤人数・管理者すべて上限なし。
 #   カードか請求書で払う。申し込みはメールで受け、運営者が Stripe から請求書を送り、
@@ -360,21 +366,13 @@ class Organization < ApplicationRecord
     user.id == primary_admin_id
   end
 
-  # 試用中の、1日・1現場の出勤の最大人数(選ぶ画面で、目立たせるプランを決める)
+  # 試用中の、1日・1現場の出勤の最大人数(選ぶ画面に、何人だったかを出す)
   def trial_max_attendance
     return 0 if signup_date.nil?
 
     WorkHistory.unscoped.where(site_id: Site.unscoped.where(organization_id: id).select(:id))
                .where(work_date: signup_date..trial_ends_at.to_date).where.not(staff_id: nil)
                .group(:site_id, :work_date).count.values.max.to_i
-  end
-
-  # 試用中の出勤の人数から、すすめるプラン(選ぶ画面のオレンジのボタン)
-  def suggested_plan_choice(max_attendance = trial_max_attendance)
-    if max_attendance > PERSONAL_ATTENDANCE_LIMIT then "corporate"
-    elsif max_attendance > FREE_ATTENDANCE_LIMIT then "personal"
-    else "free"
-    end
   end
 
   # 選ぶ画面を出せる相手か(試用が終わり、まだ選んでいない、支払いを登録していない個人プラン)。

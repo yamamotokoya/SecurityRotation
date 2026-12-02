@@ -5,10 +5,13 @@
 ・時間割の記録は、直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日分を見られます（それより前の記録も消えてはいません）。
 ・試用中だけ使えた法人の機能（2つ目からの現場・足したログインできる人・CSV の書き出し・トラブル報告）は、法人プランにするまで使えません。データは残っています。
 
-無料・個人・法人のどれで続けるかは、プランを選ぶ画面で選べます（選ばなければ、無料プランのままです）。
+現場で役に立ったなら、会社に頼んで法人プランで使い続けられます。試用中に足した現場・ログインできる人・CSV の書き出し・トラブル報告が、そのまま使えるようになります。会社に頼むときは、料金・請求書払い・データの引き継ぎをまとめた次の1枚をそのまま渡せます。
+<%= for_company_url %>
+
+どのプランで続けるかは、プランを選ぶ画面で選べます（選ばなければ、無料プランのままです）。
 <%= plan_choice_url %>
 
-月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円の個人プランを登録すると、すぐに1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで使えるようになり、記録も直近<%= Organization::RECORD_VIEW_DAYS_PERSONAL %>日分を見られます。
+会社に頼まずに個人で続けるなら、月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円の個人プランで1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで使えます。
 <%= billing_url %>
 
 <%= Organization::FREE_ATTENDANCE_LIMIT %>人以下の現場なら、このまま無料で使い続けられます。

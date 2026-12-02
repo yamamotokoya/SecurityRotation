@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_090000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -47,6 +47,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_090000) do
     t.string "current_account_email"
     t.string "daily_attendance"
     t.string "email_address", null: false
+    t.string "first_touch_page"
+    t.string "first_touch_source"
     t.string "industry"
     t.text "message"
     t.string "office_name", null: false
@@ -137,6 +139,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_090000) do
     t.datetime "created_at", null: false
     t.datetime "current_period_end"
     t.datetime "demo_expires_at"
+    t.string "first_touch_page"
+    t.string "first_touch_source"
     t.string "name", null: false
     t.string "plan", default: "personal", null: false
     t.string "plan_choice"

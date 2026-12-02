@@ -80,7 +80,7 @@ class FunnelTest < ActiveSupport::TestCase
     DailyPageVisit.create!(date: day, page: "guide", source: "direct", utm_source: "x", visitors: 1, views: 1)
 
     rows = Funnel.new(@range).sns_rows
-    assert_equal [ [ "X", 7, 1 ], [ "Threads", 3, 0 ], [ "Instagram", 0, 2 ] ], rows.map { |row| [ row.label, row.landing, row.guide ] }
+    assert_equal [ [ "X", 7, 1 ], [ "Threads", 3, 0 ], [ "Instagram", 0, 2 ], [ "YouTube", 0, 0 ], [ "TikTok", 0, 0 ] ], rows.map { |row| [ row.label, row.landing, row.guide ] }
     # utm_source の表でも名前で出す
     assert_equal %w[X Threads Instagram], %w[x threads instagram].map { |utm| DailyPageVisit.source_label(utm) }
     assert_equal [ [ "x", 7, 9 ], [ "threads", 3, 3 ] ], Funnel.new(@range).top_utm_sources

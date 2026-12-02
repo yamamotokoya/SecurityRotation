@@ -122,13 +122,9 @@ class OrganizationTrialTest < ActiveSupport::TestCase
     assert_equal [ sites(:two).id ], @organization.usable_sites.ids
   end
 
-  test "試用中の1日・1現場の出勤の最大人数から、すすめるプランを決める" do
+  test "試用中の1日・1現場の出勤の最大人数" do
     start_personal(day: 15)
     assert_equal 0, @organization.trial_max_attendance
-    assert_equal "free", @organization.suggested_plan_choice
-    { 10 => "free", 11 => "personal", 20 => "personal", 21 => "corporate" }.each do |count, plan|
-      assert_equal plan, @organization.suggested_plan_choice(count), count
-    end
 
     Current.set(site: sites(:one)) do
       12.times { |i| Staff.create!(name: "出勤#{i}", employee_number: "M#{i}").work_histories.create!(work_date: Date.current - 3) }
@@ -138,7 +134,6 @@ class OrganizationTrialTest < ActiveSupport::TestCase
       5.times { |i| Staff.create!(name: "別の現場#{i}", employee_number: "N#{i}").work_histories.create!(work_date: Date.current - 3) }
     end
     assert_equal 12, @organization.trial_max_attendance, "1つの現場・1日あたりで数える(現場を足さない)"
-    assert_equal "personal", @organization.suggested_plan_choice
   end
 
   test "選ぶ画面: 試用が終わった、まだ選んでいない・支払いを登録していない個人プランに、1回だけ全面で出し、そのあと7日間は帯" do

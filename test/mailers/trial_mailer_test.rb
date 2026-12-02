@@ -102,6 +102,8 @@ class TrialMailerTest < ActionMailer::TestCase
         assert_includes body, "11月28日（土）までに登録すれば、料金がかかるのは試用が終わってからです"
         assert_includes body, "http://example.com/billing"
         assert_includes body, "法人プラン（1事業所ごとに月#{Organization::CORPORATE_MONTHLY_PRICE_YEN.to_fs(:delimited)}円）"
+        assert_includes body, "試用のうちに会社に頼んでおくと"
+        assert_includes body, "http://example.com/for-company"
         assert_includes body, "法人プランにするまで使えなくなります（データは残ります）"
       end
     end
@@ -177,6 +179,8 @@ class TrialMailerTest < ActionMailer::TestCase
         assert_includes body, "http://example.com/billing"
         assert_includes body, "法人プランにするまで使えません。データは残っています。"
         assert_includes body, "http://example.com/plan_choice"
+        assert_includes body, "会社に頼んで法人プランで使い続けられます"
+        assert_includes body, "http://example.com/for-company"
       end
     end
   end
