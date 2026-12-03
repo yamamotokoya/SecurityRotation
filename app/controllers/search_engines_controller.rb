@@ -1,7 +1,7 @@
 # 検索エンジン向けの robots.txt と sitemap.xml(ログイン不要)。
 #
 # 検索に出すのは、ログインしなくても見られる公開ページだけ(PUBLIC_PAGES):
-# 紹介ページ(/)・個人の申し込み(/signup。受け付けているときだけ)・法人の申し込み(/apply)・
+# 紹介ページ(/)・イベント会社向けの紹介ページ(/event)・個人の申し込み(/signup。受け付けているときだけ)・法人の申し込み(/apply)・
 # 「会社に頼む」ための1枚(/for-company)・
 # 利用規約・プライバシーポリシー・特定商取引法に基づく表記。現場の手引き(/guide)の一覧と記事(GuideArticle の一覧から)。
 # 出さないのは、ログインが要る画面すべてと、ログインなしでも検索に出してはいけない画面
@@ -25,6 +25,7 @@ class SearchEnginesController < ApplicationController
   # /signup は受け付けているときだけ出す(sitemap_pages)
   PUBLIC_PAGES = [
     [ "/", "1.0" ],
+    [ "/event", "0.8", Date.new(2026, 12, 3) ],
     [ "/signup", "0.8" ],
     [ "/apply", "0.6" ],
     [ "/for-company", "0.6", Date.new(2026, 11, 16) ],

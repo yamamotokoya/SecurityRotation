@@ -9,7 +9,7 @@
   # 時間割の見本(架空のデータ)。ローテーション順「入口 → 受付 → 搬入口 → 休憩」で30分ごとに1つずつ進む
   sample_order = %w[入口 受付 搬入口 休憩]
   sample_staffs = %w[佐藤 鈴木 高橋 田中]
-  sample_times = %w[9:00 9:30 10:00 10:30 11:00]
+  sample_times = %w[9:00 9:30 10:00 10:30]
   sample_cell = ->(staff_index, time_index) { sample_order[(staff_index + time_index) % sample_order.size] }
   sample_class = { "入口" => "is-a", "受付" => "is-b", "搬入口" => "is-c", "休憩" => "is-rest" }
 

@@ -3348,6 +3348,8 @@ input[type="radio"]:focus-visible,
 .funnel-wide-scroll { overflow-x: auto; }
 .funnel-table-scroll { max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .funnel-table td { overflow-wrap: anywhere; }
+.funnel-landing-pages { margin-top: 16px; }
+.funnel-landing-pages caption { text-align: left; }
 .funnel-table td:not(:first-child), .funnel-table th:not(:first-child) { text-align: right; white-space: nowrap; }
 
 @media (max-width: 720px) {

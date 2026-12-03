@@ -1,4 +1,4 @@
-# 紹介ページ(LP)・個人の申し込みの画面(/signup)・法人の申し込みの画面(/apply)・
+# 紹介ページ(LP。/ と、イベント会社向けの /event)・個人の申し込みの画面(/signup)・法人の申し込みの画面(/apply)・
 # 「会社に頼む」ための1枚(/for-company。page「for_company」)・
 # 現場の手引き(/guide。一覧は page「guide」、記事は「guide/<slug>」。GuideArticle の先頭)を見た人と、
 # 無料のひな形をダウンロードした人(page「template/<slug>」。FreeTemplate の先頭)の、
@@ -39,7 +39,11 @@
 # ブラウザの先読み(prefetch)、GET 以外、200 以外の返事。/up などは数える画面に入れていない。
 # 数える処理が失敗しても、画面はそのまま出す(record は例外を外に出さない)
 class DailyPageVisit < ApplicationRecord
-  PAGES = %w[landing signup apply for_company].freeze
+  # 紹介ページ。「landing」は / (警備を前に出した、もとの紹介ページ)、「event」は /event (イベント会社向けの紹介ページ。
+  # 2026-12-03。ROADMAP 2-20。言葉と例だけを替えた同じ作り)。数え方はどちらも同じ(サイト内から開いた分は人数に入れない)。
+  # 数字の画面では、2つを合わせて「紹介ページを見た人」とし、ページ別にも分けて出す(Funnel の先頭)
+  LANDING_PAGES = %w[landing event].freeze
+  PAGES = (LANDING_PAGES + %w[signup apply for_company]).freeze
   # 登録なしで触れる見本(DemoSite の先頭)。「demo」は見本を始めた人、「demo_schedule」は見本で時間割を作った人、
   # 「demo_busy」は混み合いで断った回数。1回で1人と数える(DemoSite.count!。同じ人を見分けることはしない)
   DEMO_PAGES = %w[demo demo_schedule demo_busy].freeze
@@ -99,8 +103,8 @@ class DailyPageVisit < ApplicationRecord
     nil
   end
 
-  # 回数だけ数え、人数に入れない閲覧(LP をサイト内から開いたとき)
-  def self.uncounted_visitor?(page, source) = page == "landing" && source == INTERNAL
+  # 回数だけ数え、人数に入れない閲覧(紹介ページ〈/・/event〉をサイト内から開いたとき)
+  def self.uncounted_visitor?(page, source) = LANDING_PAGES.include?(page) && source == INTERNAL
 
   def self.countable?(request)
     ua = request.user_agent.to_s

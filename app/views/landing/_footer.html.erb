@@ -6,6 +6,8 @@
     </span>
     <nav class="lp-footer-links" aria-label="記事・規約など">
       <%= link_to "現場の手引き（記事）", guides_path %>
+      <%# イベント会社向けの紹介ページ(/event)。目立たせず、フッターの文字のリンクだけ %>
+      <%= link_to "イベントの現場の方へ", event_landing_path %>
       <%= link_to "利用規約", terms_path %>
       <%= link_to "プライバシーポリシー", privacy_path %>
       <%= link_to "特定商取引法に基づく表記", tokushoho_path %>

@@ -73,6 +73,7 @@ module FirstTouch
     case page.to_s
     when "" then nil
     when "landing" then "紹介ページ"
+    when "event" then "イベント向けの紹介ページ"
     when "signup" then "申し込みの画面"
     when "apply" then "法人の申し込みの画面"
     when "for_company" then "会社に渡す1枚"

@@ -2,8 +2,12 @@
 #
 # 運営者が「テスト」の印を付けた会社・法人の申し込み(test_marked。Organization の not_test)は、どの数にも入れない。
 #
+# 紹介ページ(LP)は2つある: / (page「landing」)と、イベント会社向けの /event (page「event」。2026-12-03)。
+# どちらからも同じ申し込みの画面へ進むので、「LP を見た人」・日ごと・来た元・utm_source は2つを合わせて数え、
+# ページ別の人数(landing_page_rows)と、公式アカウントからの人数(sns_rows)では分けて出す
+#
 # 個人の流れ:
-# 1. LP を見た人: DailyPageVisit の landing の人数(日ごとに数えた延べ人数)。サイト内から開いた分は入れない
+# 1. LP を見た人: DailyPageVisit の landing・event の人数(日ごとに数えた延べ人数)。サイト内から開いた分は入れない
 # 2. 申し込みの画面を開いた人: DailyPageVisit の signup の人数
 # 3. 申し込み: 期間に /signup から作られた会社の数。/signup で作った会社だけが試用の終わる日
 #    (trial_ends_at)を持つので、それで見分ける(rake で作った会社・サンプルは入らない)。
@@ -52,7 +56,8 @@
 # 画面なので、人数は数えず回数だけ。実際に止められたとき(page「limit/<場面>」)と、画面を開いただけで
 # 出したとき(page「limit_view/<場面>」)を分ける
 #
-# 公式アカウントから(sns_rows): utm_source が x・threads・instagram の人数を、紹介ページと現場の手引きで分けて出す
+# 公式アカウントから(sns_rows): utm_source が x・threads・instagram・youtube・tiktok の人数を、紹介ページ(/)・
+# イベント向けの紹介ページ(/event)・現場の手引きで分けて出す
 #
 # 試用のアンケートと延長(trial_survey): 期間に申し込んだ会社(個人の流れの 3)のうち、
 # - アンケートを出し始める日(Organization::SURVEY_FROM_DAY 日目)に届いた会社 → そのうち答えた会社 → 延ばした会社
@@ -70,7 +75,10 @@ class Funnel
   Step = Struct.new(:key, :label, :count, :rate, :note, keyword_init: true)
   GuideRow = Struct.new(:label, :path, :visitors, :views, :search_visitors, keyword_init: true)
   TemplateRow = Struct.new(:label, :path, :visitors, :views, :internal_visitors, keyword_init: true)
-  SnsRow = Struct.new(:label, :landing, :guide, keyword_init: true)
+  SnsRow = Struct.new(:label, :landing, :event, :guide, keyword_init: true)
+  LandingPageRow = Struct.new(:label, :path, :visitors, :views, keyword_init: true)
+  # ページ別の表の名前と道(DailyPageVisit::LANDING_PAGES の順)
+  LANDING_PAGE_LABELS = { "landing" => [ "紹介ページ", "/" ], "event" => [ "イベント向けの紹介ページ", "/event" ] }.freeze
 
   # 「検索から」と数える来た元(DailyPageVisit::KNOWN_SOURCES の名前)
   SEARCH_SOURCES = %w[google yahoo bing.com duckduckgo.com].freeze
@@ -137,7 +145,17 @@ class Funnel
   def landing_visitors = landing_visits.sum(:visitors)
   def landing_views = landing_visits.sum(:views)
   # サイト内から LP を開いた回数(人数・回数とは別に、参考に出す)
-  def landing_internal_views = visits("landing").where(source: DailyPageVisit::INTERNAL).sum(:views)
+  def landing_internal_views = visits(DailyPageVisit::LANDING_PAGES).where(source: DailyPageVisit::INTERNAL).sum(:views)
+
+  # 紹介ページ別(/ と /event)の人数・回数(サイト内から開いた分は入れない)
+  def landing_page_rows
+    visitors = landing_visits.group(:page).sum(:visitors)
+    views = landing_visits.group(:page).sum(:views)
+    DailyPageVisit::LANDING_PAGES.map do |page|
+      label, path = LANDING_PAGE_LABELS.fetch(page)
+      LandingPageRow.new(label:, path:, visitors: visitors[page].to_i, views: views[page].to_i)
+    end
+  end
 
   # 日ごとの LP の人数。期間のすべての日を、0の日も入れて返す
   def daily_landing
@@ -192,13 +210,13 @@ class Funnel
     end
   end
 
-  # 公式アカウント(utm_source が x・threads・instagram)から来た人。紹介ページはサイト内から開いた分を入れない
+  # 公式アカウント(utm_source が x・threads・instagram など)から来た人。紹介ページはサイト内から開いた分を入れない
   def sns_rows
-    landing = landing_visits.where(utm_source: DailyPageVisit::SNS_UTM_SOURCES.keys).group(:utm_source).sum(:visitors)
+    by_page = landing_visits.where(utm_source: DailyPageVisit::SNS_UTM_SOURCES.keys).group(:page, :utm_source).sum(:visitors)
     guide = DailyPageVisit.between(range).where(page: GuideArticle.visit_pages, utm_source: DailyPageVisit::SNS_UTM_SOURCES.keys)
                           .group(:utm_source).sum(:visitors)
     DailyPageVisit::SNS_UTM_SOURCES.map do |utm, label|
-      SnsRow.new(label:, landing: landing[utm].to_i, guide: guide[utm].to_i)
+      SnsRow.new(label:, landing: by_page[[ "landing", utm ]].to_i, event: by_page[[ "event", utm ]].to_i, guide: guide[utm].to_i)
     end
   end
 
@@ -308,8 +326,8 @@ class Funnel
   def time_range = range.first.in_time_zone.beginning_of_day..range.last.in_time_zone.end_of_day
 
   def visits(page) = DailyPageVisit.between(range).where(page:)
-  def landing_visits = visits("landing").where.not(source: DailyPageVisit::INTERNAL)
-  def page_visitors(page) = page == "landing" ? landing_visitors : visits(page).sum(:visitors)
+  def landing_visits = visits(DailyPageVisit::LANDING_PAGES).where.not(source: DailyPageVisit::INTERNAL)
+  def page_visitors(page) = visits(page).sum(:visitors)
 
   def signup_organizations
     @signup_organizations ||= Organization.not_test.where(created_at: time_range).where.not(trial_ends_at: nil).pluck(:id)

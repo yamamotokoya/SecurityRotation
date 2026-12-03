@@ -262,7 +262,17 @@
         </table>
       </div>
     </details>
-    <p class="form-help">人数は1日ごとに数えています（同じ人が3日来れば3人）。ロボット・ログインしている人・サイト内（ログイン画面やログアウトのあとなど）から開いた分は数えていません。</p>
+    <%# 紹介ページ別(/ と イベント向けの /event)。上のグラフと合計は2つを合わせた数(Funnel の先頭) %>
+    <table class="data-table funnel-table funnel-landing-pages">
+      <caption class="funnel-sub-title">ページ別</caption>
+      <thead><tr><th scope="col">紹介ページ</th><th scope="col">人数</th><th scope="col">回数</th></tr></thead>
+      <tbody>
+        <% @funnel.landing_page_rows.each do |row| %>
+          <tr><td><%= link_to row.label, row.path %></td><td><%= number_with_delimiter(row.visitors) %>人</td><td><%= number_with_delimiter(row.views) %>回</td></tr>
+        <% end %>
+      </tbody>
+    </table>
+    <p class="form-help">人数は1日ごとに数えています（同じ人が3日来れば3人）。ロボット・ログインしている人・サイト内（ログイン画面やログアウトのあとなど）から開いた分は数えていません。グラフ・合計と、上の「紹介ページ（LP）を見た」は、紹介ページ（/）とイベント向けの紹介ページ（/event）を合わせた数です。</p>
   </section>
 
   <div class="funnel-grid">
@@ -307,13 +317,13 @@
   <section class="card" aria-labelledby="funnel-sns">
     <h2 id="funnel-sns" class="funnel-card-title">公式アカウントから来た人</h2>
     <table class="data-table funnel-table">
-      <thead><tr><th scope="col">アカウント</th><th scope="col">紹介ページ</th><th scope="col">現場の手引き</th></tr></thead>
+      <thead><tr><th scope="col">アカウント</th><th scope="col">紹介ページ</th><th scope="col">イベント向け</th><th scope="col">現場の手引き</th></tr></thead>
       <tbody>
         <% @funnel.sns_rows.each do |row| %>
-          <tr><td><%= row.label %></td><td><%= number_with_delimiter(row.landing) %>人</td><td><%= number_with_delimiter(row.guide) %>人</td></tr>
+          <tr><td><%= row.label %></td><td><%= number_with_delimiter(row.landing) %>人</td><td><%= number_with_delimiter(row.event) %>人</td><td><%= number_with_delimiter(row.guide) %>人</td></tr>
         <% end %>
       </tbody>
     </table>
-    <p class="form-help">X・Threads・Instagram の投稿に載せるリンクの終わりに <code>?utm_source=x</code>・<code>?utm_source=threads</code>・<code>?utm_source=instagram</code> を付けると、ここで分けて数えます。</p>
+    <p class="form-help">X・Threads・Instagram などの投稿に載せるリンクの終わりに <code>?utm_source=x</code>・<code>?utm_source=threads</code>・<code>?utm_source=instagram</code> を付けると、ここで分けて数えます。</p>
   </section>
 </div>

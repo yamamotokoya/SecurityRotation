@@ -32,6 +32,8 @@ Rails.application.routes.draw do
   # アドレスを直接開いた(GET)ときは紹介ページへ
   resource :demo, only: %i[create destroy]
   get "demo", to: redirect("/")
+  # イベント会社向けの紹介ページ(ログイン不要。LandingController の先頭)
+  get "event", to: "landing#event", as: :event_landing
   # 「会社に頼む」ための1枚(ログイン不要)。個人で試した人が、上司・事務所に渡す法人プランの案内
   get "for-company", to: "for_companies#show", as: :for_company
   # 運営者だけが見る数字の画面(LP を見た人から支払いまで)。ほかの人には「見つからない」を返す

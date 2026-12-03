@@ -86,6 +86,21 @@ class FunnelTest < ActiveSupport::TestCase
     assert_equal [ [ "x", 7, 9 ], [ "threads", 3, 3 ] ], Funnel.new(@range).top_utm_sources
   end
 
+  test "イベント向けの紹介ページ(/event)も「紹介ページを見た人」に入れ、ページ別と公式アカウントの表では分ける" do
+    day = Date.current - 1
+    DailyPageVisit.create!(date: day, page: "event", source: "t.co", utm_source: "x", visitors: 5, views: 6)
+    DailyPageVisit.create!(date: day, page: "event", source: "internal", visitors: 0, views: 3) # サイト内は人数・回数に入れない
+    funnel = Funnel.new(@range)
+    assert_equal 105, funnel.landing_visitors
+    assert_equal 105, funnel.personal_steps.first.count
+    assert_equal 3, funnel.landing_internal_views
+    assert_equal [ [ "紹介ページ", "/", 100, 120 ], [ "イベント向けの紹介ページ", "/event", 5, 6 ] ],
+                 funnel.landing_page_rows.map { |row| [ row.label, row.path, row.visitors, row.views ] }
+    x = funnel.sns_rows.find { |row| row.label == "X" }
+    assert_equal [ 0, 5 ], [ x.landing, x.event ]
+    assert_includes funnel.top_sources.map(&:first), "t.co"
+  end
+
   test "1つ前が0なら割合を出さない" do
     steps = Funnel.new((Date.current - 100)..(Date.current - 90)).personal_steps
     assert_equal [ 0, 0, 0, 0, 0, 0 ], steps.map(&:count)
