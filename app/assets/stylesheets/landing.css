@@ -422,6 +422,9 @@
   align-items: center; gap: 12px; padding: 10px 0; font-size: 15px; font-weight: 700;
 }
 .lp .lp-forecast li > span:last-child { justify-self: end; }
+/* /event の見本: ローテーションの名前が長め(「受付・誘導」)なので、名前の列を広げて折り返さない */
+.lp .lp-forecast.is-wide-label li { grid-template-columns: 5.2em minmax(0, 1fr) 9em; }
+.lp .lp-forecast.is-wide-label li > span:first-child { white-space: nowrap; }
 .lp .lp-bar { display: block; height: 10px; border-radius: 999px; background: var(--lp-rest); overflow: hidden; }
 .lp .lp-bar i { display: block; height: 100%; border-radius: 999px; background: var(--lp-green); }
 .lp .lp-bar .is-full { width: 80%; }
