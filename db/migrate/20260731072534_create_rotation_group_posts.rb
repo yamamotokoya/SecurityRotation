@@ -7,6 +7,6 @@ class CreateRotationGroupPosts < ActiveRecord::Migration[7.0]
       t.timestamps
     end
     # 同じグループに同じポストが重複登録されないように保護
-    add_index :rotation_group_posts, [:rotation_group_id, :post_id], unique: true
+    add_index :rotation_group_posts, [ :rotation_group_id, :post_id ], unique: true
   end
 end
