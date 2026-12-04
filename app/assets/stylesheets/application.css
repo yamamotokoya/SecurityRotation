@@ -4599,3 +4599,9 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 
 /* 日付を出さない画面で、今日以外を選んでいるときの一言(折り返す) */
 .work-date-other-note { margin: 4px 0 0; white-space: normal; flex-basis: 100%; }
+
+/* 配置場所の「必要な資格」は記述式(2026-12-04)。登録済みの資格は書き始めたときの候補に出すだけで、
+   選ぶ形(▼の印)には見せない */
+.qualification-row input[list]::-webkit-calendar-picker-indicator {
+  display: none !important;
+}

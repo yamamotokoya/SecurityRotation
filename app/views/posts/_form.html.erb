@@ -165,7 +165,7 @@
     <% qualification_names = Qualification.order(:name).pluck(:name) %>
     <p class="form-help" id="post-qualification-help">
       <% if qualification_names.any? %>
-        登録済みの資格から選ぶか、新しい資格の名前を入れます（新しい名前はそのまま登録されます。名前を書き換えると別の資格になり、スタッフの持っている資格は変わりません）。登録済み: <%= qualification_names.join("、") %>
+        資格の名前を書きます。書き始めると、登録済みの資格が候補に出ます（新しい名前はそのまま登録されます。名前を書き換えると別の資格になり、スタッフの持っている資格は変わりません）。登録済み: <%= qualification_names.join("、") %>
       <% else %>
         資格の名前を入れると、そのまま登録されます（例: 普通救命講習、施設警備2級）。スタッフの持っている資格は、スタッフの登録・編集で付けます。
       <% end %>
