@@ -1452,6 +1452,8 @@ ul[data-drag-swap="hover"] > li.drop-target-highlight::after {
 .grade-badge-b { background: var(--group-bg); color: var(--group-text); }
 .grade-badge-c { background: var(--surface); color: var(--warn-text); border-color: var(--warn); }
 .grade-badge-d { background: transparent; color: var(--muted); border: 1px dashed var(--line-strong); font-weight: 600; }
+/* 責任者が手動で固定した評価の印(文字の右上の小さな点。StaffsHelper#grade_badge)。色は札の文字の色のまま */
+.grade-badge-manual::after { content: ""; width: 4px; height: 4px; margin: 0 0 6px 2px; border-radius: 50%; background: currentColor; flex: none; }
 /* 久しぶりに来た人の札 */
 .return-badge {
   display: inline-flex;
@@ -1470,6 +1472,10 @@ ul[data-drag-swap="hover"] > li.drop-target-highlight::after {
 .grade-legend-item { display: inline-flex; align-items: center; gap: 4px; }
 .grade-legend-note { flex-basis: 100%; }
 .type-title .grade-badge { margin-right: 2px; }
+/* 出勤登録の評価の見方(閉じておく) */
+.grade-legend-box { margin: 12px 0 16px; font-size: 13px; color: var(--muted); }
+.grade-legend-box summary { cursor: pointer; color: var(--navy-2); }
+.grade-legend-box .grade-legend { margin: 8px 0 0; }
 
 /* スタッフの評価の目安の設定と、スタッフ編集の今の評価の行 */
 .grade-settings-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
@@ -2072,6 +2078,8 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .daily-plan-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .daily-plan-text strong { color: var(--navy); font-size: 15px; }
 .daily-plan-count { color: var(--muted); font-size: 13px; }
+.daily-plan-count-note { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.rotation-count-note { margin-top: 10px; }
 .daily-plan-form { margin: 0; }
 @media (max-width: 640px) {
   .daily-plan-form, .daily-plan-form .btn { width: 100%; }
@@ -2891,6 +2899,10 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .record-change-head { margin: 0 0 4px; font-size: 14px; }
 .record-change-details { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.7; }
 .record-change-none { margin: 0; font-size: 13px; }
+/* 時間割を作ったときの記録(畳んでおき、押すと開く) */
+.record-change-fold > summary { cursor: pointer; color: var(--text); }
+.record-change-fold > summary::marker { color: var(--navy-2); }
+.record-change-fold[open] > summary { margin-bottom: 6px; }
 .record-export-lead { margin: 0 0 12px; }
 .record-export-period { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .record-export-period .form-group { margin-bottom: 0; flex: 1 1 140px; min-width: 0; max-width: 220px; }
@@ -3439,6 +3451,9 @@ input[type="radio"]:focus-visible,
 /* 共有画面: 同じ会社の別の現場(応援)に入っている時間。「ほかの持ち場」と同じ点線の枠で、地を薄い灰色にして見分ける。
    行き先は出さず「別の現場」とだけ書く */
 .shared-elsewhere.shared-other-site { background: var(--bg); }
+/* その人の勤務の前・後(「開始前」「終了後」)。本当の空きと見分けられるよう、薄い文字だけ */
+.shared-matrix-table td.shared-outside-cell { padding: 3px 4px; text-align: center; }
+.shared-outside { color: var(--muted); font-size: 11px; }
 .shared-timeline-item.shared-timeline-other-site { border-style: dashed; border-color: var(--line-strong); background: var(--bg); color: var(--muted); }
 
 /* ==================================================================
@@ -3503,6 +3518,11 @@ input[type="radio"]:focus-visible,
 
 /* 「見る」状態では、直すための道具を出さない。名札をつかむ形のカーソルもやめる */
 .is-viewing .edit-only { display: none !important; }
+/* 「見る」と編集中で言い方を変える案内(RotationGroupsHelper#edit_state_text)。
+   開いた直後(JS が状態を付ける前)は見るときの言い方を出す */
+.edit-state-editing { display: none; }
+.is-editing .edit-state-viewing { display: none; }
+.is-editing .edit-state-editing { display: inline; }
 .is-viewing .matrix-person { cursor: default; }
 
 /* ---- 今のコマ(now_slot_controller.js。共有リンクはページの中の小さな JS) ----
@@ -3546,6 +3566,7 @@ tr.is-past > .sticky-col .time-start, tr.is-past > .sticky-col .time-end { color
   /* 配置場所の説明(押すと開く)の印も帯の上では白く */
   tr.is-now .post-guide-mark { color: inherit; }
   .shared-matrix-table tr.is-now .shared-elsewhere { background: transparent; color: var(--on-navy); border-color: var(--on-navy); }
+  .shared-matrix-table tr.is-now .shared-outside { color: var(--on-navy); }
 
   /* 左の時刻のマス(場所ごと・人ごと・共有リンク) */
   tr.is-now > .time-row-label,
@@ -3743,6 +3764,9 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .notice-list .notice-item p, .notice-list .notice-item ul { margin: 2px 0; font-weight: 400; }
 .notice-list .notice-item strong { color: inherit; }
 .notice-list .notice-item a { color: var(--navy-2); }
+/* 一覧の下に添える評価の凡例など(件数に数えない) */
+.notice-footer { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.notice-footer .grade-legend { margin: 0; }
 
 .person-card {
   max-width: 100%;
@@ -3843,6 +3867,8 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .person-cell-elsewhere .person-cell-label { font-weight: 500; }
 /* 勤務の無い時間。空いているだけと分かるよう、斜めの細い線で */
 .person-cell-none { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--line) 6px 7px); }
+/* その人の勤務の前・後(「開始前」「終了後」)。斜線は残し、薄い文字だけ足す(PersonBoardHelper::Board#outside) */
+.person-cell-outside-label { display: inline-block; padding: 0 4px; background: var(--bg); color: var(--muted); font-size: 11px; font-weight: 500; line-height: 1.4; border-radius: 3px; }
 
 @media (max-width: 640px) {
   .person-board { padding-left: 16px; padding-right: 16px; }
@@ -4538,3 +4564,6 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .signup-steps .is-done { color: var(--ok-text); font-weight: 700; }
 .signup-steps .is-todo { color: var(--muted); }
 @media (max-width: 960px) { .signup-item { scroll-margin-top: 12px; } }
+
+/* 日付を出さない画面で、今日以外を選んでいるときの一言(折り返す) */
+.work-date-other-note { margin: 4px 0 0; white-space: normal; flex-basis: 100%; }

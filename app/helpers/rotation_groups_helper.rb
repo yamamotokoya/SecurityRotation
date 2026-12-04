@@ -10,6 +10,13 @@ module RotationGroupsHelper
     end
   end
 
+  # 時間割の「見る」「編集する」で言い方を変える案内(［編集する］を押す前と、編集中)。
+  # 編集の状態はタブの中で覚えている(schedule_edit_controller.js)ので、開いた時点で編集中のこともある。
+  # どちらも書いておき、画面の状態(.is-editing)に合わせて片方だけ出す(application.css の .edit-state-*)
+  def edit_state_text(viewing, editing)
+    safe_join([ tag.span(viewing, class: "edit-state-viewing"), tag.span(editing, class: "edit-state-editing") ])
+  end
+
   # 来る時刻の入力欄の範囲(ローテーションの1コマ目の始まり〜最後のコマの始まり)。いくつかのローテーションの表なら、
   # その全部を合わせた範囲。日をまたぐ(夜勤の)ローテーションがあると時刻の欄では表せないので付けない
   def arrival_input_range(groups)
@@ -208,10 +215,17 @@ module RotationGroupsHelper
       qualification = qualification.reject(&foreign)
       experience = experience.reject(&foreign)
     end
-    # 資格者が休憩・待機中のための知らせは、班長の決めどおりの状態なので、本当の不足より弱い見た目にする。
-    # 経験者の知らせ(ExperienceShortageBook)も、交代で毎日のように出るので、同じく弱い見た目にする
+    # 資格者が休憩・待機中のための知らせは、責任者の決めどおりの状態なので、本当の不足より弱い見た目にする。
+    # 経験者の知らせ(ExperienceShortageBook)も、交代で毎日のように出るので、同じく弱い見た目にする。
+    # ただし重要な配置場所に B以上がいない知らせは、重要な配置場所のことなので強い見た目(注意)にする(2026-12-04 本番の画面の見直し)。
+    # 経験者の知らせには exp-status を付け、評価の凡例を「お知らせ」の中に出す目印にする(experience_notice?)
     base + qualification.map { |entry| [ entry.text, entry.resting ? "qual-status qual-status-resting" : "qual-status qual-status-short" ] } +
-      experience.map { |entry| [ entry.text, "qual-status qual-status-resting" ] }
+      experience.map { |entry| [ entry.text, entry.kind == :important_cd ? "qual-status qual-status-short exp-status" : "qual-status qual-status-resting exp-status" ] }
+  end
+
+  # 知らせ([文, CSS] の並び)に、評価(S〜D)を使う経験者の知らせがあるか
+  def experience_notice?(messages)
+    messages.any? { |_, css| css.to_s.split.include?("exp-status") }
   end
 
   # 経験者がいるかの知らせ(文の配列)。条件は ExperienceShortageBook の先頭

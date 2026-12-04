@@ -15,11 +15,16 @@
         <% elsif person_view && work_day_closed? %>
           スタッフ1人ずつの1日の流れです。配置場所の名前を押すと、その配置場所の時間割が出ます。
         <% elsif person_view %>
-          スタッフ1人ずつの1日の流れです。配置場所の名前を押すと、その配置場所の時間割が出ます。［編集する］を押すと、マスを押してそのコマの配置を変えたり、2人のマスを押して入れ替えたりできます。
+          スタッフ1人ずつの1日の流れです。配置場所の名前を押すと、その配置場所の時間割が出ます。
+          <%# 編集中に開き直すとボタンは［編集を終える］なので、状態に合わせて言い方を変える(edit_state_text) %>
+          <%= edit_state_text("［編集する］を押すと、マスを押してそのコマの配置を変えたり、2人のマスを押して入れ替えたりできます。",
+                              "今は編集中です。マスを押してそのコマの配置を変えたり、2人のマスを押して入れ替えたりできます。終わったら［編集を終える］を押します。") %>
         <% elsif work_day_closed? %>
           ローテーションごとに、横が配置場所・縦が時間の表です。
         <% else %>
-          ローテーションごとに、横が配置場所・縦が時間の表です。入れ替えや時間の変更は［編集する］を押してから行います。
+          ローテーションごとに、横が配置場所・縦が時間の表です。
+          <%= edit_state_text("入れ替えや時間の変更は［編集する］を押してから行います。",
+                              "今は編集中です。名札を押して入れ替えたり、時間の下の分数でコマの長さを変えたりできます。終わったら［編集を終える］を押します。") %>
         <% end %>
       </p>
     </div>
@@ -122,7 +127,7 @@
       表の上に並べず「お知らせ（◯件）」にまとめる(押すと開く)。人ごとの表では、ローテーションごとの知らせと1つにまとめる %>
   <% page_notices = [] %>
   <% if (extremes = @rest_summary&.extremes) %>
-    <% overview = capture do %>休憩: いちばん少ない人 <strong><%= extremes.least_minutes %>分</strong>（<%= extremes.least_staffs.first(3).map { |staff| "#{staff.name}さん" }.join("、") %><%= "ほか#{extremes.least_staffs.size - 3}名" if extremes.least_staffs.size > 3 %>）／いちばん多い人 <strong><%= extremes.most_minutes %>分</strong><% end %>
+    <% overview = capture do %>休憩・待機の合計: いちばん少ない人 <strong><%= extremes.least_minutes %>分</strong>（<%= extremes.least_staffs.first(3).map { |staff| "#{staff.name}さん" }.join("、") %><%= "ほか#{extremes.least_staffs.size - 3}名" if extremes.least_staffs.size > 3 %>）／いちばん多い人 <strong><%= extremes.most_minutes %>分</strong><% end %>
     <% page_notices << notice_item(overview, "rest-overview") %>
   <% end %>
   <%# 勤務時間が重なるのに、交代間隔が違う・コマの区切りがずれるため、休憩回しを共有できていない班を知らせる

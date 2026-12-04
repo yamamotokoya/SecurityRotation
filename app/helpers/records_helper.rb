@@ -1,4 +1,18 @@
 module RecordsHelper
+  # 変更の記録(ScheduleChangeLog)のうち、時間割を作ったときの分(作成・一括作成)。全部のコマが並んで
+  # 手動の入れ替えが埋もれるので、1行に畳む(開けば中身が見える)。見分け方は数字の画面(Funnel::SCHEDULE_CREATED_SUMMARY)と同じ
+  def schedule_creation_log?(log) = log.summary.include?("時間割の") && log.summary.include?("作成")
+
+  # 作成の記録の変わったコマの数(書き切れなかった分も入れる)
+  def schedule_change_count(log) = log.details.size + log.details_omitted.to_i
+
+  # 「誰が」。ユーザーには名前の欄が無いので、操作した人のメールアドレス。分からないときは「不明」(記録は必ずログインした人の操作で残るため、「自動」とは書かない)
+  def schedule_changer_label(log)
+    return log.user_email if log.user_email.present?
+
+    "不明"
+  end
+
   # 記録になる予定の時刻。その日のうちなら「18:30」、翌日なら「翌日 6:00」
   def recordable_time_label(time, date)
     clock = time.strftime("%-H:%M")

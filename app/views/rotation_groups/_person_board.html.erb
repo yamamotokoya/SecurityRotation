@@ -34,7 +34,9 @@
       cautions.map { |group, messages| { title: group.name, id: "caution-#{group.id}", items: caution_notices(messages) } } +
       [ { title: "時間の重なり", id: "caution-overlaps", items: overlap_notices } ]
   %>
-  <%= render "notice_box", sections: notice_sections, key: "board-person" %>
+  <%# 経験者の知らせ(B以上がいない など)があるときは、評価(S〜D)の意味を「お知らせ」の下に添える %>
+  <%= render "notice_box", sections: notice_sections, key: "board-person",
+             footer: (grade_legend if cautions.any? { |_, messages| experience_notice?(messages) }) %>
 
   <% if board %>
     <%# 今のコマ(行)に色を付ける(今日・夜勤が続く前の日だけ。now_slot_controller.js) %>
@@ -76,7 +78,7 @@
                       <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
                     <% end %>
                     <% if @rest_summary %>
-                      <small class="person-staff-rest" title="この日の休憩と待機の合計">休憩 <%= @rest_summary.minutes_for(column.staff) %>分</small>
+                      <small class="person-staff-rest" title="この日の休憩と待機の合計">休憩・待機 <%= @rest_summary.minutes_for(column.staff) %>分</small>
                     <% end %>
                   </th>
                 <% end %>
@@ -118,7 +120,12 @@
                     <% klass = [ "person-cell", ("group-start" if group_start) ] %>
                     <% case cell.kind %>
                     <% when :none %>
-                      <td class="<%= (klass << 'person-cell-none').compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"></td>
+                      <%# その人の勤務の前・後の空きは薄く「開始前」「終了後」。勤務の途中の空きは何も書かない %>
+                      <% outside = board.outside(column.staff.id, cell) %>
+                      <td class="<%= (klass << 'person-cell-none' << ("person-cell-outside" if outside)).compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"
+                          <% if outside %>title="<%= column.staff.name %>さんの<%= outside == :before ? "勤務の時間の前" : "勤務の時間の後" %>です"<% end %>>
+                        <% if outside %><span class="person-cell-outside-label"><%= outside == :before ? "開始前" : "終了後" %></span><% end %>
+                      </td>
                     <% when :overlap %>
                       <%# 同じ時間に2つの班に入っている。黙って1つにせず、両方を出す %>
                       <td class="<%= (klass << 'person-cell-overlap').compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"

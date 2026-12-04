@@ -28,7 +28,7 @@ class RestSummaryDisplayTest < ActionDispatch::IntegrationTest
     assert_select "#rotation-board-#{alone.id} .rest-warning", text: /交代がありません.*一人班1/
     assert_select "#rotation-board-#{pair.id} .rest-warning", count: 0
     # 2人で4コマ(08:00〜10:00を30分ずつ)を交代するので、1人2コマ = 60分休める
-    assert_select "#rotation-board-#{pair.id} .staff-rest-minutes", text: "休憩 60分", count: 2
+    assert_select "#rotation-board-#{pair.id} .staff-rest-minutes", text: "休憩・待機 60分", count: 2
     assert_select ".rest-overview", text: /いちばん少ない人 0分（.*一人班1さん.*）.*いちばん多い人 60分/
   end
 
@@ -43,7 +43,7 @@ class RestSummaryDisplayTest < ActionDispatch::IntegrationTest
 
     get rotation_group_url(fixed)
     assert_select ".rest-warning", count: 0
-    assert_select ".staff-rest-minutes", text: "休憩 30分"
+    assert_select ".staff-rest-minutes", text: "休憩・待機 30分"
   end
 
   test "交代なしの配置の休憩の時間は、表で「空き」ではなく「（休憩の時間）」と出す。必要な時間の外の待機は休憩に数えない" do

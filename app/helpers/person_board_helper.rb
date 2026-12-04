@@ -22,6 +22,8 @@
 #   「重なり」として両方の持ち場を出し、表の上の知らせにも出す(overlaps)
 # - その日の表に無いコマ(前の日の夜勤の続き・次の日の早い時間)は、場所ごとの表と同じく
 #   空きに見えないよう「前の日」「次の日」を添えて薄く出す(:elsewhere)
+# - その人のその日の最初のコマより前・最後のコマより後の空いたマスは、「開始前」「終了後」と薄く出す
+#   (ローテーションの勤務の時間の外・遅れて来る人の来る前。本当に何も入っていない空きと見分けられるように。Board#outside)
 module PersonBoardHelper
   Column = Struct.new(:staff, :group, :reliever, keyword_init: true)
   # 続き(run): 同じ配置場所・同じ休憩などが続く間。row は最初の行、rows は行の数
@@ -42,8 +44,19 @@ module PersonBoardHelper
   end
   # 重なり: 誰が・いつ(勤務日の0時からの分)・どのコマ
   Overlap = Struct.new(:staff, :start_minute, :end_minute, :slots, keyword_init: true)
-  Board = Struct.new(:rows, :columns, :cells, :group_spans, :overlaps, keyword_init: true) do
+  # spans: 人ごとの、その日のコマの最初の始まりと最後の終わり({ スタッフID => [分, 分] })
+  Board = Struct.new(:rows, :columns, :cells, :group_spans, :overlaps, :spans, keyword_init: true) do
     def cell_at(staff_id, row) = cells.dig(staff_id, row)
+
+    # 空いたマス(:none)が、その人の勤務の前か後か(:before / :after)。勤務の途中の空きは nil(本当に何も入っていない)
+    def outside(staff_id, cell)
+      first, last = spans[staff_id]
+      return nil unless first
+
+      if cell.end_minute <= first then :before
+      elsif cell.start_minute >= last then :after
+      end
+    end
   end
 
   def person_board(boards, date)
@@ -76,7 +89,9 @@ module PersonBoardHelper
                            .map { |run| Overlap.new(staff: column.staff, start_minute: run.start_minute, end_minute: run.end_minute, slots: run.slots) }
     end
 
-    Board.new(rows:, columns:, cells:, group_spans:, overlaps:)
+    spans = slots_by_staff.transform_values { |list| [ list.map(&:start_minute).min, list.map(&:end_minute).max ] }
+
+    Board.new(rows:, columns:, cells:, group_spans:, overlaps:, spans:)
   end
 
   # 重なりのセル・知らせに出す持ち場(「正面ゲート（東園）」)

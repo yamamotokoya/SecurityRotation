@@ -6,9 +6,10 @@
       <% if i.positive? %>
         <p class="funnel-rate">
           <% if step.rate %>
-            1つ前の<strong><%= step.rate %>%</strong>
+            <%# 「1つ前」が前の期間に読めるので、すぐ上の段に対する割合だと書く(2026-12-04 本番の画面の見直し) %>
+            上の段の<strong><%= step.rate %>%</strong>
           <% else %>
-            1つ前が0のため割合なし
+            上の段が0のため割合なし
           <% end %>
         </p>
       <% end %>

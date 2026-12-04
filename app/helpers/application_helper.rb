@@ -87,6 +87,14 @@ module ApplicationHelper
   # 設定▾の中の画面(開いているときは「設定」を今いる印にする)
   SETTINGS_SECTIONS = %i[staff_manage post_manage groups qualifications organization billing].freeze
 
+  # 上の帯に日付(前の日・次の日・日付選び)を出す画面。日付で中身が変わる毎日の画面だけ
+  # (出勤登録・配置場所・配置・時間割・記録)。スタッフの登録・資格・ローテーションの登録・会社の設定などは
+  # 日付と関係ないので出さない(現場の切り替えは出す)。NGペア・現場のルールも日付と関係ない
+  DATED_SECTIONS = %i[attendance posts rotation board records].freeze
+  UNDATED_CONTROLLERS = %w[ng_pairs site_rules].freeze
+
+  def work_date_bar? = DATED_SECTIONS.include?(nav_section) && UNDATED_CONTROLLERS.exclude?(controller_name)
+
   def nav_link(label, path, section)
     active = nav_section == section
     link_to label, path, class: [ "nav-link", ("nav-link-active" if active) ], aria: { current: (active ? "page" : nil) }

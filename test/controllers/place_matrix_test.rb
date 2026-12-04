@@ -80,9 +80,9 @@ class PlaceMatrixTest < ActionDispatch::IntegrationTest
     assert_select "th.place-col-head.place-col-rest", text: /休憩/
     assert_select "th.place-col-head.place-col-standby", text: /待機/
     # 高橋さんは 08:00 の1コマ(60分)休憩。鈴木さんは 09:00 の待機(60分)
-    assert_select ".matrix-person[data-staff-id='#{@takahashi.id}'] .staff-rest-minutes", text: "休憩 60分"
-    assert_select ".matrix-person[data-staff-id='#{@suzuki.id}'] .staff-rest-minutes", text: "休憩 60分"
-    assert_select ".matrix-person[data-staff-id='#{@ito.id}'] .staff-rest-minutes", text: "休憩 0分"
+    assert_select ".matrix-person[data-staff-id='#{@takahashi.id}'] .staff-rest-minutes", text: "休憩・待機 60分"
+    assert_select ".matrix-person[data-staff-id='#{@suzuki.id}'] .staff-rest-minutes", text: "休憩・待機 60分"
+    assert_select ".matrix-person[data-staff-id='#{@ito.id}'] .staff-rest-minutes", text: "休憩・待機 0分"
   end
 
   test "入れ替えの道具: 名札は押す・ドラッグで入れ替え、休憩・待機の列は指を離した名札と入れ替える。「この班の人」の名前は見るだけ" do

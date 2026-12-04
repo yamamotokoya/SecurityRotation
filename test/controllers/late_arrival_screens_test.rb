@@ -32,6 +32,21 @@ class LateArrivalScreensTest < ActionDispatch::IntegrationTest
     assert_select ".person-staff .staff-arrival", text: "09:00〜"
   end
 
+  test "来る前の空いたマスは、人ごとの表と共有リンクの画面で「開始前」と薄く出す(本当の空きと見分ける)" do
+    kato = add_late
+    get board_rotation_groups_url
+    assert_select ".person-cell-outside[title='遅れの加藤さんの勤務の時間の前です'] .person-cell-outside-label", text: "開始前", count: 2
+    # ほかの(フィクスチャの)ローテーションが10:00より後まで続くので、このローテーションの人の10:00からは「終了後」
+    assert_select ".person-cell-outside[title='朝の一郎さんの勤務の時間の後です'] .person-cell-outside-label", text: "終了後"
+
+    token = WorkDay.for(@date).tap(&:issue_share_token!).share_token
+    delete session_url
+    get shared_schedule_url(token)
+    assert_response :success
+    assert_select ".shared-outside", text: "開始前", count: 2
+    assert_includes @group.slots_on(@date).map(&:staff_id), kato.id
+  end
+
   test "名札の担当を変えて来る時刻より前のコマに入れたときは、止めずに帯で知らせる" do
     kato = add_late
     early = @group.slots_on(@date).find { |slot| slot.start_label == "08:00" && slot.staff_id == @first.id }

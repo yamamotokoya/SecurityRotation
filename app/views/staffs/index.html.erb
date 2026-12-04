@@ -16,7 +16,7 @@
       <h1 class="page-title"><%= work_day_word %>の出勤登録</h1>
     </div>
     <p class="day-posts-total attendance-total">
-      出勤 <strong><%= attending %></strong>人 <span class="attendance-total-sep" aria-hidden="true">／</span> 必要 <strong><%= @plan_required %></strong>人
+      出勤 <strong><%= attending %></strong>人 <span class="attendance-total-sep" aria-hidden="true">／</span> <span title="その日の必要な配置場所に、同時に要る人数（休憩回しの人は入りません）">必要</span> <strong><%= @plan_required %></strong>人
       <% if @plan_shortage %><span class="attendance-short">あと<%= @plan_shortage[:short] %>人</span><% end %>
     </p>
   </div>
@@ -84,6 +84,12 @@
       <% end %>
     </div>
 
+    <%# 名前の横の評価の札(S〜D)の見方。毎朝の画面なので閉じておく(手動で固定した評価の印の意味もここで分かる) %>
+    <details class="grade-legend-box">
+      <summary>評価（S〜D）の見方</summary>
+      <%= grade_legend %>
+    </details>
+
     <%# 出勤を付け終わったら、ここから配置と時間割までまとめて作る(RotationsController#daily_plan)。
         毎朝の仕上げなので、この画面のオレンジはこのボタンだけにする。
         時間割に人を足しているとき(@add_mode)は、1日分を作り直すボタンなので出さない %>
@@ -92,6 +98,8 @@
       <div class="daily-plan-text">
         <strong>出勤を付け終わったら</strong>
         <span class="daily-plan-count">出勤 <%= attending %>人 ／ 必要な配置場所 <%= @plan_posts_count %>カ所（必要人数 <%= @plan_required %>人）</span>
+        <%# 出勤が必要人数より多いのに配置の画面で注意が出る、と見えるので数え方を添える(2026-12-04 本番の画面の見直し) %>
+        <small class="daily-plan-count-note">必要人数は、配置場所に同時に要る人数です。休憩回しの人は入らないので、交代で休憩を回すには、これより多い出勤が要ることがあります。</small>
       </div>
       <% confirm = ("#{work_day_word}の配置と時間割を作り直します。手動で動かした配置や、時間割で手動で変えた分は元に戻ります。よろしいですか？" if @plan_redo) %>
       <%# 出勤者が足りない日は、配置の画面と同じく、足りない人数を先に知らせてから確かめる %>

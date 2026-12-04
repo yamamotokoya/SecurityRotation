@@ -30,14 +30,16 @@ module StaffsHelper
   end
 
   # 評価の札(S〜D の文字)。意味はマウスを乗せると出る(読み上げにも意味を入れる)。
-  # 責任者の画面だけで使う(共有ページなど、スタッフが見る所では使わない)
+  # 責任者の画面だけで使う(共有ページなど、スタッフが見る所では使わない)。
+  # 責任者が手動で固定した評価には、文字の右に小さな点の印(grade-badge-manual)を付ける。出勤3日で A のように、
+  # 日数の目安と合わない人がいても、固定した評価だと分かるように(2026-12-04 本番の画面の見直し。意味は grade_legend)
   def grade_badge(score_book, staff)
     grade = score_book.grade(staff)
     note = [ "#{grade.letter} #{grade.meaning}" ]
-    note << (grade.manual ? "責任者が付けた評価" : "この現場で出勤#{grade.days}日")
+    note << (grade.manual ? "責任者が手動で固定した評価（出勤の日数では変わりません）" : "自動（この現場で出勤#{grade.days}日）")
     note << "しばらく来ていないので1段下げています" if grade.dropped
-    tag.span(class: "grade-badge grade-badge-#{grade.letter.downcase}", title: note.join("。")) do
-      safe_join([ grade.letter, tag.span("（#{grade.meaning}）", class: "sr-only") ])
+    tag.span(class: [ "grade-badge", "grade-badge-#{grade.letter.downcase}", ("grade-badge-manual" if grade.manual) ], title: note.join("。")) do
+      safe_join([ grade.letter, tag.span("（#{grade.meaning}#{"・手動で固定" if grade.manual}）", class: "sr-only") ])
     end
   end
 
@@ -51,12 +53,24 @@ module StaffsHelper
     tag.span("久しぶり（#{grade.gap}日ぶり）", class: "return-badge", title: "前の出勤から#{grade.gap}日あいています")
   end
 
-  # 評価の札の意味(名札の近くに出す凡例)
-  def grade_legend
+  # 評価の札の意味(名札の近くに出す凡例)。配置・スタッフの登録・出勤登録・時間割の「お知らせ」で同じものを使う。
+  # 自動の評価の目安の日数(現場の設定)と、手動で固定した評価の印の意味も添える
+  def grade_legend(site = Current.site)
     tag.p(class: "grade-legend") do
-      safe_join(Staff::GRADES.map { |letter, meaning|
+      items = Staff::GRADES.map do |letter, meaning|
         tag.span(class: "grade-legend-item") { safe_join([ tag.span(letter, class: "grade-badge grade-badge-#{letter.downcase}"), meaning ], " ") }
-      } + [ tag.span("責任者だけが見られます（スタッフには見えません）", class: "grade-legend-note") ])
+      end
+      notes = []
+      if site
+        notes << tag.span("印の無い評価は、この現場の出勤の日数で自動で決まります（B #{site.grade_b_days}日・A #{site.grade_a_days}日から。S・D は責任者が付けます）。",
+                          class: "grade-legend-note")
+      end
+      notes << tag.span(class: "grade-legend-note") do
+        safe_join([ tag.span("A", class: "grade-badge grade-badge-a grade-badge-manual", aria: { hidden: true }),
+                    " のように点の付いた評価は、責任者が手動で固定したものです。手動で固定した評価は日数で変わりません。" ])
+      end
+      notes << tag.span("責任者だけが見られます（スタッフには見えません）", class: "grade-legend-note")
+      safe_join(items + notes)
     end
   end
 

@@ -6,8 +6,9 @@
   locals:
     sections … [{ title:, id:, items: [Notice, ...] }]。title は見出し(ローテーションの名前など。無ければ nil)
     key      … 開いた状態を覚える名前(画面・ローテーションごと)
+    footer   … 一覧の下に添える HTML(評価の凡例など。件数には数えない。無ければ nil)
 %>
-<%# locals: (sections:, key:) -%>
+<%# locals: (sections:, key:, footer: nil) -%>
 <% items = sections.flat_map { |section| section[:items] } %>
 <% if items.any? %>
   <% strong = items.any?(&:strong?) %>
@@ -31,6 +32,7 @@
           </ul>
         </div>
       <% end %>
+      <% if footer %><div class="notice-footer"><%= footer %></div><% end %>
     </div>
   </details>
 <% end %>

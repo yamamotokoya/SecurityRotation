@@ -108,8 +108,12 @@
     <% if authenticated? && !content_for?(:before_site) %>
       <%# ★ 追加: 編集中の現場と日付。前日に翌日分を準備するときに取り違えないよう、
           今日以外を編集しているときは帯の色を変えて目立たせる %>
-      <% other_day = Current.work_date != Date.current %>
-      <div class="work-date-bar<%= ' work-date-bar-other' if other_day %>">
+      <%# 日付と関係ない画面(スタッフの登録・資格・会社の設定など)では、日付の操作を出さず現場だけにする
+          (ApplicationHelper#work_date_bar?。2026-12-04 本番の画面の見直し) %>
+      <% dated = work_date_bar? %>
+      <% other_day = Current.work_date != Date.current && (dated || Current.site) %>
+      <% if dated || Current.site %>
+      <div class="work-date-bar<%= ' work-date-bar-other' if other_day %><%= ' work-date-bar-site-only' unless dated %>">
         <div class="work-date-bar-inner">
           <% if Current.site %>
             <div class="work-site">
@@ -126,6 +130,16 @@
               <% end %>
             </div>
           <% end %>
+          <%# 日付の操作を出さない画面でも、今日以外を選んでいるときは知らせる。ローテーション順・配置場所の編集などは、
+              保存すると選んでいる日の時間割を作り直すため(2026-12-04 レビュー) %>
+          <% if !dated && Current.site && Current.work_date != Date.current %>
+            <div class="work-date-controls">
+              <span class="pill pill-warn"><%= japanese_date_label(Current.work_date) %>を選んでいます</span>
+              <%= button_to "今日へ", work_date_path, method: :patch, params: { shift: "today" }, class: "btn btn-outline btn-sm", form_class: "inline-form work-date-today" %>
+            </div>
+            <p class="form-help work-date-other-note">この画面で保存すると、この日の時間割に反映されることがあります。</p>
+          <% end %>
+          <% if dated %>
           <div class="work-date-controls">
             <%= button_to work_date_path, method: :patch, params: { shift: "prev" }, class: "btn btn-secondary btn-sm", form_class: "inline-form work-date-prev", aria: { label: "前の日" } do %>
               <%= icon(:chevron_left, small: true) %>前の日
@@ -154,8 +168,10 @@
                     class: "btn btn-outline btn-sm", form_class: "inline-form work-date-night-today" %>
             </div>
           <% end %>
+          <% end %>
         </div>
       </div>
+      <% end %>
     <% end %>
 
     <% organization = authenticated? ? Current.user.organization : nil %>

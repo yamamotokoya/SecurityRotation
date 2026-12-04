@@ -81,6 +81,10 @@
           slot_map = group_slots.index_by { |s| [ s.staff_id, s.start_label ] }
           # 行ごとの時間(実際の日時)。ほかの表のコマと重なるかを見るのに使う(行ごとに1回だけ作る)
           row_ranges = group_slots.uniq(&:start_label).to_h { |s| [ s.start_label, s.real_range ] }
+          # 行の時刻(勤務日の0時からの分)と、人ごとのこの表の最初のコマの始まり・最後のコマの終わり。
+          # その前後の空きは「開始前」「終了後」と薄く出す(遅れて来る人など。本当の空きと見分けられるように)
+          row_minutes = group_slots.uniq(&:start_label).to_h { |s| [ s.start_label, [ s.start_minute, s.end_minute ] ] }
+          staff_spans = group_slots.group_by(&:staff_id).transform_values { |list| [ list.map(&:start_minute).min, list.map(&:end_minute).max ] }
         %>
         <section class="shared-group">
           <h2><%= group.name %></h2>
@@ -118,7 +122,15 @@
                           <% other_site_shown = true %>
                           <td class="shared-elsewhere-cell"><span class="shared-elsewhere shared-other-site">別の現場</span></td>
                         <% else %>
-                          <td></td>
+                          <% from, to = row_minutes[start_time] %>
+                          <% first, last = staff_spans[staff.id] %>
+                          <% if first && to <= first %>
+                            <td class="shared-outside-cell"><span class="shared-outside">開始前</span></td>
+                          <% elsif last && from >= last %>
+                            <td class="shared-outside-cell"><span class="shared-outside">終了後</span></td>
+                          <% else %>
+                            <td></td>
+                          <% end %>
                         <% end %>
                       <% end %>
                     <% end %>
@@ -135,6 +147,8 @@
           relief_times = @relief_slots.sort_by(&:start_minute).map { |s| [ s.start_label, s.time_range_label ] }.uniq
           relief_map = @relief_slots.index_by { |s| [ s.staff_id, s.start_label ] }
           relief_ranges = @relief_slots.uniq(&:start_label).to_h { |s| [ s.start_label, s.real_range ] }
+          relief_minutes = @relief_slots.uniq(&:start_label).to_h { |s| [ s.start_label, [ s.start_minute, s.end_minute ] ] }
+          relief_spans = @relief_slots.group_by(&:staff_id).transform_values { |list| [ list.map(&:start_minute).min, list.map(&:end_minute).max ] }
         %>
         <section class="shared-group shared-relief-group">
           <h2>全体の休憩回し</h2>
@@ -158,7 +172,15 @@
                       <% if slot %>
                         <td class="<%= slot.color_class %>"><%= render "posts/staff_guide", post: (slot.post if slot.duty?), label: slot.display_name %><% if slot.duty? %><small class="shared-relief-group-name">（<%= slot.rotation_group.name %>）</small><% end %></td>
                       <% else %>
-                        <td></td>
+                        <% from, to = relief_minutes[start_time] %>
+                        <% first, last = relief_spans[staff.id] %>
+                        <% if first && to <= first %>
+                          <td class="shared-outside-cell"><span class="shared-outside">開始前</span></td>
+                        <% elsif last && from >= last %>
+                          <td class="shared-outside-cell"><span class="shared-outside">終了後</span></td>
+                        <% else %>
+                          <td></td>
+                        <% end %>
                       <% end %>
                     <% end %>
                   </tr>

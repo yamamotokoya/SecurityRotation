@@ -162,14 +162,25 @@
         <ul class="record-change-list">
           <% @change_logs.each do |log| %>
             <li>
-              <p class="record-change-head"><strong><%= log.created_at.strftime("%-m月%-d日 %-H:%M") %></strong>　<%= log.summary %>（<%= log.changer %>）</p>
-              <% if log.details.any? %>
-                <ul class="record-change-details">
-                  <% log.details.each do |line| %><li><%= line %></li><% end %>
-                  <% if log.details_omitted.positive? %><li class="text-muted">ほか<%= log.details_omitted %>件</li><% end %>
-                </ul>
+              <% if schedule_creation_log?(log) && log.details.any? %>
+                <%# 時間割を作ったときの分は、全部のコマが並んで手動の変更が埋もれるので畳む(押すと開く) %>
+                <details class="record-change-fold">
+                  <summary class="record-change-head"><strong><%= log.created_at.strftime("%-m月%-d日 %-H:%M") %></strong>　<%= log.summary %>（<%= schedule_change_count(log) %>コマ・<%= schedule_changer_label(log) %>）</summary>
+                  <ul class="record-change-details">
+                    <% log.details.each do |line| %><li><%= line %></li><% end %>
+                    <% if log.details_omitted.positive? %><li class="text-muted">ほか<%= log.details_omitted %>件</li><% end %>
+                  </ul>
+                </details>
               <% else %>
-                <p class="text-muted record-change-none">担当の顔ぶれは変わりませんでした。</p>
+                <p class="record-change-head"><strong><%= log.created_at.strftime("%-m月%-d日 %-H:%M") %></strong>　<%= log.summary %>（<%= schedule_changer_label(log) %>）</p>
+                <% if log.details.any? %>
+                  <ul class="record-change-details">
+                    <% log.details.each do |line| %><li><%= line %></li><% end %>
+                    <% if log.details_omitted.positive? %><li class="text-muted">ほか<%= log.details_omitted %>件</li><% end %>
+                  </ul>
+                <% else %>
+                  <p class="text-muted record-change-none">担当の顔ぶれは変わりませんでした。</p>
+                <% end %>
               <% end %>
             </li>
           <% end %>

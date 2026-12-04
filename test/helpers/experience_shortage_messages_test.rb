@@ -46,16 +46,16 @@ class ExperienceShortageMessagesTest < ActionView::TestCase
     c = staff("新人", grade: "C")
     d = staff("要注意", grade: "D")
     group, post = group_with_post("搬入口", [ c, d ])
-    assert_equal [ "08:00〜10:00 の「搬入口の持ち場」（2名）は、ここが初めての C・D の人だけです" ], shortages(group)
+    assert_equal [ "08:00〜10:00 の「搬入口の持ち場」（2名）は、ここが初めての人だけで、B以上の人もいません" ], shortages(group)
 
     experienced!(c, post)
     experienced!(d, post)
-    assert_equal [ "08:00〜10:00 の「搬入口の持ち場」（2名）は、C・D の人だけです" ], shortages(group)
+    assert_equal [ "08:00〜10:00 の「搬入口の持ち場」（2名）に B以上の人がいません（C・D の人だけです）" ], shortages(group)
   end
 
   test "重要な配置場所に C・D の人だけが入る時間を知らせ、B以上が入れば知らせない" do
     group, = group_with_post("重要ゲート", [ staff("新人", grade: "C") ], important: true)
-    assert_equal [ "08:00〜10:00 の「重要ゲートの持ち場」（重要）は、C・D の人だけです" ], shortages(group)
+    assert_equal [ "08:00〜10:00 の「重要ゲートの持ち場」（重要）に B以上の人がいません（C・D の人だけです）" ], shortages(group)
 
     other, = group_with_post("重要ゲート2", [ staff("ふつう", grade: "B") ], important: true)
     assert_empty shortages(other)
@@ -111,8 +111,17 @@ class ExperienceShortageMessagesTest < ActionView::TestCase
   test "知らせは資格者の休憩中と同じ弱い見た目で出す" do
     group, = group_with_post("受付", [ staff("ふつう", grade: "B") ], min_a: 1)
     board = { rotation_group: group, schedule_slots: group.slots_on(@date).to_a }
-    assert_equal [ [ "08:00〜10:00 の「受付の持ち場」（A以上 1名必要）に A以上の人がいません", "qual-status qual-status-resting" ] ],
+    assert_equal [ [ "08:00〜10:00 の「受付の持ち場」（A以上 1名必要）に A以上の人がいません", "qual-status qual-status-resting exp-status" ] ],
                  group_caution_messages(board, nil)
+  end
+
+  test "重要な配置場所に B以上がいない知らせだけは、注意の見た目(強い知らせ)で出し、評価の凡例の目印を付ける" do
+    group, = group_with_post("重要ゲート", [ staff("新人", grade: "C") ], important: true)
+    board = { rotation_group: group, schedule_slots: group.slots_on(@date).to_a }
+    messages = group_caution_messages(board, nil)
+    assert_equal [ [ "08:00〜10:00 の「重要ゲートの持ち場」（重要）に B以上の人がいません（C・D の人だけです）", "qual-status qual-status-short exp-status" ] ], messages
+    assert experience_notice?(messages)
+    assert_not experience_notice?([ [ "休憩0分の人がいます", "rest-warning" ] ])
   end
 
   test "班をまたいで休憩回しを共有する班も、その時間に入っている人で数える" do

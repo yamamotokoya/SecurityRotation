@@ -8,7 +8,11 @@
 # 知らせること:
 # - 2人以上の配置場所に、その時間に入っている人(2人以上)が全員 C・D、または全員その配置場所が初めて
 #   →「10:00〜10:30 の「正面ゲート」（2名）は、ここが初めての人だけです」
-# - 重要な配置場所に、その時間に C・D の人だけが入っている →「…「正面ゲート」（重要）は、C・D の人だけです」
+#   →「…「正面ゲート」（2名）に B以上の人がいません（C・D の人だけです）」
+# - 重要な配置場所に、その時間に C・D の人だけが入っている →「…「正面ゲート」（重要）に B以上の人がいません（C・D の人だけです）」
+#   (自動配置は重要な配置場所に S → A → B → C の順に入れ、D は入れない。StaffAllocator・Staff の先頭)
+# 文は「いません」の形の注意にそろえる(説明に読めて見落とされたため。2026-12-04 本番の画面の見直し)。
+# 評価(S〜D)の意味は、時間割の画面の「お知らせ」の中の凡例(StaffsHelper#grade_legend)で見られる
 # - 「A以上が◯人は必要」の配置場所で、その時間の A以上が足りない(入っている人数より多くは求めない)
 #   →「…「正面ゲート」（A以上 1名必要）に A以上の人がいません」
 # 知らせないこと:
@@ -16,8 +20,9 @@
 # - 人が入っていない時間(表の「空き」)
 # - 「近くの配置場所に慣れた人がいるか」(配置場所どうしの近さが分からないので扱わない)
 class ExperienceShortageBook
-  # 知らせ1行。owner_ids はその配置場所が入っている班(人ごとの表で、同じ知らせを2回並べないのに使う)
-  Entry = Data.define(:text, :own, :owner_ids)
+  # 知らせ1行。owner_ids はその配置場所が入っている班(人ごとの表で、同じ知らせを2回並べないのに使う)。
+  # kind は知らせの種類(Segment と同じ。重要な配置場所の知らせだけ強い見た目にするのに使う)
+  Entry = Data.define(:text, :own, :owner_ids, :kind)
 
   MAX_TIMES = QualificationShortageBook::MAX_TIMES
 
@@ -40,7 +45,7 @@ class ExperienceShortageBook
       picked = @segments.select { |segment| own?(segment.post, group_id) || segment.group_ids.include?(group_id) }
       picked.group_by { |segment| [ segment.post, segment.kind ] }
             .sort_by { |(post, _), segments| [ segments.map(&:from).min, post.id ] }
-            .map { |(post, kind), segments| Entry.new(text: text(post, kind, segments), own: own?(post, group_id), owner_ids: @owners[post.id].to_a) }
+            .map { |(post, kind), segments| Entry.new(text: text(post, kind, segments), own: own?(post, group_id), owner_ids: @owners[post.id].to_a, kind:) }
     end
   end
 
@@ -90,9 +95,9 @@ class ExperienceShortageBook
     place = "#{when_text} の「#{post.name}」"
     case kind
     when :first_only then "#{place}（#{post.required_count}名）は、ここが初めての人だけです"
-    when :cd_only then "#{place}（#{post.required_count}名）は、C・D の人だけです"
-    when :first_cd then "#{place}（#{post.required_count}名）は、ここが初めての C・D の人だけです"
-    when :important_cd then "#{place}（重要）は、C・D の人だけです"
+    when :cd_only then "#{place}（#{post.required_count}名）に B以上の人がいません（C・D の人だけです）"
+    when :first_cd then "#{place}（#{post.required_count}名）は、ここが初めての人だけで、B以上の人もいません"
+    when :important_cd then "#{place}（重要）に B以上の人がいません（C・D の人だけです）"
     when :a_short
       segments.all? { |segment| segment.have.zero? } ? "#{place}（A以上 #{post.min_a_count}名必要）に A以上の人がいません" : "#{place}（A以上 #{post.min_a_count}名必要）は A以上が足りません"
     end

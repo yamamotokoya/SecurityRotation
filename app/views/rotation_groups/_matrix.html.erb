@@ -56,12 +56,15 @@
 
     <%# 休憩の無い人・夜勤明けの重なり・資格者の不足・経験者・「回」の説明は、表の上に並べず「お知らせ（◯件）」にまとめる
         (押すと開く。人ごとの表の「お知らせ」にも同じものを出す) %>
-    <% group_notices = caution_notices(group_caution_messages(local_assigns, @rest_summary)) %>
+    <% group_messages = group_caution_messages(local_assigns, @rest_summary) %>
+    <% group_notices = caution_notices(group_messages) %>
     <% if relief_in_group %>
       <% relief_note = capture do %><span class="place-relief-mark" aria-hidden="true">回</span>の付いた名札は、全体の休憩回しの人です（ローテーションに属さず、休憩回しを共有するローテーション・交代ありの配置を回ります）。1日の流れは<%= link_to "人ごとの表", board_rotation_groups_path(view: "person") %>で見られます。<% end %>
       <% group_notices << notice_item(relief_note, "matrix-relief-note") %>
     <% end %>
-    <%= render "notice_box", sections: [ { title: nil, id: nil, items: group_notices } ], key: "group-#{rotation_group.id}" %>
+    <%# 経験者の知らせ(B以上がいない など)があるときは、評価(S〜D)の意味を「お知らせ」の下に添える %>
+    <%= render "notice_box", sections: [ { title: nil, id: nil, items: group_notices } ], key: "group-#{rotation_group.id}",
+               footer: (grade_legend if experience_notice?(group_messages)) %>
 
     <%# 配置場所の名前を押すとスタッフ向けの説明が開く。表のコマはドラッグと押して入れ替えに使うので、ここに並べる %>
     <% guide_posts = posts.select { |p| p.staff_guide.present? } %>
@@ -89,8 +92,8 @@
       <p><%= link_to "配置の画面", rotation_path %>で「配置から時間割まで作る」を押すと作られます。</p>
     </div>
   <% else %>
-    <%# この班の人と休憩の合計。名前を2人押すと(ドラッグで重ねても)、2人の1日を丸ごと入れ替える %>
-    <section class="matrix-people" aria-label="<%= rotation_group.name %>の人と休憩の合計">
+    <%# この班の人と休憩・待機の合計。名前を2人押すと(ドラッグで重ねても)、2人の1日を丸ごと入れ替える %>
+    <section class="matrix-people" aria-label="<%= rotation_group.name %>の人と休憩・待機の合計">
       <p class="matrix-people-lead">
         <span class="matrix-people-title">このローテーションの人</span>
         <span class="matrix-people-note edit-only">2人の名前を順に押すと、その2人の1日の担当が丸ごと入れ替わります（ほかのローテーションの人とも）。</span>
@@ -109,7 +112,7 @@
             <span class="matrix-person-name"><%= staff.name %></span>
             <%= arrival_tag(staff, rotation_group) %>
             <% if @rest_summary %>
-              <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかのローテーションの分も含む）">休憩 <%= @rest_summary.minutes_for(staff) %>分<% if @rest_summary.includes_other_groups?(staff, rotation_group) %><span class="staff-rest-other">（ほかのローテーションを含む）</span><% end %></small>
+              <small class="staff-rest-minutes" title="この日の休憩と待機の合計（ほかのローテーションの分も含む）">休憩・待機 <%= @rest_summary.minutes_for(staff) %>分<% if @rest_summary.includes_other_groups?(staff, rotation_group) %><span class="staff-rest-other">（ほかのローテーションを含む）</span><% end %></small>
             <% end %>
           </li>
         <% end %>
