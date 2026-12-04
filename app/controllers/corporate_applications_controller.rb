@@ -48,7 +48,7 @@ class CorporateApplicationsController < ApplicationController
   def first_touch_attributes
     # ログイン中は、自分の会社に残っている来た元を先に使う(事務所の共用のパソコンでは、cookie が別の人のものでありうる)
     if authenticated?
-      own = Current.user.organization.slice(:first_touch_source, :first_touch_page).symbolize_keys
+      own = Current.user.organization.slice(:first_touch_source, :first_touch_page, :first_touch_content).symbolize_keys
       return own if own[:first_touch_source].present?
     end
     FirstTouch.attributes(cookies)

@@ -4,7 +4,7 @@
 # 無料のひな形をダウンロードした人(page「template/<slug>」。FreeTemplate の先頭)の、
 # 日ごとの集計。LP を直したときに効いたかを、運営者が数字の画面(Funnel)で確かめるために使う。
 #
-# 持つのは「日付・ページ・来た元・utm_source ごとの人数と回数」だけ。1人ずつの記録
+# 持つのは「日付・ページ・来た元・utm_source・utm_content ごとの人数と回数」だけ。1人ずつの記録
 # (IP アドレス・ブラウザの種類・閲覧の履歴)はデータベースに残さない。
 # - 人数(visitors): その日そのページをはじめて見た人の数。同じ人かどうかは VisitorMemory が
 #   その日だけの値で見分ける(サーバーのメモリの中だけ。日付が変わったら捨てる)。
@@ -19,12 +19,16 @@
 #   それ以外の文字があれば other にまとめる。
 #   紹介ページの申し込みのボタンは、来たときの utm_source を申し込みの画面・法人の申し込みの画面へ
 #   引き継ぐ(LandingHelper)ので、その先の画面の人数も utm_source ごとに分けて見られる
+# - utm_content: リンクに付けた動画ごとの印(例: ?utm_source=x&utm_content=v3。2026-12-04)。英数字と . _ - だけ・
+#   UTM_CONTENT_MAX 字まで(大文字は小文字にそろえる)。それ以外の値は捨てて空(印なし)にする
+#   (動画の印は自分で付けるものなので、おかしな値は数える意味が無い)。数字の画面の「動画ごと」の表に出す
+#   (Funnel#content_rows)。紹介ページのボタンの先へは引き継がない(申し込みは FirstTouch で見る)
 # - 共有リンクから(utm_source=share): スタッフ向けの共有リンクの画面の下の1行から来た人。
 #   共有リンクの画面は Referer を送らない(no-referrer)ので、来た元は direct になる。数字の画面では
 #   来た元の表で「共有リンクから」として直接と分けて出す(Funnel#top_sources)。リンクには共有リンクの
 #   トークンなどは入れない
 # - 行が際限なく増えないよう、1日1ページあたりの来た元・utm_source の種類はそれぞれ
-#   MAX_KINDS_PER_DAY までにし、超えた新しいものは other_site・other にまとめる
+#   MAX_KINDS_PER_DAY までにし、超えた新しいものは other_site・other にまとめる(utm_content は空にする)
 # - 人数は、来た元が分かれても1日1回だけ数える(はじめて来たときの来た元に付く)
 # - LP をサイト内(ログイン画面・ログアウトのあとなど、このサービスの画面)から開いたときは、
 #   回数だけ数え、人数には入れない。外から新しく来た人ではなく、使っている人や運営者の行き来なので。
@@ -53,6 +57,7 @@ class DailyPageVisit < ApplicationRecord
   OTHER_SITE = "other_site" # 来た元の「その他のサイト」
   SHARE_UTM_SOURCE = "share" # スタッフ向けの共有リンクの画面の下の1行に付ける utm_source
   MAX_KINDS_PER_DAY = 100
+  UTM_CONTENT_MAX = 30
   # 名前で残す来た元。左が残す名前、右がホスト名(先頭の www. を外したもの)の決まり
   KNOWN_SOURCES = {
     "google" => /\A([a-z0-9-]+\.)*google\.(com|co\.jp|jp|[a-z]{2}|com?\.[a-z]{2})\z/,
@@ -95,7 +100,14 @@ class DailyPageVisit < ApplicationRecord
     first = !uncounted_visitor?(page, source) &&
             VisitorMemory.first_visit_today?(page, request.remote_ip, request.user_agent, date:)
     utm_source = capped(date, page, :utm_source, utm_source_of(request.query_parameters["utm_source"]), OTHER)
-    upsert({ date:, page:, source:, utm_source:, visitors: first ? 1 : 0, views: 1 },
+    # 動画ごとの印(utm_content)は、紹介ページ(/・/event)だけで残す。ほかのページでは使わないので、
+    # 外から印を大量に付けて送られても行が増えないようにする
+    utm_content = if LANDING_PAGES.include?(page)
+      capped(date, page, :utm_content, utm_content_of(request.query_parameters["utm_content"]), "")
+    else
+      ""
+    end
+    upsert({ date:, page:, source:, utm_source:, utm_content:, visitors: first ? 1 : 0, views: 1 },
            unique_by: :index_daily_page_visits_unique,
            on_duplicate: Arel.sql("visitors = visitors + excluded.visitors, views = views + 1"))
   rescue StandardError => e
@@ -149,6 +161,12 @@ class DailyPageVisit < ApplicationRecord
     return "" if value.empty?
 
     value.match?(/\A[a-z0-9._-]{1,40}\z/) ? value : OTHER
+  end
+
+  # 動画ごとの印。決まりに合わなければ空(捨てる)
+  def self.utm_content_of(value)
+    value = value.to_s.strip.downcase
+    value.match?(/\A[a-z0-9._-]{1,#{UTM_CONTENT_MAX}}\z/) ? value : ""
   end
 
   def self.source_label(source) = SOURCE_LABELS.fetch(source, source)

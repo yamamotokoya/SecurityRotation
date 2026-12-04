@@ -66,7 +66,8 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "載せるのは現場の種類・人数と一言までです（名前・会社名・メールアドレスは載せません）"
     assert_includes response.body, "運営者あての知らせの受け取り: Google LLC（Gmail。法人プランの申し込みと、使ってみてのアンケートの知らせを受け取ります。"
     assert_includes response.body, "Stripe, Inc.・Resend, Inc.・Google LLC は米国の事業者です。"
-    assert_includes response.body, "改定日: 2026年12月2日"
+    assert_includes response.body, "リンクに付いた印（utm_source・utm_content。どのSNS・どの投稿から来たかの目印）"
+    assert_includes response.body, "改定日: 2026年12月4日"
   end
 
   test "利用規約に、お試し期間(14日目の終わり)・アンケートでの延長(1回・期間中だけ)・お試しのあとの法人の機能の扱いを書く" do

@@ -14,9 +14,10 @@ class Signup
   # 会社の signup_source に残し、/numbers の「見本から申し込んだ」で数える
   attribute :source, :string
   # はじめて来たときの来た元とページ(FirstTouch の先頭)。入力欄ではなく、Cookie から申し込みの画面が入れる。
-  # 会社の first_touch_source・first_touch_page に残し、運営者の申し込みの一覧に出す
+  # 会社の first_touch_source・first_touch_page・first_touch_content(動画ごとの印)に残し、運営者の申し込みの一覧に出す
   attribute :first_touch_source, :string
   attribute :first_touch_page, :string
+  attribute :first_touch_content, :string
   # ボット避けの見えない入力欄。人には見えないので、何か入っていたらボットとみなす
   attribute :website, :string
 
@@ -45,7 +46,7 @@ class Signup
     ActiveRecord::Base.transaction do
       organization = Organization.start_personal_trial(name: Organization::UNNAMED)
       organization.signup_source = "demo" if source == "demo"
-      organization.assign_attributes(first_touch_source:, first_touch_page:)
+      organization.assign_attributes(first_touch_source:, first_touch_page:, first_touch_content:)
       organization.save!
       @user = organization.users.create!(email_address:, password:, role: "admin")
     end

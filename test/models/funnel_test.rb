@@ -101,6 +101,25 @@ class FunnelTest < ActiveSupport::TestCase
     assert_includes funnel.top_sources.map(&:first), "t.co"
   end
 
+  test "動画ごと(utm_content): 紹介ページを見た人数(SNS の内訳つき)と、はじめて来たときの印で申し込んだ数" do
+    day = Date.current - 1
+    DailyPageVisit.create!(date: day, page: "landing", source: "t.co", utm_source: "x", utm_content: "v3", visitors: 5, views: 6)
+    DailyPageVisit.create!(date: day, page: "event", source: "threads", utm_source: "threads", utm_content: "v3", visitors: 2, views: 2)
+    DailyPageVisit.create!(date: day, page: "landing", source: "internal", utm_source: "x", utm_content: "v3", visitors: 9, views: 9) # サイト内は入れない
+    DailyPageVisit.create!(date: day, page: "signup", source: "direct", utm_source: "x", utm_content: "v3", visitors: 4, views: 4) # 紹介ページだけ
+    DailyPageVisit.create!(date: Date.current - 40, page: "landing", utm_source: "x", utm_content: "v3", visitors: 99, views: 99) # 期間の外
+    DailyPageVisit.create!(date: day, page: "event", source: "instagram.com", utm_source: "instagram", utm_content: "event1", visitors: 3, views: 3)
+    @paid.update!(first_touch_source: "x", first_touch_content: "v3")
+    @idle.update!(first_touch_source: "threads", first_touch_content: "v3")
+    @old.update!(first_touch_source: "x", first_touch_content: "v3") # 期間の前に申し込んだ
+    @started.update!(first_touch_source: "x", first_touch_content: "v1") # 見た人は期間の外でも、申し込みがあれば出す
+    CorporateApplication.last.update!(first_touch_source: "instagram", first_touch_content: "event1")
+
+    rows = Funnel.new(@range).content_rows
+    assert_equal [ [ "v3", 7, [ [ "x", 5 ], [ "threads", 2 ] ], 2, 0 ], [ "event1", 3, [ [ "instagram", 3 ] ], 0, 1 ], [ "v1", 0, [], 1, 0 ] ],
+                 rows.map { |row| [ row.content, row.visitors, row.by_source, row.signups, row.applications ] }
+  end
+
   test "1つ前が0なら割合を出さない" do
     steps = Funnel.new((Date.current - 100)..(Date.current - 90)).personal_steps
     assert_equal [ 0, 0, 0, 0, 0, 0 ], steps.map(&:count)

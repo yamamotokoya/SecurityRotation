@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_02_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -47,6 +47,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_090000) do
     t.string "current_account_email"
     t.string "daily_attendance"
     t.string "email_address", null: false
+    t.string "first_touch_content"
     t.string "first_touch_page"
     t.string "first_touch_source"
     t.string "industry"
@@ -62,10 +63,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_090000) do
     t.date "date", null: false
     t.string "page", null: false
     t.string "source", default: "", null: false
+    t.string "utm_content", default: "", null: false
     t.string "utm_source", default: "", null: false
     t.integer "views", default: 0, null: false
     t.integer "visitors", default: 0, null: false
-    t.index ["date", "page", "source", "utm_source"], name: "index_daily_page_visits_unique", unique: true
+    t.index ["date", "page", "source", "utm_source", "utm_content"], name: "index_daily_page_visits_unique", unique: true
   end
 
   create_table "day_notes", force: :cascade do |t|
@@ -139,6 +141,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_090000) do
     t.datetime "created_at", null: false
     t.datetime "current_period_end"
     t.datetime "demo_expires_at"
+    t.string "first_touch_content"
     t.string "first_touch_page"
     t.string "first_touch_source"
     t.string "name", null: false

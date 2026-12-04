@@ -64,6 +64,27 @@ class PageVisitCountingTest < ActionDispatch::IntegrationTest
     refute DailyPageVisit.where("source LIKE ? OR source LIKE ?", "%/%", "%?%").exists?
   end
 
+  test "動画ごとの印(utm_content)で分けて数える。決まりに合わない値は捨てて空にする" do
+    visit "/?utm_source=x&utm_content=V3", referer: "https://t.co/abc"
+    visit "/?utm_source=x&utm_content=v3", ip: "198.51.100.2", referer: "https://t.co/abc"
+    visit "/?utm_source=x&utm_content=event1", ip: "198.51.100.3", referer: "https://t.co/abc"
+    visit "/?utm_source=x&utm_content=%E5%8B%95%E7%94%BB", ip: "198.51.100.4", referer: "https://t.co/abc"
+    visit "/?utm_source=x&utm_content=#{'a' * 31}", ip: "198.51.100.5", referer: "https://t.co/abc"
+
+    assert_equal({ "v3" => 2, "event1" => 1, "" => 2 },
+                 DailyPageVisit.where(page: "landing", utm_source: "x").group(:utm_content).sum(:visitors))
+    assert_equal "v3", DailyPageVisit.utm_content_of(" v3 ")
+    assert_equal "", DailyPageVisit.utm_content_of("v3?x=1")
+  end
+
+  test "動画ごとの印は紹介ページだけで残し、ほかのページでは空にする(外から大量に付けられても行が増えない)" do
+    visit "/event?utm_source=x&utm_content=v3", referer: "https://t.co/abc"
+    visit "/signup?utm_source=x&utm_content=v3", ip: "198.51.100.2", referer: "https://t.co/abc"
+
+    assert_equal [ "v3" ], DailyPageVisit.where(page: "event").pluck(:utm_content)
+    assert_equal [ "" ], DailyPageVisit.where(page: "signup").pluck(:utm_content).uniq
+  end
+
   test "よく知られたサイトだけ名前で残し、ほかは「その他のサイト」にまとめる" do
     {
       "https://www.google.co.jp/" => "google", "https://search.yahoo.co.jp/search?p=x" => "yahoo",
@@ -128,7 +149,7 @@ class PageVisitCountingTest < ActionDispatch::IntegrationTest
     dump = conn.tables.flat_map { |t| conn.select_rows("SELECT * FROM #{conn.quote_table_name(t)}") }.flatten.join("\n")
     refute_includes dump, "203.0.113.77"
     refute_includes dump, "iPhone OS 18_0"
-    assert_equal %w[date id page source utm_source views visitors], DailyPageVisit.column_names.sort
+    assert_equal %w[date id page source utm_content utm_source views visitors], DailyPageVisit.column_names.sort
   end
 
   test "日付の変わり目に古い日付の閲覧が届いても、覚え書きを前の日に戻さず「はじめて」として数える" do

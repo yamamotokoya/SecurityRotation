@@ -59,6 +59,13 @@
 # 公式アカウントから(sns_rows): utm_source が x・threads・instagram・youtube・tiktok の人数を、紹介ページ(/)・
 # イベント向けの紹介ページ(/event)・現場の手引きで分けて出す
 #
+# 動画ごと(content_rows。2026-12-04): リンクに付けた動画ごとの印(utm_content。DailyPageVisit の先頭)ごとに、
+# - 紹介ページ(/ と /event。サイト内から開いた分は入れない)を見た人数と、その utm_source ごとの内訳
+# - そこから申し込んだ数: 期間に申し込んだ会社(個人の流れの 3)・期間に届いた法人の申し込みのうち、
+#   はじめて来たときの印(first_touch_content。FirstTouch の先頭)がその印のもの。
+#   前に印なしで来たことがある人は Cookie を上書きしないので、ここには入らない(少なめに出る)
+# 印は SNS をまたいで同じ番号を使う決まり(marketing/video/posting-instructions.md)なので、SNS は合わせて1行にする
+#
 # 試用のアンケートと延長(trial_survey): 期間に申し込んだ会社(個人の流れの 3)のうち、
 # - アンケートを出し始める日(Organization::SURVEY_FROM_DAY 日目)に届いた会社 → そのうち答えた会社 → 延ばした会社
 # - 答えた会社・答えなかった会社(どちらも 10日目に届いた会社)の、支払いを登録した数(延長が効いているかを見る)
@@ -77,6 +84,8 @@ class Funnel
   TemplateRow = Struct.new(:label, :path, :visitors, :views, :internal_visitors, keyword_init: true)
   SnsRow = Struct.new(:label, :landing, :event, :guide, keyword_init: true)
   LandingPageRow = Struct.new(:label, :path, :visitors, :views, keyword_init: true)
+  ContentRow = Struct.new(:content, :visitors, :by_source, :signups, :applications, keyword_init: true)
+  CONTENT_ROWS_LIMIT = 30
   # ページ別の表の名前と道(DailyPageVisit::LANDING_PAGES の順)
   LANDING_PAGE_LABELS = { "landing" => [ "紹介ページ", "/" ], "event" => [ "イベント向けの紹介ページ", "/event" ] }.freeze
 
@@ -217,6 +226,27 @@ class Funnel
                           .group(:utm_source).sum(:visitors)
     DailyPageVisit::SNS_UTM_SOURCES.map do |utm, label|
       SnsRow.new(label:, landing: by_page[[ "landing", utm ]].to_i, event: by_page[[ "event", utm ]].to_i, guide: guide[utm].to_i)
+    end
+  end
+
+  # 動画ごと(utm_content)の人数と申し込み(先頭の決まり)。人数の多い順
+  def content_rows
+    @content_rows ||= begin
+      visits = landing_visits.where.not(utm_content: "")
+      visitors = visits.group(:utm_content).sum(:visitors)
+      by_source = visits.group(:utm_content, :utm_source).sum(:visitors)
+      signups = Organization.where(id: signup_organizations).where.not(first_touch_content: [ nil, "" ])
+                            .group(:first_touch_content).count
+      applications = CorporateApplication.not_test.where(created_at: time_range).where.not(first_touch_content: [ nil, "" ])
+                                         .group(:first_touch_content).count
+      contents = (visitors.keys + signups.keys + applications.keys).uniq
+      rows = contents.map do |content|
+        sources = by_source.select { |(c, _utm), count| c == content && count.positive? }
+                           .map { |(_c, utm), count| [ utm, count ] }.sort_by { |utm, count| [ -count, utm ] }
+        ContentRow.new(content:, visitors: visitors[content].to_i, by_source: sources,
+                       signups: signups[content].to_i, applications: applications[content].to_i)
+      end
+      rows.sort_by { |row| [ -row.visitors, -(row.signups + row.applications), row.content ] }.first(CONTENT_ROWS_LIMIT)
     end
   end
 

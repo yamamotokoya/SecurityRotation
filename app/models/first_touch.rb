@@ -6,11 +6,14 @@
 #   /for-company・現場の手引き・ひな形)を、はじめて開いたとき
 # - 残す所: 見た人のブラウザの署名つき Cookie(COOKIE。有効期限 EXPIRES_IN)。「最初の1回」なので、
 #   すでにあれば上書きしない。データベースには、申し込んだときにだけ写す
-#   (個人の申し込み → Organization の first_touch_source・first_touch_page。
+#   (個人の申し込み → Organization の first_touch_source・first_touch_page・first_touch_content。
 #    法人の申し込み → CorporateApplication の同じ名前の列)
 # - 来た元(source)の分け方は DailyPageVisit と同じ: リンクに utm_source があればそれ(utm_source_of で正規化)、
 #   無ければ来る前のサイトの名前(source_of。よく知られたサイトだけ名前で、ほかは other_site)。
 #   サイト内(internal)から来たときは残さない(次に外から来たときに残す)
+# - 動画ごとの印(content)は、そのときのリンクに付いていた utm_content(DailyPageVisit.utm_content_of で正規化。
+#   2026-12-04)。無い・決まりに合わないときは残さない。数字の画面の「動画ごと」の表で、申し込んだ数を数える。
+#   すでに Cookie がある人(前に印なしで来た人など)は上書きしないので、あとから動画のリンクで来ても、その動画には数えない
 # - ページ(page)は、はじめて開いたページの名前(DailyPageVisit の page と同じ。例: landing・guide/<slug>)
 # - 残さないもの: IP アドレス・来る前のページの URL(路地・クエリ)・ブラウザの種類。
 #   値は英数字と . _ - / だけ・短い長さに限る
@@ -36,7 +39,9 @@ module FirstTouch
     page = page.to_s
     return if source.nil? || !page.match?(VALUE_FORMAT)
 
-    cookies.signed[COOKIE] = { value: { "source" => source, "page" => page }.to_json, expires: EXPIRES_IN,
+    content = DailyPageVisit.utm_content_of(request.query_parameters["utm_content"]).presence
+    value = { "source" => source, "page" => page, "content" => content }.compact
+    cookies.signed[COOKIE] = { value: value.to_json, expires: EXPIRES_IN,
                                httponly: true, same_site: :lax }
   end
 
@@ -49,13 +54,13 @@ module FirstTouch
     source == DailyPageVisit::INTERNAL ? nil : source
   end
 
-  # Cookie の中身({ source:, page: })。無い・壊れているときは nil
+  # Cookie の中身({ source:, page:, content: })。無い・壊れているときは nil
   def read(cookies)
     data = JSON.parse(cookies.signed[COOKIE].to_s)
-    source, page = data.values_at("source", "page") if data.is_a?(Hash)
+    source, page, content = data.values_at("source", "page", "content") if data.is_a?(Hash)
     return unless source.to_s.match?(VALUE_FORMAT)
 
-    { source:, page: (page if page.to_s.match?(VALUE_FORMAT)) }
+    { source:, page: (page if page.to_s.match?(VALUE_FORMAT)), content: DailyPageVisit.utm_content_of(content).presence }
   rescue JSON::ParserError
     nil
   end
@@ -63,10 +68,15 @@ module FirstTouch
   # 申し込みに写す列の値
   def attributes(cookies)
     touch = read(cookies)
-    touch ? { first_touch_source: touch[:source], first_touch_page: touch[:page] } : {}
+    touch ? { first_touch_source: touch[:source], first_touch_page: touch[:page], first_touch_content: touch[:content] } : {}
   end
 
   def source_label(source) = source.present? ? DailyPageVisit.source_label(source) : UNKNOWN_LABEL
+
+  # 来た元に動画ごとの印を添えた名前(例: 「X / v3」)。印が無ければ来た元だけ
+  def source_with_content_label(source, content)
+    [ source_label(source), content.presence ].compact.join(" / ")
+  end
 
   # はじめて開いたページの名前(運営者の一覧に出す)
   def page_label(page)

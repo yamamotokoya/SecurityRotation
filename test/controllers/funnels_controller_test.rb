@@ -30,6 +30,19 @@ class FunnelsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Google"
   end
 
+  test "動画ごと(utm_content)の表を出す。印が無ければ付け方を案内する" do
+    users(:one).update!(operator: true)
+    sign_in_as users(:one)
+    get funnel_path, headers: { "User-Agent" => BROWSER }
+    assert_includes response.body, "この期間に、utm_content の付いたリンクから来た人・申し込んだ人はいません"
+
+    DailyPageVisit.create!(date: Date.current, page: "landing", source: "t.co", utm_source: "x", utm_content: "v3", visitors: 5, views: 6)
+    get funnel_path, headers: { "User-Agent" => BROWSER }
+    assert_select "#funnel-content", text: "動画ごと（utm_content）"
+    assert_select ".funnel-table code", text: "v3"
+    assert_includes response.body, "（X 5）"
+  end
+
   test "サイト内から LP を開いた分は、来た元の表に出さず、回数だけ下に添える" do
     users(:one).update!(operator: true)
     DailyPageVisit.create!(date: Date.current, page: "landing", source: "direct", visitors: 3, views: 4)

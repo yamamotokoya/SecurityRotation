@@ -42,6 +42,16 @@ class OperatorSignupsTest < ActionDispatch::IntegrationTest
     assert_no_match DemoSite::COMPANY_NAME, response.body
   end
 
+  test "来た元に動画ごとの印を添えて「X / v3」と出す" do
+    @trial.update!(first_touch_source: "x", first_touch_page: "landing", first_touch_content: "v3")
+    @application.update!(first_touch_source: "threads", first_touch_page: "event", first_touch_content: "event1")
+    users(:one).update!(operator: true)
+    sign_in_as users(:one)
+    get operator_signups_path
+    assert_select "#organization-#{@trial.id} .signup-first-touch dd", text: /\AX \/ v3（最初に開いたのは紹介ページ）/
+    assert_select "#application-#{@application.id} .signup-first-touch dd", text: /\AThreads \/ event1/
+  end
+
   test "テストの印を付けると数字から外れ、もう一度押すと戻る" do
     users(:one).update!(operator: true)
     sign_in_as users(:one)

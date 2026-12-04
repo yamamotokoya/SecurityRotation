@@ -38,6 +38,25 @@ class FirstTouchTest < ActionDispatch::IntegrationTest
     assert_equal "guide", organization.first_touch_page
   end
 
+  test "動画ごとの印(utm_content)も残し、個人・法人の申し込みに写す。一覧では「X / v3」と出す" do
+    visit "/?utm_source=x&utm_content=v3"
+    visit "/event?utm_source=threads&utm_content=event1"
+    organization = sign_up!
+    assert_equal [ "x", "landing", "v3" ], [ organization.first_touch_source, organization.first_touch_page, organization.first_touch_content ]
+    application = apply!
+    assert_equal "v3", application.first_touch_content
+    assert_equal "X / v3", FirstTouch.source_with_content_label("x", "v3")
+    assert_equal "X", FirstTouch.source_with_content_label("x", nil)
+    assert_equal "不明", FirstTouch.source_with_content_label(nil, nil)
+  end
+
+  test "決まりに合わない utm_content は残さない(来た元は残す)" do
+    visit "/?utm_source=x&utm_content=%E5%8B%95%E7%94%BB"
+    organization = sign_up!
+    assert_equal "x", organization.first_touch_source
+    assert_nil organization.first_touch_content
+  end
+
   test "utm_source が無ければ来る前のサイトの名前だけを残す(路地・クエリ・IP は残さない)" do
     visit "/", referer: "https://www.youtube.com/shorts/abc?si=xyz"
     organization = sign_up!

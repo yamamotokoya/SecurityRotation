@@ -326,4 +326,32 @@
     </table>
     <p class="form-help">X・Threads・Instagram などの投稿に載せるリンクの終わりに <code>?utm_source=x</code>・<code>?utm_source=threads</code>・<code>?utm_source=instagram</code> を付けると、ここで分けて数えます。</p>
   </section>
+  <%# 動画ごとの印(utm_content)ごとの人数と申し込み(Funnel#content_rows) %>
+  <section class="card" aria-labelledby="funnel-content">
+    <h2 id="funnel-content" class="funnel-card-title">動画ごと（utm_content）</h2>
+    <% content_rows = @funnel.content_rows %>
+    <% if content_rows.empty? %>
+      <p class="form-help">この期間に、utm_content の付いたリンクから来た人・申し込んだ人はいません。</p>
+    <% else %>
+      <table class="data-table funnel-table">
+        <thead><tr><th scope="col">印</th><th scope="col">紹介ページを見た人</th><th scope="col">個人の申し込み</th><th scope="col">法人の申し込み</th></tr></thead>
+        <tbody>
+          <% content_rows.each do |row| %>
+            <tr>
+              <td><code><%= row.content %></code></td>
+              <td>
+                <%= number_with_delimiter(row.visitors) %>人
+                <% if row.by_source.any? %>
+                  <span class="text-muted">（<%= row.by_source.map { |utm, count| "#{utm.present? ? DailyPageVisit.source_label(utm) : "utm_source なし"} #{count}" }.join("・") %>）</span>
+                <% end %>
+              </td>
+              <td><%= row.signups %>社</td>
+              <td><%= row.applications %>件</td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+    <p class="form-help">動画の投稿に載せるリンクに <code>?utm_source=x&amp;utm_content=v3</code> のように動画の番号を付けると、ここで動画ごとに比べられます。紹介ページ（/ と /event）を見た人数は、サイト内から開いた分を入れません。申し込みは、この期間に申し込んだもののうち、はじめて来たときのリンクにその印が付いていたものだけです（前に印なしで来たことがある人は入らないので、少なめに出ます）。</p>
+  </section>
 </div>
