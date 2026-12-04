@@ -73,7 +73,6 @@
               <%= nav_settings_link "スタッフの登録・編集", manage_staffs_path, :staff_manage %>
               <%= nav_settings_link "配置場所の登録・編集", manage_posts_path, :post_manage %>
               <%= nav_settings_link "ローテーションの登録・編集", rotation_groups_path, :groups %>
-              <%= nav_settings_link "資格", qualifications_path, :qualifications %>
               <% if Current.user&.admin? && !demo_organization %>
                 <span class="nav-settings-sep" role="separator"></span>
                 <%= nav_settings_link "会社の設定", organization_path, :organization %>
@@ -108,7 +107,7 @@
     <% if authenticated? && !content_for?(:before_site) %>
       <%# ★ 追加: 編集中の現場と日付。前日に翌日分を準備するときに取り違えないよう、
           今日以外を編集しているときは帯の色を変えて目立たせる %>
-      <%# 日付と関係ない画面(スタッフの登録・資格・会社の設定など)では、日付の操作を出さず現場だけにする
+      <%# 日付と関係ない画面(スタッフの登録・会社の設定など)では、日付の操作を出さず現場だけにする
           (ApplicationHelper#work_date_bar?。2026-12-04 本番の画面の見直し) %>
       <% dated = work_date_bar? %>
       <% other_day = Current.work_date != Date.current && (dated || Current.site) %>

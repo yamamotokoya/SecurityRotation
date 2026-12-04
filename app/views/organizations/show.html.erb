@@ -7,7 +7,6 @@
       <p class="page-subtitle">会社名・現場・ログインできる人・名簿を管理します。</p>
     </div>
     <div class="header-actions">
-      <%= link_to "資格", qualifications_path, class: "btn btn-outline" %>
       <% unless @organization.complimentary? %>
         <%= link_to "お支払い", billing_path, class: "btn btn-outline" %>
       <% end %>

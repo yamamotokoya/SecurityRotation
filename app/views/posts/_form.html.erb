@@ -36,7 +36,7 @@
     <div class="form-group">
       <label class="checkbox-card">
         <%= f.check_box :base_post, aria: { describedby: "post-base-help" } %>
-        <span>基本の配置場所に設定する<small class="checkbox-desc" id="post-base-help">毎日使う配置場所です。基本の配置場所が自動でその日の「必要な配置場所」に設定されます。土日やイベントの日は、その日だけ足したり外したりできます。<%= link_to "くわしい説明", help_path(anchor: "help-base-posts") %></small></span>
+        <span>基本の配置場所に設定する<small class="checkbox-desc" id="post-base-help">基本にすると、毎日自動で「必要」になります（毎日使う配置場所向け）。土日やイベントの日は、その日だけ足したり外したりできます。<%= link_to "くわしい説明", help_path(anchor: "help-base-posts") %></small></span>
       </label>
     </div>
   </div>
@@ -149,7 +149,8 @@
     </div>
   </div>
 
-  <%# ★ 追加: 必要な資格と有資格者の人数 %>
+  <%# 必要な資格と有資格者の人数。資格は今ある資格から選ぶか、新しい名前を入れてその場で登録する
+      (資格だけのページは 2026-12-04 に無くした。Qualification の先頭) %>
   <div class="form-card">
     <h3>必要な資格（なくてもよい）</h3>
     <p class="form-help">
@@ -157,31 +158,39 @@
       資格を持つ人を優先して入れます。ローテーションでは、ローテーションのメンバー全体で人数を数えます。
     </p>
 
-    <% qualification_options = Qualification.order(:name).pluck(:name, :id) %>
-    <% if qualification_options.empty? %>
-      <p class="text-muted">資格はまだ登録されていません（<%= link_to "資格の画面", qualifications_path %>で追加できます）。</p>
-    <% else %>
-      <%= f.fields_for :post_qualification_requirements do |req_f| %>
-        <div class="form-row form-row-end">
-          <div class="form-group col">
-            <%= req_f.label :qualification_id, "資格", class: "form-label" %>
-            <%= req_f.select :qualification_id, qualification_options, { include_blank: "選択してください" }, { class: "form-control" } %>
-          </div>
-          <div class="form-group col">
-            <%= req_f.label :required_count, "必要な人数", class: "form-label" %>
-            <%= req_f.number_field :required_count, min: 1, class: "form-control" %>
-          </div>
-          <% if req_f.object.persisted? %>
-            <div class="form-group">
-              <label class="checkbox-card delete-checkbox">
-                <%= req_f.check_box :_destroy %>
-                <span>削除する</span>
-              </label>
-            </div>
-          <% end %>
-        </div>
+    <% qualification_names = Qualification.order(:name).pluck(:name) %>
+    <p class="form-help" id="post-qualification-help">
+      <% if qualification_names.any? %>
+        登録済みの資格から選ぶか、新しい資格の名前を入れます（新しい名前はそのまま登録されます。名前を書き換えると別の資格になり、スタッフの持っている資格は変わりません）。登録済み: <%= qualification_names.join("、") %>
+      <% else %>
+        資格の名前を入れると、そのまま登録されます（例: 普通救命講習、施設警備2級）。スタッフの持っている資格は、スタッフの登録・編集で付けます。
       <% end %>
+    </p>
+    <datalist id="qualification-name-options">
+      <% qualification_names.each do |name| %><option value="<%= name %>"></option><% end %>
+    </datalist>
+    <%= f.fields_for :post_qualification_requirements do |req_f| %>
+      <div class="form-row form-row-end qualification-row">
+        <div class="form-group col">
+          <%= req_f.label :qualification_name, "資格", class: "form-label" %>
+          <%= req_f.text_field :qualification_name, class: "form-control", list: "qualification-name-options", autocomplete: "off",
+                maxlength: 50, placeholder: "例: 普通救命講習", aria: { describedby: "post-qualification-help" } %>
+        </div>
+        <div class="form-group col">
+          <%= req_f.label :required_count, "必要な人数", class: "form-label" %>
+          <%= req_f.number_field :required_count, min: 1, class: "form-control" %>
+        </div>
+        <% if req_f.object.persisted? %>
+          <div class="form-group">
+            <label class="checkbox-card delete-checkbox">
+              <%= req_f.check_box :_destroy %>
+              <span>この条件を削除</span>
+            </label>
+          </div>
+        <% end %>
+      </div>
     <% end %>
+    <p class="form-help">どの配置場所にもスタッフにも付いていない資格は、自動で消えます。</p>
   </div>
 
   <div class="form-actions">

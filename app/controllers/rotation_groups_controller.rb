@@ -6,6 +6,8 @@ class RotationGroupsController < ApplicationController
 
   # 時間割のコマを変える操作は、変更の記録に残す(ScheduleChangeRecording)
   include ScheduleChangeRecording
+  # D(要注意)の人を手動で重要な配置場所のコマに入れたときの知らせ(1日の入れ替え)
+  include CautionPlacementAlert
   # 時間割の表を、配置の画面と同じ順に並べる
   include RotationDisplayOrder
   # 見本(DemoSite の先頭)で初めて時間割を作ったら、/numbers の「見本で時間割を作った」に1人足す
@@ -145,8 +147,12 @@ class RotationGroupsController < ApplicationController
   # (省略時は同じ)の人。ローテーションをまたいでもよい(休憩回しの人と交代ありの配置の人など)。中身は StaffDaySwap
   def swap_staff_schedules
     target_group = params[:target_group_id].present? ? RotationGroup.find(params[:target_group_id]) : @rotation_group
+    staff_ids = [ params[:staff_a_id], params[:staff_b_id] ].map(&:to_i)
+    caution_before = caution_duty_marks(staff_ids, Current.work_date)
     StaffDaySwap.new(date: Current.work_date, staff_a_id: params[:staff_a_id], group_a: @rotation_group,
                      staff_b_id: params[:staff_b_id], group_b: target_group).call
+    # D(要注意)の人が、入れ替えで重要な配置場所のコマに入ったら知らせる(画面は読み直すので flash に入れる)
+    add_caution_alert(caution_duty_messages(caution_before, staff_ids, Current.work_date))
 
     render json: { status: "success" }
   rescue StaffDaySwap::Error, ActiveRecord::RecordInvalid => e

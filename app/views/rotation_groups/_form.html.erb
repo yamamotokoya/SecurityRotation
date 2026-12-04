@@ -44,7 +44,7 @@
     <div class="form-group">
       <label class="checkbox-card">
         <%= f.check_box :base_rotation, aria: { describedby: "rotation-group-base-help" } %>
-        <span>基本のローテーションに設定する<small class="checkbox-desc" id="rotation-group-base-help">毎日使うローテーションです。ローテーションに入っている配置場所が、自動でその日の「必要な配置場所」に設定されます（基本の配置場所でなくても）。土日やイベントの日は、その日だけ足したり外したりできます。<%= link_to "くわしい説明", help_path(anchor: "help-base-posts") %></small></span>
+        <span>基本のローテーションに設定する<small class="checkbox-desc" id="rotation-group-base-help">基本にすると、入っている配置場所が毎日自動で「必要」になります（基本の配置場所でなくても）。土日やイベントの日は、その日だけ足したり外したりできます。<%= link_to "くわしい説明", help_path(anchor: "help-base-posts") %></small></span>
       </label>
     </div>
     <% end %>

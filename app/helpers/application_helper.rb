@@ -74,7 +74,6 @@ module ApplicationHelper
     # 出勤の切り替えは出勤登録の画面。登録・編集・名簿の取り込みは設定の中
     when "staffs" then action_name == "index" ? :attendance : :staff_manage
     when "posts" then action_name == "index" ? :posts : :post_manage
-    when "qualifications" then :qualifications
     when "organizations" then :organization
     when "billing" then :billing
     when "funnels" then :funnel
@@ -85,7 +84,7 @@ module ApplicationHelper
   end
 
   # 設定▾の中の画面(開いているときは「設定」を今いる印にする)
-  SETTINGS_SECTIONS = %i[staff_manage post_manage groups qualifications organization billing].freeze
+  SETTINGS_SECTIONS = %i[staff_manage post_manage groups organization billing].freeze
 
   # 上の帯に日付(前の日・次の日・日付選び)を出す画面。日付で中身が変わる毎日の画面だけ
   # (出勤登録・配置場所・配置・時間割・記録)。スタッフの登録・資格・ローテーションの登録・会社の設定などは

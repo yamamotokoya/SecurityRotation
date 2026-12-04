@@ -13,7 +13,7 @@ class ScreenReviewWordingTest < ActionDispatch::IntegrationTest
       get url
       assert_select ".work-date-controls", 1, "#{url} には日付を出す"
     end
-    [ manage_staffs_url, manage_posts_url, rotation_groups_url, qualifications_url, organization_url, help_url ].each do |url|
+    [ manage_staffs_url, manage_posts_url, rotation_groups_url, organization_url, help_url ].each do |url|
       get url
       assert_response :success
       assert_select ".work-date-controls", 0, "#{url} には日付を出さない"

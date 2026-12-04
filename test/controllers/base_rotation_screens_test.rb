@@ -22,7 +22,7 @@ class BaseRotationScreensTest < ActionDispatch::IntegrationTest
   test "新しく作るときは「基本のローテーションに設定する」が外れていて、説明とくわしい説明へのリンクがある" do
     get new_rotation_group_url
     assert_select "input[type=checkbox][name=?]:not([checked])", "rotation_group[base_rotation]"
-    assert_select "#rotation-group-base-help", text: /毎日使うローテーションです。ローテーションに入っている配置場所が、自動でその日の「必要な配置場所」に設定されます/
+    assert_select "#rotation-group-base-help", text: /基本にすると、入っている配置場所が毎日自動で「必要」になります/
     assert_select "#rotation-group-base-help a[href=?]", help_path(anchor: "help-base-posts")
     assert_select ".btn-primary", 1
   end
@@ -34,17 +34,17 @@ class BaseRotationScreensTest < ActionDispatch::IntegrationTest
 
     get posts_url
     assert_select ".day-posts-total strong", text: "2"
-    assert_select "section.switch-card[aria-label=?] .switch-row-head .badge-base", "ローテーション「検証正面」", text: "基本"
-    assert_select "li#post_#{@gate.id} .badge-base", 0, "配置場所そのものは基本の配置場所ではない"
+    # 「基本」の印は出さない(2026-12-04 本番の画面の見直し 16)
+    assert_select ".badge-base", 0
   end
 
-  test "札は、ローテーションの一覧・配置場所の登録・編集にも出る。外すと消える" do
+  test "「基本」の印は、ローテーションの一覧・配置場所の登録・編集にも出さない。設定は編集の画面で外せる" do
     group = make_rotation!(base: true)
 
     get rotation_groups_url
-    assert_select "td.cell-main .badge-base", text: "基本"
+    assert_select ".badge-base", 0
     get manage_posts_url
-    assert_select "#post_#{@gate.id} .manage-group .badge-base", text: "基本"
+    assert_select ".badge-base", 0
     get edit_rotation_group_url(group)
     assert_select "input[type=checkbox][name=?][checked]", "rotation_group[base_rotation]"
 

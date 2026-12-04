@@ -119,7 +119,6 @@ Rails.application.routes.draw do
     # 「配置から時間割まで作る」(自動配置と時間割の作成を1回で。DailyPlanBuilder#call)
     post :daily_plan
   end
-  resources :qualifications, only: %i[index create update destroy] # ★ 追加: 資格
   # 「使い方」のページ(ログインした人向け。上の帯の「使い方」から開く)
   get "help", to: "help#show", as: :help
   # ★ 追加: はじめにやることのチェックリストと、サンプルデータ

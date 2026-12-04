@@ -3,7 +3,7 @@
 <div class="page-container">
   <%= link_to manage_posts_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置場所の登録・編集へ<% end %>
   <div class="page-header">
-    <h1 class="page-title"><%= @post.name %><% if @post.base_post? %> <span class="badge badge-base">基本</span><% end %></h1>
+    <h1 class="page-title"><%= @post.name %></h1>
     <div class="header-actions">
       <%= link_to "編集する", edit_post_path(@post), class: "btn btn-outline" %>
     </div>

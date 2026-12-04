@@ -79,8 +79,8 @@ class AttendanceScreensTest < ActionDispatch::IntegrationTest
     assert_select ".nav-settings-panel a[href=?]", manage_staffs_path, text: "スタッフの登録・編集"
     assert_select ".nav-settings-panel a[href=?]", manage_posts_path, text: "配置場所の登録・編集"
     assert_select ".nav-settings-panel a[href=?]", rotation_groups_path, text: "ローテーションの登録・編集"
-    assert_select ".nav-settings-panel a[href=?]", qualifications_path, text: "資格"
-    assert_equal %w[スタッフの登録・編集 配置場所の登録・編集 ローテーションの登録・編集 資格 会社の設定],
+    # 資格だけのページは無くした(配置場所・スタッフの編集でその場で登録する。2026-12-04)
+    assert_equal %w[スタッフの登録・編集 配置場所の登録・編集 ローテーションの登録・編集 会社の設定],
                  css_select(".nav-settings-panel a").map { |a| a.text.strip }
     assert_select ".nav-settings-panel a[href=?]", organization_path, text: "会社の設定"
     assert_select ".nav-settings-panel a", text: "お支払い", count: 0 # complimentary の会社
@@ -93,7 +93,7 @@ class AttendanceScreensTest < ActionDispatch::IntegrationTest
     assert_select ".nav-settings-panel a.is-current", text: "スタッフの登録・編集"
     assert_select ".navbar-links a.nav-link-active", count: 0
 
-    get qualifications_url
+    get manage_posts_url
     assert_select "summary.nav-settings-toggle.nav-link-active"
 
     get posts_url

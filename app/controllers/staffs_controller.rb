@@ -76,10 +76,14 @@ class StaffsController < ApplicationController
   # POST /staffs or /staffs.json
   def create
     @staff = Staff.new(staff_params)
-    return if handle_roster_match
+    if handle_roster_match
+      # 名簿の人に加えたとき・止めたときは、その場で登録した資格を使わないので消す(Qualification の先頭)
+      Qualification.prune_unused!
+      return
+    end
 
     respond_to do |format|
-      if @staff.save
+      if save_staff { @staff.save }
         format.html { redirect_to manage_staffs_path, notice: "「#{@staff.name}」さんをスタッフに登録しました。" }
         format.json { render :show, status: :created, location: @staff }
       else
@@ -92,7 +96,7 @@ class StaffsController < ApplicationController
   # PATCH/PUT /staffs/1 or /staffs/1.json
   def update
     respond_to do |format|
-      if @staff.update(staff_params)
+      if save_staff { @staff.update(staff_params) }
         format.html { redirect_to manage_staffs_path, notice: "「#{@staff.name}」さんの情報を更新しました。", status: :see_other }
         format.json { render :show, status: :ok, location: @staff }
       else
@@ -410,6 +414,32 @@ class StaffsController < ApplicationController
     def same_name?(a, b) = a.to_s.gsub(/[[:space:]]/, "") == b.to_s.gsub(/[[:space:]]/, "")
 
     def staff_params
-      params.expect(staff: [ :employee_number, :name, :name_kana, :staff_type, :branch_name, :grade_override, :notes, qualification_ids: [] ])
+      @staff_params ||= add_new_qualifications(
+        params.expect(staff: [ :employee_number, :name, :name_kana, :staff_type, :branch_name, :grade_override, :notes, :new_qualification_names,
+                               qualification_ids: [] ])
+      )
+    end
+
+    # 「ほかの資格を足す」に入れた名前の資格(今ある資格か、その場で登録した資格)を、持っている資格に足す。
+    # 資格の印の欄が無い(まだ資格が1つも無い)ときは、今持っている資格に足す
+    def add_new_qualifications(permitted)
+      names = Qualification.named_list(permitted[:new_qualification_names])
+      return permitted if names.empty?
+
+      saved, failed = names.partition(&:persisted?)
+      @qualification_errors = failed.map { |q| "資格「#{q.name}」を登録できませんでした（#{q.errors.full_messages.to_sentence}）" }
+      base_ids = permitted.key?(:qualification_ids) ? permitted[:qualification_ids] : (@staff&.qualification_ids || [])
+      permitted[:qualification_ids] = (Array(base_ids).compact_blank.map(&:to_i) + saved.map(&:id)).uniq
+      permitted
+    end
+
+    # スタッフを保存し、どこにも付いていない資格を消す(Qualification の先頭)。
+    # その場で登録できなかった資格(見本の上限など)があれば、保存せずに理由を出す
+    def save_staff
+      staff_params
+      saved = @qualification_errors.blank? && yield
+      @qualification_errors&.each { |message| @staff.errors.add(:base, message) }
+      Qualification.prune_unused!
+      saved
     end
 end

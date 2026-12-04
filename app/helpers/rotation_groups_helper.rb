@@ -220,7 +220,7 @@ module RotationGroupsHelper
     # ただし重要な配置場所に B以上がいない知らせは、重要な配置場所のことなので強い見た目(注意)にする(2026-12-04 本番の画面の見直し)。
     # 経験者の知らせには exp-status を付け、評価の凡例を「お知らせ」の中に出す目印にする(experience_notice?)
     base + qualification.map { |entry| [ entry.text, entry.resting ? "qual-status qual-status-resting" : "qual-status qual-status-short" ] } +
-      experience.map { |entry| [ entry.text, entry.kind == :important_cd ? "qual-status qual-status-short exp-status" : "qual-status qual-status-resting exp-status" ] }
+      experience.map { |entry| [ entry.text, entry.kind.in?(%i[important_cd important_d]) ? "qual-status qual-status-short exp-status" : "qual-status qual-status-resting exp-status" ] }
   end
 
   # 知らせ([文, CSS] の並び)に、評価(S〜D)を使う経験者の知らせがあるか

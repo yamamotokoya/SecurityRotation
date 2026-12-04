@@ -193,7 +193,7 @@ class DailyPlanScreensTest < ActionDispatch::IntegrationTest
     assert_match(/\A出勤者が1人足りません（必要 2人 ／ 出勤 1人）。人が入らない配置場所があります。.*か？\z/, form["data-turbo-confirm"])
   end
 
-  test "配置場所の登録で「基本の配置場所に設定する」は最初は外れていて、付けると保存され、一覧と詳細に印が出る" do
+  test "配置場所の登録で「基本の配置場所に設定する」は最初は外れていて、付けると保存され、一覧には「基本」の印を出さない" do
     get new_post_url
     assert_select "input[type=checkbox][name=?]:not([checked])", "post[base_post]"
     assert_select "a[href=?]", help_path(anchor: "help-base-posts"), text: "くわしい説明"
@@ -202,15 +202,17 @@ class DailyPlanScreensTest < ActionDispatch::IntegrationTest
     created = Post.find_by!(name: "北門")
     assert created.base_post?
 
+    # 印は全部の行に付いて見分けにならないので出さない(2026-12-04 本番の画面の見直し 16)。必要になる動きはそのまま
     get posts_url
-    assert_select "##{ActionView::RecordIdentifier.dom_id(created)} .badge-base", text: "基本"
-    get post_url(created)
-    assert_select ".page-title .badge-base", text: "基本"
+    assert_select ".badge-base", 0
+    get edit_post_url(created)
+    assert_select "input[type=checkbox][name=?][checked]", "post[base_post]"
+    assert_select "#post-base-help", text: /基本にすると、毎日自動で「必要」になります/
 
     patch post_url(created), params: { post: { base_post: "0" } }
     assert_not created.reload.base_post?
-    get posts_url
-    assert_select "##{ActionView::RecordIdentifier.dom_id(created)} .badge-base", 0
+    get edit_post_url(created)
+    assert_select "input[type=checkbox][name=?]:not([checked])", "post[base_post]"
   end
 
   test "使い方のページに「基本の配置場所」の節がある" do

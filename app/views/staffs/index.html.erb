@@ -37,7 +37,7 @@
     <%# 済んだ日(WorkDay.closed? の先頭)は、出勤の付け忘れを直すだけ。時間割は変わらない %>
     <%= render "shared/closed_day_note", text: "出勤の付け忘れは直せます（時間割は変わりません）。" %>
   <% else %>
-    <p class="page-subtitle day-posts-lead"><%= work_day_word %>来る人のスイッチを押して「出勤」にします。付け終わったら、下の［配置から時間割まで作る］を押します。</p>
+    <p class="page-subtitle day-posts-lead"><%= work_day_word %>来る人のスイッチを押して「出勤」にします。スイッチは押すとすぐ保存されます。休みの人をまとめて出勤にするときは、チェックを付けて下の［チェックをつけた人を出勤にする］を押します。付け終わったら、［配置から時間割まで作る］を押します。</p>
     <% if @unplaced_ids.any? %>
       <p class="schedule-add-alert" role="status"><%= icon(:alert, small: true) %><span>時間割を作ったあとに出勤にした人が<strong><%= @unplaced_ids.size %>人</strong>います。その人の行の「時間割に追加」で、どのローテーションに入るかを決めてください。</span></p>
     <% end %>
@@ -61,7 +61,9 @@
       <% end %>
     <% end %>
 
-    <div class="switch-card attendance-card" data-controller="bulk-select">
+    <%# まとめて出勤にする前に、人数を入れた確認を出す(bulk_select_controller.js が data-turbo-confirm を書き換える。
+        JS が動かないときは下の form の文のまま) %>
+    <div class="switch-card attendance-card" data-controller="bulk-select" data-bulk-select-confirm-value="%{count}人を出勤にします。よろしいですか？">
       <div class="switch-card-title attendance-card-head">
         <label class="attendance-pick-all">
           <input type="checkbox" data-bulk-select-target="all" data-action="bulk-select#toggleAll">
@@ -78,7 +80,8 @@
       <% end %>
       <%# 行の中には出勤の切り替えなど別のフォームがあるので、チェックは form 属性でこのフォームに結び付ける。
           長い一覧の途中でも押せるよう、一覧を見ている間は画面の下に付いてくる %>
-      <%= form_with url: attend_staffs_path, id: "bulk-attend-form", class: "bulk-attend-bar" do |f| %>
+      <%= form_with url: attend_staffs_path, id: "bulk-attend-form", class: "bulk-attend-bar",
+            data: { turbo_confirm: "チェックを付けた人を出勤にします。よろしいですか？" } do |f| %>
         <span class="form-help">チェックした人をまとめて出勤にします。休みに戻すときは、その人のスイッチを押してください。</span>
         <button type="submit" class="btn btn-outline btn-sm" data-bulk-select-target="submit">チェックをつけた人を出勤にする<span data-bulk-select-target="count"></span></button>
       <% end %>

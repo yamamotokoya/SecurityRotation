@@ -43,6 +43,11 @@
     </p>
   <% end %>
 
+  <%# 重要な配置場所(を含むローテーション)に D(要注意人物)の人がいる間は、カードに残す(評価は責任者の画面だけ) %>
+  <% if (caution_text = important_member_caution_text(post, check)) %>
+    <p class="qual-status qual-status-short caution-member"><%= icon(:alert, small: true) %><span><%= caution_text %></span></p>
+  <% end %>
+
   <div class="post-card-members">
     <span class="sr-only">配置している人<%= "（ドラッグで移せます）" unless work_day_closed? %></span>
     <ul<%= ' data-controller="drag"'.html_safe unless work_day_closed? %> data-drag-id="<%= post.id %>" data-drag-capacity="<%= post.required_count.to_i %>" class="slot-list-container">

@@ -82,19 +82,21 @@
       </div>
     </fieldset>
 
-    <%# ★ 追加: 持っている資格 %>
-    <div class="form-group">
-      <span class="form-label">持っている資格</span>
+    <%# 持っている資格。今ある資格に印を付けるか、新しい資格をその場で登録する(Qualification の先頭) %>
+    <fieldset class="form-group">
+      <legend class="form-label">持っている資格</legend>
       <% if Qualification.exists? %>
         <div class="checkbox-list">
           <%= f.collection_check_boxes :qualification_ids, Qualification.order(:name), :id, :name do |b| %>
             <label class="checkbox-inline"><%= b.check_box %> <%= b.text %></label>
           <% end %>
         </div>
-      <% else %>
-        <p class="text-muted">資格はまだ登録されていません（<%= link_to "資格の画面", qualifications_path %>で追加できます）。</p>
       <% end %>
-    </div>
+      <%= f.label :new_qualification_names, Qualification.exists? ? "ほかの資格を足す（なくてもよい）" : "資格の名前（なくてもよい）", class: "form-label form-label-sub" %>
+      <%= f.text_field :new_qualification_names, class: "form-control", autocomplete: "off", maxlength: 200,
+            placeholder: "例: 普通救命講習、施設警備2級", aria: { describedby: "staff-new-qualification-help" } %>
+      <p class="form-help" id="staff-new-qualification-help">新しい資格は、名前を入れるとそのまま登録されます。いくつかあるときは「、」で区切ります。登録済みと同じ名前なら、同じ資格になります。どの配置場所にもスタッフにも付いていない資格は、自動で消えます。</p>
+    </fieldset>
 
     <div class="form-group">
       <%= f.label :notes, "この現場での備考", class: "form-label" %>

@@ -35,7 +35,7 @@ class PostsController < ApplicationController
   def create
     @post = Post.new(post_params)
 
-    if @post.save
+    if save_post { @post.save }
       flash_skipped_schedules(PostGroupMembership.sync!(@post))
       add_to_decided_days_if_base(@post)
       redirect_to manage_posts_path, notice: "配置場所「#{@post.name}」を作成しました。"
@@ -47,7 +47,10 @@ class PostsController < ApplicationController
 
   def update
     was_base = PostActivation.base_post?(@post.id)
-    if @post.update(inline_post_params)
+    # 資格の名前は params を作るとき(resolve_qualification_names)に資格へ直すので、保存の前に作っておく
+    # (save_post が登録できなかった資格を見てから保存するため)
+    attributes = inline_post_params
+    if save_post { @post.update(attributes) }
       flash_skipped_schedules(PostGroupMembership.sync!(@post))
       add_to_decided_days_if_base(@post, was_base:)
       # return_to があればそこへ、なければ登録・編集の画面へ。
@@ -69,6 +72,8 @@ class PostsController < ApplicationController
     had_slots = groups.to_h { |group| [ group.id, group.slots_on(Current.work_date).exists? ] }
 
     @post.destroy
+    # この配置場所にだけ付いていた資格は消す(Qualification の先頭)
+    Qualification.prune_unused!
 
     # ポスト自身のコマはdependent: :destroyで消えるが、それだけだと
     # 「削除したポストを担当していた時間帯だけ、出勤しているはずの
@@ -183,6 +188,43 @@ class PostsController < ApplicationController
     end
   end
 
+  # 配置場所を保存し、どこにも付いていない資格を消す(Qualification の先頭)。
+  # その場で登録できなかった資格(見本の上限など)があれば、保存せずに理由を出す
+  def save_post
+    saved = @qualification_errors.blank? && yield
+    @qualification_errors&.each { |message| @post.errors.add(:base, message) }
+    Qualification.prune_unused!
+    saved
+  end
+
+  # 必要な資格の欄の資格名を、資格(今ある資格か、その場で登録した資格)に直す。
+  # 名前を消した行は、その条件を削除する。名前も資格も無い新しい行は送らない(Post の reject_if)
+  def resolve_qualification_names(attributes)
+    return attributes if attributes.blank?
+
+    @qualification_errors = []
+    attributes.each_value do |row|
+      next unless row.key?(:qualification_name)
+
+      # 名前は残す(保存できずに画面を出し直したとき、入れた名前のまま見せる)
+      name = row[:qualification_name] = Qualification.clean_name(row[:qualification_name])
+      if name.empty?
+        row[:_destroy] = "1" if row[:id].present?
+        row[:qualification_id] = ""
+        next
+      end
+
+      qualification = Qualification.named(name)
+      if qualification.persisted?
+        row[:qualification_id] = qualification.id
+      else
+        @qualification_errors << "資格「#{qualification.name}」を登録できませんでした（#{qualification.errors.full_messages.to_sentence}）"
+        row[:qualification_id] = ""
+      end
+    end
+    attributes
+  end
+
   # 必要な資格の入力欄を1行ぶん空欄で用意しておく(fields_forは既存の分しか描かないため)
   def build_blank_requirement(post)
     post.post_qualification_requirements.build(required_count: 1)
@@ -248,8 +290,9 @@ class PostsController < ApplicationController
       :break_end,
       :staff_guide,
       :burden,
-      post_qualification_requirements_attributes: [ :id, :qualification_id, :required_count, :_destroy ]
+      post_qualification_requirements_attributes: [ :id, :qualification_id, :qualification_name, :required_count, :_destroy ]
     )
+    resolve_qualification_names(permitted[:post_qualification_requirements_attributes])
     permitted.delete(:rotation_type) unless %w[single_post fixed].include?(permitted[:rotation_type])
     permitted
   end

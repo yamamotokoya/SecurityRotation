@@ -39,7 +39,20 @@ module RotationsHelper
     return "資格者が足りない" unless check.qualification_ok
     return "A以上が足りない" unless check.a_ok
 
-    "任せ方を確かめる"
+    # 残りは、重要な配置場所(を含むローテーション)に D(要注意人物)の人が入っているとき
+    "要注意の人がいる"
+  end
+
+  # 重要な配置場所(を含むローテーション)のカードに D(要注意人物)の人が入っているときの一言。カードに残す
+  # (手動で入れたときは上の帯でも知らせる。CautionPlacementAlert)。当てはまらなければ nil
+  def important_member_caution_text(post, check)
+    return if check.caution_ok || (names = caution_names(check.staffs)).nil?
+
+    if post.important?
+      "重要な配置場所に、要注意（D）の#{names}が入っています"
+    else
+      "重要な配置場所「#{important_posts_in_cluster(post).map(&:name).join('」「')}」のあるローテーションに、要注意（D）の#{names}が入っています"
+    end
   end
 
   # 「気をつけること」の1行。places はその話の配置場所(押すとそのカードへ飛ぶ)。班全体の話は places が空

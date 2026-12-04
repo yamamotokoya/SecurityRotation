@@ -21,7 +21,6 @@
   name_badges = lambda do |post|
     safe_join([
       tag.span(post.name, class: "switch-name-text"),
-      (tag.span("基本", class: "badge badge-base", title: "基本の配置場所。自動でその日の「必要な配置場所」に設定されます") if post.base_post?),
       burden_skulls(post)
     ].compact, " ")
   end
@@ -41,7 +40,6 @@
           <div class="switch-name">
             <span class="switch-kind">ローテーション</span>
             <strong class="switch-group-name"><%= group_code %></strong>
-            <% if groups_by_name[group_code]&.base_rotation? %><span class="badge badge-base" title="基本のローテーション。入っている配置場所が、自動でその日の「必要な配置場所」に設定されます">基本</span><% end %>
             <span class="switch-meta">必要 <%= active_count %> / <%= posts_in_group.size %>カ所</span>
             <% if group_edit_return_to && (group = groups_by_name[group_code]) %>
               <%= link_to "ローテーションを編集", edit_rotation_group_path(group, return_to: group_edit_return_to),

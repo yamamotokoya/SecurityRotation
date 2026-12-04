@@ -6,10 +6,9 @@
   <div class="page-header">
     <div>
       <h1 class="page-title">配置場所の登録・編集</h1>
-      <p class="page-subtitle">現場の配置場所を登録し、毎日使うものを<span class="badge badge-base">基本</span>の配置場所にします。最初に1回決めておけば、毎日は<%= link_to "配置場所の画面", posts_path %>で足す・外すだけです。</p>
+      <p class="page-subtitle">現場の配置場所を登録し、毎日使うものを基本の配置場所にします。最初に1回決めておけば、毎日は<%= link_to "配置場所の画面", posts_path %>で足す・外すだけです。</p>
     </div>
     <div class="header-actions">
-      <%= link_to "資格", qualifications_path, class: "btn btn-outline" %>
       <%= link_to "＋ 配置場所を登録", new_post_path, class: "btn btn-primary" %>
     </div>
   </div>
@@ -22,8 +21,6 @@
       <p>「＋ 配置場所を登録」から、人を配置する場所（例: 正面ゲート・受付）を登録してください。</p>
     </div>
   <% else %>
-    <%# 基本のローテーション(RotationGroup の先頭)の名前。ローテーションの欄に「基本」の印を付ける %>
-    <% base_rotation_names = RotationGroup.base_rotations.pluck(:name).to_set %>
     <%# 必要な時間が空のときの時間(その配置場所のローテーションの時間。まだ無ければ現場の始業・終業。Site の先頭) %>
     <% groups_by_name = RotationGroup.all.index_by(&:name) %>
     <%# まだどのローテーションにも入っていない交代ありの配置場所は、チェックを付けて、そのままローテーションを作れる
@@ -59,7 +56,6 @@
               <span class="manage-pick-space" aria-hidden="true"></span>
             <% end %>
             <%= link_to post.name, post, class: "manage-name-link" %>
-            <% if post.base_post? %><span class="badge badge-base" title="基本の配置場所。自動でその日の「必要な配置場所」に設定されます">基本</span><% end %>
             <%= burden_skulls(post) %>
             <% if post.condition_text %><span class="manage-condition"><%= post.condition_text %></span><% end %>
             <% if post.need_label %><span class="manage-condition" title="この時間だけ人が入ります"><%= post.need_label %>だけ</span><% end %>
@@ -69,7 +65,7 @@
           <div class="manage-group">
             <span class="manage-label">ローテーション</span>
             <% if post.in_cycle? %>
-              「<%= post.rotation_group_code %>」<% if base_rotation_names.include?(post.rotation_group_code) %><span class="badge badge-base" title="基本のローテーション。入っている配置場所が、自動でその日の「必要な配置場所」に設定されます">基本</span><% end %>
+              「<%= post.rotation_group_code %>」
             <% else %>
               <span class="text-muted">なし（<%= post.rotation_type_text %>）</span>
             <% end %>

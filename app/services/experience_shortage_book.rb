@@ -13,6 +13,8 @@
 #   (自動配置は重要な配置場所に S → A → B → C の順に入れ、D は入れない。StaffAllocator・Staff の先頭)
 # 文は「いません」の形の注意にそろえる(説明に読めて見落とされたため。2026-12-04 本番の画面の見直し)。
 # 評価(S〜D)の意味は、時間割の画面の「お知らせ」の中の凡例(StaffsHelper#grade_legend)で見られる
+# - 重要な配置場所に、その時間に D(要注意人物)の人が入っている(手動で入れたときなど。2026-12-04 本番の画面の見直し 8)
+#   →「…「正面ゲート」（重要）に要注意（D）の山田さんが入っています」(CautionPlacementAlert)
 # - 「A以上が◯人は必要」の配置場所で、その時間の A以上が足りない(入っている人数より多くは求めない)
 #   →「…「正面ゲート」（A以上 1名必要）に A以上の人がいません」
 # 知らせないこと:
@@ -27,7 +29,8 @@ class ExperienceShortageBook
   MAX_TIMES = QualificationShortageBook::MAX_TIMES
 
   # kind: :first_only(全員初めて) / :cd_only(全員 C・D) / :first_cd(両方) / :important_cd(重要な配置場所に C・D だけ) /
-  #       :a_short(A以上が足りない)。have は :a_short のときの A以上の人数
+  #       :important_d(重要な配置場所に D の人) / :a_short(A以上が足りない)。
+  #       have は :a_short のときの A以上の人数、:important_d のときの D の人の名前の配列
   Segment = Data.define(:post, :kind, :from, :to, :have, :group_ids)
 
   def initialize(date)
@@ -78,6 +81,8 @@ class ExperienceShortageBook
       end
     end
     found << [ :important_cd, nil ] if post.important? && cd_only
+    cautious = people.select { |staff| @score_book.caution?(staff) }
+    found << [ :important_d, cautious.map(&:name) ] if post.important? && cautious.any?
     need = [ post.min_a_count.to_i, people.size ].min
     have = people.count { |staff| @score_book.a_or_above?(staff) }
     found << [ :a_short, have ] if have < need
@@ -98,6 +103,7 @@ class ExperienceShortageBook
     when :cd_only then "#{place}（#{post.required_count}名）に B以上の人がいません（C・D の人だけです）"
     when :first_cd then "#{place}（#{post.required_count}名）は、ここが初めての人だけで、B以上の人もいません"
     when :important_cd then "#{place}（重要）に B以上の人がいません（C・D の人だけです）"
+    when :important_d then "#{place}（重要）に要注意（D）の#{segments.flat_map(&:have).uniq.map { |name| "#{name}さん" }.join("、")}が入っています"
     when :a_short
       segments.all? { |segment| segment.have.zero? } ? "#{place}（A以上 #{post.min_a_count}名必要）に A以上の人がいません" : "#{place}（A以上 #{post.min_a_count}名必要）は A以上が足りません"
     end

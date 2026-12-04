@@ -4,6 +4,8 @@ class RotationsController < ApplicationController
   # ［配置から時間割まで作る］は時間割のコマを変えるので、変更の記録に残す(ScheduleChangeRecording)。
   # 記録の言葉は「時間割の〜作成」の形にする(Funnel::SCHEDULE_CREATED_SUMMARY で「時間割を作った」と数える)
   include ScheduleChangeRecording
+  # D(要注意)の人を手動で重要な配置場所に入れたときの知らせ
+  include CautionPlacementAlert
   # 見本(DemoSite の先頭)で初めて時間割を作ったら、/numbers の「見本で時間割を作った」に1人足す
   include DemoScheduleCounting
   count_demo_first_schedule_on only: :daily_plan
@@ -186,6 +188,8 @@ class RotationsController < ApplicationController
     work_day.update!(assignments: assignments, unassigned_staff_ids: unassigned, assignment_notes: notes,
                      standby_groups: standby.reject { |_, ids| ids.empty? },
                      schedule_outdated: work_day.schedule_outdated || ScheduleSlot.where(work_date: Current.work_date).exists?)
+    # D(要注意)の人を重要な配置場所(を含むローテーション・その待機)に入れたら、止めずに知らせる(画面は読み直すので flash に入れる)
+    add_caution_alert(caution_move_messages(moves))
 
     render json: { status: "success" }
   rescue => e

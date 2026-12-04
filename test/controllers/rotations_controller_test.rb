@@ -178,7 +178,7 @@ class RotationsControllerTest < ActionDispatch::IntegrationTest
 
     get rotation_path
     assert_select ".caution-list", text: /「正面ゲート」は重要な配置場所ですが、要注意（D）の大川さんが入ります。/
-    assert_select "[data-post-card='#{gate.id}'] .pill-warn", text: "任せ方を確かめる"
+    assert_select "[data-post-card='#{gate.id}'] .pill-warn", text: "要注意の人がいる"
   end
 
   test "以前の方針の名前で保存した日も、方針の選択肢は新しい名前で選ばれる" do

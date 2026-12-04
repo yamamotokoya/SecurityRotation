@@ -45,6 +45,8 @@ class Staff < ApplicationRecord
   # ★ 追加: 持っている資格
   has_many :staff_qualifications, dependent: :destroy
   has_many :qualifications, through: :staff_qualifications
+  # スタッフの登録・編集で、その場で足す資格の名前(「、」区切り。StaffsController で資格に直す。Qualification の先頭)
+  attr_accessor :new_qualification_names
 
   # 空文字はNULLとして扱う(DBのユニークインデックスは空文字同士を重複とみなすため)
   # 社員番号は全角で入れても半角にそろえて保存する(「１２３－４」→「123-4」)。

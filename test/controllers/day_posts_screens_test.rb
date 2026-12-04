@@ -23,7 +23,7 @@ class DayPostsScreensTest < ActionDispatch::IntegrationTest
     assert_select "section.switch-card[aria-label=?]", "ローテーション「検証正面」" do
       assert_select ".switch-row-head button.day-switch-on[role=switch][aria-checked=true]"
       assert_select ".switch-row-head input[name=group_code][value=?]", "検証正面"
-      assert_select "li#post_#{@gate.id} .badge-base", text: "基本"
+      assert_select "li#post_#{@gate.id} .badge-base", 0
     end
     assert_select "li#post_#{@dock.id} button.day-switch-off[aria-checked=false]"
     # 前に例外専用だった配置場所も、ふつうの配置場所としてスイッチを出す(例外専用は 2026-11-26 に外した)
@@ -54,14 +54,13 @@ class DayPostsScreensTest < ActionDispatch::IntegrationTest
     assert_select ".posts-pagination", 0
   end
 
-  test "登録・編集の画面は、配置場所の一覧と［配置場所を登録］［資格］を出し、各行から編集へ行ける" do
+  test "登録・編集の画面は、配置場所の一覧と［配置場所を登録］を出し、各行から編集へ行ける" do
     get manage_posts_path
     assert_response :success
     assert_select ".btn-primary", 1
     assert_select "a.btn-primary[href=?]", new_post_path, text: /配置場所を登録/
-    assert_select "a[href=?]", qualifications_path, text: "資格"
     assert_select "#post_#{@gate.id}" do
-      assert_select ".badge-base", text: "基本"
+      assert_select ".badge-base", 0
       assert_select ".manage-group", text: /「検証正面」/
       assert_select "a[href=?]", edit_post_path(@gate, return_to: manage_posts_path), text: "編集"
     end

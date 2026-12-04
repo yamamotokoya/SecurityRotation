@@ -108,7 +108,7 @@ class DemosTest < ActionDispatch::IntegrationTest
   test "見本で使える画面は開ける" do
     start_demo
     [ rotation_url, board_rotation_groups_url, rotation_groups_url, staffs_url, posts_url, ng_pairs_url,
-      qualifications_url, help_url ].each do |url|
+      help_url ].each do |url|
       get url
       assert_response :success, url
     end

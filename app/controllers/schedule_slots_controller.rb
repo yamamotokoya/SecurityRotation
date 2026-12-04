@@ -1,5 +1,7 @@
 class ScheduleSlotsController < ApplicationController
   include ScheduleChangeRecording
+  # D(要注意)の人を手動で重要な配置場所のコマに入れたときの知らせ
+  include CautionPlacementAlert
   before_action :set_schedule_slot, only: %i[update swap change]
   # 済んだ日のマスは見るだけ(日付は、そのマスの日付で見る。WorkDay.closed? の先頭)
   refuse_on_closed_day only: %i[update swap change]
@@ -13,8 +15,10 @@ class ScheduleSlotsController < ApplicationController
       return render json: { status: "error", errors: [ OPEN_POST_SWAP_MESSAGE ] }, status: :unprocessable_entity
     end
 
+    caution_before = caution_duty_marks([ schedule_slot_params[:staff_id].presence || @schedule_slot.staff_id ], @schedule_slot.work_date)
     if @schedule_slot.update(schedule_slot_params)
       warn_early_arrivals([ @schedule_slot ])
+      add_caution_alert(caution_duty_messages(caution_before, [ @schedule_slot.staff_id ], @schedule_slot.work_date))
       render json: { status: "success", slot: @schedule_slot }
     else
       render json: { status: "error", errors: @schedule_slot.errors.full_messages }, status: :unprocessable_entity
@@ -33,6 +37,8 @@ class ScheduleSlotsController < ApplicationController
       return
     end
 
+    moved_ids = [ @schedule_slot.staff_id, target_slot.staff_id ]
+    caution_before = caution_duty_marks(moved_ids, @schedule_slot.work_date)
     ScheduleSlot.transaction do
       source_staff_id = @schedule_slot.staff_id
 
@@ -40,6 +46,7 @@ class ScheduleSlotsController < ApplicationController
       target_slot.update!(staff_id: source_staff_id)
     end
     warn_early_arrivals([ @schedule_slot, target_slot ])
+    add_caution_alert(caution_duty_messages(caution_before, moved_ids, @schedule_slot.work_date))
 
     render json: { status: "success" }
   rescue ActiveRecord::RecordInvalid => e
@@ -63,6 +70,7 @@ class ScheduleSlotsController < ApplicationController
       return
     end
 
+    caution_before = caution_duty_marks([ slot.staff_id ], slot.work_date)
     ScheduleSlot.transaction do
       # 同じ人・同じ時刻の変更は1つ(ローテーションをまたいでも)
       ScheduleOverride.where(work_date: slot.work_date, staff_id: slot.staff_id).select { |c| c.start_minute == slot.start_minute }.each(&:destroy!)
@@ -82,6 +90,7 @@ class ScheduleSlotsController < ApplicationController
 
     if @changed
       flash[:notice] = change_notice(slot, to)
+      add_caution_alert(caution_duty_messages(caution_before, [ slot.staff_id ], slot.work_date))
       render json: { status: "success" }
     else
       render json: { status: "error", message: "時間割の作り直しに失敗したため、変えませんでした。" }, status: :unprocessable_entity

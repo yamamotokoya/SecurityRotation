@@ -131,6 +131,6 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
 
     get rotation_url
     assert_select ".caution-list", text: /「西園」のローテーションには重要な配置場所「正面ゲート」があり、要注意（D）の大川さんが交代で入ります。/
-    assert_select "[data-post-card='#{lot.id}'] .pill-warn", text: "任せ方を確かめる"
+    assert_select "[data-post-card='#{lot.id}'] .pill-warn", text: "要注意の人がいる"
   end
 end

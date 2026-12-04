@@ -15,6 +15,8 @@ class RosterStaffsController < ApplicationController
     end
 
     staff.destroy_from_roster!(reason:)
+    # この人だけが持っていた資格は消す(Qualification の先頭)
+    Qualification.prune_unused!(staff.organization)
     notice =
       if reason == "retired"
         "「#{staff.name}」さんを退職として会社の名簿から削除しました。出勤の記録は残ります。"

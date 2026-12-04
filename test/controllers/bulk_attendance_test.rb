@@ -52,4 +52,13 @@ class BulkAttendanceTest < ActionDispatch::IntegrationTest
     assert_select "input[type=checkbox][form=bulk-attend-form][value=?]", staffs(:one).id.to_s, count: 0
     assert_select "form#bulk-attend-form[action=?]", attend_staffs_path
   end
+
+  # 2026-12-04 本番の画面の見直し 14: スイッチ(すぐ保存)とチェック(まとめて)の使い分けを一言で。まとめては確かめてから
+  test "出勤登録の上に使い分けの一言があり、まとめて出勤にする前に確認を出す" do
+    get staffs_url
+
+    assert_select ".day-posts-lead", text: /スイッチは押すとすぐ保存されます。休みの人をまとめて出勤にするときは、チェックを付けて/
+    assert_select "form#bulk-attend-form[data-turbo-confirm=?]", "チェックを付けた人を出勤にします。よろしいですか？"
+    assert_select ".attendance-card[data-bulk-select-confirm-value=?]", "%{count}人を出勤にします。よろしいですか？"
+  end
 end
