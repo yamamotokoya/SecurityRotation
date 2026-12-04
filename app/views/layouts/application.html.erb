@@ -229,6 +229,11 @@
 
     <%= yield %>
 
+    <%# 押すとすぐ保存されるスイッチの「保存しました」(save_toast_controller.js)。画面の下に数秒だけ出す %>
+    <div class="save-toast no-print" data-controller="save-toast" role="status" aria-live="polite" aria-atomic="true">
+      <span class="save-toast-text" data-save-toast-target="text"></span>
+    </div>
+
     <footer class="site-footer no-print">
       <%= link_to "利用規約", terms_path %>
       <%= link_to "プライバシーポリシー", privacy_path %>

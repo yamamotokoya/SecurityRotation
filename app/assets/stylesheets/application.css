@@ -389,6 +389,33 @@ table { font-family: inherit; }
 .flash-notice { background-color: var(--ok-bg); color: var(--ok-text); border-color: #BFE0CD; }
 .flash-alert { background-color: var(--warn-bg); color: var(--warn-text); border-color: #F3C9A4; }
 
+/* 押すとすぐ保存されるスイッチの「保存しました」(layouts/application・save_toast_controller.js)。
+   画面の上のお知らせが見えない位置でも分かるように、画面の下に数秒だけ出す */
+.save-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  z-index: 1000;
+  transform: translate(-50%, 8px);
+  max-width: calc(100% - 32px);
+  width: max-content;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background: var(--navy);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 4px 12px rgba(20, 33, 61, 0.18);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
+}
+.save-toast.is-shown { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.save-toast.save-toast-failed { background: var(--warn-bg); color: var(--warn-text); border: 1px solid #F3C9A4; }
+.save-toast-text:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .save-toast { transition: none; } }
+
 /* 個人プランで上限に当たったときのプランの案内(shared/_plan_guide。PlanGuide の先頭)。
    オレンジは使わず、白地・細い線で控えめに。フラッシュの下に出すときは少しあける */
 .plan-guide { margin-top: 10px; font-size: 14px; line-height: 1.7; color: var(--text); }

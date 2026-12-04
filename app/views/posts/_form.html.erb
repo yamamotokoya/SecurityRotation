@@ -122,7 +122,7 @@
 
     <%# 必要な時間(Post の先頭)。空なら一日中。時間割は、この時間だけこの配置場所に人を回す %>
     <div class="form-group need-time-group">
-      <span class="form-label" id="post-need-time-label">必要な時間（なくてもよい）</span>
+      <span class="form-label" id="post-need-time-label">必要な時間（この配置場所に人が要る時間・なくてもよい）</span>
       <div class="need-time-row" role="group" aria-labelledby="post-need-time-label">
         <%= f.time_field :need_start, value: post.need_start, class: "form-control form-control-narrow", "aria-label": "必要な時間の始まり" %>
         <span class="need-time-sep">〜</span>
@@ -130,13 +130,13 @@
       </div>
       <p class="form-help">
         この配置場所に人が要る時間です（例: お昼の窓口 11:00〜14:00、閉館の見回り 16:30〜17:00）。空なら一日中です。
-        時間割では、この時間だけこの配置場所に人が入り、ほかの時間は休憩になります（交代なしの配置は待機。休憩は下の「休憩の時間」で決めます）。終わりが始まりより前なら、次の日の時刻です（例: 22:00〜02:00）。
+        時間割では、この時間だけこの配置場所に人が入り、ほかの時間は休憩になります（交代なしの配置は待機。休憩は下の「休憩の時間」で決めます）。
       </p>
     </div>
 
     <%# 休憩の時間(Post の先頭。交代なしの配置だけ)。空なら決めない %>
     <div class="form-group need-time-group">
-      <span class="form-label" id="post-break-time-label">休憩の時間（交代なしの配置だけ・なくてもよい）</span>
+      <span class="form-label" id="post-break-time-label">休憩の時間（交代なしの配置の人が休む時間・なくてもよい）</span>
       <div class="need-time-row" role="group" aria-labelledby="post-break-time-label">
         <%= f.time_field :break_start, value: post.break_start, class: "form-control form-control-narrow", "aria-label": "休憩の時間の始まり" %>
         <span class="need-time-sep">〜</span>
@@ -147,6 +147,10 @@
         「必要な時間」と一緒に決められます（例: 必要な時間 9:00〜17:00、休憩の時間 12:00〜13:00）。交代ありの配置・ローテーションの配置場所では使いません（余った人が順番に休みます）。
       </p>
     </div>
+
+    <%# 夜勤の時刻(Post#apply_time_windows・needed_between?・break_windows)。終わりが始まり以前なら翌日の時刻。
+        夜勤のローテーションのコマ(翌02:00 = 26:00)とも、1日ずらした同じ時刻として比べる %>
+    <p class="form-help post-night-note">夜勤のとき: 2つの時間とも、終わりが始まりより前なら次の日の時刻として扱います（例: 22:00〜02:00 は翌2:00まで）。夜勤の勤務（例: 22:00〜6:00）の夜中のコマとも、同じ時刻として合わせます（例: 休憩の時間 02:00〜03:00 は、夜中の2:00〜3:00）。</p>
   </div>
 
   <%# 必要な資格と有資格者の人数。資格は今ある資格から選ぶか、新しい名前を入れてその場で登録する

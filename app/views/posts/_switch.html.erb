@@ -13,7 +13,7 @@
   </span>
 <% else %>
 <%= button_to url, method: :post, params: fields.merge(return_to: return_to).compact,
-      form: { class: "day-switch-form", data: { turbo_frame: "_top" } },
+      form: { class: "day-switch-form", data: { turbo_frame: "_top", save_toast: true } },
       class: "day-switch day-switch-#{state}", role: "switch",
       aria: { checked: state == :mixed ? "mixed" : (state == :on).to_s, label: label },
       title: state == :on ? "押すと不要にします" : "押すと必要にします" do %>

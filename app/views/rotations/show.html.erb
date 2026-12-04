@@ -151,8 +151,11 @@
                 <%= f.submit "配置を自動で組み直す", name: nil, class: "btn btn-outline",
                       data: { turbo_confirm: redo_confirm } %>
               </div>
-              <p class="form-help policy-actions-help">
-                手動で直した配置は消えて、自動の配置からやり直します。直した配置のまま時間割を作るときは、カードの下のボタンを押します。
+              <%# ［配置を自動で組み直す］と［この配置で時間割を再作成する］の違いを、どちらの近くにも同じ形で書く
+                  (組み直す = DailyPlanBuilder で人の割り振りから。再作成 = generate_by_code で今の配置のまま時間割だけ) %>
+              <p class="form-help policy-actions-help redo-plan-help">
+                <strong>組み直す</strong>: 人の割り振りから自動でやり直し、時間割も<%= @schedule_exists ? "作り直します" : "作ります" %>。手動で直した配置<%= "と、時間割で変えたマス" if @schedule_exists %>は消えます。
+                今の配置のまま時間割だけ<%= @schedule_exists ? "作り直す" : "作る" %>ときは、カードの下の［この配置で時間割を<%= @schedule_exists ? "再作成する" : "作る" %>］を押します。
               </p>
             <% end %>
           </div>
@@ -340,7 +343,8 @@
                         class: "btn btn-large #{@assignments_stale ? 'btn-outline' : 'btn-submit-schedule'}",
                         data: { turbo_confirm: make_confirm } %>
           <p class="form-help make-schedule-help">
-            上の配置（ドラッグで直した分も含む）で、ローテーションごとに交代と休憩の時間割を<%= @schedule_exists ? "作り直します。時間割で変えたマスは残ります" : "作ります" %>。
+            <% if @schedule_exists %><strong>再作成</strong>: <% end %>上の配置（ドラッグで直した分も含む）のまま、ローテーションごとに交代と休憩の時間割<%= @schedule_exists ? "だけを作り直します。時間割で変えたマスは残ります" : "を作ります" %>。
+            <% unless @assignments_stale %>人の割り振りから自動でやり直すときは、上の「配置の方針」の［配置を自動で組み直す］を使います（手動で直した配置は消えます）。<% end %>
           </p>
         </div>
         <% end %>

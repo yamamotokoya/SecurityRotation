@@ -25,7 +25,7 @@
     <% if staff.name_kana %><span class="staff-kana"><%= staff.name_kana %></span><% end %>
   </div>
   <%= button_to toggle_attendance_staff_path(staff), method: :post,
-        form: { class: "day-switch-form", data: { turbo_frame: "_top" } },
+        form: { class: "day-switch-form", data: { turbo_frame: "_top", save_toast: true } },
         class: "day-switch day-switch-#{is_working ? 'on' : 'off'} attendance-switch", role: "switch",
         aria: { checked: is_working.to_s, label: "#{staff.name}さんの出勤" },
         title: is_working ? "押すと休みにします" : "押すと出勤にします" do %>

@@ -83,4 +83,48 @@ class ScreenReviewWordingTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_no_match(/1つ前/, response.body)
   end
+
+  test "スタッフの登録: 所属先に例と空欄でよいこと、社員番号に同じ人として扱われることを添える" do
+    get new_staff_url
+    assert_select "label[for=staff_branch_name]", text: "所属先（例: 東京支社・協力会社の名前）"
+    assert_select "#staff_branch_name[aria-describedby=staff-branch-help]"
+    assert_select "#staff-branch-help", text: /空欄でもかまいません/
+    assert_select "label[for=staff_employee_number]", text: "社員番号（なくてもよい）"
+    assert_select "#staff_employee_number[aria-describedby=staff-employee-number-help]"
+    assert_select "#staff-employee-number-help", text: /同じ社員番号（と同じ氏名）で登録すると同じ人として扱われ、資格と「同じ日にほかの現場でも出勤」の知らせがつながります/
+    assert_select "#staff-employee-number-help", text: /社員番号が無いと、別の人として登録されます/
+  end
+
+  test "配置場所の登録: 必要な時間と休憩の時間の見出しを言い分け、夜勤の時刻の扱いを添える" do
+    get new_post_url
+    assert_select "#post-need-time-label", text: "必要な時間（この配置場所に人が要る時間・なくてもよい）"
+    assert_select "#post-break-time-label", text: "休憩の時間（交代なしの配置の人が休む時間・なくてもよい）"
+    assert_select ".post-night-note", text: /終わりが始まりより前なら次の日の時刻として扱います（例: 22:00〜02:00 は翌2:00まで）/
+  end
+
+  test "押すとすぐ保存されるスイッチに「保存しました」の印を付け、読み上げ用の表示を1つ出す" do
+    Staff.create!(name: "スイッチの人")
+    Post.create!(name: "スイッチの門", required_count: 1, rotation_type: "single_post")
+    get staffs_url
+    assert_select ".save-toast[data-controller=save-toast][aria-live=polite][role=status]", 1
+    assert_select ".save-toast [data-save-toast-target=text]", 1
+    assert_select "form.day-switch-form[data-save-toast] button.attendance-switch"
+    get posts_url
+    assert_select "form.day-switch-form[data-save-toast] button.day-switch"
+  end
+
+  test "配置の画面: ［配置を自動で組み直す］と［この配置で時間割を再作成する］の違いを、両方の近くに書く" do
+    RotationGroup.create!(name: "正門・東口", rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
+                          end_time: Time.zone.parse("12:00"), slot_duration_minutes: 60)
+    Post.create!(name: "正門", rotation_type: "multi_post", rotation_group_code: "正門・東口", base_post: true)
+    Post.create!(name: "東口", rotation_type: "multi_post", rotation_group_code: "正門・東口", base_post: true)
+    2.times { |i| Staff.create!(name: "出勤#{i}", employee_number: "出勤#{i}").work_histories.create!(work_date: Date.current) }
+    post daily_plan_rotation_url, params: { policy: "standard" }
+    get rotation_url
+
+    assert_select "details#step3 .redo-plan-help", text: /人の割り振りから自動でやり直し、時間割も作り直します。手動で直した配置と、時間割で変えたマスは消えます/
+    assert_select "details#step3 .redo-plan-help", text: /［この配置で時間割を再作成する］/
+    assert_select "#make-schedule .make-schedule-help", text: /のまま、ローテーションごとに交代と休憩の時間割だけを作り直します。時間割で変えたマスは残ります/
+    assert_select "#make-schedule .make-schedule-help", text: /［配置を自動で組み直す］/
+  end
 end
