@@ -1,0 +1,74 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "40613a99375e95f074a34ceb4632ef67235363fe856bb3594881cf66bfc521a0",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/funnel.rb",
+      "line": 386,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "scope.where(:organizations => ({ :id => ids })).where(\"#{table}.created_at <= organizations.trial_ends_at\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Funnel",
+        "method": "within_trial"
+      },
+      "user_input": "table",
+      "confidence": "Weak",
+      "cwe_id": [
+        89
+      ],
+      "note": "table は funnel.rb の中で決めた表の名前だけを渡している(利用者の入力は入らない)"
+    },
+    {
+      "warning_type": "Dangerous Send",
+      "warning_code": 23,
+      "fingerprint": "43b722a03c22f4f0dcdcc7e466098a84f02e642c616b1b66ea1f64f39f463bd7",
+      "check_name": "Send",
+      "message": "User controlled method execution",
+      "file": "app/controllers/record_exports_controller.rb",
+      "line": 20,
+      "link": "https://brakemanscanner.org/docs/warning_types/dangerous_send/",
+      "code": "RecordCsv.new(Current.site, parse_date(params[:from]), parse_date(params[:to])).public_send(params[:kind].to_s)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "RecordExportsController",
+        "method": "show"
+      },
+      "user_input": "params[:kind].to_s",
+      "confidence": "High",
+      "cwe_id": [
+        77
+      ],
+      "note": "kind は直前で KINDS.key?(kind) で決まった値に絞っている(record_exports_controller の KINDS 以外は通らない)"
+    },
+    {
+      "warning_type": "File Access",
+      "warning_code": 16,
+      "fingerprint": "6dac3d7e86ada9e5df6eaa58769ea127e87e3a0f3ccadea265880911bc383d4c",
+      "check_name": "SendFile",
+      "message": "Model attribute used in file name",
+      "file": "app/controllers/templates_controller.rb",
+      "line": 17,
+      "link": "https://brakemanscanner.org/docs/warning_types/file_access/",
+      "code": "send_file(FreeTemplate.find_by_slug(params[:slug]).file_path, :type => FreeTemplate.find_by_slug(params[:slug]).content_type, :disposition => \"attachment\", :filename => FreeTemplate.find_by_slug(params[:slug]).filename)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "TemplatesController",
+        "method": "show"
+      },
+      "user_input": "FreeTemplate.find_by_slug(params[:slug]).file_path",
+      "confidence": "Medium",
+      "cwe_id": [
+        22
+      ],
+      "note": "FreeTemplate はコードに書いた決まった一覧から slug で探すだけで、ファイルの場所は利用者が決められない"
+    }
+  ],
+  "brakeman_version": "8.1.1"
+}

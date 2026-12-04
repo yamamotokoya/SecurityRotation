@@ -5,6 +5,10 @@ require "test_helper"
 class TroublePhotoTest < ActiveSupport::TestCase
   def upload(name, type) = Rack::Test::UploadedFile.new(file_fixture(name).to_s, type)
 
+  test "本番で写真を縮める部品(ruby-vips)が入っている(image_processing 2 からは自動で入らない)" do
+    assert Gem.loaded_specs.key?("ruby-vips"), "Gemfile に ruby-vips が無いと、本番で写真を受け付けなくなる"
+  end
+
   test "JPEG の位置情報(EXIF)を残さない" do
     assert_includes file_fixture("trouble_photo_with_gps.jpg").binread, "Exif\x00\x00".b
     data = TroublePhoto.prepare(upload("trouble_photo_with_gps.jpg", "image/jpeg"))[:io].read

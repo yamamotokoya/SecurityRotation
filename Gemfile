@@ -44,7 +44,9 @@ gem "kamal", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+gem "image_processing", "~> 2.0", ">= 2.0.3"
+# トラブル報告の写真を縮める(TroublePhoto が require "vips" で使う)。image_processing 2 からは自動で入らないので明示する。libvips の無い手元でも起動できるよう、読み込みは使うときだけ
+gem "ruby-vips", "~> 2.2", require: false
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
@@ -86,3 +88,6 @@ gem "csv"
 
 # 月額の支払い(Stripe Checkout・カスタマーポータル・Webhook)
 gem "stripe"
+
+# json は 2.x のまま安全な版にとどめる(2026-12-04。3.x は大きな変更のため、上げるときは別に確かめる)
+gem "json", "~> 2.21", ">= 2.21.2"

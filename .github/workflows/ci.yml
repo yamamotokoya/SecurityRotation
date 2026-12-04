@@ -5,7 +5,7 @@ on:
   push:
     branches: [ main ]
 
-# 実行環境は ubuntu-24.04 に固定する(2026-12-04)。ubuntu-latest が 26.04 になり、本番と同じ Ruby 4.0.1 が
+# 実行環境は ubuntu-24.04 に固定する(2026-12-04)。ubuntu-latest が 26.04 になり、当時の Ruby 4.0.1 が
 # setup-ruby に用意されず全ジョブが落ちたため。Ruby を上げるときは .ruby-version・Dockerfile とそろえてから外す
 jobs:
   scan_ruby:
