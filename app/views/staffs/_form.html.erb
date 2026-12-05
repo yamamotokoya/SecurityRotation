@@ -18,7 +18,7 @@
         <%= f.label :employee_number, "社員番号（なくてもよい）", class: "form-label" %>
         <%= f.text_field :employee_number, class: "form-control", aria: { describedby: "staff-employee-number-help" } %>
         <%# 社員番号と氏名が同じなら、会社の名簿の同じ人として扱う(StaffsController#handle_roster_match。会社の設定の画面と同じ説明) %>
-        <p class="form-help" id="staff-employee-number-help">ほかの現場でも、同じ社員番号（と同じ氏名）で登録すると同じ人として扱われ、資格と「同じ日にほかの現場でも出勤」の知らせがつながります（出勤日数と評価は現場ごとに別です）。社員番号が無いと、別の人として登録されます。</p>
+        <p class="form-help" id="staff-employee-number-help">社員番号と氏名が同じなら、ほかの現場でも同じ人として扱います。社員番号が違うか空欄なら、同姓同名でも別の人として扱います。</p>
       </div>
       <div class="form-group col">
         <%= f.label :name, "氏名", class: "form-label required" %>

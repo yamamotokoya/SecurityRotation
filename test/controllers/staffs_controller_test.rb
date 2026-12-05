@@ -221,7 +221,7 @@ class StaffsControllerTest < ActionDispatch::IntegrationTest
 
   test "スタッフの登録・編集の画面に、ほかの現場にもいる人は同じ社員番号で登録すると書く。名簿から選ぶ入口は無い" do
     get manage_staffs_url
-    assert_select ".roster-same-person", text: /同じ社員番号.*資格と「同じ日にほかの現場でも出勤」の知らせがつながります（出勤日数と評価は現場ごとに別です）.*社員番号が無いと、別の人として登録されます/
+    assert_select ".roster-same-person", text: /社員番号と氏名が同じなら.*社員番号が違うか空欄なら、同姓同名でも別の人として扱います/
     assert_no_match "名簿から選んで加える", response.body
   end
 

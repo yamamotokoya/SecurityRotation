@@ -91,8 +91,7 @@ class ScreenReviewWordingTest < ActionDispatch::IntegrationTest
     assert_select "#staff-branch-help", text: /空欄でもかまいません/
     assert_select "label[for=staff_employee_number]", text: "社員番号（なくてもよい）"
     assert_select "#staff_employee_number[aria-describedby=staff-employee-number-help]"
-    assert_select "#staff-employee-number-help", text: /同じ社員番号（と同じ氏名）で登録すると同じ人として扱われ、資格と「同じ日にほかの現場でも出勤」の知らせがつながります/
-    assert_select "#staff-employee-number-help", text: /社員番号が無いと、別の人として登録されます/
+    assert_select "#staff-employee-number-help", text: /社員番号と氏名が同じなら、ほかの現場でも同じ人として扱います。社員番号が違うか空欄なら、同姓同名でも別の人として扱います/
   end
 
   test "配置場所の登録: 必要な時間と休憩の時間の見出しを言い分け、夜勤の時刻の扱いを添える" do
