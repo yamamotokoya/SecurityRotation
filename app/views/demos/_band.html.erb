@@ -4,7 +4,7 @@
   <div class="demo-band-inner">
     <p class="demo-band-text">
       <strong>これは見本です。</strong>
-      <span>入れた内容は保存されず、<%= demo_expires_label(organization) %>ごろに消えます。</span>
+      <span>入れた内容は保存されず、始めてから<%= Organization::DEMO_HOURS %>時間後（<%= demo_expires_label(organization) %>ごろ）に消えます。</span>
       <span>本物のスタッフの名前は入れないでください。</span>
     </p>
     <%= button_to demo_signup_label, demo_path, method: :delete, params: { next: "signup" },

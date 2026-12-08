@@ -3,7 +3,7 @@
 <div class="shared-page">
   <%# 見本(DemoSite の先頭)の共有リンク。スタッフのスマホでどう見えるかを試す画面だと分かるように %>
   <% if @work_day.site.organization.demo? %>
-    <p class="demo-shared-note">これはローテポンの見本です。現場もスタッフも架空のもので、<%= Organization::DEMO_HOURS %>時間で消えます。スタッフにはこの画面がスマホで届きます。</p>
+    <p class="demo-shared-note">これはローテポンの見本です。現場もスタッフも架空のもので、始めてから<%= Organization::DEMO_HOURS %>時間後（<%= demo_expires_label(@work_day.site.organization) %>ごろ）に消えます。スタッフにはこの画面がスマホで届きます。</p>
   <% end %>
   <div class="shared-header">
     <h1 class="page-title"><%= japanese_date_label(@work_day.date) %>の時間割</h1>

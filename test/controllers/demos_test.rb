@@ -25,6 +25,8 @@ class DemosTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_response :success
     assert_select ".demo-band", text: /これは見本です/
+    # 紹介ページの「6時間で消えます」と食い違って見えないよう、時間と時刻を両方書く
+    assert_select ".demo-band", text: /始めてから#{Organization::DEMO_HOURS}時間後（\d+:\d{2}ごろ）に消えます/
     assert_select ".demo-band button", text: "申し込む（#{Organization.trial_label}無料）"
     assert_select ".demo-guide-item", 3
     assert_select ".demo-guide-item.is-next", text: /出勤を選ぶ/

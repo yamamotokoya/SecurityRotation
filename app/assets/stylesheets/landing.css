@@ -99,6 +99,15 @@
   stroke: #FFFFFF;
 }
 .lp .lp-hero .lp-cta { margin-top: 32px; align-items: flex-start; }
+/* 最初の画面(スマホ幅より広いとき)は、申し込みと見本の2つのボタンを横に並べ、説明はその下に置く。
+   縦に積むと、ノートパソコン(1366×768 など)で見本のボタンが画面の外に出るため(2026-12-08) */
+@media (min-width: 641px) {
+  .lp .lp-hero .lp-cta { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 8px; }
+  .lp .lp-hero .lp-cta > .lp-btn { order: 1; }
+  .lp .lp-hero .lp-cta > .lp-demo-form { order: 2; margin: 0; }
+  .lp .lp-hero .lp-cta > .lp-demo-form .lp-btn { white-space: nowrap; }
+  .lp .lp-hero .lp-cta > .lp-cta-note { order: 3; flex-basis: 100%; }
+}
 
 /* 右側の見本(時間割カード + 右下に少し重ねたスマホ)。
    スマホは時間割の下の余白にだけ重ね、表のマス(高橋・田中の列)と下の一文を隠さない */
