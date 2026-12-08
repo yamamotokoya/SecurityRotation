@@ -14,6 +14,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
   FILMING = GuideArticle.find_by_slug("customer-filming-staff")
   DISTANCE = GuideArticle.find_by_slug("regular-customer-distance")
   QUEUE = GuideArticle.find_by_slug("queue-management")
+  VIGILANCE = GuideArticle.find_by_slug("vigilance-rotation")
 
   setup { VisitorMemory.reset! }
   teardown { VisitorMemory.reset! }
@@ -75,7 +76,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     # 一覧(ALL)は公開日の新しい順(同じ日なら、あとから足した記事が上)
     dates = GuideArticle.all.map(&:published_on)
     assert_equal dates.sort.reverse, dates
-    assert_equal "/guide/queue-management", css_select(".lp-guide-item h2 a").first["href"]
+    assert_equal "/guide/vigilance-rotation", css_select(".lp-guide-item h2 a").first["href"]
   end
 
   test "記事(初めての人への教え方): 題名・説明・canonical を持ち、言葉の決まりを守り、ほかの記事とつながる" do
@@ -102,6 +103,30 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
 
     visit "/guide/support-staff-placement"
     assert_select ".lp-prose a[href=?]", "/guide/new-staff-briefing"
+  end
+
+  test "記事(見張りの集中と交代の間隔): 題名・説明・canonical を持ち、言葉の決まりを守り、研究の出典と、ほかの記事へのリンクがある" do
+    visit "/guide/vigilance-rotation"
+    assert_response :success
+    assert_select "title", "#{VIGILANCE.title} | ローテポン"
+    assert_select "h1", VIGILANCE.title
+    assert_select "meta[name=description][content=?]", VIGILANCE.description
+    assert_select "link[rel=canonical][href=?]", "https://app.rotepon.com/guide/vigilance-rotation", count: 1
+    assert_select "a.lp-btn-primary", count: 1
+    assert_select ".lp-prose h1", count: 0
+    css_select(".lp-toc a").each { |a| assert_select ".lp-prose h2#{a['href']}", 1, a["href"] }
+    assert_select ".lp-prose a[href=?]", "/guide/new-staff-briefing"
+    assert_select ".lp-prose a[href=?]", "/guide/regular-customer-distance"
+
+    body = css_select(".lp-prose").text
+    %w[最適 必ず 公平 平等 隊員 ポスト 循環グループ 巡回順 置き場所 班長].each { |word| assert_not_includes body, word, word }
+    assert_no_match(/手で(?!す)/, body)
+    assert_no_match(/置[^場]/, body.gsub("配置", ""))
+    # 作り手の工夫は研究ではなく個人の意見だと書く。研究の出典を書く
+    assert_includes body, "あくまで私の個人的な意見"
+    assert_includes body, "Mackworth, N. H. (1948)"
+    # 負担度は知らせるだけで、自動で交代の間隔や休憩を変えるとは書かない
+    assert_includes body, "変えるかどうかは、責任者が決めます"
   end
 
   test "記事(休憩の偏り): 題名・説明・canonical を持ち、言葉の決まりを守り、ほかの記事とつながる" do
@@ -237,8 +262,8 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     visit "/guide/break-rotation", ip: "198.51.100.8"
 
     rows = Funnel.new(Date.current..Date.current).guide_rows
-    assert_equal [ "記事の一覧", QUEUE.title, DISTANCE.title, FILMING.title, KASUHARA.title, TROUBLE.title, BRIEFING.title, BALANCE.title, CHART.title, PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
-    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
+    assert_equal [ "記事の一覧", VIGILANCE.title, QUEUE.title, DISTANCE.title, FILMING.title, KASUHARA.title, TROUBLE.title, BRIEFING.title, BALANCE.title, CHART.title, PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
+    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
 
     users(:one).update!(operator: true)
     sign_in_as users(:one)
@@ -251,10 +276,10 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     [ "/", "/guide", "/guide/break-rotation" ].each do |path|
       visit path
       assert_select ".lp-footer a[href=?]", "/guide", { count: 1 }, path
-      { "X" => "https://x.com/rotepon_jp", "Threads" => "https://www.threads.com/@rotepon_jp",
-        "Instagram" => "https://www.instagram.com/rotepon_jp" }.each do |name, url|
-        assert_select ".lp-footer a[href=?][target=_blank][rel=noopener]", url, { text: name, count: 1 }, path
-      end
+      assert_select ".lp-footer a[href=?][target=_blank][rel=noopener]", "https://x.com/rotepon_jp", { text: "X", count: 1 }, path
+      # Threads・Instagram は 2026-12-08 にアカウントが停止になったので、リンクを出さない
+      assert_select ".lp-footer a[href*=?]", "threads.com", { count: 0 }, path
+      assert_select ".lp-footer a[href*=?]", "instagram.com", { count: 0 }, path
       organization = css_select("script[type='application/ld+json']").map { |node| JSON.parse(node.text) }
                        .find { |item| item["@type"] == "Organization" }
       assert_equal LandingHelper::SOCIAL_ACCOUNTS.map(&:last), organization["sameAs"], path

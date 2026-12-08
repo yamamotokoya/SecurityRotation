@@ -2,10 +2,9 @@
 module LandingHelper
   # ローテポンの公式アカウント(紹介ページ・現場の手引きのフッターと、構造化データの sameAs に出す)。
   # 名前は文字のリンクで出す(各社のロゴの画像は使わない)
+  # Threads・Instagram は 2026-12-08 にアカウントが永久停止になったため外した
   SOCIAL_ACCOUNTS = [
-    [ "X", "https://x.com/rotepon_jp" ],
-    [ "Threads", "https://www.threads.com/@rotepon_jp" ],
-    [ "Instagram", "https://www.instagram.com/rotepon_jp" ]
+    [ "X", "https://x.com/rotepon_jp" ]
   ].freeze
 
   # 料金の「1日あたり約◯円」の目安(紹介ページの料金・/for-company)。金額は Organization の定数から出す。
