@@ -64,6 +64,10 @@
     <div data-applicant-type-target="corporate" <%= "hidden" if @applicant_type == "personal" %>>
       <div class="form-card">
         <h3>法人プランの申し込み</h3>
+        <%# 法人で検討中の人も、まずお試しから(2026-12-08 作り手の決め・案X)。ログイン中の人・お試しが閉じているときは出さない %>
+        <% if !authenticated? && signup_enabled? %>
+          <p class="form-help apply-trial-hint">まだ試していない方は、先に<%= link_to "#{Organization.trial_label}の無料お試し", signup_path %>から始められます（法人の機能も使えます）。</p>
+        <% end %>
         <p class="form-help">送っていただいたら、2営業日以内に運営者からご連絡し、請求書（カード払いのときはお支払いの案内）をお送りします。</p>
 
         <div class="form-group">

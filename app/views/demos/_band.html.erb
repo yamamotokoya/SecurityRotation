@@ -1,13 +1,14 @@
-<%# 見本(DemoSite の先頭)であることの帯。どの画面でも上に出す。「申し込む」は見本を消してから申し込みの画面へ。
+<%# 見本(DemoSite の先頭)であることの帯。どの画面でも上に出す。「この続きから使う」は切り替えの画面へ(DemoSwitch の先頭。
+    個人の申し込みが閉じているあいだは、見本を消してから法人の申し込みへ)。切り替えの画面そのものでは出さない。
     オレンジはその画面の一番押してほしいボタン(配置から時間割まで作る など)に使うので、ここは紺地の白い枠のボタンにする %>
 <div class="demo-band" role="note">
   <div class="demo-band-inner">
     <p class="demo-band-text">
       <strong>これは見本です。</strong>
-      <span>入れた内容は保存されず、始めてから<%= Organization::DEMO_HOURS %>時間後（<%= demo_expires_label(organization) %>ごろ）に消えます。</span>
+      <span>入れた内容は、始めてから<%= Organization::DEMO_HOURS %>時間後（<%= demo_expires_label(organization) %>ごろ）に消えます。</span>
+      <% if signup_enabled? %><span>続けて使うときは「この続きから使う」から（入れた内容を引き継げます）。</span><% end %>
       <span>本物のスタッフの名前は入れないでください。</span>
     </p>
-    <%= button_to demo_signup_label, demo_path, method: :delete, params: { next: "signup" },
-          class: "btn btn-sm demo-band-btn", form_class: "inline-form demo-band-form" %>
+    <%= demo_signup_button("btn btn-sm demo-band-btn", "inline-form demo-band-form") unless local_assigns[:hide_button] %>
   </div>
 </div>

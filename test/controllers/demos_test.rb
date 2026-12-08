@@ -27,7 +27,7 @@ class DemosTest < ActionDispatch::IntegrationTest
     assert_select ".demo-band", text: /これは見本です/
     # 紹介ページの「6時間で消えます」と食い違って見えないよう、時間と時刻を両方書く
     assert_select ".demo-band", text: /始めてから#{Organization::DEMO_HOURS}時間後（\d+:\d{2}ごろ）に消えます/
-    assert_select ".demo-band button", text: "申し込む（#{Organization.trial_label}無料）"
+    assert_select ".demo-band form[action=?][method=get] button", new_demo_switch_path, text: "この続きから使う（#{Organization.trial_label}無料）"
     assert_select ".demo-guide-item", 3
     assert_select ".demo-guide-item.is-next", text: /出勤を選ぶ/
     # 見本で使えない画面はメニューに出さない。ログアウトの代わりに「見本を終える」
@@ -66,7 +66,7 @@ class DemosTest < ActionDispatch::IntegrationTest
     get board_rotation_groups_url
     assert_response :success
     assert_select ".demo-guide-item.is-done", 3
-    assert_select ".demo-guide-done button", text: /申し込む/
+    assert_select ".demo-guide-done form[action=?] button", new_demo_switch_path, text: /この続きから使う/
     assert_select ".demo-guide-done .btn-primary", 0, "最後の案内はオレンジにしない(画面のオレンジと重ねない)"
 
     token = WorkDay.unscoped.find_by!(site_id: site.id, date: Date.current).share_token
@@ -206,7 +206,7 @@ class DemosTest < ActionDispatch::IntegrationTest
     assert_redirected_to rotation_url
   end
 
-  test "帯の「申し込む」で見本を消し、見本から来た印を付けて申し込みの画面へ。申し込むと来た元が残る" do
+  test "「見本を使わずに申し込む」で見本を消し、見本から来た印を付けて申し込みの画面へ。申し込むと来た元が残る" do
     start_demo
     org = current_demo
     delete demo_url, params: { next: "signup" }
@@ -302,22 +302,39 @@ class DemosTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "見本のまま申し込みの画面を開くと、見本を終えて、見本から来た印を付けた申し込みの画面を出す" do
+  test "見本のまま申し込みの画面を開くと、見本を消さずに「この続きから使う」の画面へ回す" do
     start_demo
     org = current_demo
     get signup_url
-    assert_not Organization.exists?(org.id)
-    assert_redirected_to signup_url(utm_source: "demo", from: "demo")
-    follow_redirect!
+    assert_redirected_to new_demo_switch_url
+    assert Organization.exists?(org.id)
+    assert current_demo.demo?
+  end
+
+  test "見本から来た印の付いた申し込みの画面は、見本を終えてから出す" do
+    start_demo
+    org = current_demo
+    get signup_url(utm_source: "demo", from: "demo")
     assert_response :success
+    assert_not Organization.exists?(org.id)
     assert_select "input[type=hidden][name=?][value=demo]", "signup[source]"
     assert_select ".demo-band", 0
   end
 
-  test "見本のまま法人の申し込み・案内メールを止める画面を開くと、見本を終えてからその画面を出す" do
+  test "見本のまま法人の申し込みの画面を開くと、見本を消さずに切り替えの画面へ。案内メールを止める画面は見本を終えてから出す" do
     start_demo
     org = current_demo
-    get apply_url
+    get apply_url(type: "corporate")
+    assert_redirected_to new_demo_switch_url
+    assert current_demo&.demo?
+    follow_redirect!
+    assert_select ".demo-switch", text: /法人プランで申し込みたい方も/
+
+    # 個人の申し込みが閉じているときは、今までどおり見本を終えてから法人の申し込みを出す
+    Rails.env.stub(:production?, true) do
+      ENV.delete("SIGNUP_ENABLED")
+      get apply_url
+    end
     assert_response :success
     assert_not Organization.exists?(org.id)
     assert_select ".demo-band", 0

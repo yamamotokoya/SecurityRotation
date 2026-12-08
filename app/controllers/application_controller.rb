@@ -26,12 +26,16 @@ class ApplicationController < ActionController::Base
     "trial_mail_stops" => %w[show create], "registrations" => %w[new create],
     "corporate_applications" => %w[new create thanks]
   }.freeze
+  # そのうち、見本を終えずに「この続きから使う」の画面へ回すもの(end_demo_before)
+  DEMO_SWITCH_INSTEAD = { "registrations" => "new", "corporate_applications" => "new" }.freeze
   # 見本で開ける日付は、今日の前後 DEMO_DATE_RANGE_DAYS 日まで(DemoSite の先頭)
   DEMO_DATE_RANGE_DAYS = 7
   DEMO_ALLOWED_ACTIONS = {
     "rotations" => :all, "rotation_groups" => :all, "posts" => :all, "ng_pairs" => :all, "qualifications" => :all,
     "schedule_slots" => :all, "work_dates" => :all, "current_sites" => :all,
     "share_links" => :all, "help" => :all, "rest_histories" => :all, "demos" => :all, "day_notes" => :all,
+    # 見本の続きから自分の試用に切り替える画面(DemoSwitch の先頭)
+    "demo_switches" => :all,
     # 名簿の写真の読み取り(AI。1回ごとに費用がかかる)と CSV の取り込みは止める。エクセルからの貼り付けは使える
     "staffs" => %w[index manage show new create edit update destroy paste_confirm paste_save default_sort
                    grade_settings attend toggle_attendance],
@@ -179,9 +183,16 @@ class ApplicationController < ActionController::Base
   end
 
   # 見本を終えてから、その画面を出す。先読み(prefetch)では消さずに何も返さない。
-  # 申し込みの画面は、見本から来た印(utm_source=demo・from=demo)を付けた形で開き直す(Funnel の先頭)
+  # 申し込み・法人の申し込みの画面を開いたときは、見本を確かめなしに消さないよう、「この続きから使う」の
+  # 切り替えの画面へ回す(DemoSwitch の先頭。紹介ページ・/for-company からのリンクで開くことがあるため)。
+  # 個人の申し込みが閉じているとき(切り替えの画面は出ない。帯のボタンは法人の申し込みへ)と、送信(create)・
+  # 見本から来た印の付いた申し込みの画面(切り替えの画面の「見本を使わずに申し込む」のあと)は、今までどおり見本を終える。
+  # 見本を終えてから申し込みの画面を出すときは、見本から来た印(utm_source=demo・from=demo)を付けた形で開き直す(Funnel の先頭)
   def end_demo_before(controller, action)
     return head(:no_content) if DailyPageVisit.prefetch?(request)
+    if DEMO_SWITCH_INSTEAD[controller] == action && signup_enabled? && params[:from] != "demo"
+      return redirect_to(new_demo_switch_path, status: :see_other)
+    end
 
     end_demo!
     if controller == "registrations" && action == "new" && params[:from] != "demo"

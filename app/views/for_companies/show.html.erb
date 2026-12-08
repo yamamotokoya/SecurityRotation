@@ -18,7 +18,7 @@
   <div class="lp-wrap lp-fc-head">
     <p class="lp-fc-kicker">会社でのご検討用の資料</p>
     <h1 class="lp-fc-title">ローテポン 法人プランのご案内</h1>
-    <p class="lp-fc-lead">現場の責任者がローテポンを無料で試し、会社での導入を相談するときにお渡しいただく資料です。料金・支払い方・できること・解約のしかたを1枚にまとめました。</p>
+    <p class="lp-fc-lead">現場の責任者がローテポンを無料で試し、会社での導入を相談するときにお渡しいただく資料です。まず現場で試し、続けるときに法人プランで契約できます。料金・支払い方・できること・解約のしかたを1枚にまとめました。</p>
     <button type="button" class="lp-btn lp-btn-outline lp-fc-print" hidden data-controller="print" data-action="print#print">
       <%= icon(:print) %><span>印刷する / PDF で保存</span>
     </button>
@@ -57,6 +57,19 @@
         </div>
       </dl>
     </section>
+
+    <%# 法人で検討中の会社も、まずお試しで現場で試し、続けるときに法人で契約する(2026-12-08 作り手の決め・案X)。
+        お試しの申し込みが閉じているあいだ(本番で SIGNUP_ENABLED が無い)は出さない %>
+    <% if signup_enabled? %>
+      <section class="lp-fc-block" aria-labelledby="fc-flow">
+        <h2 id="fc-flow" class="lp-fc-h2">導入の流れ</h2>
+        <ol class="lp-fc-flow">
+          <li><strong>現場で試す</strong><span>現場の責任者が自分で申し込み、<%= Organization.trial_label %>の無料お試しで、実際の現場で使ってみます。お試し中は、法人プランと同じく使えます。カードの登録はいりません。</span></li>
+          <li><strong>会社で決める</strong><span>続けるかどうかを、会社で決めます。続けないときは、そのまま無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）になり、お金はかかりません。</span></li>
+          <li><strong>法人プランで契約する</strong><span>続けるときは、法人プランを申し込みます（下の「申し込み方」）。お試しで登録した現場・スタッフの名簿・時間割は、そのまま使えます。</span></li>
+        </ol>
+      </section>
+    <% end %>
 
     <section class="lp-fc-block" aria-labelledby="fc-price">
       <h2 id="fc-price" class="lp-fc-h2">法人プランの料金（税込）</h2>
@@ -137,6 +150,9 @@
       <div class="lp-fc-cta">
         <%= link_to "法人プランを申し込む", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-primary lp-btn-large" %>
       </div>
+      <% if signup_enabled? %>
+        <p class="lp-fc-trial">まだ試していないときは、先に<%= link_to "#{Organization.trial_label}の無料お試し", signup_path(utm_source: carried_utm_source) %>から始められます（法人の機能も使えます）。</p>
+      <% end %>
       <p class="lp-fc-print-only">申し込みの画面: <%= apply_url %></p>
       <p class="lp-fc-contact">ご質問は、メールで受け付けています（<%= mail_to support_email %>）。</p>
     </section>

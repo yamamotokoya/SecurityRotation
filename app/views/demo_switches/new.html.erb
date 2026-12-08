@@ -1,0 +1,90 @@
+<%# 見本の続きから自分の試用に切り替える画面(DemoSwitch の先頭)。オレンジは「この続きから使う」の1つだけ %>
+<% content_for :title, "この続きから使う" %>
+<% content_for :before_site, true %>
+
+<div class="page-container auth-page demo-switch">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">この続きから使う</h1>
+      <p class="page-subtitle">
+        見本で作った配置場所とローテーションを、そのまま自分の現場として使い始めます。入れ直す必要はありません。
+        今日から<%= Organization.trial_label %>は、法人プランと同じく無料で使えます（アンケートに答えると、さらに<%= Organization.extension_label %>）。
+        そのあとも、1日の出勤が<%= Organization::FREE_ATTENDANCE_LIMIT %>人までの現場なら無料のままです。カードの登録は要りません。
+      </p>
+    </div>
+  </div>
+
+  <%= form_with model: @switch, url: demo_switch_path, scope: :demo_switch do |f| %>
+    <% if @switch.errors.any? %>
+      <div class="flash flash-alert" role="alert">
+        <%= icon(:alert) %><span><%= @switch.errors.full_messages.join("。") %></span>
+      </div>
+    <% end %>
+
+    <div class="form-card">
+      <h2 class="demo-switch-heading">ログインに使うもの</h2>
+      <div class="form-group">
+        <%= f.label :email_address, "メールアドレス", class: "form-label" %>
+        <%= f.email_field :email_address, required: true, autofocus: true, autocomplete: "username", class: "form-control" %>
+      </div>
+      <div class="form-group">
+        <%= f.label :password, "パスワード（8文字以上）", class: "form-label" %>
+        <%= f.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "form-control" %>
+      </div>
+      <%# ボット避け。人には見えない %>
+      <div class="honeypot" aria-hidden="true">
+        <%= f.label :website, "ウェブサイト（空のままにしてください）" %>
+        <%= f.text_field :website, tabindex: -1, autocomplete: "off" %>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <h2 class="demo-switch-heading">現場</h2>
+      <div class="form-group">
+        <%= f.label :site_name, "現場名", class: "form-label" %>
+        <%= f.text_field :site_name, required: true, maxlength: 100, class: "form-control" %>
+        <p class="form-help">会社名も、ひとまず同じ名前にします（あとで会社の設定で変えられます）。</p>
+      </div>
+      <div class="form-group need-time-group">
+        <span class="form-label" id="switch-hours-label">始業・終業</span>
+        <div class="need-time-row" role="group" aria-labelledby="switch-hours-label">
+          <%= f.time_field :start_time, value: @switch.start_time, required: true, class: "form-control form-control-narrow", "aria-label": "始業" %>
+          <span class="need-time-sep">〜</span>
+          <%= f.time_field :end_time, value: @switch.end_time, required: true, class: "form-control form-control-narrow", "aria-label": "終業" %>
+        </div>
+        <p class="form-help">これから作るローテーションや配置場所は、この時刻から始まります。見本で作ったローテーションの時刻は変わりません（あとから直せます）。</p>
+      </div>
+      <div class="form-group">
+        <label class="checkbox-inline demo-switch-check">
+          <%= f.check_box :clear_staff %>
+          <span>見本で登録したスタッフも含め、すべてのスタッフと出勤の記録を消す（配置場所・ローテーション・資格は残す）</span>
+        </label>
+        <p class="form-help">
+          今のスタッフは<%= @switch.staff_count %>人です（見本に入っていた架空の人と、見本で登録した人）。消すと、スタッフと一緒に、出勤・時間割・共有リンク・その日のメモ・NGペア（スタッフ2人の組なので）も消えます。
+          自分の現場のスタッフは、エクセルの名簿を貼り付けて登録できます。チェックを外すと、見本の内容を全部残します。
+        </p>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <div class="form-group">
+        <label class="checkbox-inline demo-switch-check">
+          <%= f.check_box :terms_agreed, required: true %>
+          <span><%= link_to "利用規約", terms_path, target: "_blank" %>と<%= link_to "プライバシーポリシー", privacy_path, target: "_blank" %>に同意します</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="form-actions">
+      <%= f.submit "この続きから使う（#{Organization.trial_label}無料）", class: "btn btn-primary btn-large" %>
+    </div>
+    <p class="form-help">法人プランで申し込みたい方も、ここで切り替えたあと、お支払いの画面から法人プランを申し込めます（見本のデータもそのまま使えます）。</p>
+    <p class="form-help">見本のままにしておくと、<%= demo_expires_label(demo_organization) %>ごろに消えます。</p>
+  <% end %>
+
+  <div class="demo-switch-other">
+    <p class="form-help">見本を使わずに、空の状態から申し込むこともできます（見本はその場で消えます）。</p>
+    <%= button_to "見本を使わずに申し込む", demo_path, method: :delete, params: { next: "signup" },
+          class: "btn btn-secondary", form_class: "inline-form" %>
+  </div>
+</div>

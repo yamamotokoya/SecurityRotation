@@ -196,4 +196,23 @@ class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
     %w[管制 シフト管理システム AI].each { |word| assert_not_includes body, word, word }
     assert_equal %w[休憩回し 伝える 配置 記録], css_select(".lp-fc-ease dt").map(&:text)
   end
+
+  test "まずお試しで現場で試し、続けるときに法人で契約する流れを出す(2026-12-08 案X)" do
+    visit
+    assert_select "h2", "導入の流れ"
+    assert_equal %w[現場で試す 会社で決める 法人プランで契約する], css_select(".lp-fc-flow strong").map(&:text)
+    assert_select ".lp-fc-trial a[href=?]", signup_path, text: "#{Organization.trial_label}の無料お試し"
+    assert_select ".lp-btn-primary", count: 1
+  end
+
+  test "お試しの申し込みが閉じているあいだは、導入の流れとお試しへのリンクを出さない" do
+    Rails.env.stub(:production?, true) do
+      ENV.delete("SIGNUP_ENABLED")
+      visit
+    end
+    assert_response :success
+    assert_select ".lp-fc-flow", count: 0
+    assert_select "a[href^=?]", signup_path, count: 0
+    assert_select "a.lp-btn-primary[href=?]", apply_path(type: "corporate"), text: "法人プランを申し込む"
+  end
 end

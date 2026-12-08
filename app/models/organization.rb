@@ -95,6 +95,8 @@
 # - demo_expires_at が入っている会社(demo?)。紹介ページのボタンから、訪問者ごとに1つ作り、
 #   DEMO_HOURS 時間で消す(DestroyExpiredDemosJob)。プランは personal のまま、trial_ends_at は空にする
 #   (/numbers の申し込みの数・試用中の案内メールは trial_ends_at で選ぶので、見本は入らない)
+# - 見本の帯の「この続きから使う」で、その見本の会社をそのまま本物の個人の会社にして試用を始められる
+#   (DemoSwitch の先頭)。demo_expires_at を空にするので、そのときから demo? でなくなり、見本の制限は外れる
 # - 出勤の人数の上限は付けない(attendance_limit が nil)。無料プランの扱いにもしない(free_tier? が false)。
 #   現場1つ・ログインできる人1人・CSV なし・トラブル報告なしは、お試しのあとの個人プランと同じ
 # - 使える画面は ApplicationController の DEMO_ALLOWED_ACTIONS だけ(支払い・会社の設定・メールなどは止める)
@@ -198,7 +200,12 @@ class Organization < ApplicationRecord
   end
 
   def self.start_personal_trial(name:, now: Time.current)
-    new(name:, plan: "personal", trial_started_at: now, trial_ends_at: trial_end_for(now.to_date, TRIAL_DAYS))
+    new(name:, plan: "personal", **trial_attributes(now))
+  end
+
+  # 試用を now から始めるときの値(申し込み〔Signup〕と、見本からの切り替え〔DemoSwitch〕で同じ決め方にする)
+  def self.trial_attributes(now = Time.current)
+    { trial_started_at: now, trial_ends_at: trial_end_for(now.to_date, TRIAL_DAYS) }
   end
 
   # 試用の長さの言い方(14日 → 「2週間」。7で割り切れなければ「◯日間」)。紹介ページ・規約・メールで使う
@@ -280,10 +287,13 @@ class Organization < ApplicationRecord
 
   # どれかの現場で、時間割を1回でも作ったか(時間割のコマか、記録が残っている)。
   # ジョブ(現場が決まっていない)からも呼ぶので、現場の絞り込みを外して会社の現場で数える
+  # 会社を作った日時より前の行は数えない(見本から切り替えた会社〔DemoSwitch。作った日時は切り替えた日時〕で、
+  # 見本が入れておいた・見本のうちに作った時間割を数えないため)
   def schedule_made?
     site_ids = Site.unscoped.where(organization_id: id).select(:id)
-    ScheduleSlot.unscoped.where(rotation_group_id: RotationGroup.unscoped.where(site_id: site_ids).select(:id)).exists? ||
-      ScheduleRecord.unscoped.where(site_id: site_ids).exists?
+    ScheduleSlot.unscoped.where(rotation_group_id: RotationGroup.unscoped.where(site_id: site_ids).select(:id))
+                .where(created_at: created_at..).exists? ||
+      ScheduleRecord.unscoped.where(site_id: site_ids).where(created_at: created_at..).exists?
   end
 
   # 期間の終わりに解約する手続きが済んでいて、まだ終わる日が来ていない
@@ -386,6 +396,7 @@ class Organization < ApplicationRecord
 
     WorkHistory.unscoped.where(site_id: Site.unscoped.where(organization_id: id).select(:id))
                .where(work_date: signup_date..trial_ends_at.to_date).where.not(staff_id: nil)
+               .where(created_at: created_at..) # 見本から切り替えた会社の、見本の出勤は数えない(schedule_made? と同じ)
                .group(:site_id, :work_date).count.values.max.to_i
   end
 

@@ -528,12 +528,16 @@
             <li>トラブル報告を、会社と現場の同じページで共有できる</li>
             <li>クレジットカードか請求書で払えます</li>
           </ul>
+          <%# 法人で検討中の人も、入口はお試し(2026-12-08 作り手の決め・案X)。申し込み(/apply)は項目が多く重いので、主にしない %>
+          <% if signup_enabled? %>
+            <p class="lp-plan-trial">法人で検討中の方も、まずは<%= trial_label %>の無料お試しから。お試し中は法人の機能をそのまま使えます。続けるときに法人プランを申し込めば、登録した内容はそのまま使えます。</p>
+          <% end %>
         </div>
       </div>
       <div class="lp-plans-cta">
         <% if signup_enabled? %>
           <%= link_to "#{trial_label}無料で試す", signup_path(utm_source: carried_utm_source), class: "lp-btn lp-btn-primary" %>
-          <p class="lp-plans-cta-note">お試しのあとに、プランを選べます。選ばなければ、そのまま無料プランで使えます。</p>
+          <p class="lp-plans-cta-note">法人で検討中の方も、まずはお試しから。お試しのあとに、プランを選べます。選ばなければ、そのまま無料プランで使えます。</p>
           <p class="lp-plans-cta-corp"><%= link_to "請求書払いで、すぐに法人プランを申し込みたい方はこちら", apply_path(type: "corporate", utm_source: carried_utm_source) %></p>
         <% else %>
           <%= link_to "法人プランの申し込み", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-primary" %>
@@ -572,6 +576,12 @@
           <dt>お試しが終わると、勝手にお金がかかりますか？</dt>
           <dd>かかりません。お試しにカードの登録はいらず、法人プランを申し込まなければ、そのまま無料プラン（1日の出勤<%= free_limit %>人まで）になります。</dd>
         </div>
+        <% if signup_enabled? %>
+          <div class="lp-faq-item">
+            <dt>会社で導入を考えています。最初から法人プランを申し込んだほうがいいですか？</dt>
+            <dd>法人で検討中の方も、まずは<%= trial_label %>の無料お試しから始められます。お試し中は、現場やログインできる人を足す・CSV の書き出し・トラブル報告など、法人プランの機能をそのまま使えます。続けるときに法人プランを申し込めば、登録した現場・スタッフの名簿・時間割はそのまま使えます。請求書払いで、すぐに契約したいときは<%= link_to "法人プランの申し込み", apply_path(type: "corporate", utm_source: carried_utm_source) %>から送ってください。</dd>
+          </div>
+        <% end %>
         <div class="lp-faq-item">
           <dt>スタッフの評価は、スタッフ本人に見えますか？</dt>
           <dd>見えません。S〜D の評価は、ログインして使う責任者側の画面にだけ出ます。スタッフに渡す共有のページには出ません。</dd>

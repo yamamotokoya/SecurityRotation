@@ -85,6 +85,12 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference("User.count") { post signup_url, params: signup_params(website: "http://spam") }
   end
 
+  test "見本のアドレス(@demo.invalid)では申し込めない" do
+    assert_no_difference("User.count") { post signup_url, params: signup_params(email_address: "x@Demo.Invalid") }
+    assert_response :unprocessable_content
+    assert_match "メールアドレスは使えません", response.body
+  end
+
   test "同意が無い・登録済みのアドレスなら作らずにエラーを出す" do
     assert_no_difference("User.count") { post signup_url, params: signup_params(terms_agreed: "0") }
     assert_response :unprocessable_content

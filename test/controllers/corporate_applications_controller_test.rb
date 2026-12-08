@@ -179,4 +179,23 @@ class CorporateApplicationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to apply_url
     assert_match "回数が多すぎます", flash[:alert]
   end
+
+  test "法人の申し込みの上に、まだ試していない人へお試しのリンクを出す(ログイン中・お試しが閉じているときは出さない)" do
+    get apply_url(type: "corporate")
+    assert_select ".apply-trial-hint a[href=?]", signup_path, text: "#{Organization.trial_label}の無料お試し"
+    assert_select ".apply-trial-hint", text: /まだ試していない方は、先に.*から始められます（法人の機能も使えます）。/
+
+    Rails.env.stub(:production?, true) do
+      ENV.delete("SIGNUP_ENABLED")
+      get apply_url(type: "corporate")
+    end
+    assert_response :success
+    assert_select "[data-applicant-type-target=corporate] h3", text: "法人プランの申し込み"
+    assert_select ".apply-trial-hint", count: 0
+
+    sign_in_as users(:one)
+    get apply_url(type: "corporate")
+    assert_response :success
+    assert_select ".apply-trial-hint", count: 0
+  end
 end

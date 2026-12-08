@@ -1,5 +1,5 @@
 <% content_for :title, "数字" %>
-<% units = { signups: "社", site_registered: "社", started: "社", paid: "社", applications: "件", demo_signups: "社" } %>
+<% units = { signups: "社", site_registered: "社", started: "社", paid: "社", applications: "件", demo_switches: "社" } %>
 <div class="page-container funnel-page">
   <div class="page-header">
     <div>
@@ -40,7 +40,7 @@
     <section class="card funnel-card" aria-labelledby="funnel-personal">
       <h2 id="funnel-personal" class="funnel-card-title">個人プラン</h2>
       <%= render "steps", steps: @funnel.personal_steps, units: %>
-      <p class="form-help">申し込み・使い始め・支払いは、この期間に申し込んだ会社の今の様子です。試用は<%= Organization::TRIAL_DAYS %>日（アンケートに答えた会社は<%= Organization::TRIAL_DAYS + Organization::TRIAL_EXTENSION_DAYS %>日）あるので、最近の期間の支払いはあとから増えます。</p>
+      <p class="form-help">申し込み・使い始め・支払いは、この期間に申し込んだ会社の今の様子です。試用は<%= Organization::TRIAL_DAYS %>日（アンケートに答えた会社は<%= Organization::TRIAL_DAYS + Organization::TRIAL_EXTENSION_DAYS %>日）あるので、最近の期間の支払いはあとから増えます。見本の続きから試用を始めた会社は、ここには入れず、下の「登録なしで触れる見本」で数えます。</p>
     </section>
 
     <section class="card funnel-card" aria-labelledby="funnel-corporate">
@@ -151,9 +151,13 @@
     <h2 id="funnel-demo" class="funnel-card-title">登録なしで触れる見本</h2>
     <%= render "steps", steps: @funnel.demo_steps, units: %>
     <dl class="funnel-now-list">
+      <div><dt>見本の続きから試用を始めた会社のうち、試用中に時間割を作った</dt><dd><%= number_with_delimiter(@funnel.demo_switch_started) %>社</dd></div>
+      <div><dt>見本の続きから試用を始めた会社のうち、支払いを登録した</dt><dd><%= number_with_delimiter(@funnel.demo_switch_paid) %>社</dd></div>
+      <div><dt>見本を終えてから申し込みの画面を開いた人（「見本を使わずに申し込む」など）</dt><dd><%= number_with_delimiter(@funnel.demo_restart_signup_page_visitors) %>人</dd></div>
+      <div><dt>見本を終えてから申し込んだ会社</dt><dd><%= number_with_delimiter(@funnel.demo_restart_signups) %>社</dd></div>
       <div><dt>混み合いで断った回数（見本が<%= DemoSite::ACTIVE_LIMIT %>社ある・<%= DemoSite::RECENT_WINDOW.in_minutes.to_i %>分に<%= DemoSite::RECENT_LIMIT %>回作られたとき。同じ IP からの回数の制限で断った分は入れない）</dt><dd><%= number_with_delimiter(@funnel.demo_busy_count) %>回</dd></div>
     </dl>
-    <p class="form-help">紹介ページの「登録せずに見本を触ってみる」から始めた回数です（同じ人が2回始めれば2人）。「見本から申し込んだ」は、見本の帯の「申し込む」からその場で申し込んだ会社だけで、あとで戻って申し込んだ人は入りません。見本の会社は<%= Organization::DEMO_HOURS %>時間で消え、上の個人プランの申し込みには入りません。</p>
+    <p class="form-help">紹介ページの「登録せずに見本を触ってみる」から始めた回数です（同じ人が2回始めれば2人）。「見本の続きから試用を始めた」は、見本の帯・手順の「この続きから使う」で、見本をそのまま自分の試用に切り替えた会社です（申し込みの画面を通らないので、上の個人プランの段には入れず、ここで別に数えます）。「見本を終えてから申し込んだ」は、その場で申し込んだ会社だけで、あとで戻って申し込んだ人は入りません。切り替えなかった見本は<%= Organization::DEMO_HOURS %>時間で消え、上の個人プランの申し込みには入りません。</p>
   </section>
 
   <%# スタッフ向けの共有リンクの画面の下の1行(?utm_source=share)から来た人。紹介ページのボタンが印を引き継ぐ %>

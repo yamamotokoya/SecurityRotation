@@ -651,6 +651,13 @@
 
 /* 法人プランで導入するときのこと(会社に話を通す人向け) */
 .lp .lp-plan-more { margin-top: 12px; font-size: 14px; text-align: center; }
+/* 法人のカードの下の「法人で検討中の方も、まずはお試しから」(2026-12-08 案X)。ボタンにはせず、地の色の帯で添える */
+.lp .lp-plan-trial {
+  margin-top: -12px; padding: 12px 14px; border-radius: 10px;
+  background: var(--lp-bg-alt); font-size: 14px; line-height: 1.7; color: var(--lp-navy);
+}
+/* 「法人プランで導入するときのこと」の下の、法人の申し込みへの控えめなリンク */
+.lp .lp-corp-apply { margin-top: 12px; font-size: 14px; color: var(--lp-muted); }
 .lp .lp-corp {
   margin-top: 40px; padding: 36px 32px;
   background: #FFFFFF; border: 1px solid var(--lp-line); border-radius: 16px;
@@ -1030,6 +1037,12 @@
 .lp .lp-fc-steps li { padding-left: 4px; line-height: 1.8; }
 .lp .lp-fc-steps li + li { margin-top: 8px; }
 .lp .lp-fc-cta { margin-top: 24px; }
+/* 導入の流れ(試す → 決める → 契約する。2026-12-08 案X) */
+.lp .lp-fc-flow { padding-left: 1.6em; }
+.lp .lp-fc-flow li { padding-left: 4px; line-height: 1.8; }
+.lp .lp-fc-flow li + li { margin-top: 10px; }
+.lp .lp-fc-flow strong { display: block; color: var(--lp-navy); font-weight: 800; }
+.lp .lp-fc-trial { margin-top: 12px; font-size: 15px; color: var(--lp-muted); }
 .lp .lp-fc-contact { font-size: 14px; color: var(--lp-muted); }
 .lp .lp-fc-block .lp-fc-contact { margin-top: 16px; }
 .lp .lp-fc-print-only { display: none; }

@@ -9,13 +9,15 @@
 # 個人の流れ:
 # 1. LP を見た人: DailyPageVisit の landing・event の人数(日ごとに数えた延べ人数)。サイト内から開いた分は入れない
 # 2. 申し込みの画面を開いた人: DailyPageVisit の signup の人数
-# 3. 申し込み: 期間に /signup から作られた会社の数。/signup で作った会社だけが試用の終わる日
+# 3. 申し込み: 期間に /signup から作られた会社の数(見本から切り替えた会社は、申し込みの画面を通らないので
+#    ここには入れず、見本の段で別に数える。申し込みの画面 → 申し込みの割合が高く見えないように)。/signup で作った会社だけが試用の終わる日
 #    (trial_ends_at)を持つので、それで見分ける(rake で作った会社・サンプルは入らない)。
 #    今は法人に切り替わった会社も、申し込んだときは個人なので入れる
 # 4. 現場を登録した: 3 の会社のうち、現場が1つでもある会社。2026-11-28 から、申し込みのあと
 #    「現場の登録」(現場名と始業・終業。SiteSetupsController)で現場を作るので、そこで止まった人が分かる
 #    (それより前の申し込みは、申し込みと一緒に現場ができたので、みな数える)
-# 5. 使い始めた: 3 の会社のうち、試用の終わる日までに時間割を1回でも作った会社。
+# 5. 使い始めた: 3 の会社のうち、試用の終わる日までに時間割を1回でも作った会社(会社を作った日時より前に
+#    作られたものは数えない。見本から切り替えた会社の、見本が入れておいた過去の時間割を数えないため)。
 #    時間割の作成・一括作成の変更の記録(ScheduleChangeLog)か、時間割のコマ(ScheduleSlot)・
 #    時間割の記録(ScheduleRecord)が試用中に作られていれば数える(消したコマは記録から拾う)
 # 6. 支払い: 3 の会社のうち、カードの支払いを登録した会社(Stripe の定期支払いがある)。
@@ -36,10 +38,15 @@
 # 登録なしで触れる見本(demo_steps。DemoSite の先頭):
 # 1. 見本を始めた: DailyPageVisit の page「demo」(1回始めるごとに1人)
 # 2. 見本で時間割を作った: page「demo_schedule」(見本ごとに、初めて時間割を作ったときに1人)
-# 3. 見本から申し込みの画面を開いた: page「signup」の utm_source=demo(帯の「申し込む」で付ける)
-# 4. 見本から申し込んだ: 期間に申し込んだ会社(3 の個人の申し込みと同じ)のうち、signup_source が demo の会社。
-#    帯の「申し込む」からその場で申し込んだ人だけ(cookie で覚えないので、あとで戻って申し込んだ人は入らない)
-# 見本の会社は trial_ends_at を持たないので、個人の流れの申し込みには入らない。
+# 3. 切り替えの画面を開いた: page「demo_switch_page」(帯・手順の「この続きから使う」。見本ごとに1回。DemoSwitch の先頭)
+# 4. 見本の続きから試用を始めた: 期間に申し込んだ会社(個人の流れの 3)のうち、signup_source が DemoSwitch::SOURCE の会社。
+#    切り替えた会社は、個人の流れの 3〜6 には入れない。そのうち試用中に時間割を作った・支払いを登録した数は見本の欄に別に出す
+#    (切り替えた日時を作った日時〔created_at〕にするので、期間・試用のアンケート・動画ごとの申し込みの数には入る)
+# 別に、見本を終えてから申し込んだ数(demo_restart_signups): 切り替えの画面の「見本を使わずに申し込む」・
+# 見本から来た印の付いた申し込みの画面から申し込んだ会社(signup_source が demo)。その場で申し込んだ人だけ
+# (cookie で覚えないので、あとで戻って申し込んだ人は入らない)。その申し込みの画面を開いた数(page「signup」の
+# utm_source=demo)も出す
+# 見本のままの会社は trial_ends_at を持たないので、個人の流れの申し込みには入らない。
 # 混み合いで断った回数(demo_busy_count)は page「demo_busy」の回数
 #
 # 現場の手引き(guide_rows): 一覧と記事ごとの、見た人(人数)・開かれた回数・そのうち検索サイトから来た人。
@@ -108,10 +115,10 @@ class Funnel
     @personal_steps ||= build_steps(
       [ :landing, "紹介ページ（LP）を見た", landing_visitors ],
       [ :signup_page, "申し込みの画面を開いた", page_visitors("signup") ],
-      [ :signups, "申し込んだ（試用を始めた）", signup_organizations.size ],
-      [ :site_registered, "現場を登録した", Organization.where(id: signup_organizations).joins(:sites).distinct.count ],
+      [ :signups, "申し込んだ（試用を始めた）", form_signup_organizations.size ],
+      [ :site_registered, "現場を登録した", Organization.where(id: form_signup_organizations).joins(:sites).distinct.count ],
       [ :started, "使い始めた（試用中に時間割を作った）", started_organization_ids.size ],
-      [ :paid, "支払いを登録した", paid_count ]
+      [ :paid, "支払いを登録した", paid_count_among(form_signup_organizations) ]
     )
   end
 
@@ -127,10 +134,18 @@ class Funnel
     @demo_steps ||= build_steps(
       [ :demo, "見本を始めた", visits("demo").sum(:visitors) ],
       [ :demo_schedule, "見本で時間割を作った", visits("demo_schedule").sum(:visitors) ],
-      [ :demo_signup_page, "見本から申し込みの画面を開いた", visits("signup").where(utm_source: DEMO_UTM_SOURCE).sum(:visitors) ],
-      [ :demo_signups, "見本から申し込んだ", Organization.where(id: signup_organizations, signup_source: DEMO_UTM_SOURCE).count ]
+      [ :demo_switch_page, "「この続きから使う」の画面を開いた", visits("demo_switch_page").sum(:visitors) ],
+      [ :demo_switches, "見本の続きから試用を始めた", switched_organizations.size ]
     )
   end
+
+  # 見本の続きから試用を始めた会社のうち、試用中に時間割を作った・支払いを登録した数(個人の流れと同じ数え方)
+  def demo_switch_started = switched_organizations.empty? ? 0 : started_ids_among(switched_organizations).size
+  def demo_switch_paid = paid_count_among(switched_organizations)
+
+  # 見本を終えてから申し込みの画面を開いた人数・申し込んだ会社の数(先頭の決まり)
+  def demo_restart_signup_page_visitors = visits("signup").where(utm_source: DEMO_UTM_SOURCE).sum(:visitors)
+  def demo_restart_signups = Organization.where(id: signup_organizations, signup_source: DEMO_UTM_SOURCE).count
 
   def demo_busy_count = visits("demo_busy").sum(:views)
 
@@ -363,8 +378,18 @@ class Funnel
     @signup_organizations ||= Organization.not_test.where(created_at: time_range).where.not(trial_ends_at: nil).pluck(:id)
   end
 
+  # 見本から切り替えた会社(signup_source が DemoSwitch::SOURCE)。見本の段で別に数える
+  def switched_organizations
+    @switched_organizations ||= Organization.where(id: signup_organizations, signup_source: DemoSwitch::SOURCE).pluck(:id)
+  end
+
+  # 申し込みの画面(/signup)から申し込んだ会社(個人の流れの 3〜6。見本から切り替えた会社を除く)
+  def form_signup_organizations
+    @form_signup_organizations ||= signup_organizations - switched_organizations
+  end
+
   def started_organization_ids
-    @started_organization_ids ||= signup_organizations.empty? ? [] : started_ids_among(signup_organizations)
+    @started_organization_ids ||= form_signup_organizations.empty? ? [] : started_ids_among(form_signup_organizations)
   end
 
   # ids の会社のうち、試用中に時間割を作った会社(個人の流れの「使い始めた」と同じ数え方)
@@ -383,11 +408,12 @@ class Funnel
   end
 
   def within_trial(scope, table, ids)
-    scope.where(organizations: { id: ids }).where("#{table}.created_at <= organizations.trial_ends_at")
+    scope.where(organizations: { id: ids })
+         .where("#{table}.created_at >= organizations.created_at AND #{table}.created_at <= organizations.trial_ends_at")
   end
 
-  def paid_count
-    Organization.where(id: signup_organizations).where.not(stripe_subscription_id: [ nil, "" ])
+  def paid_count_among(ids)
+    Organization.where(id: ids).where.not(stripe_subscription_id: [ nil, "" ])
                 .where("subscription_status IS NULL OR subscription_status NOT IN (?)", UNPAID_STATUSES).count
   end
 

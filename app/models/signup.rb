@@ -26,6 +26,7 @@ class Signup
   validates :password, length: { minimum: 8, maximum: 72, message: "は8文字以上にしてください" }
   validates :terms_agreed, acceptance: { message: "に同意してください" }
   validate :email_not_taken
+  validate :email_not_demo_domain
 
   attr_reader :user
 
@@ -38,6 +39,11 @@ class Signup
 
   def email_not_taken
     errors.add(:email_address, "はすでに登録されています。ログイン画面からログインしてください") if User.exists?(email_address: email_address.to_s.strip.downcase)
+  end
+
+  # 見本のログインのアドレス(DemoSite::EMAIL_DOMAIN。届かない決まりのドメインで、メールも捨てる)は使わせない
+  def email_not_demo_domain
+    errors.add(:email_address, "は使えません。ふだん使っているメールアドレスを入れてください") if DemoMailInterceptor.demo_address?(email_address.to_s.strip)
   end
 
   def save

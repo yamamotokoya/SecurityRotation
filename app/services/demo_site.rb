@@ -11,10 +11,23 @@
 #   ログインの cookie も同じ時刻で切れる。期限を過ぎて開いたら、ログインを外して紹介ページへ戻す(Authentication)
 # - 消すのは DestroyExpiredDemosJob(15分ごと。期限切れが無くなるまで〔1回 DESTROY_TIME_LIMIT まで〕、1社ずつ間をあけて。
 #   消せなかった会社はあとに回す)。
-#   「見本を終える」「申し込む」を押したときは、その場で消す
+#   「見本を終える」を押したとき・見本のまま本物のアカウントでログインするときなどは、その場で消す
+# - 消すときは会社を lock してから、まだ見本かを確かめ直す(同じときに「この続きから使う」で切り替えた会社は消さない)
 # - ログインできる人のメールアドレスは demo-<乱数>@demo.invalid(.invalid は届かない決まりのドメイン)。
 #   パスワードは乱数で、誰も知らない。このアドレスあてのメールは送る直前に捨てる(DemoMailInterceptor)
-# - 入れた内容は保存しない(消える)。申し込んでも見本のデータは引き継がない
+# - 入れた内容は、何もしなければ期限で消える
+#
+# ■ この続きから使う(見本 → 自分の試用への切り替え。2026-12-08 作り手の決め。くわしくは DemoSwitch の先頭)
+# - 見本の帯の「この続きから使う（2週間無料）」から、切り替えの画面(DemoSwitchesController)へ。
+#   メールアドレス・パスワード・規約への同意と、現場名・始業・終業を入れると、この見本の会社がそのまま
+#   本物の個人の会社(試用中)になる。見本のデータは引き継ぐ(「見本のスタッフと出勤の記録を消す」が最初は入で、
+#   入なら配置場所・ローテーション・資格は残し、架空のスタッフ・出勤・時間割・共有リンク・メモなどを消す)
+# - 期限を過ぎた見本は切り替えない(見本を終えて、ふつうの申し込みへ案内する)
+# - 個人の申し込みが閉じているとき(signup_enabled? が false)は出さない(帯は今までどおり法人の申し込みへ)
+# - 見本のまま申し込みの画面(/signup)・法人の申し込みの画面(/apply)を開いたときも、見本を消さずに切り替えの画面へ回す。
+#   空から始めたい人は、切り替えの画面の「見本を使わずに申し込む」で見本を消してから /signup へ
+# - /numbers では、切り替えの画面を開いた(page「demo_switch_page」。見本ごとに1回)と、
+#   切り替えた(会社の signup_source が DemoSwitch::SOURCE)を数える(Funnel の先頭)
 #
 # ■ 使える画面(ApplicationController の DEMO_ALLOWED_ACTIONS。並べた画面だけを使える。新しい画面は既定で止まる)
 # 使える: 自動配置・時間割・班・配置場所・スタッフ(貼り付けでの登録も)・資格・NGペア・その日のメモ・日付の切り替え・
@@ -126,11 +139,22 @@ class DemoSite
     new(now:, date:).create!
   end
 
-  # 見本の会社を消す(現場・名簿・時間割・ログインの記録も一緒に)。見本でない会社は消さない
+  # 見本の会社を消す(現場・名簿・時間割・ログインの記録も一緒に)。見本でない会社は消さない。
+  # 会社を lock して読み直してから確かめる。そのあいだに切り替えた(DemoSwitch)会社は消さずに false を返す。
+  # もうほかで消されていたときも false
   def self.destroy!(organization)
     raise ArgumentError, "見本ではない会社は消しません" unless organization.demo?
 
-    Current.set(site: nil, tenant_required: nil) { organization.destroy! }
+    Current.set(site: nil, tenant_required: nil) do
+      organization.with_lock do
+        next false unless organization.demo?
+
+        organization.destroy!
+        true
+      end
+    end
+  rescue ActiveRecord::RecordNotFound
+    false
   end
 
   # 期限を過ぎた見本を、古い順に、無くなるまで(または time_limit 秒まで)消す。1社ずつ別々に消し、
@@ -153,8 +177,7 @@ class DemoSite
         sleep(pause) if tried.positive? && pause.positive?
         tried += 1
         begin
-          destroy!(organization)
-          destroyed += 1
+          destroyed += 1 if destroy!(organization)
         rescue StandardError => e
           Rails.error.report(e, context: { organization_id: organization.id })
           failed_ids << organization.id
@@ -166,7 +189,7 @@ class DemoSite
   end
 
   def self.postpone(organization)
-    Organization.where(id: organization.id).update_all(demo_expires_at: Time.current)
+    Organization.demos.where(id: organization.id).update_all(demo_expires_at: Time.current)
   rescue StandardError => e
     Rails.error.report(e, context: { organization_id: organization.id })
   end

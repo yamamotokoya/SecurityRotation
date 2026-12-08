@@ -31,6 +31,8 @@ Rails.application.routes.draw do
   # 登録なしで触れる見本(DemoSite の先頭)。紹介ページのボタンから始め(POST)、帯のボタンで終える(DELETE)。
   # アドレスを直接開いた(GET)ときは紹介ページへ
   resource :demo, only: %i[create destroy]
+  # 見本の続きから自分の試用に切り替える(DemoSwitch の先頭)。/demo/switch/new で入れて、POST /demo/switch
+  resource :demo_switch, path: "demo/switch", only: %i[new create]
   get "demo", to: redirect("/")
   # イベント会社向けの紹介ページ(ログイン不要。LandingController の先頭)
   get "event", to: "landing#event", as: :event_landing

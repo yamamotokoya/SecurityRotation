@@ -101,7 +101,7 @@
     </nav>
 
     <% if demo_organization %>
-      <%= render "demos/band", organization: demo_organization %>
+      <%= render "demos/band", organization: demo_organization, hide_button: controller_name == "demo_switches" %>
     <% end %>
 
     <% if authenticated? && !content_for?(:before_site) %>
@@ -223,7 +223,7 @@
     <% end %>
 
     <%# 見本の手順(DemoGuide)。現場が決まっている画面だけ %>
-    <% if demo_organization && Current.site %>
+    <% if demo_organization && Current.site && !content_for?(:before_site) %>
       <div class="demo-guide-wrap"><%= render "demos/guide" %></div>
     <% end %>
 

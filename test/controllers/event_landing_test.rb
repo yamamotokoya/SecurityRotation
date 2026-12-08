@@ -66,4 +66,11 @@ class EventLandingTest < ActionDispatch::IntegrationTest
     get "/sitemap.xml"
     assert_includes response.body, "<loc>https://app.rotepon.com/event</loc>"
   end
+
+  test "法人で検討中の人にも、まずお試しを案内する(2026-12-08 案X)" do
+    visit "/event"
+    assert_select ".lp-plan-corp .lp-plan-trial", text: /法人で検討中の方も、まずは#{Organization.trial_label}の無料お試しから/
+    assert_select ".lp-faq dt", text: /最初から法人プランを申し込んだほうがいいですか/
+    assert_select ".lp-plans-cta-corp a[href='#{apply_path(type: "corporate")}']"
+  end
 end

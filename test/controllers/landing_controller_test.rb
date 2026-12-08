@@ -444,4 +444,27 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "申し込んだその場から使えます"
     assert_select ".lp-hero .lp-hero-checks li", text: "初期費用0円。法人プランは請求書払いも選べる"
   end
+
+  # 2026-12-08 作り手の決め(案X): 法人で検討中の人も、入口はお試し。法人の申し込みは請求書払い・すぐ契約したい会社向けの控えめなリンク
+  test "法人で検討中の人にも、まずお試しを案内し、法人の申し込みは控えめなリンクにする" do
+    get root_url
+    assert_select ".lp-plan-corp .lp-plan-trial", text: /法人で検討中の方も、まずは#{Organization.trial_label}の無料お試しから/
+    assert_select ".lp-plans-cta-note", text: /法人で検討中の方も、まずはお試しから/
+    assert_select ".lp-corp a.lp-btn-outline[href='#{signup_path}']", text: "まず#{Organization.trial_label}無料で試す"
+    assert_select ".lp-corp .lp-corp-apply a.lp-btn", count: 0
+    assert_select ".lp-faq dt", text: /最初から法人プランを申し込んだほうがいいですか/
+    assert_includes css_select(".lp-corp").text, "お試しで登録した内容は、法人プランでそのまま使えます。"
+  end
+
+  test "個人の申し込みを閉じているあいだは、法人で検討中の人へのお試しの案内を出さず、法人の申し込みを枠のボタンのままにする" do
+    Rails.env.stub(:production?, true) do
+      ENV.delete("SIGNUP_ENABLED")
+      get root_url
+    end
+    assert_select ".lp-plan-trial", count: 0
+    assert_select ".lp-corp-apply", count: 0
+    assert_select ".lp-corp a.lp-btn-outline[href='#{apply_path(type: "corporate")}']", text: "法人プランの申し込み"
+    assert_not_includes response.body, "最初から法人プランを申し込んだほうがいいですか"
+    assert_not_includes response.body, "法人で検討中の方も"
+  end
 end

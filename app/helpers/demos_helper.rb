@@ -9,8 +9,17 @@ module DemosHelper
     @demo_guide ||= DemoGuide.new
   end
 
-  # 見本の帯・手順の「申し込む」。個人の申し込みが閉じているあいだは法人の申し込みへ
+  # 見本の帯・手順のボタン。個人の申し込みを受け付けているあいだは「この続きから使う」(DemoSwitch の先頭)で
+  # 切り替えの画面へ。閉じているあいだは、見本を消して法人の申し込みへ
   def demo_signup_label
-    signup_enabled? ? "申し込む（#{Organization.trial_label}無料）" : "法人プランの申し込み"
+    signup_enabled? ? "この続きから使う（#{Organization.trial_label}無料）" : "法人プランの申し込み"
+  end
+
+  def demo_signup_button(css_class, form_class)
+    if signup_enabled?
+      button_to demo_signup_label, new_demo_switch_path, method: :get, class: css_class, form_class:
+    else
+      button_to demo_signup_label, demo_path, method: :delete, params: { next: "signup" }, class: css_class, form_class:
+    end
   end
 end

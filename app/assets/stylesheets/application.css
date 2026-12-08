@@ -4027,6 +4027,13 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .demo-band-btn { background-color: transparent; color: #FFFFFF; border-color: #FFFFFF; }
 .demo-band-btn:hover { background-color: #FFFFFF; color: var(--navy); }
 
+/* 見本の続きから使う画面(DemoSwitchesController) */
+.demo-switch .form-card + .form-card { margin-top: 12px; }
+.demo-switch-heading { margin: 0 0 12px; font-size: 16px; color: var(--navy); }
+.demo-switch-check { align-items: flex-start; }
+.demo-switch-check input { flex: 0 0 auto; margin-top: 3px; }
+.demo-switch-other { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+
 .btn-navy { background-color: var(--navy); color: #FFFFFF; }
 .btn-navy:hover { background-color: var(--navy-2); color: #FFFFFF; }
 
