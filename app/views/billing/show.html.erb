@@ -19,6 +19,7 @@
         お試し中（<%= japanese_date_label(@organization.trial_ends_at.to_date) %>まで、法人プランと同じく使えます。あと<%= @organization.trial_days_left %>日<%= "。アンケートに答えて延ばしました" if @organization.trial_extended? %>）
         <% if @organization.paid? && !@organization.cancel_scheduled? %>お支払いは登録済みで、お試しのあとは個人プラン（1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで。法人の機能は使えなくなります）になります。<% end %>
       <% elsif @organization.paid? %>
+        <%# 2026-12-08 より前に申し込んだ個人プランの支払い中の会社(新規受付は終了。据え置きで今まで通り使える) %>
         個人プラン（月<%= Organization::MONTHLY_PRICE_YEN %>円・1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）
         <% if @organization.cancel_scheduled? %><span class="pill pill-warn">解約予定</span><% end %>
       <% else %>
@@ -35,6 +36,7 @@
           <%= ends_on ? "#{ends_on}まで" : "今の期間の終わりまで" %>今のまま使えます。それ以降の請求はありません。
         <% end %>
         そのあとは無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）になります。
+        個人プランは新しいお申し込みの受け付けを終えたため、期間が終わったあとは個人プランに申し込み直せません。
       </p>
     <% elsif @organization.personal? && @organization.paid? && @organization.current_period_end %>
       <p><strong>次の支払い日:</strong> <%= @organization.current_period_end.strftime("%Y年%-m月%-d日") %></p>
@@ -50,25 +52,17 @@
         <p class="text-muted">お支払いの受け付けは準備中です。</p>
       <% elsif @organization.paid? %>
         <% if @organization.cancel_scheduled? %>
-          <p class="form-help">続けたいときは「お支払いの管理」から解約を取り消せます。</p>
+          <p class="form-help">続けたいときは、期間が終わる前に「お支払いの管理」から解約を取り消してください。</p>
         <% else %>
           <p class="form-help">カードの変更・領収書の確認・解約は、Stripe（決済サービス）の画面で行えます。</p>
         <% end %>
         <%= button_to "お支払いの管理（カード・領収書・解約）", portal_billing_path, class: "btn btn-outline", data: { turbo: false } %>
       <% else %>
-        <h3>個人プラン 月<%= Organization::MONTHLY_PRICE_YEN %>円（税込）</h3>
-        <ul class="plan-list">
-          <li>1日の出勤は<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで（無料プランは<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで）</li>
-          <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ、ログインできるのは<%= Organization::PERSONAL_USER_LIMIT %>人（あなた）まで</li>
-        </ul>
-        <p class="form-help">
-          <% if @organization.in_trial? %>お試し中に登録しても、お試しが終わる日までは請求されません。<% end %>
-          カードの入力は Stripe（決済サービス）の画面で行い、カード番号はローテポンには保存されません。いつでも解約できます。
-        </p>
-        <% if Current.user.email_verified? %>
-          <%= button_to "お支払いを登録する", checkout_billing_path, class: "btn btn-primary", data: { turbo: false } %>
+        <%# 個人プランの新規受付は 2026-12-08 に終了(Organization の先頭)。カードを登録する道は出さず、下の法人の案内へ %>
+        <% if @organization.in_trial? %>
+          <p class="form-help">お試しのあとは、1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までの無料プランになります。カードの登録はいりません。それより多く使うとき・法人の機能（2つ目からの現場・足したログインできる人・CSV の書き出し・トラブル報告）を続けて使うときは、下の法人プランをご検討ください。</p>
         <% else %>
-          <p class="text-danger">先にメールアドレスの確認を済ませてください（画面上部から確認のメールを送り直せます）。</p>
+          <p class="form-help">無料プランは1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで。お金はかかりません。それより多く使うときは、下の法人プランをご検討ください。</p>
         <% end %>
         <% if @organization.stripe_customer_id.present? %>
           <p class="auth-note"><%= button_to "領収書・以前のお支払いを見る", portal_billing_path, class: "btn btn-outline btn-sm", data: { turbo: false } %></p>
@@ -78,17 +72,21 @@
 
     <div class="form-card" id="corporate">
       <h3>使い慣れたデータのまま、会社の契約へ。</h3>
-      <p class="form-help"><strong>個人プランから法人の年払いに切り替えると、初年度 <%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引き。</strong>（初年度 <%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円）</p>
+      <%# 年払いの初年度の値引きは、個人プランを支払い中の会社(2026-12-08 より前の申し込み)にだけ出す(CorporateApplication#switch_discount?) %>
+      <% if @organization.paid? %>
+        <p class="form-help"><strong>個人プランから法人の年払いに切り替えると、初年度 <%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引き。</strong>（初年度 <%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円）</p>
+      <% end %>
       <p class="form-help">法人プラン 月<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円（税込）／年払い <%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円（税込）</p>
       <ul class="plan-list">
         <li>1事業所（支社・営業所）ごとの契約です</li>
         <li>現場・1日の出勤の人数・ログインできる人に上限がありません。現場の責任者にもそれぞれログインしてもらえます</li>
         <li>いま入っている配置場所・名簿・時間割は、そのまま使えます</li>
-        <li>切り替えのときに、個人プランの月額のお支払いは運営者が止めます（払い済みの月の日割りの返金はしません）</li>
+        <% if @organization.paid? %><li>切り替えのときに、個人プランの月額のお支払いは運営者が止めます（払い済みの月の日割りの返金はしません）</li><% end %>
         <li>お支払いはカードか請求書払いです</li>
       </ul>
       <p class="form-help">申し込みの画面から送っていただくと、2営業日以内に運営者からご連絡し、請求書（カード払いのときはお支払いの案内）をお送りします。切り替えは運営者が行います。</p>
-      <%= link_to "法人プランを申し込む", apply_path(type: "corporate"), class: "btn btn-outline" %>
+      <%# この画面でいちばん押してほしいボタン(オレンジはこれ1つ) %>
+      <%= link_to "法人プランを申し込む", apply_path(type: "corporate"), class: "btn btn-primary" %>
       <p class="form-help billing-for-company">会社に頼むときは、<%= link_to "この1枚", for_company_path %>を渡してください（料金・請求書払い・データの引き継ぎ・解約のしかたをまとめた、ログインなしで見られるページです。印刷や PDF での保存もできます）。</p>
     </div>
   <% elsif @organization.corporate? %>

@@ -1,6 +1,6 @@
 <% content_for :title, "特定商取引法に基づく表記" %>
 <% content_for :canonical_path, "/tokushoho" %>
-<% content_for :description, "ローテポンの特定商取引法に基づく表記です。販売価格（個人プラン・法人プラン）、支払い方法と時期、解約について書いています。" %>
+<% content_for :description, "ローテポンの特定商取引法に基づく表記です。販売価格（法人プラン）、支払い方法と時期、解約について書いています。" %>
 
 <div class="page-container legal-page">
   <h1 class="page-title">特定商取引法に基づく表記</h1>
@@ -14,15 +14,15 @@
         <tr><th>電話番号</th><td>ご請求があれば、遅滞なく開示します（お問い合わせはメールでお願いします）</td></tr>
         <tr><th>メールアドレス</th><td><%= mail_to support_email %></td></tr>
         <tr><th>販売価格</th><td>
-          個人プラン: 月額<%= Organization::MONTHLY_PRICE_YEN %>円（税込。1日の出勤スタッフ<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）<br>
-          法人プラン: 1事業所ごとに月額<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円（税込）、年払いは年額<%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円（税込）。個人プランから年払いに切り替えると、初年度は<%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引きの<%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円（税込）<br>
-          1日の出勤スタッフが<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料です
+          法人プラン: 1事業所ごとに月額<%= number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN) %>円（税込）、年払いは年額<%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円（税込）<br>
+          無料プラン: 1日の出勤スタッフが<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料です<br>
+          <span class="text-muted">個人プラン（月額<%= Organization::MONTHLY_PRICE_YEN %>円）は、2026年12月8日に新しいお申し込みの受け付けを終了しました。それより前にお申し込みの方は、同じ料金で続けて使えます</span>
         </td></tr>
         <tr><th>商品代金以外の必要料金</th><td>インターネットの接続にかかる通信料は利用者の負担です</td></tr>
-        <tr><th>支払い方法</th><td>クレジットカード（決済サービス Stripe）。法人プランは請求書払いもできます</td></tr>
-        <tr><th>支払い時期</th><td>お試し期間（アンケートに答えて延長したときは、延長したお試し期間）が終わった日、またはお試し期間が終わったあとに登録した日に初回の支払いがあり、以後は毎月同じ日に自動で支払われます（個人プラン）。法人プランは、請求書に書いた期日までにお支払いください</td></tr>
-        <tr><th>提供時期</th><td>お支払いの登録が済んだ時点から、すぐに使えます。法人プランは、お申し込みを受けて運営者が切り替えた時点から使えます</td></tr>
-        <tr><th>解約・返金</th><td>個人プランは、いつでも「お支払い」の画面（管理者でログインして、上のメニューの「お支払い」）の「お支払いの管理（カード・領収書・解約）」から解約できます。法人プランの解約は、メールでご連絡ください。解約しても、支払い済みの期間の終わりまで使えます。サービスの性質上、日割りでの返金はしません</td></tr>
+        <tr><th>支払い方法</th><td>法人プラン: クレジットカード（決済サービス Stripe）または請求書</td></tr>
+        <tr><th>支払い時期</th><td>法人プランは、請求書（カード払いのときはお支払いの案内）に書いた期日までにお支払いください。2026年12月8日より前にお申し込みの個人プランは、毎月同じ日に自動で支払われます（お試し中にカードを登録した方は、お試しが終わった日が初回です）</td></tr>
+        <tr><th>提供時期</th><td>法人プランは、お申し込みを受けて運営者が切り替えた時点から使えます。お試し・無料プランは、登録した時点からすぐに使えます</td></tr>
+        <tr><th>解約・返金</th><td>法人プランの解約は、メールでご連絡ください。解約しても、支払い済みの期間の終わりまで使えます。2026年12月8日より前にお申し込みの個人プランは、いつでも「お支払い」の画面（管理者でログインして、上のメニューの「お支払い」）の「お支払いの管理（カード・領収書・解約）」から解約できます。サービスの性質上、日割りでの返金はしません</td></tr>
         <tr><th>動作環境</th><td>最新版の Chrome・Safari・Edge（スタッフ向けの共有ページは古いスマホのブラウザでも見られます）</td></tr>
       </tbody>
     </table>

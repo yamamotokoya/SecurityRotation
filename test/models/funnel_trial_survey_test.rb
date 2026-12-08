@@ -2,7 +2,7 @@ require "test_helper"
 
 # /numbers の「試用のアンケートと延長」「試用のあとに選ぶ画面」「答えの内訳」(数え方は Funnel の先頭)
 class FunnelTrialSurveyTest < ActiveSupport::TestCase
-  ANSWERS = { time_saved: "less", daily_headcount: "11_20", site_kind: "facility", next_plan: "personal" }.freeze
+  ANSWERS = { time_saved: "less", daily_headcount: "11_20", site_kind: "facility", next_plan: "corporate" }.freeze
 
   def company(name, day:, **attrs)
     signup_date = Date.current - (day - 1)

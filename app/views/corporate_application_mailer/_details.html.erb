@@ -8,6 +8,6 @@
   <tr><th align="left">支払い方法</th><td><%= application.payment_method_label %></td></tr>
   <tr><th align="left">業種</th><td><%= application.industry.presence || "（なし）" %></td></tr>
   <tr><th align="left">1日の出勤人数の目安</th><td><%= application.daily_attendance.presence || "（なし）" %></td></tr>
-  <tr><th align="left">個人プランで使っているアカウント</th><td><%= application.current_account_email.presence || "（なし）" %></td></tr>
+  <tr><th align="left">今使っているアカウント</th><td><%= application.current_account_email.presence || "（なし）" %></td></tr>
   <tr><th align="left">ご質問・ご要望</th><td><%= simple_format(h(application.message.presence || "（なし）")) %></td></tr>
 </table>

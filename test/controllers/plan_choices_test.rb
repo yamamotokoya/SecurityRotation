@@ -30,7 +30,7 @@ class PlanChoicesTest < ActionDispatch::IntegrationTest
     assert_select ".account-notice a[href=?]", plan_choice_path, text: "プランを選ぶ"
   end
 
-  test "選ぶ画面: 「会社に頼む」が中心。個人・無料は下に短く。法人の機能が使えなくなること・データは残ること・あとで決める" do
+  test "選ぶ画面: 「会社に頼む」が中心。無料は下に短く。個人プラン・月500円は出さない。法人の機能が使えなくなること・データは残ること・あとで決める" do
     sign_in_as users(:one)
     get plan_choice_path
     assert_select ".plan-choice-card", 1
@@ -42,8 +42,14 @@ class PlanChoicesTest < ActionDispatch::IntegrationTest
     assert_select ".plan-choice-main .btn-primary", text: "会社に頼む（会社に渡す1枚を開く）"
     assert_select ".plan-choice-main form:has(.btn-primary) input[name=to][value=for_company]"
     assert_select ".plan-choice-main .btn-outline", text: "法人プランを申し込む"
-    assert_select ".plan-choice-other .btn-outline", text: "個人プランにする（お支払いの画面へ）"
+    # 選べるのは「会社に頼む(法人)」と「このまま無料で使う」の2つだけ(2026-12-08 に個人プランの新規受付を終了)
+    assert_select ".plan-choice-other .btn-outline", count: 1
     assert_select ".plan-choice-other .btn-outline", text: "このまま無料で使う（1日10人まで）"
+    assert_select "input[name=choice][value=personal]", count: 0
+    assert_not_includes response.body, "個人プラン"
+    assert_not_includes response.body, "月#{Organization::MONTHLY_PRICE_YEN}円"
+    assert_not_includes response.body, "#{Organization::PERSONAL_ATTENDANCE_LIMIT}人まで"
+    assert_select ".plan-choice-page a[href=?]", billing_path, count: 0
     assert_select ".plan-choice-note", text: /法人の機能（2つ目からの現場・足したログインできる人・CSV の書き出し・トラブル報告）は、法人プランにするまで使えません。データは消えずに残っています。/
     assert_select "a[href=?]", rotation_path, text: "あとで決める"
   end
@@ -80,7 +86,7 @@ class PlanChoicesTest < ActionDispatch::IntegrationTest
     assert_select ".account-notice a[href=?]", plan_choice_path, count: 0
   end
 
-  test "選ぶと会社に残し、法人 → 法人の申し込み、個人 → 支払いの画面、無料 → 元の画面へ" do
+  test "選ぶと会社に残し、法人 → 法人の申し込み、無料 → 元の画面へ。個人は受け付けない(2026-12-08 に受付終了)" do
     sign_in_as users(:one)
     post plan_choice_path, params: { choice: "corporate" }
     assert_redirected_to apply_path(type: "corporate")
@@ -91,9 +97,8 @@ class PlanChoicesTest < ActionDispatch::IntegrationTest
 
     @organization.update!(plan_choice: nil, plan_chosen_at: nil)
     post plan_choice_path, params: { choice: "personal" }
-    assert_redirected_to billing_path
-    assert_match "お支払いを登録する", flash[:notice]
-    assert_equal "personal", @organization.reload.plan_choice
+    assert_redirected_to plan_choice_path
+    assert_nil @organization.reload.plan_choice
 
     @organization.update!(plan_choice: nil, plan_chosen_at: nil)
     post plan_choice_path, params: { choice: "free" }

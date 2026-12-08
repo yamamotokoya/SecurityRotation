@@ -9,7 +9,7 @@
 
 <p>現場で役に立ったなら、会社に頼んで法人プランで使い続けられます。試用中に足した現場・ログインできる人・CSV の書き出し・トラブル報告が、そのまま使えるようになります。会社に頼むときは、料金・請求書払い・データの引き継ぎをまとめた<a href="<%= for_company_url %>">この1枚</a>をそのまま渡せます。</p>
 
-<p>どのプランで続けるかは、<a href="<%= plan_choice_url %>">プランを選ぶ画面</a>で選べます（選ばなければ、無料プランのままです）。会社に頼まずに個人で続けるなら、月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円の個人プランで1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで使えます（<a href="<%= billing_url %>">お支払いの画面</a>）。</p>
+<p>どのプランで続けるかは、<a href="<%= plan_choice_url %>">プランを選ぶ画面</a>で選べます（選ばなければ、無料プランのままです）。</p>
 
 <p><%= Organization::FREE_ATTENDANCE_LIMIT %>人以下の現場なら、このまま無料で使い続けられます。</p>
 <%= render "footer" %>

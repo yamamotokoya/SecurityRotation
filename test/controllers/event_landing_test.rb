@@ -24,8 +24,10 @@ class EventLandingTest < ActionDispatch::IntegrationTest
     assert_select "meta[property='og:url'][content='https://app.rotepon.com/event']"
     assert_select "link[rel='canonical'][href='https://app.rotepon.com/event']"
     assert_select "meta[name='description'][content*='イベント']"
-    # 料金の表は法人と無料。個人プランは注記だけ
+    # 料金の表は法人と無料の2つだけ。個人プランは注記にも出さない(2026-12-08 に新規受付を終了)
     assert_select ".lp-plans-two .lp-plan", count: 2
+    assert_not_includes response.body, "個人プラン"
+    assert_not_includes response.body, "月#{Organization::MONTHLY_PRICE_YEN}円"
     assert_includes response.body, "最大#{Organization.extended_total_label}無料"
   end
 

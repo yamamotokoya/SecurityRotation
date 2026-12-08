@@ -10,8 +10,6 @@
 <%
   monthly = number_with_delimiter(Organization::CORPORATE_MONTHLY_PRICE_YEN)
   yearly = number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN)
-  discount = number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN)
-  discounted = number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN)
   apply_url = SearchEnginesController.canonical_url(apply_path(type: "corporate"))
 %>
 
@@ -20,7 +18,7 @@
   <div class="lp-wrap lp-fc-head">
     <p class="lp-fc-kicker">会社でのご検討用の資料</p>
     <h1 class="lp-fc-title">ローテポン 法人プランのご案内</h1>
-    <p class="lp-fc-lead">現場の責任者がローテポンを個人で試し、会社での導入を相談するときにお渡しいただく資料です。料金・支払い方・できること・解約のしかたを1枚にまとめました。</p>
+    <p class="lp-fc-lead">現場の責任者がローテポンを無料で試し、会社での導入を相談するときにお渡しいただく資料です。料金・支払い方・できること・解約のしかたを1枚にまとめました。</p>
     <button type="button" class="lp-btn lp-btn-outline lp-fc-print" hidden data-controller="print" data-action="print#print">
       <%= icon(:print) %><span>印刷する / PDF で保存</span>
     </button>
@@ -73,39 +71,34 @@
           <p class="lp-fc-price-num">年<%= yearly %><small>円</small></p>
           <p class="lp-fc-price-note">1日あたり約<%= daily_price_yen(Organization::CORPORATE_YEARLY_PRICE_YEN, per: :year) %>円</p>
         </div>
-        <div class="lp-fc-price lp-fc-price-switch">
-          <p class="lp-fc-price-name">個人プランから年払いに切り替え</p>
-          <p class="lp-fc-price-num">初年度<%= discounted %><small>円</small></p>
-          <p class="lp-fc-price-note"><%= discount %>円引き</p>
-        </div>
       </div>
       <ul class="lp-fc-notes">
         <li>初期費用はかかりません。1日あたりの金額は、月払いを30日、年払いを365日で割った目安です。</li>
         <li>1事業所（支社・営業所）ごとの契約です。ほかの事業所でも使うときは、事業所ごとに契約が必要です。</li>
-        <li>初年度の値引きは、個人プランをお支払い中のアカウントを年払いに切り替えるときだけです（お試し中・無料プランのアカウントは対象外）。条件は、申し込みのあとに運営者が確かめてご案内します。</li>
       </ul>
     </section>
 
     <section class="lp-fc-block" aria-labelledby="fc-diff">
-      <h2 id="fc-diff" class="lp-fc-h2">個人プランと法人プランのちがい</h2>
+      <%# 料金は無料と法人の2つだけ(2026-12-08 作り手の決め。個人プランの新規受付は終了) %>
+      <h2 id="fc-diff" class="lp-fc-h2">無料プランと法人プランのちがい</h2>
       <div class="lp-table-scroll">
         <table class="lp-table lp-fc-table">
           <thead>
-            <tr><th scope="col"></th><th scope="col">個人プラン（お支払い中）</th><th scope="col">法人プラン</th></tr>
+            <tr><th scope="col"></th><th scope="col">無料プラン</th><th scope="col">法人プラン</th></tr>
           </thead>
           <tbody>
-            <tr><th scope="row">料金（税込）</th><td>月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円</td><td>月<%= monthly %>円 / 年<%= yearly %>円</td></tr>
+            <tr><th scope="row">料金（税込）</th><td>0円</td><td>月<%= monthly %>円 / 年<%= yearly %>円</td></tr>
             <tr><th scope="row">現場の数</th><td><%= Organization::PERSONAL_SITE_LIMIT %>つ</td><td>上限なし</td></tr>
-            <tr><th scope="row">1日の出勤人数（1現場）</th><td><%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで</td><td>上限なし</td></tr>
+            <tr><th scope="row">1日の出勤人数（1現場）</th><td><%= Organization::FREE_ATTENDANCE_LIMIT %>人まで</td><td>上限なし</td></tr>
             <tr><th scope="row">ログインできる人</th><td><%= Organization::PERSONAL_USER_LIMIT %>人</td><td>上限なし（現場の責任者ごとに作れます）</td></tr>
-            <tr><th scope="row">記録を見られる期間</th><td>直近<%= Organization::RECORD_VIEW_DAYS_PERSONAL %>日</td><td>期間の制限なし</td></tr>
+            <tr><th scope="row">記録を見られる期間</th><td>直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日</td><td>期間の制限なし</td></tr>
             <tr><th scope="row">CSV の書き出し</th><td>なし</td><td>時間割の記録と出勤の一覧（1回に最長<%= Organization::CSV_EXPORT_MAX_DAYS %>日分）</td></tr>
             <tr><th scope="row">トラブル報告</th><td>なし</td><td>会社の管理者と現場の責任者が、同じページで共有</td></tr>
-            <tr><th scope="row">支払い方法</th><td>クレジットカード</td><td>クレジットカードか請求書</td></tr>
+            <tr><th scope="row">支払い方法</th><td>お支払いはありません</td><td>クレジットカードか請求書</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="lp-fc-table-note">個人で申し込むと、最初の<%= Organization.trial_label %>（アンケートに答えると<%= Organization.extended_total_label %>）のお試し中は、法人プランと同じく使えます（お試しのあと、法人の機能は法人プランにするまで使えません。データは残ります）。お試しのあとお支払いが無いとき（無料プラン）は、1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで・記録を見られるのは直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日です。</p>
+      <p class="lp-fc-table-note">自分で申し込むと、最初の<%= Organization.trial_label %>（アンケートに答えると<%= Organization.extended_total_label %>）のお試し中は、法人プランと同じく使えます（お試しのあと、法人の機能は法人プランにするまで使えません。データは残ります）。お試しのあと法人プランにしなければ、無料プラン（1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで・記録を見られるのは直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日）になります。</p>
     </section>
 
     <section class="lp-fc-block" aria-labelledby="fc-contract">
@@ -117,7 +110,7 @@
         </div>
         <div>
           <dt>今のデータ</dt>
-          <dd>個人プランで使っているアカウントを、そのまま法人プランに切り替えます。登録した現場・配置場所・スタッフの名簿・時間割・記録は、入れ直さずにそのまま使えます。申し込みのときに、そのアカウントのメールアドレスを書いてください。切り替えのときに、個人プランの月額のお支払いは運営者が止めます（払い済みの月の日割りの返金はしません）。</dd>
+          <dd>お試し・無料プランで使っているアカウントを、そのまま法人プランに切り替えます。登録した現場・配置場所・スタッフの名簿・時間割・記録は、入れ直さずにそのまま使えます。申し込みのときに、そのアカウントのメールアドレスを書いてください。個人プラン（2026年12月8日より前のお申し込み）をお支払い中のときは、切り替えのときに月額のお支払いを運営者が止めます（払い済みの月の日割りの返金はしません）。</dd>
         </div>
         <div>
           <dt>使い始め</dt>

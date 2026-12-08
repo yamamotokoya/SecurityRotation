@@ -38,27 +38,28 @@ class PlanGuidesTest < ActionDispatch::IntegrationTest
     assert_nil PlanGuide.for(nil, as("無料"))
   end
 
-  test "個人プランで支払えばできることは、無料プランの人数と記録の期間だけ。金額・人数は定数から" do
-    free = as("無料")
-    assert_equal "月#{Organization::MONTHLY_PRICE_YEN}円の個人プランなら、1日#{Organization::PERSONAL_ATTENDANCE_LIMIT}人まで出勤にできます。",
-                 PlanGuide.for("attendance", free).personal_text
-    assert_includes PlanGuide.for("records", free).personal_text, "直近#{Organization::RECORD_VIEW_DAYS_PERSONAL}日"
-    %w[site user csv trouble].each { |kind| assert_nil PlanGuide.for(kind, free).personal_text, kind }
-    %w[試用中 支払い中].each do |state|
+  test "個人プラン(月500円)へは誘わない(2026-12-08 に新規受付を終了)。どの場面・どの状態でも、法人プランの案内だけ" do
+    STATES.keys.first(3).each do |state|
       organization = as(state)
-      PlanGuide::KINDS.each { |kind| assert_nil PlanGuide.for(kind, organization).personal_text, "#{state} #{kind}" }
+      PlanGuide::KINDS.each do |kind|
+        guide = PlanGuide.for(kind, organization)
+        assert_not_respond_to guide, :personal_text
+        assert_includes guide.corporate_text, "法人プラン", "#{state} #{kind}"
+        assert_not_includes guide.corporate_text, "個人プラン", "#{state} #{kind}"
+        assert_not_includes guide.corporate_text, "#{Organization::MONTHLY_PRICE_YEN}円", "#{state} #{kind}"
+      end
     end
   end
 
   test "言い切りの言葉と古い呼び方を使わない" do
     texts = STATES.keys.first(3).flat_map do |state|
       organization = as(state)
-      PlanGuide::KINDS.flat_map { |kind| PlanGuide.for(kind, organization).then { |guide| [ guide.personal_text, guide.corporate_text ] } }
+      PlanGuide::KINDS.map { |kind| PlanGuide.for(kind, organization).corporate_text }
     end.compact.join
     %w[最適 必ず 公平 隊員 ポスト 循環グループ 巡回順].each { |word| assert_not_includes texts, word, word }
   end
 
-  test "出勤の上限: フラッシュの下に、案内・お支払い・法人の申し込み・資料のリンクを出す(オレンジは増やさない)" do
+  test "出勤の上限: フラッシュの下に、案内・法人の申し込み・資料のリンクを出す。お支払いの画面へは出さない(オレンジは増やさない)" do
     as("無料")
     sign_in_as users(:one)
     Organization::FREE_ATTENDANCE_LIMIT.times { |i| Staff.create!(name: "出勤#{i}", employee_number: "G#{i}").work_histories.create!(work_date: Date.current) }
@@ -66,7 +67,7 @@ class PlanGuidesTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select ".flash-alert", text: /無料プランで出勤にできるのは、1日・1現場#{Organization::FREE_ATTENDANCE_LIMIT}人までです。/
     assert_select ".plan-guide-flash[data-plan-guide=attendance]" do
-      assert_select "a[href=?]", billing_path, text: "お支払いの画面へ"
+      assert_select "a[href=?]", billing_path, count: 0
       assert_select "a[href=?]", apply_path(type: "corporate"), text: "法人プランを申し込む"
       assert_select "a[href=?]", for_company_path, text: "会社に相談するときの資料（そのまま渡せます）"
       assert_select ".btn-primary", count: 0
@@ -112,13 +113,14 @@ class PlanGuidesTest < ActionDispatch::IntegrationTest
     assert_equal "attendance", flash[:plan_guide]
   end
 
-  test "管理者でない人には、お支払いのボタンを出さず、管理者が登録できると出す" do
+  test "管理者でない人にも、お支払いのボタンは出さず、法人プランの申し込みと資料を出す" do
     # 個人プランの現場の責任者は、試用中にだけいる(試用のあとはログインできない)。部品だけで確かめる
     guide = PlanGuide.for("records", as("無料"))
     Current.set(session: users(:two).sessions.create!) do
       html = ApplicationController.render(partial: "shared/plan_guide", locals: { guide:, in_flash: false, actions: true })
       assert_not_includes html, billing_path
-      assert_includes html, "お支払いは会社の管理者が登録できます。"
+      assert_includes html, apply_path(type: "corporate")
+      assert_includes html, for_company_path
     end
   end
 
@@ -149,10 +151,10 @@ class PlanGuidesTest < ActionDispatch::IntegrationTest
     assert_select ".plan-guide-actions", count: 1
   end
 
-  test "支払い中の出勤人数の案内には、法人プランの金額を出す" do
-    assert_equal "法人プラン（1事業所ごとに月#{Organization::CORPORATE_MONTHLY_PRICE_YEN.to_fs(:delimited)}円）なら、出勤の人数に上限はありません。",
-                 PlanGuide.for("attendance", as("支払い中")).corporate_text
-    assert_equal "法人プランなら、出勤の人数に上限はありません。", PlanGuide.for("attendance", as("無料")).corporate_text
+  test "出勤人数の案内には、法人プランの金額を出す(無料・支払い中のどちらも)" do
+    expected = "法人プラン（1事業所ごとに月#{Organization::CORPORATE_MONTHLY_PRICE_YEN.to_fs(:delimited)}円）なら、出勤の人数に上限はありません。"
+    assert_equal expected, PlanGuide.for("attendance", as("支払い中")).corporate_text
+    assert_equal expected, PlanGuide.for("attendance", as("無料")).corporate_text
   end
 
   test "2つ目の現場・ログインできる人: 会社の設定の画面に、お試しのあとの個人プランで案内を出す。試用中・法人・complimentary には出さない" do
@@ -336,17 +338,18 @@ class PlanGuidesTest < ActionDispatch::IntegrationTest
     assert_nil flash[:plan_guide]
   end
 
-  test "出勤の上限の案内が出ているときは、上の帯のお支払いへのリンクを出さない(ボタンを2つ並べない)" do
+  test "出勤の上限の案内が出ているときは、上の帯の法人プランへのリンクを出さない(ボタンを2つ並べない)" do
     as("無料")
     sign_in_as users(:one)
     get staffs_path
-    assert_select ".account-notice a[href=?]", billing_path, count: 1
+    assert_select ".account-notice a[href=?]", billing_path(anchor: "corporate"), text: "法人プランなら上限なし", count: 1
+    assert_select ".account-notice", text: /#{Organization::MONTHLY_PRICE_YEN}円/, count: 0
 
     fill_attendance!
     post toggle_attendance_staff_url(staffs(:two))
     follow_redirect!
-    assert_select ".account-notice a[href=?]", billing_path, count: 0
-    assert_select ".plan-guide-flash a[href=?]", billing_path, count: 1
+    assert_select ".account-notice a[href=?]", billing_path(anchor: "corporate"), count: 0
+    assert_select ".plan-guide-flash a[href=?]", apply_path(type: "corporate"), count: 1
   end
 
   test "add_staff で止めたときは、画面側が alert を出さないよう plan_guide を返す" do

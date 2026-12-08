@@ -604,9 +604,9 @@
 .lp .lp-price { margin-top: 8px; font-size: 40px; font-weight: 900; color: var(--lp-navy); line-height: 1.2; }
 .lp .lp-price small { font-size: 18px; font-weight: 700; margin-left: 2px; }
 .lp .lp-price-sub { font-size: 14px; line-height: 22px; color: var(--lp-muted); }
-/* 値段の下の添え書き(日割りなど)。3つ並ぶときは、いちばん長い法人(日割り+年払いの2行)に高さをそろえる */
+/* 値段の下の添え書き(日割りなど)。横に並ぶときは、いちばん長い法人(日割り+年払いの2行)に高さをそろえる */
 .lp .lp-price-subs { min-height: 44px; }
-/* 3つのプランで、値段の下の一文の高さをそろえる */
+/* 並んだプランで、値段の下の一文の高さをそろえる */
 .lp .lp-plan-catch {
   margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--lp-line);
   font-size: 15px; font-weight: 700; color: var(--lp-navy); line-height: 1.6;
@@ -632,7 +632,7 @@
   text-align: center; font-size: 14px; color: var(--lp-muted);
 }
 .lp .lp-plans-cta + .lp-note { margin-top: 16px; }
-/* 料金の3つのカードの下に、ボタンを1つだけ(どのプランもお試しから始まる) */
+/* 料金のカード(無料・法人)の下に、ボタンを1つだけ(どのプランもお試しから始まる) */
 .lp .lp-plans-cta { margin-top: 28px; text-align: center; }
 .lp .lp-plans-cta .lp-btn { min-width: min(100%, 360px); }
 .lp .lp-plans-cta-note { margin: 10px 0 0; font-size: 14px; color: var(--lp-muted, #5B6478); }
@@ -648,21 +648,6 @@
 .lp .lp-trial-main strong { font-weight: 800; }
 .lp .lp-trial-box p + p { margin-top: 6px; font-size: 15px; color: var(--lp-muted); }
 
-.lp .lp-switch {
-  margin-top: 40px; padding: 32px;
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: center;
-  background: #FFFFFF; border: 1px solid var(--lp-line); border-radius: 16px;
-}
-.lp .lp-switch h3 { font-size: 22px; font-weight: 800; color: var(--lp-navy); line-height: 1.45; }
-.lp .lp-switch-text p { margin-top: 10px; }
-.lp .lp-switch-price {
-  display: flex; flex-direction: column; align-items: center;
-  padding: 20px 28px; border-radius: 12px; background: var(--lp-navy); color: #FFFFFF;
-  line-height: 1.3; text-align: center;
-}
-.lp .lp-switch-price span { font-size: 13px; color: var(--lp-on-navy); }
-.lp .lp-switch-price strong { margin-top: 4px; font-size: 32px; font-weight: 900; }
-.lp .lp-switch-price s { margin-top: 4px; font-size: 13px; color: var(--lp-on-navy-muted); }
 
 /* 法人プランで導入するときのこと(会社に話を通す人向け) */
 .lp .lp-plan-more { margin-top: 12px; font-size: 14px; text-align: center; }
@@ -936,8 +921,6 @@
   .lp .lp-final .lp-final-trial { font-size: 19px; }
   .lp .lp-plan { padding: 28px 20px; }
   .lp .lp-plan-main { padding-top: 27px; }
-  .lp .lp-switch { grid-template-columns: minmax(0, 1fr); padding: 24px 20px; gap: 20px; }
-  .lp .lp-switch h3 { font-size: 19px; }
   .lp .lp-final .lp-h2 { font-size: 26px; }
   .lp .lp-faq dt { font-size: 16px; }
   /* スマホでは列の見出しをやめ、行ごとに「導入前」「導入後」の札を出して縦に積む */
@@ -1028,9 +1011,8 @@
 .lp .lp-fc-ease dt, .lp .lp-fc-list dt { font-weight: 800; color: var(--lp-navy); line-height: 1.75; }
 .lp .lp-fc-ease dd, .lp .lp-fc-list dd { font-size: 15px; line-height: 1.8; }
 
-.lp .lp-fc-prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lp .lp-fc-prices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .lp .lp-fc-price { padding: 16px 18px; border: 1px solid var(--lp-line); border-radius: 10px; }
-.lp .lp-fc-price-switch { border-color: var(--lp-navy); }
 .lp .lp-fc-price-name { font-size: 14px; font-weight: 700; color: var(--lp-muted); line-height: 1.5; }
 .lp .lp-fc-block .lp-fc-price-num { margin-top: 4px; font-size: 26px; font-weight: 900; color: var(--lp-navy); line-height: 1.3; font-variant-numeric: tabular-nums; }
 .lp .lp-fc-price-num small { margin-left: 2px; font-size: 15px; font-weight: 700; }
@@ -1087,7 +1069,7 @@
   .lp .lp-fc-maker { font-size: 9.5pt; }
   .lp .lp-fc-ease div, .lp .lp-fc-list div { grid-template-columns: 7.5em minmax(0, 1fr); gap: 2px 12px; padding: 5px 0; }
   .lp .lp-fc-ease dd, .lp .lp-fc-list dd { font-size: 9.5pt; line-height: 1.6; }
-  .lp .lp-fc-prices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .lp .lp-fc-prices { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .lp .lp-fc-price { padding: 6px 10px; }
   .lp .lp-fc-price-name { font-size: 8.5pt; }
   .lp .lp-fc-block .lp-fc-price-num { font-size: 15pt; }

@@ -1,6 +1,6 @@
 <%# 試用のあとにプランを選ぶ画面(Organization の先頭)。「会社に頼む」が中心(2026-12-02)。
     オレンジのボタンは「会社に頼む」の1つだけ(人数に関係なく)。ほかは枠線のボタン。
-    個人プランはカードにせず、下に短い案内とボタン1つ %>
+    選べるのは「会社に頼む(法人)」と「このまま無料で使う」の2つ(2026-12-08。個人プランの新規受付は終了) %>
 <% content_for :title, "プランを選ぶ" %>
 <% choice_button = lambda do |choice, label, primary: false, to: nil|
      button_to label, plan_choice_path, params: { choice:, to: }.compact, class: [ "btn", (primary ? "btn-primary" : "btn-outline") ],
@@ -39,11 +39,7 @@
   <section class="plan-choice-other" aria-labelledby="plan-other">
     <h2 id="plan-other" class="plan-choice-other-title">会社に頼まずに続けるとき</h2>
     <div class="plan-choice-other-row">
-      <p>個人プラン（月<%= Organization::MONTHLY_PRICE_YEN %>円・カード払い・いつでも解約できます）: 1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで。現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ、ログインできるのはあなた1人です。</p>
-      <%= choice_button.call("personal", "個人プランにする（お支払いの画面へ）") %>
-    </div>
-    <div class="plan-choice-other-row">
-      <p>無料プラン: 1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで。記録は直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日分を見られます。カードの登録はいりません。</p>
+      <p>無料プラン: 1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人まで。現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ、ログインできるのはあなた1人です。記録は直近<%= Organization::RECORD_VIEW_DAYS_FREE %>日分を見られます。カードの登録はいりません。</p>
       <%= choice_button.call("free", "このまま無料で使う（1日#{Organization::FREE_ATTENDANCE_LIMIT}人まで）") %>
     </div>
   </section>

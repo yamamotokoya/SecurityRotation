@@ -71,7 +71,7 @@
         <%= f.submit "＋ 現場を追加", class: "btn btn-outline btn-sm" %>
       <% end %>
     <% else %>
-      <p class="form-help">個人プランで使える現場は<%= Organization::PERSONAL_SITE_LIMIT %>つです。</p>
+      <p class="form-help"><%= @organization.paid? ? "個人プラン" : "無料プラン" %>で使える現場は<%= Organization::PERSONAL_SITE_LIMIT %>つです。</p>
       <%= plan_guide("site") %>
     <% end %>
   </div>
@@ -132,7 +132,7 @@
         <%= f.submit "追加する", class: "btn btn-primary btn-sm" %>
       <% end %>
     <% else %>
-      <p class="form-help">個人プランでログインできるのは<%= Organization::PERSONAL_USER_LIMIT %>人です。</p>
+      <p class="form-help"><%= @organization.paid? ? "個人プラン" : "無料プラン" %>でログインできるのは<%= Organization::PERSONAL_USER_LIMIT %>人です。</p>
       <%= plan_guide("user") %>
     <% end %>
   </div>

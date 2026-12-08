@@ -55,8 +55,10 @@ class Feedback < ApplicationRecord
     },
     next_plan: {
       label: "試用のあと、どうしたいですか",
-      choices: { "free" => "無料プランで続ける", "personal" => "個人プラン（月#{Organization::MONTHLY_PRICE_YEN}円）にする",
-                 "corporate" => "会社に頼んで法人プランにする", "stop" => "使うのをやめる", "undecided" => "まだ決めていない" }
+      choices: { "free" => "無料プランで続ける", "corporate" => "会社に頼んで法人プランにする", "stop" => "使うのをやめる",
+                 "undecided" => "まだ決めていない" },
+      # 今は選べないが、前に届いた答えを数字の画面で言葉にするための選択肢(2026-12-08 に個人プランの新規受付を終了)
+      retired_choices: { "personal" => "個人プラン（月#{Organization::MONTHLY_PRICE_YEN}円）にする（受付終了）" }
     }
   }.freeze
 
@@ -115,7 +117,13 @@ class Feedback < ApplicationRecord
   def plan_status_label = PLAN_STATUS_LABELS[plan_status]
 
   # 答えを言葉で(答えの無い問い=前の一言の欄の行は nil)
-  def answer_label(key) = QUESTIONS.fetch(key.to_sym)[:choices][self[key]]
+  def answer_label(key) = self.class.all_choices(key)[self[key]]
+
+  # 今の選択肢と、前に届いた答えのための終わった選択肢(数字の画面・答えの言葉に使う。新しい答えでは選べない)
+  def self.all_choices(key)
+    question = QUESTIONS.fetch(key.to_sym)
+    question[:choices].merge(question.fetch(:retired_choices, {}))
+  end
 
   def survey_answered? = QUESTIONS.keys.any? { |key| self[key].present? }
 end

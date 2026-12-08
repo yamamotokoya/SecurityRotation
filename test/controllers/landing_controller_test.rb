@@ -9,13 +9,18 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select "h2", text: "よくある質問"
     assert_select "meta[property='og:url'][content='https://app.rotepon.com/']"
     assert_select "meta[name='description']"
-    # 料金は Organization の定数から出す
-    assert_includes response.body, "月#{Organization::MONTHLY_PRICE_YEN}"
+    # 料金は Organization の定数から出す。無料と法人の2つだけ(2026-12-08 に個人プランの新規受付を終了)
     assert_includes response.body, "月9,800"
     assert_includes response.body, "98,000円"
-    assert_includes response.body, "88,200円"
     assert_includes response.body, "#{Organization::FREE_ATTENDANCE_LIMIT}人</strong>まで"
-    assert_includes response.body, "#{Organization::PERSONAL_ATTENDANCE_LIMIT}人</strong>まで"
+    assert_select ".lp-plans .lp-plan", count: 2
+    assert_select ".lp-plans .lp-plan h3", text: "個人", count: 0
+    assert_not_includes response.body, "個人プラン"
+    assert_not_includes response.body, "月#{Organization::MONTHLY_PRICE_YEN}"
+    assert_not_includes response.body, "#{Organization::PERSONAL_ATTENDANCE_LIMIT}人</strong>まで"
+    assert_not_includes response.body, "88,200円"
+    assert_not_includes response.body, "初年度"
+    assert_not_includes response.body, "約#{(Organization::MONTHLY_PRICE_YEN.to_r / 30).round}円"
     # 申し込み・ログイン・規約へのリンク
     assert_select "a[href='#{signup_path}']", minimum: 1
     assert_select "a[href='#{new_session_path}']", minimum: 1
@@ -56,10 +61,10 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "a[href='#{signup_path}']", count: 0
     assert_select ".lp-cta a[href='#{apply_path(type: "corporate")}']", text: "法人プランの申し込み"
-    assert_includes response.body, "個人の申し込みは準備中です"
+    assert_includes response.body, "お試しの申し込みは準備中です"
   end
 
-  test "料金の欄のボタンは、3つのプランの下に「無料で試す」1つだけ。法人の申し込みは小さなリンクで残す" do
+  test "料金の欄のボタンは、2つのプラン(無料・法人)の下に「無料で試す」1つだけ。法人の申し込みは小さなリンクで残す" do
     get root_url
     assert_select ".lp-plan a.lp-btn", count: 0
     assert_select ".lp-plans-cta a.lp-btn-primary[href='#{signup_path}']", text: "#{Organization.trial_label}無料で試す"
@@ -284,25 +289,25 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
 
   test "料金の表の下に、お試しは無料・カード不要と、そのまま無料プランで使い続けられることを出す" do
     get root_url
-    assert_select ".lp-plans > .lp-plan:nth-of-type(2) .lp-plan-catch", text: "現場の責任者が個人で、自分の現場から始められます。"
     assert_select ".lp-plan-corp .lp-plan-catch", text: "1日10〜30人の現場に。現場数・出勤人数・ログイン人数の上限なし。事業所単位で導入できます。"
     assert_select ".lp-trial-box strong", text: "まずは2週間無料。使ってみてのアンケートに答えると、さらに2週間（合計4週間）。"
-    assert_select ".lp-trial-box p", text: /クレジットカードの登録も不要です。お試しのあとは、法人・個人・無料から選べます。/
-    assert_select ".lp-trial-box p", text: /選ばなければ、そのまま無料プラン（1日の出勤#{Organization::FREE_ATTENDANCE_LIMIT}人まで）で使い続けられます。/
+    assert_select ".lp-trial-box p", text: /クレジットカードの登録も不要です。お試しのあとは、法人・無料から選べます。/
+    assert_select ".lp-trial-box p", text: /選ばなければ無料（1日の出勤#{Organization::FREE_ATTENDANCE_LIMIT}人まで）のまま使い続けられます。/
     # お試し中は法人の機能も使え、お試しのあとは使えなくなる(データは残る)と書く
     assert_select ".lp-note", text: /お試し中は法人プランと同じく.*CSV の書き出しとトラブル報告も使えます。お試しが終わると、法人の機能は法人プランにするまで使えません（データは残ります）。/
     assert_select ".lp-faq dt", text: "お試し中に足した現場やログインできる人は、お試しのあとどうなりますか？"
-    assert_select ".lp-switch"
+    # 個人プランから年払いへの切り替えの値引きの案内は出さない(2026-12-08)
+    assert_select ".lp-switch", count: 0
   end
 
   test "法人プランのカードとよくある質問に、CSV の書き出しを、給与計算・勤怠管理の代わりと言わずに出す" do
     get root_url
     assert_select ".lp-plan-corp li", text: "時間割の記録と出勤の一覧を、CSV（Excel で開ける形）で書き出せる"
-    # 個人・無料のカードには出さない
+    # 無料のカードには出さない
     assert_select ".lp-plan:not(.lp-plan-corp) li", text: /CSV/, count: 0
     assert_select ".lp-faq dt", text: "出勤の記録を、日報や給与の計算に使えますか？"
     assert_select ".lp-faq dd", text: /\A法人プランでは、期間を選んで、時間割の記録（日付・時間・配置場所・担当者）と出勤の一覧/
-    assert_select ".lp-faq dd", text: /勤怠管理や給与計算そのものの機能はありません。お試し中も書き出せますが、お試しのあとの個人プラン・無料プランでは書き出せません。/
+    assert_select ".lp-faq dd", text: /勤怠管理や給与計算そのものの機能はありません。お試し中も書き出せますが、お試しのあとの無料プランでは書き出せません。/
     %w[連携 自動で給与].each do |word|
       assert_not_includes response.body, word
     end
@@ -343,16 +348,15 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     # トラブル報告の欄の札と本文
     assert_select "#relay .lp-relay-step-wide .lp-relay-tag.is-corp", text: "法人プランだけ"
     assert_select "#relay .lp-relay-step-wide .lp-relay-tag.is-corp", text: "法人プランだけ"
-    assert_select "#relay .lp-relay-pair .lp-relay-tag", text: "個人・法人どちらも", count: 2
-    # 料金: トラブル報告は法人のカードだけ。ルールと報告は無料・個人のカードにも
+    assert_select "#relay .lp-relay-pair .lp-relay-tag", text: "無料・法人どちらも", count: 2
+    # 料金: トラブル報告は法人のカードだけ。ルールと報告は無料のカードにも
     assert_select ".lp-plan-corp li", text: "トラブル報告を、会社と現場の同じページで共有できる"
     assert_select ".lp-plan:not(.lp-plan-corp) li", text: /トラブル報告/, count: 0
     assert_select ".lp-plan:not(.lp-plan-corp) li", text: "現場のルールと、スタッフからの報告（匿名可）"
-    assert_select ".lp-plans > .lp-plan:nth-of-type(2) li", text: "現場のルールと、スタッフからの報告（匿名可）"
     # よくある質問
     assert_select ".lp-faq dt", text: "スタッフからの報告は、誰が送ったか分かりますか？"
-    assert_select ".lp-faq dt", text: "トラブル報告は、個人プランでも使えますか？"
-    assert_select ".lp-faq dd", text: /\Aトラブル報告は、法人プランの機能です。お試し中は使えますが、お試しのあとの個人プランと無料プランでは使えません（書いた報告は残ります）。/
+    assert_select ".lp-faq dt", text: "トラブル報告は、無料プランでも使えますか？"
+    assert_select ".lp-faq dd", text: /\Aトラブル報告は、法人プランの機能です。お試し中は使えますが、お試しのあとの無料プランでは使えません（書いた報告は残ります）。/
     assert_select ".lp-faq dd", text: /新しいトラブル報告はメールではお知らせしません。/
   end
 
@@ -376,15 +380,32 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_select ".lp-final .lp-cta a[href='#{signup_path}']"
   end
 
-  test "法人・個人の料金を、Organization の定数から日割りでも見せる(月は30日・年は365日で割って四捨五入)" do
+  test "よくある質問の解約・払い方は、法人プランだけの書き方(個人プランのカード払い・お支払いの管理からの解約は書かない)" do
+    get root_url
+    faq = css_select(".lp-faq").text
+    assert_includes faq, "法人プランの解約は、メールでご連絡ください。"
+    assert_includes faq, "法人プランは、クレジットカードか請求書でのお支払いを選べます。"
+    assert_not_includes faq, "個人プラン"
+    assert_not_includes faq, "お支払いの管理（カード・領収書・解約）"
+  end
+
+  test "ログイン・申し込みの画面にも、個人プランの金額(月500円・1日20人)を出さない(2026-12-08)" do
+    [ new_session_path, signup_path ].each do |path|
+      get path
+      assert_response :success
+      assert_not_includes response.body, "月#{Organization::MONTHLY_PRICE_YEN}円", path
+      assert_not_includes response.body, "#{Organization::PERSONAL_ATTENDANCE_LIMIT}人までなら", path
+      assert_includes response.body, "法人プラン", path
+    end
+  end
+
+  test "法人の料金を、Organization の定数から日割りでも見せる(月は30日・年は365日で割って四捨五入)" do
     get root_url
     monthly = (Organization::CORPORATE_MONTHLY_PRICE_YEN.to_r / 30).round
     yearly = (Organization::CORPORATE_YEARLY_PRICE_YEN.to_r / 365).round
-    personal = (Organization::MONTHLY_PRICE_YEN.to_r / 30).round
-    assert_equal [ 327, 268, 17 ], [ monthly, yearly, personal ] # 9,800÷30・98,000÷365・500÷30
+    assert_equal [ 327, 268 ], [ monthly, yearly ] # 9,800÷30・98,000÷365
     assert_select ".lp-plan-corp .lp-price-sub", text: "1日あたり約#{monthly}円"
     assert_select ".lp-plan-corp .lp-price-sub", text: /1日あたり約#{yearly}円/
-    assert_select ".lp-plans > .lp-plan:nth-of-type(2) .lp-price-sub", text: "1日あたり約#{personal}円"
     assert_select "section#price .lp-note", text: /月払いを30日、年払いを365日で割った目安です/
     assert_select "section#price .lp-lead", text: /初期費用は0円。申し込んだその場から使えます。/
   end

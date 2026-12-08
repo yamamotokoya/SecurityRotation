@@ -1,13 +1,13 @@
 <% content_for :title, "プランの申し込み" %>
 <% content_for :canonical_path, "/apply" %>
-<% content_for :description, "ローテポンの法人プラン（1事業所ごと）の申し込み画面です。請求書払いもできます。個人で使う方へのご案内もあります。" %>
+<% content_for :description, "ローテポンの法人プラン（1事業所ごと）の申し込み画面です。請求書払いもできます。まず無料で試す方へのご案内もあります。" %>
 <% discounted_yen = Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN %>
 
 <div class="page-container auth-page is-wide">
   <div class="page-header">
     <div>
       <h1 class="page-title">プランの申し込み</h1>
-      <p class="page-subtitle">個人で使うか、会社（事業所）で使うかを選んでください。</p>
+      <p class="page-subtitle">まず無料で試すか、会社（事業所）で法人プランを申し込むかを選んでください。</p>
     </div>
   </div>
 
@@ -24,8 +24,9 @@
           <%= radio_button_tag :applicant_type, "personal", @applicant_type == "personal", class: "type-radio-input",
                 data: { applicant_type_target: "choice", action: "applicant-type#refresh" } %>
           <div class="type-radio-content">
-            <span class="type-title">個人</span>
-            <span class="type-desc">自分の受け持ちの現場で使う。現場1つ・ログインは1人。月<%= Organization::MONTHLY_PRICE_YEN %>円で1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで。</span>
+            <%# 2026-12-08 に個人プラン(月額)の新規受付を終えたので、「個人」は自分で申し込むお試し・無料の案内にする(値は personal のまま) %>
+            <span class="type-title">まず無料で試す</span>
+            <span class="type-desc">自分の受け持ちの現場で試す。最初の<%= Organization.trial_label %>は法人プランと同じく使え、そのあとも1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料（現場1つ・ログインは1人）。</span>
           </div>
         </label>
         <label class="type-radio-card">
@@ -40,25 +41,23 @@
     </div>
 
     <div class="form-card" data-applicant-type-target="personal" <%= "hidden" if @applicant_type == "corporate" %>>
-      <h3>個人プランはこの場で申し込めます</h3>
+      <h3>お試しは、この場で始められます</h3>
       <% if authenticated? %>
         <% organization = Current.user.organization %>
         <% if organization.unlimited? %>
-          <p class="form-help">今のアカウントは<%= organization.corporate? ? "法人プラン" : "上限なし" %>で使えています。個人プランの申し込みは要りません。</p>
+          <p class="form-help">今のアカウントは<%= organization.corporate? ? "法人プラン" : "上限なし" %>で使えています。</p>
         <% elsif organization.paid? %>
+          <%# 2026-12-08 より前に申し込んだ個人プランの支払い中の会社(据え置き) %>
           <p class="form-help">個人プランはお支払い済みです（1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで）。</p>
           <% if Current.user.admin? %><%= link_to "お支払いの画面へ", billing_path, class: "btn btn-outline" %><% end %>
-        <% elsif Current.user.admin? %>
-          <p class="form-help">「お支払い」の画面でカードを登録すると、すぐに1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで使えます。</p>
-          <%= link_to "お支払いの画面へ", billing_path, class: "btn btn-outline" %>
         <% else %>
-          <p class="form-help">カードの登録は、会社の管理者が「お支払い」の画面で行います。</p>
+          <p class="form-help">今のアカウントは<%= organization.in_trial? ? "お試し中" : "無料プラン" %>で使えています。1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人を超えて使うときや、現場・ログインできる人を足すときは、「法人」を選んで申し込んでください。</p>
         <% end %>
       <% elsif signup_enabled? %>
         <p class="form-help">メールアドレスと現場名を入れるだけで始められます。最初の<%= Organization.trial_label %>は法人プランと同じく無料で使え（アンケートに答えると、さらに<%= Organization.extension_label %>）、カードの登録は要りません。</p>
         <%= link_to "無料で始める", signup_path, class: "btn btn-outline" %>
       <% else %>
-        <p class="form-help">個人での申し込みは準備中です。</p>
+        <p class="form-help">お試しの申し込みは準備中です。</p>
       <% end %>
     </div>
 
@@ -109,11 +108,14 @@
         </div>
 
         <div class="form-group">
-          <%= f.label :current_account_email, "今ローテポンを個人で使っていれば、そのアカウントのメールアドレス（任意）", class: "form-label" %>
+          <%= f.label :current_account_email, "今ローテポンを使っていれば、そのアカウントのメールアドレス（任意。データをそのまま引き継ぎます）", class: "form-label" %>
           <%= f.email_field :current_account_email, class: "form-control",
                 data: { applicant_type_target: "account", action: "input->applicant-type#refresh" } %>
-          <p class="form-help">個人プランをお支払い中の方が年払いに切り替えると、初年度 <%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引き（<%= number_with_delimiter(discounted_yen) %>円）。入っているデータはそのまま使えます。</p>
-          <p class="form-help" data-applicant-type-target="discount" hidden><strong>初年度の値引きは、条件（個人プランをお支払い中の方）を確かめたうえでご案内します。</strong></p>
+          <%# 年払いの初年度の値引きは、個人プランを支払い中の会社(2026-12-08 より前の申し込み)でログインしているときだけ出す %>
+          <% if authenticated? && Current.user.organization.personal_paid? %>
+            <p class="form-help">個人プランをお支払い中の方が年払いに切り替えると、初年度 <%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引き（<%= number_with_delimiter(discounted_yen) %>円）。入っているデータはそのまま使えます。</p>
+            <p class="form-help" data-applicant-type-target="discount" hidden><strong>初年度の値引きは、条件（個人プランをお支払い中の方）を確かめたうえでご案内します。</strong></p>
+          <% end %>
         </div>
 
         <div class="form-group">

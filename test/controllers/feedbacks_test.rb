@@ -6,7 +6,7 @@ class FeedbacksTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   BROWSER = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
-  ANSWERS = { time_saved: "less", daily_headcount: "11_20", site_kind: "facility", next_plan: "personal" }.freeze
+  ANSWERS = { time_saved: "less", daily_headcount: "11_20", site_kind: "facility", next_plan: "corporate" }.freeze
 
   setup do
     @organization = organizations(:one)
@@ -301,6 +301,23 @@ class FeedbacksTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "期間の外の声"
     # 答えの内訳(期間に届いた2件)
     assert_select ".funnel-answer", text: /少し減った\s*2件/
+  end
+
+  test "試用のあとの予定に、個人プランは選べない(2026-12-08 に受付終了)。前に届いた答えは言葉にして数える" do
+    sign_in_as users(:one)
+    get new_feedback_path
+    assert_not_includes response.body, "個人プラン"
+    assert_not_includes response.body, "#{Organization::MONTHLY_PRICE_YEN}円"
+    assert_no_difference -> { Feedback.unscoped.count } do
+      post feedbacks_path, params: { feedback: ANSWERS.merge(next_plan: "personal") }
+      assert_response :unprocessable_entity
+    end
+
+    Feedback.unscoped.insert_all([ { organization_id: @organization.id, email_address: "old@example.com", plan_status: "trial",
+                                     next_plan: "personal", created_at: Time.current, updated_at: Time.current } ])
+    old = Feedback.unscoped.find_by!(email_address: "old@example.com")
+    assert_includes old.answer_label(:next_plan), "受付終了"
+    assert_equal 1, Funnel.new((Date.current - 6)..Date.current).answer_counts[:next_plan]["personal"]
   end
 
   test "ユーザーを消しても答えは残る" do

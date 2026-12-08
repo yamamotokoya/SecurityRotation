@@ -11,8 +11,5 @@
 どのプランで続けるかは、プランを選ぶ画面で選べます（選ばなければ、無料プランのままです）。
 <%= plan_choice_url %>
 
-会社に頼まずに個人で続けるなら、月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円の個人プランで1日の出勤<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人まで使えます。
-<%= billing_url %>
-
 <%= Organization::FREE_ATTENDANCE_LIMIT %>人以下の現場なら、このまま無料で使い続けられます。
 <%= render "footer" %>

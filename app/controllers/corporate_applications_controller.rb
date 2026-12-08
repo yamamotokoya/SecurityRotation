@@ -1,5 +1,6 @@
 # 法人プランの申し込み(/apply)。ログインしなくても開ける(あとで紹介ページからもつなぐ)。
-# 最初に個人か法人かを選んでもらい、個人ならその場で申し込める画面(/signup・/billing)へ案内する。
+# 最初に「まず無料で試す(personal)」か法人かを選んでもらい、試すならその場で申し込める画面(/signup)へ案内する
+# (2026-12-08 に個人プランの月額の新規受付を終えたので、/billing のカード登録へは案内しない)。
 # 法人は受付記録を残し(来た元も。FirstTouch の先頭)、運営者と申し込んだ人にメールを送る。請求書の送付と切り替えは運営者が手動で行う
 class CorporateApplicationsController < ApplicationController
   allow_unauthenticated_access
@@ -54,7 +55,7 @@ class CorporateApplicationsController < ApplicationController
     FirstTouch.attributes(cookies)
   end
 
-  # 個人プランでログイン中の人が開いたら、メールアドレスを入れておく
+  # 自分で申し込んだ会社(personal。お試し・無料・支払い中)でログイン中の人が開いたら、メールアドレスを入れておく
   def prefill_from_account
     return {} unless authenticated?
 

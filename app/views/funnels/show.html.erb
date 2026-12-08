@@ -105,7 +105,7 @@
           <div class="funnel-answer">
             <h3 class="funnel-sub-title"><%= Feedback.question_label(key) %></h3>
             <dl class="funnel-now-list">
-              <% Feedback::QUESTIONS[key][:choices].each do |value, label| %>
+              <% Feedback.all_choices(key).each do |value, label| %>
                 <div><dt><%= label %></dt><dd><%= counts[value].to_i %>件</dd></div>
               <% end %>
             </dl>

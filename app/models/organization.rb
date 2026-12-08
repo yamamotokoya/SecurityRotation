@@ -1,7 +1,19 @@
 # 契約・支払いの単位になる会社。現場・ユーザー・スタッフの名簿・資格を持つ
 #
 # プラン(1日の出勤人数は1現場あたり):
-# - personal(個人): 個人で申し込んだ人。お試しのあとは、現場は PERSONAL_SITE_LIMIT つ、ログインする
+#
+# 2026-12-08 作り手の決め: 個人プランの新規受付を終了。料金は無料と法人のみ。既存の支払い中の会社は据え置き。
+#   (収益は法人からしか成り立たない。月500円の道があると「会社に頼む」流れに乗らないため)
+#   - 自分で申し込む入口(/signup → お試し → 無料)は残す。plan の値 personal は「自分で申し込んだ会社
+#     (お試し・無料。2026-12-08 より前からの個人プランの支払い中も)」として使い続ける(名前は変えない)
+#   - 止めたのは、新しく個人プランに申し込む道だけ: BillingController#checkout は、定期支払いを持たない会社
+#     (試用中・無料・解約した会社)からは受け付けず、会社に渡す1枚(/for-company)へ回す。試用中に支払いを先に
+#     登録する道も止めた。画面・メールから個人プランへのボタン・案内・価格を外した(選ぶ画面は法人と無料の2つ)
+#   - 支払い中の会社(paid?)は今まで通り: 1日 PERSONAL_ATTENDANCE_LIMIT 人まで・記録 RECORD_VIEW_DAYS_PERSONAL 日、
+#     Webhook・StripeSubscriptionSync・解約予定のメール・カスタマーポータル・PersonalSubscriptionStopper・
+#     年払いの値引き(CorporateApplication#switch_discount?)はそのまま動く。解約すると無料プランになり、もう申し込み直せない
+#
+# - personal(自分で申し込んだ会社): お試しのあとは、現場は PERSONAL_SITE_LIMIT つ、ログインする
 #   管理者は PERSONAL_USER_LIMIT 人まで。
 #   - お試し(試用)の日にち(日本時間の日付で数える。申し込んだ日が1日目):
 #     - 申し込んだ日時を trial_started_at に残す。試用の終わり(trial_ends_at)は TRIAL_DAYS 日目の 23:59:59
@@ -16,6 +28,7 @@
 #       申し込んだ日を逆算する(signup_date)
 #   - お試し中は、法人プランと同じく使える(corporate_features?): 現場・ログインできる人を足せる、CSV の書き出し・
 #     トラブル報告が使える、記録を見られる期間の制限なし、出勤の人数の上限なし。支払いを先に登録していても同じ
+#     (2026-12-08 から試用中に支払いを登録する道は無い。それより前に登録した会社のため)
 #   - お試しのあと(無料プラン・個人プランの支払い中のどちらも)は、法人の機能を今までの個人と同じ扱いに戻す。
 #     試用中に作ったデータは消さないが、使い続けられないようにする(課金の抜け道を作らない):
 #     - 現場: いちばん先に作った現場(作った日時がいちばん早い現場)だけ使える(usable_sites)。ほかの現場は会社の設定に
@@ -34,10 +47,10 @@
 #   - お試しのあと、支払いが無ければ無料プラン。1日の出勤 FREE_ATTENDANCE_LIMIT 人まで
 #   - お試しが終わって最初に管理者が画面を開いたとき、1回だけ「プランを選ぶ画面」を全面で出す
 #     (PlanChoicesController。試用の終わりから PLAN_CHOICE_DAYS 日のうち。会社に頼む → /for-company、
-#     法人の申し込み → /apply、個人 → 支払いの画面、無料 → そのまま)。出したあとは、選ぶまで PLAN_CHOICE_BANNER_DAYS 日、上の帯に「プランを選ぶ」を出す。
+#     法人の申し込み → /apply、無料 → そのまま。個人は 2026-12-08 に選べなくした)。出したあとは、選ぶまで PLAN_CHOICE_BANNER_DAYS 日、上の帯に「プランを選ぶ」を出す。
 #     選ばなければ無料プランのまま。支払いを登録した会社・法人・見本には出さない
-#   - 月 MONTHLY_PRICE_YEN 円を払えば、1日の出勤 PERSONAL_ATTENDANCE_LIMIT 人まで
-#     (カード払い。Stripe Checkout で申し込む)
+#   - 個人プラン(2026-12-08 より前に申し込んだ会社だけ。新規受付は終了): 月 MONTHLY_PRICE_YEN 円を払っていれば、
+#     1日の出勤 PERSONAL_ATTENDANCE_LIMIT 人まで(カード払い。前は Stripe Checkout で申し込んだ)
 #   - 解約予定: Stripe のカスタマーポータルで「期間の終わりに解約」すると、cancel_at_period_end を
 #     立て、終わる日を cancel_at に入れる(Stripe の cancel_at が無ければ current_period_end)。
 #     終わる日までは今まで通り使える(お試し中ならお試しのまま、支払い中なら個人プランのまま。
@@ -50,7 +63,7 @@
 #       「会社に頼む」ための1枚(/for-company)へ。同じカードに、法人プランの申し込み(/apply。これも corporate)を枠線で置く
 #     - 文は「現場で役に立ったなら、会社に頼んで法人プランで使い続ける」。試用中に足した現場・ログインできる人・
 #       CSV・トラブル報告がそのまま使えることを添える
-#     - 個人プラン(月 MONTHLY_PRICE_YEN 円)はカードにせず、下に短い案内とボタン1つ。無料は「このまま無料で使う」
+#     - 下に「このまま無料で使う」(2026-12-08 から、個人プランの案内とボタンは出さない)
 #     - 試用中の1日・1現場の出勤の最大人数(trial_max_attendance)は、何人だったかを出すだけにする
 #       (前は、この人数で法人・個人・無料のどれをオレンジにするかを決めていた。個人プランへ誘う文は出さない)
 # - corporate(法人): 1事業所(支社・営業所ごと)に1契約。月 CORPORATE_MONTHLY_PRICE_YEN 円、
@@ -65,7 +78,8 @@
 #   そのあと届く解約予定・解約の Webhook は状態を写すだけで、法人の会社にはお知らせのメールを送らない。
 #   法人の会社には、お支払いの管理(Stripe のカスタマーポータル)を出さず、開かせない(BillingController#portal)。
 #   契約・請求書・解約の連絡はメールで受ける(止めた個人プランの定期支払いの解約を取り消されないため)
-#   個人プランから年払いに切り替えると、初年度は CORPORATE_SWITCH_DISCOUNT_YEN 円引き。
+#   個人プランから年払いに切り替えると、初年度は CORPORATE_SWITCH_DISCOUNT_YEN 円引き(2026-12-08 から紹介ページ・
+#   /for-company・特商法の表記には出さず、支払い中の会社の画面・申し込みにだけ出す)。
 #   対象は、申し込みに書かれたアカウントの会社が personal で、実際に支払い中
 #   (subscription_status が active か past_due)のときだけ。お試し中・無料プランの人は対象外。
 #   判定は CorporateApplication#switch_discount? で、運営者が確かめてから案内する
@@ -126,8 +140,8 @@ class Organization < ApplicationRecord
   PLAN_CHOICE_DAYS = 30
   # 選ぶ画面を出したあと、上の帯に「プランを選ぶ」を出す日数
   PLAN_CHOICE_BANNER_DAYS = 7
-  # 試用のあとに選ぶプラン(選ぶ画面)
-  PLAN_CHOICES = %w[corporate personal free].freeze
+  # 試用のあとに選ぶプラン(選ぶ画面)。個人(personal)は 2026-12-08 に新規受付を終えたので選べない
+  PLAN_CHOICES = %w[corporate free].freeze
   FREE_ATTENDANCE_LIMIT = 10
   PERSONAL_ATTENDANCE_LIMIT = 20
   MONTHLY_PRICE_YEN = 500

@@ -40,25 +40,36 @@ class BillingTest < ActionDispatch::IntegrationTest
     { id: "evt_1", object: "event", type:, data: { object: { id: "sub_123", object: "subscription" } } }
   end
 
-  test "お支払いの登録で Stripe の支払い画面へ移り、お試しの終わりまで請求しない" do
+  # 2026-12-08 に個人プランの新規受付を終了(Organization の先頭)
+  test "個人プランの新規受付は終了: 定期支払いを持たない会社(試用中・無料・解約した会社)の checkout は Stripe に送らず、会社に渡す1枚へ回す" do
     sign_in_as users(:one)
-    captured = nil
-    fake = ->(params) { captured = params; Stripe::Checkout::Session.construct_from(url: "https://checkout.stripe.com/c/test") }
-    Stripe::Checkout::Session.stub(:create, fake) { post checkout_billing_url }
-
-    assert_redirected_to "https://checkout.stripe.com/c/test"
-    assert_equal "subscription", captured[:mode]
-    assert_equal "price_test", captured[:line_items].first[:price]
-    assert_equal @organization.trial_ends_at.to_i, captured[:subscription_data][:trial_end]
-    assert_equal @organization.id, captured[:client_reference_id]
+    no_stripe = ->(_) { flunk "Stripe に送ってはいけない" }
+    [
+      { trial_ends_at: 10.days.from_now },                                      # 試用中
+      { trial_ends_at: 1.day.ago },                                             # 無料
+      { trial_ends_at: 1.day.ago, subscription_status: "canceled", stripe_customer_id: "cus_123" }, # 解約した会社
+      { trial_ends_at: 1.day.ago, subscription_status: "incomplete" }           # 支払いが済んでいない
+    ].each do |attrs|
+      @organization.update!(attrs)
+      Stripe::Checkout::Session.stub(:create, no_stripe) { post checkout_billing_url }
+      assert_redirected_to for_company_url, attrs.inspect
+      assert_match "個人プランの新しいお申し込みは終了しました", flash[:notice]
+    end
   end
 
-  test "メールアドレスの確認が済むまでは支払いを登録できない" do
+  test "メールアドレスの確認が済んでいなくても、個人プランの新規の申し込みは受け付けない" do
     users(:one).update!(email_verified_at: nil)
     sign_in_as users(:one)
-    post checkout_billing_url
+    Stripe::Checkout::Session.stub(:create, ->(_) { flunk "Stripe に送ってはいけない" }) { post checkout_billing_url }
+    assert_redirected_to for_company_url
+  end
+
+  test "既存の支払い中の個人プランの会社: checkout は登録済みと出すだけで、Stripe に二重に申し込まない" do
+    @organization.update!(trial_ends_at: 1.day.ago, subscription_status: "active", stripe_customer_id: "cus_123", stripe_subscription_id: "sub_123")
+    sign_in_as users(:one)
+    Stripe::Checkout::Session.stub(:create, ->(_) { flunk "Stripe に送ってはいけない" }) { post checkout_billing_url }
     assert_redirected_to billing_url
-    assert_match "メールアドレスの確認", flash[:alert]
+    assert_equal "お支払いは登録済みです。", flash[:notice]
   end
 
   test "キーが入っていなければ支払いの画面は準備中と出る" do
@@ -74,14 +85,35 @@ class BillingTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_url
   end
 
-  test "個人プランの画面に、20人まで・ログイン1人と、法人プランの案内と申し込みのリンクが出る" do
+  test "試用中・無料の会社の支払いの画面: 個人プラン・月500円・カードの登録を出さず、法人プランの申し込みをオレンジのボタンにする" do
+    sign_in_as users(:one)
+    [ 10.days.from_now, 1.day.ago ].each do |ends_at|
+      @organization.update!(trial_ends_at: ends_at)
+      get billing_url
+      assert_no_match "個人プラン", response.body
+      assert_no_match "月#{Organization::MONTHLY_PRICE_YEN}円", response.body
+      assert_no_match "お支払いを登録する", response.body
+      assert_no_match "初年度", response.body
+      assert_select "form[action=?]", checkout_billing_path, count: 0
+      assert_match "使い慣れたデータのまま、会社の契約へ。", response.body
+      assert_match "98,000円", response.body
+      assert_select "a.btn-primary[href=?]", apply_path(type: "corporate"), count: 1
+      assert_select ".btn-primary", count: 1
+      assert_select "a[href=?]", for_company_path
+    end
+  end
+
+  test "既存の支払い中の個人プランの会社: 支払いの画面は今まで通り、20人まで・お支払いの管理・年払いの値引きの案内が出る" do
+    @organization.update!(trial_ends_at: 1.day.ago, subscription_status: "active", stripe_customer_id: "cus_123",
+                          current_period_end: PERIOD_END)
     sign_in_as users(:one)
     get billing_url
-    assert_match "1日の出勤は20人まで", response.body
-    assert_match "使い慣れたデータのまま、会社の契約へ。", response.body
+    assert_match "個人プラン（月#{Organization::MONTHLY_PRICE_YEN}円・1日の出勤#{Organization::PERSONAL_ATTENDANCE_LIMIT}人まで）", response.body
+    assert_match "次の支払い日", response.body
+    assert_select "form[action=?]", portal_billing_path
     assert_match "初年度 9,800円引き", response.body
-    assert_match "98,000円", response.body
-    assert_select "a[href=?]", apply_path(type: "corporate")
+    assert_match "個人プランの月額のお支払いは運営者が止めます", response.body
+    assert_equal Organization::PERSONAL_ATTENDANCE_LIMIT, @organization.reload.attendance_limit
   end
 
   test "法人プランの会社は「法人プラン」と出て、カードの登録には進めない" do
@@ -95,14 +127,16 @@ class BillingTest < ActionDispatch::IntegrationTest
     assert_redirected_to billing_url
   end
 
-  test "お試し中に支払いを登録済みなら、上の帯に「お支払いの登録」を出さない" do
+  test "お試し中の上の帯は、法人プランへの案内。個人プランの金額は出さない。支払いを登録済みの会社には出さない" do
     sign_in_as users(:one)
     get billing_url
-    assert_select ".account-notice a", text: "お支払いの登録"
+    assert_select ".account-notice a", text: "法人プランについて"
+    assert_select ".account-notice", text: /#{Organization::MONTHLY_PRICE_YEN}円/, count: 0
+    assert_select ".account-notice a", text: "お支払いの登録", count: 0
 
     @organization.update!(subscription_status: "trialing")
     get billing_url
-    assert_select ".account-notice a", text: "お支払いの登録", count: 0
+    assert_select ".account-notice a", text: "法人プランについて", count: 0
   end
 
   test "Webhook: 支払いの登録で会社が支払い済みになり、何度届いても同じ。解約で上限が戻る" do
@@ -148,7 +182,8 @@ class BillingTest < ActionDispatch::IntegrationTest
     get billing_url
     assert_match "解約の手続きが済んでいます。", response.body
     assert_match "お試しは2026年12月7日まで今のまま使えます。お試しのあとの請求はありません。", response.body
-    assert_match "続けたいときは「お支払いの管理」から解約を取り消せます。", response.body
+    assert_match "続けたいときは、期間が終わる前に「お支払いの管理」から解約を取り消してください。", response.body
+    assert_match "期間が終わったあとは個人プランに申し込み直せません", response.body
     assert_no_match "次の支払い日", response.body
     assert_no_match "お試しのあとは個人プラン", response.body
     assert_select ".account-notice", text: /解約の手続きが済んでいるので、お試しのあとの請求はありません/
@@ -283,15 +318,10 @@ class BillingTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "支払いの画面を開いたままアンケートで延ばし、そのあと申し込みが済んでも、延ばす前の試用の終わりで請求しないよう Stripe をずらす" do
+  test "2026-12-08 より前に Checkout を始めていた会社: アンケートで延ばしたあとに申し込みが済んでも、延ばす前の試用の終わりで請求しないよう Stripe をずらす" do
     signup_date = Date.current - 9
     @organization.update!(trial_started_at: signup_date.in_time_zone, trial_ends_at: Organization.trial_end_for(signup_date, 14))
-    sign_in_as users(:one)
-    captured = nil
-    fake = ->(params) { captured = params; Stripe::Checkout::Session.construct_from(url: "https://checkout.stripe.com/c/test") }
-    Stripe::Checkout::Session.stub(:create, fake) { post checkout_billing_url }
-    old_end = captured[:subscription_data][:trial_end]
-    assert_equal Organization.trial_end_for(signup_date, 14).to_i, old_end
+    old_end = Organization.trial_end_for(signup_date, 14).to_i
 
     # 支払いの画面を開いたまま、アンケートに答えて延ばす(このときはまだ定期支払いが無いので Stripe は触らない)
     assert @organization.reload.extend_trial!

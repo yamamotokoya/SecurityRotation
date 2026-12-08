@@ -186,11 +186,11 @@
       </div>
     <% elsif organization&.in_trial? %>
       <div class="account-notice">
-        お試し中は、法人プランと同じく無料で使えます（<%= japanese_date_label(organization.trial_ends_at.to_date) %>まで。あと<%= organization.trial_days_left %>日）。そのあとも1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料、月<%= Organization::MONTHLY_PRICE_YEN %>円で<%= Organization::PERSONAL_ATTENDANCE_LIMIT %>人までです。
+        お試し中は、法人プランと同じく無料で使えます（<%= japanese_date_label(organization.trial_ends_at.to_date) %>まで。あと<%= organization.trial_days_left %>日）。そのあとも1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料です。それより多いときは、法人プラン（上限なし）で使えます。
         <%# 試用のアンケート(Feedback の先頭)。答えると試用が延びる会社にだけ %>
         <% if controller_name != "feedbacks" && Feedback.extension_offer_for?(Current.user) %>
           <span class="account-notice-survey"><%= link_to "アンケート（1分）に答えると、#{japanese_date_label(organization.extended_trial_ends_at.to_date)}まで延びます", new_feedback_path %></span>
-        <% elsif Current.user.admin? && !organization.paid? %><%= link_to "お支払いの登録", billing_path %><% end %>
+        <% elsif Current.user.admin? && !organization.paid? %><%= link_to "法人プランについて", billing_path(anchor: "corporate") %><% end %>
       </div>
     <% elsif organization&.free_tier? %>
       <div class="account-notice">
@@ -198,8 +198,8 @@
         <%# 試用のあとにプランを選ぶ画面を出したあと、選ぶまでの数日(Organization の先頭) %>
         <% if Current.user.admin? && controller_name != "plan_choices" && organization.plan_choice_banner? %>
           <%= link_to "プランを選ぶ", plan_choice_path %>
-        <%# 出勤の上限の案内(フラッシュの下)にお支払いへのボタンがあるときは、ここのリンクを出さない(2つ並べない) %>
-        <% elsif Current.user.admin? && flash[:plan_guide] != AttendanceLimit::PLAN_GUIDE %><%= link_to "月#{Organization::MONTHLY_PRICE_YEN}円で#{Organization::PERSONAL_ATTENDANCE_LIMIT}人までにする", billing_path %><% end %>
+        <%# 出勤の上限の案内(フラッシュの下)に法人プランへのボタンがあるときは、ここのリンクを出さない(2つ並べない) %>
+        <% elsif Current.user.admin? && flash[:plan_guide] != AttendanceLimit::PLAN_GUIDE %><%= link_to "法人プランなら上限なし", billing_path(anchor: "corporate") %><% end %>
       </div>
     <% end %>
     <% if authenticated? && !Current.user.email_verified? %>

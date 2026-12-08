@@ -134,7 +134,7 @@ class RecordsControllerTest < ActionDispatch::IntegrationTest
     ScheduleRecorder.new(sites(:one)).record!(date)
   end
 
-  test "無料プランは今日を含めて直近7日まで見られ、その前は案内とお支払いの画面へのリンクを出す" do
+  test "無料プランは今日を含めて直近7日まで見られ、その前は法人プランの案内と申し込みへのリンクを出す(個人プランへは誘わない)" do
     free_tier!
     record_on(Date.current - 6)
     record_on(Date.current - 7)
@@ -145,9 +145,10 @@ class RecordsControllerTest < ActionDispatch::IntegrationTest
 
     get records_path(date: Date.current - 7)
     assert_match "今のプランでは見られません", response.body
-    assert_select ".notice-card .plan-guide", text: /月500円の個人プランなら、直近365日分を見られます。/
+    assert_select ".notice-card .plan-guide", text: /個人プラン/, count: 0
     assert_select ".notice-card .plan-guide", text: /法人プランなら、期間の制限なく見られます。/
-    assert_select ".notice-card a[href=?]", billing_path
+    assert_select ".notice-card a[href=?]", billing_path, count: 0
+    assert_select ".notice-card a[href=?]", apply_path(type: "corporate")
     assert_no_match "田中（R002）", response.body
     assert ScheduleRecordDay.exists?(work_date: Date.current - 7), "期間の外の記録も消さない"
   end

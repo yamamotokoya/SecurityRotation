@@ -24,7 +24,8 @@ class FreePlanLimitsTest < ActionDispatch::IntegrationTest
     assert_match "1日・1現場10人まで", flash[:alert]
     assert_equal "attendance", flash[:plan_guide]
     follow_redirect!
-    assert_select ".plan-guide-flash[data-plan-guide=attendance]", text: /月500円の個人プランなら、1日20人まで出勤にできます。/
+    assert_select ".plan-guide-flash[data-plan-guide=attendance]", text: /法人プラン（1事業所ごとに月9,800円）なら、出勤の人数に上限はありません。/
+    assert_select ".plan-guide-flash", text: /個人プラン/, count: 0
     assert_not Staff.attending_on(Date.current).exists?(staffs(:two).id)
   end
 

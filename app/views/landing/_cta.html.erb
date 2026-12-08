@@ -1,12 +1,12 @@
-<%# 申し込みのボタン(紺の背景の上に置く)。個人の申し込みが閉じているあいだ(本番で SIGNUP_ENABLED が無い)は、法人の申し込みへ案内する。
-    「自動で課金しない」とは書かない(お試し中にカードを登録した人は、お試しのあと支払いが始まるため) %>
+<%# 申し込みのボタン(紺の背景の上に置く)。自分で申し込むお試しが閉じているあいだ(本番で SIGNUP_ENABLED が無い)は、法人の申し込みへ案内する。
+    「自動で課金しない」とは書かない(2026-12-08 より前にお試し中にカードを登録した人は、お試しのあと支払いが始まるため) %>
 <div class="lp-cta">
   <% if signup_enabled? %>
     <%= link_to "#{Organization.trial_label}無料で試す", signup_path(utm_source: carried_utm_source), class: "lp-btn lp-btn-primary lp-btn-large" %>
     <p class="lp-cta-note"><span>カードの登録はいりません・</span><span>お試しのあと勝手に請求されません</span></p>
   <% else %>
     <%= link_to "法人プランの申し込み", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-primary lp-btn-large" %>
-    <p class="lp-cta-note">個人の申し込みは準備中です</p>
+    <p class="lp-cta-note">お試しの申し込みは準備中です</p>
   <% end %>
   <%# 登録なしで触れる見本(DemoSite の先頭)。オレンジは上の申し込みだけなので、こちらは紺地の白い枠のボタン。
       POST で始める(ロボットや先読みでは作らない)。申し込みと同じロボット除けの見えない入力欄を付ける %>

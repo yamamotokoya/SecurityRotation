@@ -44,10 +44,7 @@ class TrialMailer < ApplicationMailer
     return unless prepare(user)
 
     @days_left = [ (@trial_end_date - Date.current).to_i, 0 ].max
-    # この日までに支払いを登録すれば、最初の請求が試用の終わりまで遅れる(BillingController と同じ境目)。
-    # 期日を過ぎた回(最後の2日ほど)は、この一文を出さない
-    last_date = @organization.charge_deferred_signup_last_date
-    @charge_deferred_until = "#{last_date.month}月#{last_date.day}日（#{WEEKDAYS[last_date.wday]}）" if last_date && Date.current <= last_date
+    # 2026-12-08 から個人プランの新規受付は終了。「この日までに支払いを登録すれば」の一文は出さない
     subject = @days_left.zero? ? "【ローテポン】試用は今日で終わります" : "【ローテポン】試用は残り#{@days_left}日です（#{@trial_end_text}まで）"
     deliver_trial_mail subject
   end

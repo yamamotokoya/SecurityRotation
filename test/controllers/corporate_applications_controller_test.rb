@@ -15,6 +15,10 @@ class CorporateApplicationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[type=radio][name=applicant_type][value=personal]"
     assert_select "input[type=radio][name=applicant_type][value=corporate]"
+    # 個人プラン(月額)の新規受付は終了(2026-12-08)。金額・年払いの値引きも出さない
+    assert_no_match "個人プラン", response.body
+    assert_no_match "月#{Organization::MONTHLY_PRICE_YEN}円", response.body
+    assert_no_match "初年度", response.body
   end
 
   setup do
@@ -55,7 +59,8 @@ class CorporateApplicationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "boss@example.com" ], applicant_mail.to
     applicant_text = applicant_mail.text_part.body.to_s
     assert_match "受付番号: #{application.id}", applicant_text
-    assert_match "条件（個人プランをお支払い中の方）を確かめたうえでご案内します", applicant_text
+    # 値引きの文の有る無しで、他人が個人プランを払っているかが分からないよう、受付のメールには値引きを書かない
+    assert_no_match "値引き", applicant_text + applicant_mail.html_part.body.to_s
     %w[○○警備 東京支社 山田 質問].each { |text| assert_no_match text, applicant_text + applicant_mail.html_part.body.to_s }
 
     follow_redirect!
@@ -114,16 +119,22 @@ class CorporateApplicationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to apply_url(type: "personal")
 
     follow_redirect!
-    assert_match "個人プランはこの場で申し込めます", response.body
+    assert_match "お試しは、この場で始められます", response.body
     assert_select "a[href=?]", signup_path
   end
 
-  test "ログイン中に個人を選ぶと、無料・お試しの会社にはカードの登録を案内する" do
-    organizations(:one).update!(subscription_status: nil, trial_ends_at: 3.days.from_now)
+  test "ログイン中に「まず無料で試す」を選ぶと、無料・お試しの会社には法人を選ぶよう案内し、カードの登録(個人プラン)は案内しない" do
     sign_in_as users(:one)
-    get apply_url(type: "personal")
-    assert_match "カードを登録すると、すぐに1日の出勤20人まで使えます", response.body
-    assert_select "a[href=?]", billing_path
+    { 3.days.from_now => "お試し中で使えています", 1.day.ago => "無料プランで使えています" }.each do |ends_at, text|
+      organizations(:one).update!(plan: "personal", subscription_status: nil, trial_ends_at: ends_at)
+      get apply_url(type: "personal")
+      assert_match text, response.body
+      assert_match "「法人」を選んで申し込んでください", response.body
+      assert_no_match "カードを登録すると", response.body
+      assert_no_match "月#{Organization::MONTHLY_PRICE_YEN}円", response.body
+      assert_no_match "初年度", response.body
+      assert_select "[data-applicant-type-target=personal] a[href=?]", billing_path, count: 0
+    end
   end
 
   test "ログイン中に個人を選んでも、支払い済み・法人・上限なしの会社には、今の状態に合った案内だけを出す" do

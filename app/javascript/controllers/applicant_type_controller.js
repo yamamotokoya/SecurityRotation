@@ -1,8 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
 
-// 申し込み画面(/apply)で「個人」「法人」の選んだほうだけを出す。
-// 年払いで個人プランのアカウントが書いてあれば、初年度の値引きの対象だと出す。
-// JavaScript が動かなくても、両方が出たままで送れる(個人を選んで送ると、個人の案内へ移る)。
+// 申し込み画面(/apply)で「まず無料で試す(personal)」「法人」の選んだほうだけを出す。
+// 年払いでアカウントが書いてあれば、初年度の値引きの対象だと出す(値引きの文は、個人プランを支払い中の会社で
+// ログインしているときだけ画面にある)。
+// JavaScript が動かなくても、両方が出たままで送れる(試すを選んで送ると、お試しの案内へ移る)。
 export default class extends Controller {
   static targets = ["choice", "personal", "corporate", "yearly", "account", "discount"]
 

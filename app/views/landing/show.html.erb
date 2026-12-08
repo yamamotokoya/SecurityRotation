@@ -1,10 +1,8 @@
 <%
   free_limit = Organization::FREE_ATTENDANCE_LIMIT
-  personal_limit = Organization::PERSONAL_ATTENDANCE_LIMIT
   trial_label = Organization.trial_label
   extension_label = Organization.extension_label
   extended_total_label = Organization.extended_total_label
-  discounted_yen = Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN
 
   # 時間割の見本(架空のデータ)。ローテーション順「入口 → 受付 → 搬入口 → 休憩」で30分ごとに1つずつ進む
   sample_order = %w[入口 受付 搬入口 休憩]
@@ -393,7 +391,7 @@
             </span>
             <div class="lp-relay-body">
               <div class="lp-relay-text">
-                <p class="lp-relay-tags"><span class="lp-relay-tag">個人・法人どちらも</span><span class="lp-relay-dir">責任者からスタッフへ</span></p>
+                <p class="lp-relay-tags"><span class="lp-relay-tag">無料・法人どちらも</span><span class="lp-relay-dir">責任者からスタッフへ</span></p>
                 <h3>現場のルールを、いつでも読める場所に。</h3>
                 <p>現場共通のルールを書いておけば、「言った・言わない」のスタッフ間の無用なトラブルを減らせます。</p>
               </div>
@@ -414,7 +412,7 @@
             </span>
             <div class="lp-relay-body">
               <div class="lp-relay-text">
-                <p class="lp-relay-tags"><span class="lp-relay-tag">個人・法人どちらも</span><span class="lp-relay-dir">スタッフから責任者へ</span></p>
+                <p class="lp-relay-tags"><span class="lp-relay-tag">無料・法人どちらも</span><span class="lp-relay-dir">スタッフから責任者へ</span></p>
                 <h3>些細なことも逃さずキャッチ</h3>
                 <p>「小さなことが、あとで大きなことにつながる。」現場に長くいて、そう感じてきました。スタッフは時間割のリンクから名前を書かずに報告できるので、言いにくいことも責任者に届きます。</p>
               </div>
@@ -471,33 +469,22 @@
         <p class="lp-lead">初期費用は0円。大がかりなシステムの導入はいりません。料金はすべて税込です。</p>
       <% end %>
 
-      <div class="lp-plans">
+      <%# 料金は無料と法人の2つだけ(2026-12-08 作り手の決め。個人プランの新規受付は終了) %>
+      <div class="lp-plans lp-plans-two">
         <div class="lp-plan">
           <h3>無料</h3>
           <p class="lp-price">0<small>円</small></p>
-          <%# 値段の下の添え書き(日割りなど)。3つのプランで2行分の高さをそろえる %>
+          <%# 値段の下の添え書き(日割りなど)。2つのプランで2行分の高さをそろえる %>
           <div class="lp-price-subs"><p class="lp-price-sub">お試しのあとも、ずっと0円</p></div>
           <p class="lp-plan-catch">1日の出勤が<%= free_limit %>人までの現場なら、お試しのあとも無料のまま。</p>
           <ul>
             <li>1日の出勤 <strong><%= free_limit %>人</strong>まで</li>
             <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ・ログインは<%= Organization::PERSONAL_USER_LIMIT %>人</li>
-            <li>お試しが終わって、お支払いの登録がなければこのプランになります</li>
+            <li>お試しが終わって、法人プランにしなければこのプランになります</li>
             <li>現場のルールと、スタッフからの報告<span class="lp-nowrap">（匿名可）</span></li>
           </ul>
         </div>
-        <div class="lp-plan">
-          <h3>個人</h3>
-          <p class="lp-price">月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %><small>円</small></p>
-          <div class="lp-price-subs"><p class="lp-price-sub">1日あたり約<%= daily_price_yen(Organization::MONTHLY_PRICE_YEN) %>円</p></div>
-          <p class="lp-plan-catch">現場の責任者が個人で、自分の現場から始められます。</p>
-          <ul>
-            <li>1日の出勤 <strong><%= personal_limit %>人</strong>まで</li>
-            <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ・ログインは<%= Organization::PERSONAL_USER_LIMIT %>人</li>
-            <li>クレジットカード払い・いつでも解約できます</li>
-            <li>現場のルールと、スタッフからの報告<span class="lp-nowrap">（匿名可）</span></li>
-          </ul>
-        </div>
-        <%# おすすめは法人(狙う相手は1日10〜30人の現場。20人を超えると個人プランでは足りない。2026-11-21 作り手の決め) %>
+        <%# おすすめは法人(狙う相手は1日10〜30人の現場。2026-11-21 作り手の決め) %>
         <div class="lp-plan lp-plan-main lp-plan-corp">
           <span class="lp-plan-flag">おすすめ</span>
           <h3>法人</h3>
@@ -518,7 +505,7 @@
         </div>
       </div>
       <%# どのプランも、まずお試しから始まる(プランは、お試しが終わったときに選ぶ。PlanChoicesController)。
-          なのでボタンはプランごとに置かず、3つの下に1つだけ。請求書払いですぐ法人で契約したい会社のために、
+          なのでボタンはプランごとに置かず、2つの下に1つだけ。請求書払いですぐ法人で契約したい会社のために、
           法人の申し込みは小さなリンクで残す(2026-11-21 作り手の決め)。
           個人の申し込みを閉じているあいだ(SIGNUP_ENABLED が無い本番)は、法人の申し込みをボタンにする %>
       <div class="lp-plans-cta">
@@ -528,27 +515,14 @@
           <p class="lp-plans-cta-corp"><%= link_to "請求書払いで、すぐに法人プランを申し込みたい方はこちら", apply_path(type: "corporate", utm_source: carried_utm_source) %></p>
         <% else %>
           <%= link_to "法人プランの申し込み", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-primary" %>
-          <p class="lp-plans-cta-note">個人の申し込みは準備中です。</p>
+          <p class="lp-plans-cta-note">お試しの申し込みは準備中です。</p>
         <% end %>
       </div>
       <p class="lp-note">1日あたりの金額は、月払いを30日、年払いを365日で割った目安です。出勤の人数は、1つの現場・1日あたりの人数です。お試し中は法人プランと同じく、現場・出勤の人数・ログインできる人に上限がなく、CSV の書き出しとトラブル報告も使えます。お試しが終わると、法人の機能は法人プランにするまで使えません（データは残ります）。</p>
 
       <div class="lp-trial-box">
         <p class="lp-trial-main"><strong>まずは<%= trial_label %>無料。使ってみてのアンケートに答えると、さらに<%= extension_label %>（合計<%= extended_total_label %>）。</strong></p>
-        <p>クレジットカードの登録も不要です。お試しのあとは、法人・個人・無料から選べます。選ばなければ、そのまま無料プラン（1日の出勤<%= free_limit %>人まで）で使い続けられます。</p>
-      </div>
-
-      <div class="lp-switch">
-        <div class="lp-switch-text">
-          <h3>使い慣れたデータのまま、会社の契約へ。</h3>
-          <p>個人プランをお支払い中の方が法人プランの年払いに切り替えると、初年度は<%= number_with_delimiter(Organization::CORPORATE_SWITCH_DISCOUNT_YEN) %>円引き。登録した現場・スタッフ・時間割は、そのまま引き継ぎます。</p>
-          <p class="lp-note">まず個人で試して、使えると分かってから会社に相談できます。上司には、この料金の欄をそのまま見せてください。</p>
-        </div>
-        <div class="lp-switch-price">
-          <span>初年度</span>
-          <strong><%= number_with_delimiter(discounted_yen) %>円</strong>
-          <s><%= number_with_delimiter(Organization::CORPORATE_YEARLY_PRICE_YEN) %>円</s>
-        </div>
+        <p>クレジットカードの登録も不要です。お試しのあとは、法人・無料から選べます。選ばなければ無料（1日の出勤<%= free_limit %>人まで）のまま使い続けられます。</p>
       </div>
 
       <%# 法人プランで導入を考える人(会社に話を通す人)の迷いを、ここで先に答える。
@@ -623,7 +597,7 @@
         </div>
         <div class="lp-faq-item">
           <dt>お試しが終わると、勝手にお金がかかりますか？</dt>
-          <dd>かかりません。お試しにカードの登録はいらず、お支払いを登録しなければ、そのまま無料プラン（1日の出勤<%= free_limit %>人まで）になります。</dd>
+          <dd>かかりません。お試しにカードの登録はいらず、法人プランを申し込まなければ、そのまま無料プラン（1日の出勤<%= free_limit %>人まで）になります。</dd>
         </div>
         <div class="lp-faq-item">
           <dt>お試し中に足した現場やログインできる人は、お試しのあとどうなりますか？</dt>
@@ -631,23 +605,23 @@
         </div>
         <div class="lp-faq-item">
           <dt>解約はいつでもできますか？</dt>
-          <dd>個人プランは、いつでも「お支払い」の画面（管理者でログインして、上のメニューの「お支払い」）の「お支払いの管理（カード・領収書・解約）」から解約できます。法人プランの解約はメールでご連絡ください。どちらも、支払い済みの期間の終わりまで使えます。日割りでの返金はしていません。</dd>
+          <dd>法人プランの解約は、メールでご連絡ください。支払い済みの期間の終わりまで使えます。日割りでの返金はしていません。無料プランは、解約の手続きもお金もかかりません。</dd>
         </div>
         <div class="lp-faq-item">
           <dt>カード以外の払い方はありますか？</dt>
-          <dd>個人プランはクレジットカードだけです。法人プランは、クレジットカードか請求書でのお支払いを選べます。</dd>
+          <dd>法人プランは、クレジットカードか請求書でのお支払いを選べます。</dd>
         </div>
         <div class="lp-faq-item">
           <dt>出勤の記録を、日報や給与の計算に使えますか？</dt>
-          <dd>法人プランでは、期間を選んで、時間割の記録（日付・時間・配置場所・担当者）と出勤の一覧（スタッフごとの出勤日数と出勤した日）を CSV（Excel で開ける形）で書き出せます。会社に出す日報や出勤簿、給与担当に渡す材料として使えます。勤怠管理や給与計算そのものの機能はありません。お試し中も書き出せますが、お試しのあとの個人プラン・無料プランでは書き出せません。</dd>
+          <dd>法人プランでは、期間を選んで、時間割の記録（日付・時間・配置場所・担当者）と出勤の一覧（スタッフごとの出勤日数と出勤した日）を CSV（Excel で開ける形）で書き出せます。会社に出す日報や出勤簿、給与担当に渡す材料として使えます。勤怠管理や給与計算そのものの機能はありません。お試し中も書き出せますが、お試しのあとの無料プランでは書き出せません。</dd>
         </div>
         <div class="lp-faq-item">
           <dt>スタッフからの報告は、誰が送ったか分かりますか？</dt>
           <dd>名前は書かなくても送れます。書かなければ「匿名」として届き、責任者・管理者にも名前は伝わりません。報告を見るのは、その現場の責任者と管理者だけで、ほかのスタッフには見えません。受け付けは現場ごとにオン・オフでき、初めはオフです。</dd>
         </div>
         <div class="lp-faq-item">
-          <dt>トラブル報告は、個人プランでも使えますか？</dt>
-          <dd>トラブル報告は、法人プランの機能です。お試し中は使えますが、お試しのあとの個人プランと無料プランでは使えません（書いた報告は残ります）。現場のルールとスタッフからの報告は、どのプランでも使えます。新しいトラブル報告はメールではお知らせしません。会社と現場で同じページを開いておくと、読み込み直さなくても新しい報告やコメントが出てきます。</dd>
+          <dt>トラブル報告は、無料プランでも使えますか？</dt>
+          <dd>トラブル報告は、法人プランの機能です。お試し中は使えますが、お試しのあとの無料プランでは使えません（書いた報告は残ります）。現場のルールとスタッフからの報告は、どのプランでも使えます。新しいトラブル報告はメールではお知らせしません。会社と現場で同じページを開いておくと、読み込み直さなくても新しい報告やコメントが出てきます。</dd>
         </div>
         <div class="lp-faq-item">
           <dt>データはどこに保存されますか？</dt>

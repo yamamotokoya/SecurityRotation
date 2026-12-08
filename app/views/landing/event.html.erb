@@ -4,7 +4,6 @@
   # 決まり: 「警備」は前に出さない。イベントの業界の数字・事情は作らない(作り手はイベント会社に所属したことがない)。
   # 宣伝の文に値段を出さない(料金の欄だけ)。試用の長さは Organization の定数から出す(「1か月」とは書かない)
   free_limit = Organization::FREE_ATTENDANCE_LIMIT
-  personal_limit = Organization::PERSONAL_ATTENDANCE_LIMIT
   trial_label = Organization.trial_label
   extension_label = Organization.extension_label
   extended_total_label = Organization.extended_total_label
@@ -424,7 +423,7 @@
             </span>
             <div class="lp-relay-body">
               <div class="lp-relay-text">
-                <p class="lp-relay-tags"><span class="lp-relay-tag">個人・法人どちらも</span><span class="lp-relay-dir">責任者からスタッフへ</span></p>
+                <p class="lp-relay-tags"><span class="lp-relay-tag">無料・法人どちらも</span><span class="lp-relay-dir">責任者からスタッフへ</span></p>
                 <h3>現場のルールを、いつでも読める場所に。</h3>
                 <p>現場共通のルールを書いておけば、初めて来た人も、始まる前に自分のスマホで読めます。</p>
               </div>
@@ -445,7 +444,7 @@
             </span>
             <div class="lp-relay-body">
               <div class="lp-relay-text">
-                <p class="lp-relay-tags"><span class="lp-relay-tag">個人・法人どちらも</span><span class="lp-relay-dir">スタッフから責任者へ</span></p>
+                <p class="lp-relay-tags"><span class="lp-relay-tag">無料・法人どちらも</span><span class="lp-relay-dir">スタッフから責任者へ</span></p>
                 <h3>初めて来た人の気づきも、責任者に</h3>
                 <p>スタッフは時間割のリンクから、名前を書かずに報告できます。初めて来た人が気づいたことも、言いにくいことも、責任者に届きます。</p>
               </div>
@@ -491,7 +490,7 @@
     </div>
   </section>
 
-  <%# 料金。お試しが主役。表は法人と無料だけを並べ、個人プランは下に小さく(ROADMAP: 個人プランは残すが、売り込まない。2026-12-02) %>
+  <%# 料金。お試しが主役。料金は無料と法人の2つだけ(2026-12-08 作り手の決め。個人プランの新規受付は終了) %>
   <section class="lp-section" id="price">
     <div class="lp-wrap">
       <h2 class="lp-h2">まずは<%= trial_label %>、<br class="lp-br">無料で試せます。</h2>
@@ -509,7 +508,7 @@
           <ul>
             <li>1日の出勤 <strong><%= free_limit %>人</strong>まで</li>
             <li>現場は<%= Organization::PERSONAL_SITE_LIMIT %>つ・ログインは<%= Organization::PERSONAL_USER_LIMIT %>人</li>
-            <li>お試しが終わって、お支払いの登録がなければこのプランになります</li>
+            <li>お試しが終わって、法人プランにしなければこのプランになります</li>
             <li>現場のルールと、スタッフからの報告<span class="lp-nowrap">（匿名可）</span></li>
           </ul>
         </div>
@@ -538,10 +537,10 @@
           <p class="lp-plans-cta-corp"><%= link_to "請求書払いで、すぐに法人プランを申し込みたい方はこちら", apply_path(type: "corporate", utm_source: carried_utm_source) %></p>
         <% else %>
           <%= link_to "法人プランの申し込み", apply_path(type: "corporate", utm_source: carried_utm_source), class: "lp-btn lp-btn-primary" %>
-          <p class="lp-plans-cta-note">個人の申し込みは準備中です。</p>
+          <p class="lp-plans-cta-note">お試しの申し込みは準備中です。</p>
         <% end %>
       </div>
-      <p class="lp-note">料金はすべて税込です。1日あたりの金額は、月払いを30日、年払いを365日で割った目安です。出勤の人数は、1つの現場・1日あたりの人数です。お試しが終わると、法人の機能は法人プランにするまで使えません（データは残ります）。ほかに、現場の責任者が個人で払う個人プラン（月<%= number_with_delimiter(Organization::MONTHLY_PRICE_YEN) %>円・1日の出勤<%= personal_limit %>人まで・クレジットカード払い）もあります。</p>
+      <p class="lp-note">料金はすべて税込です。1日あたりの金額は、月払いを30日、年払いを365日で割った目安です。出勤の人数は、1つの現場・1日あたりの人数です。お試しが終わると、法人の機能は法人プランにするまで使えません（データは残ります）。</p>
     </div>
   </section>
 
@@ -571,7 +570,7 @@
         </div>
         <div class="lp-faq-item">
           <dt>お試しが終わると、勝手にお金がかかりますか？</dt>
-          <dd>かかりません。お試しにカードの登録はいらず、お支払いを登録しなければ、そのまま無料プラン（1日の出勤<%= free_limit %>人まで）になります。</dd>
+          <dd>かかりません。お試しにカードの登録はいらず、法人プランを申し込まなければ、そのまま無料プラン（1日の出勤<%= free_limit %>人まで）になります。</dd>
         </div>
         <div class="lp-faq-item">
           <dt>スタッフの評価は、スタッフ本人に見えますか？</dt>

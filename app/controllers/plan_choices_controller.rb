@@ -1,8 +1,9 @@
 # 試用のあとにプランを選ぶ画面(決まりは Organization の先頭)。会社の管理者だけ。
 # 試用が終わって最初に画面を開いたとき、ApplicationController#show_plan_choice_once がここへ1回だけ移す。
 # 選ぶと会社に残し(/numbers で数える)、会社に頼む → 会社に渡す1枚(/for-company)、法人 → 法人の申し込み、
-# 個人 → 支払いの画面、無料 → 元の画面へ。「会社に頼む」も法人(corporate)を選んだ扱いにする(帯の「プランを選ぶ」を消す)。
-# 選ばなければ無料プランのまま(何も変えない)
+# 無料 → 元の画面へ。「会社に頼む」も法人(corporate)を選んだ扱いにする(帯の「プランを選ぶ」を消す)。
+# 選ばなければ無料プランのまま(何も変えない)。
+# 個人プランは 2026-12-08 に新規受付を終えたので、選べない(前に選んだ会社の plan_choice の personal は残す)
 class PlanChoicesController < ApplicationController
   before_action :require_admin
   before_action :set_organization
@@ -29,12 +30,9 @@ class PlanChoicesController < ApplicationController
     case choice
     when "corporate"
       redirect_to (params[:to] == "for_company" ? for_company_path : apply_path(type: "corporate")), status: :see_other
-    when "personal"
-      redirect_to billing_path, status: :see_other,
-        notice: "「お支払いを登録する」からカードを登録すると、個人プラン（1日の出勤#{Organization::PERSONAL_ATTENDANCE_LIMIT}人まで）になります。"
     else
       redirect_to rotation_path, status: :see_other,
-        notice: "無料プラン（1日の出勤#{Organization::FREE_ATTENDANCE_LIMIT}人まで）で続けます。プランはあとからお支払いの画面で変えられます。"
+        notice: "無料プラン（1日の出勤#{Organization::FREE_ATTENDANCE_LIMIT}人まで）で続けます。法人プランには、あとからお支払いの画面から申し込めます。"
     end
   end
 

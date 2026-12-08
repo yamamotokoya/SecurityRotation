@@ -1,5 +1,6 @@
 # 「1日・1現場の出勤は何人まで」の判定。人数は会社のプランで決まる
-# (無料プラン FREE_ATTENDANCE_LIMIT 人・個人プラン PERSONAL_ATTENDANCE_LIMIT 人)。
+# (無料プラン FREE_ATTENDANCE_LIMIT 人・個人プラン PERSONAL_ATTENDANCE_LIMIT 人。個人プランは 2026-12-08 より前に
+# 申し込んで支払い中の会社だけ。新規受付は終了)。
 # お試し中・法人・complimentary の会社には上限が無い(limit が nil)。
 class AttendanceLimit
   attr_reader :date, :limit, :organization
@@ -10,7 +11,7 @@ class AttendanceLimit
     @limit = organization&.attendance_limit
   end
 
-  # 上限に当たったときの、何が止まったかの一文。次にどのプランにすればよいか(個人プラン・法人プラン)と
+  # 上限に当たったときの、何が止まったかの一文。次にどのプランにすればよいか(法人プラン)と
   # 会社に相談するときの資料は、画面の上の案内(PlanGuide の attendance。flash[:plan_guide] = PLAN_GUIDE)で出す
   def message
     if organization&.personal_paid?

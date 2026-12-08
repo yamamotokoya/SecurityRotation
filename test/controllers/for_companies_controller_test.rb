@@ -22,7 +22,7 @@ class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
     assert_select "h1", "ローテポン 法人プランのご案内"
     assert_select "link[rel=canonical][href=?]", "https://app.rotepon.com/for-company", count: 1
     assert_select "meta[name=description][content]", count: 1
-    %w[ローテポンとは 現場で楽になること 個人プランと法人プランのちがい 申し込み方].each do |heading|
+    %w[ローテポンとは 現場で楽になること 無料プランと法人プランのちがい 申し込み方].each do |heading|
       assert_select "h2", heading
     end
   end
@@ -48,11 +48,12 @@ class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
     assert_includes body, "法人プランの料金（税込）"
     assert_includes body, "月#{yen(Organization::CORPORATE_MONTHLY_PRICE_YEN)}円"
     assert_includes body, "年#{yen(Organization::CORPORATE_YEARLY_PRICE_YEN)}円"
-    assert_includes body, "初年度#{yen(Organization::CORPORATE_YEARLY_PRICE_YEN - Organization::CORPORATE_SWITCH_DISCOUNT_YEN)}円"
-    assert_includes body, "#{yen(Organization::CORPORATE_SWITCH_DISCOUNT_YEN)}円引き"
-    assert_includes body, "月#{Organization::MONTHLY_PRICE_YEN}円"
-    assert_includes body, "#{Organization::PERSONAL_ATTENDANCE_LIMIT}人まで"
-    assert_includes body, "直近#{Organization::RECORD_VIEW_DAYS_PERSONAL}日"
+    # 料金は無料と法人の2つだけ(2026-12-08)。個人プランの金額・年払いの値引きは出さない
+    assert_not_includes body, "初年度"
+    assert_not_includes body, "円引き"
+    assert_not_includes body, "月#{Organization::MONTHLY_PRICE_YEN}円"
+    assert_includes body, "#{Organization::FREE_ATTENDANCE_LIMIT}人まで"
+    assert_includes body, "直近#{Organization::RECORD_VIEW_DAYS_FREE}日"
     assert_includes body, "最長#{Organization::CSV_EXPORT_MAX_DAYS}日分"
     assert_includes body, "請求書"
     assert_includes body, "Stripe"
@@ -131,7 +132,7 @@ class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ %(import "print_page") ], modules
   end
 
-  test "比べる表の下に、お試し中と無料プランの個人プランの中身を定数どおりに書く" do
+  test "比べる表の下に、お試し中と無料プランの中身を定数どおりに書く" do
     visit
     note = css_select(".lp-fc-table-note").text
     assert_includes note, "最初の#{Organization.trial_label}（アンケートに答えると#{Organization.extended_total_label}）のお試し中は、法人プランと同じく使えます"
@@ -172,11 +173,11 @@ class ForCompaniesControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", for_company_path, count: 0
   end
 
-  test "切り替えのときに、個人プランの月額は運営者が止めると書く(/for-company と /billing)" do
+  test "切り替えのときに、(2026-12-08 より前からの)個人プランの月額は運営者が止めると書く(/for-company と、支払い中の会社の /billing)" do
     visit
-    assert_includes css_select("main").text, "切り替えのときに、個人プランの月額のお支払いは運営者が止めます"
+    assert_includes css_select("main").text, "個人プラン（2026年12月8日より前のお申し込み）をお支払い中のときは、切り替えのときに月額のお支払いを運営者が止めます"
 
-    organizations(:one).update!(plan: "personal", trial_ends_at: 10.days.from_now)
+    organizations(:one).update!(plan: "personal", trial_ends_at: 10.days.from_now, subscription_status: "trialing")
     sign_in_as users(:one)
     get billing_path
     assert_select "#corporate li", text: "切り替えのときに、個人プランの月額のお支払いは運営者が止めます（払い済みの月の日割りの返金はしません）"
