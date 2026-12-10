@@ -285,7 +285,7 @@ class SharedReliefScheduler
             g = unit[:groups].first
             g.set_staffs_on!(date, (unit[:staffs] + unit[:relievers]).map(&:id))
             RotationGroupStaff.restore_arrivals!(date, arrivals, group_ids: record["group_ids"])
-            results[g.id] = RotationScheduleGenerator.new(g, date:, from_minute:, arrivals:).call
+            results[g.id] = RotationScheduleGenerator.new(g, date:, from_minute:, arrivals:, follow: false).call
           end
         end
         raise ActiveRecord::Rollback unless results.fetch(group.id, false)
@@ -394,9 +394,11 @@ class SharedReliefScheduler
   def present_at(t)
     active = @active_groups[t]
     floaters_in = active.size >= [ 2, @groups.size ].min
-    minute = ShiftClock.slot_minute(@time_slots[t].first)
+    minute, to = @time_slots[t].map { |time| ShiftClock.slot_minute(time) }
     @people.select do |staff|
       next false if @arrivals.fetch(staff.id, minute) > minute
+      # 交代なしの配置で必要な時間に入っている人は、そのコマは入れない(RotationScheduleGenerator の先頭の「交代なしの配置の必要な時間の外」)
+      next false if @away.fetch(staff.id, []).any? { |start, finish| start < to && finish > minute }
 
       (group = @home_group[staff.id]) ? active.include?(group) : floaters_in
     end
@@ -423,6 +425,7 @@ class SharedReliefScheduler
     extras.concat(@groups.flat_map { |group| group.staffs_on(@date).to_a }.uniq.reject { |staff| known_ids.include?(staff.id) || elsewhere_ids.include?(staff.id) })
     @floaters = (@relievers + extras).uniq
     @people = (@regulars.values.flatten + @floaters).uniq
+    @away = RotationScheduleGenerator.fixed_duty_windows(@people.map(&:id), @date, except_group_ids: @groups.map(&:id))
     reset_day
 
     @requirements = QualificationBook.requirements_by_post(@seats_by_group.values.flatten.map { |seat| seat.post.id }.uniq)
