@@ -18,6 +18,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
   COMPARISON = GuideArticle.find_by_slug("break-comparison")
   STAGE = GuideArticle.find_by_slug("staff-stage-leadership")
   NEAR_MISS = GuideArticle.find_by_slug("near-miss-heinrich")
+  SAFETY = GuideArticle.find_by_slug("psychological-safety")
 
   setup { VisitorMemory.reset! }
   teardown { VisitorMemory.reset! }
@@ -79,7 +80,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     # 一覧(ALL)は公開日の新しい順(同じ日なら、あとから足した記事が上)
     dates = GuideArticle.all.map(&:published_on)
     assert_equal dates.sort.reverse, dates
-    assert_equal "/guide/near-miss-heinrich", css_select(".lp-guide-item h2 a").first["href"]
+    assert_equal "/guide/psychological-safety", css_select(".lp-guide-item h2 a").first["href"]
   end
 
   test "記事(初めての人への教え方): 題名・説明・canonical を持ち、言葉の決まりを守り、ほかの記事とつながる" do
@@ -106,6 +107,28 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
 
     visit "/guide/support-staff-placement"
     assert_select ".lp-prose a[href=?]", "/guide/new-staff-briefing"
+  end
+
+  test "記事(心理的安全性): 題名・説明・canonical を持ち、言葉の決まりを守り、言い切らず、ほかの記事とつながる" do
+    visit "/guide/psychological-safety"
+    assert_response :success
+    assert_select "title", "#{SAFETY.title} | ローテポン"
+    assert_select "h1", SAFETY.title
+    assert_select "meta[name=description][content=?]", SAFETY.description
+    assert_select "link[rel=canonical][href=?]", "https://app.rotepon.com/guide/psychological-safety", count: 1
+    assert_select "a.lp-btn-primary", count: 1
+    assert_select ".lp-prose h1", count: 0
+    css_select(".lp-toc a").each { |a| assert_select ".lp-prose h2#{a['href']}", 1, a["href"] }
+    assert_select ".lp-prose a[href=?]", "/guide/near-miss-heinrich"
+
+    body = css_select(".lp-prose").text
+    %w[最適 必ず 公平 平等 隊員 ポスト 循環グループ 巡回順 置き場所 班].each { |word| assert_not_includes body, word, word }
+    assert_no_match(/手で(?!す)/, body)
+    assert_no_match(/置[^場]/, body.gsub("配置", "").gsub("位置", ""))
+    # 悪い面(人間関係の不満が増えた)も書く。NGペアで不満がなくなるとは書かない。研究の出典を書く
+    assert_includes body, "人間関係の不満を言われることが多くなりました"
+    assert_includes body, "不満そのものがなくなるわけではない"
+    assert_includes body, "Edmondson, A. (1999)"
   end
 
   test "記事(ヒヤリハット): 題名・説明・canonical を持ち、言葉の決まりを守り、言い切らず、ほかの記事とつながる" do
@@ -335,8 +358,8 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     visit "/guide/break-rotation", ip: "198.51.100.8"
 
     rows = Funnel.new(Date.current..Date.current).guide_rows
-    assert_equal [ "記事の一覧", NEAR_MISS.title, STAGE.title, COMPARISON.title, VIGILANCE.title, QUEUE.title, DISTANCE.title, FILMING.title, KASUHARA.title, TROUBLE.title, BRIEFING.title, BALANCE.title, CHART.title, PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
-    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
+    assert_equal [ "記事の一覧", SAFETY.title, NEAR_MISS.title, STAGE.title, COMPARISON.title, VIGILANCE.title, QUEUE.title, DISTANCE.title, FILMING.title, KASUHARA.title, TROUBLE.title, BRIEFING.title, BALANCE.title, CHART.title, PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
+    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
 
     users(:one).update!(operator: true)
     sign_in_as users(:one)
