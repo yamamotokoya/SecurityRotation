@@ -272,7 +272,7 @@ class RestForecast
     @regular_seats ||= {}
     @regular_seats[key] ||= begin
       regular = data[:posts].reject { |post| spot_post?(post) }
-      regular.size == data[:posts].size ? data[:required_count] : Post.peak_need(regular, *(@spans[key] ||= RotationScheduleGenerator.cluster_span(key, data[:posts])))
+      regular.size == data[:posts].size ? data[:required_count] : Post.peak_need(regular, *(@spans[key] ||= RotationScheduleGenerator.cluster_span(key, data[:posts], @date)))
     end
   end
 

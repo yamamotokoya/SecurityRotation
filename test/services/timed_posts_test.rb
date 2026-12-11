@@ -253,6 +253,9 @@ class TimedPostsTest < ActiveSupport::TestCase
   end
 
   test "1日の休憩が0になる人は出さない(最後の1コマの休憩は取らない)" do
+    # 現場の始業〜終業も 8:00〜11:00(時間割は現場の終業まで作るため。RotationGroup#schedule_window)
+    sites(:one).update!(start_time: "08:00", end_time: "11:00")
+    Current.site = sites(:one).reload
     group = RotationGroup.create!(name: "A", rotation_type: "multi_post", start_time: Time.zone.parse("08:00"), end_time: Time.zone.parse("11:00"), slot_duration_minutes: 60)
     @rotation_posts = [ place("配置1", code: "A"), place("配置2", code: "A") ]
     @timed_posts = [ place("見回り", from: "08:00", to: "11:00") ]

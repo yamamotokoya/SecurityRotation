@@ -224,14 +224,15 @@ class Post < ApplicationRecord
   # 0 重要な配置場所 → 1 一日中の配置場所 → 2 必要な時間のある配置場所(足りなければ、ここから空ける)
   def staffing_rank = important? ? 0 : (all_day? ? 1 : 2)
 
-  # 勤務の時間 ["09:00", "18:00"](この配置場所のローテーションの始業・終業。まだ無ければ現場の始業・終業。Site の先頭)。
+  # 勤務の時間 ["09:00", "18:00"](この配置場所のローテーションの時間割を作る範囲〈RotationGroup#schedule_window〉。まだ無ければ現場の始業・終業。Site の先頭)。
   # 配置場所の登録・編集の一覧で、必要な時間が空のときに欄へ入れて見せる(そのまま保存すれば空のまま。PostsController#update)。
   # groups は名前で引ける RotationGroup(一覧でまとめて読んだもの。無ければここで探す)
   def working_hours(groups = nil)
     key = in_cycle? ? rotation_group_code : name
     group = groups ? groups[key] : RotationGroup.find_by(name: key)
-    times = group&.start_time && group.end_time ? [ group.start_time, group.end_time ] : [ Current.site.default_start_time, Current.site.default_end_time ]
-    times.map { |time| time.strftime("%H:%M") }
+    return [ Current.site.default_start_time, Current.site.default_end_time ].map { |time| time.strftime("%H:%M") } unless group&.start_time && group.end_time
+
+    group.schedule_window.map { |minute| format("%02d:%02d", (minute / 60) % 24, minute % 60) }
   end
 
   # 「11:00〜14:00」「22:00〜翌02:00」。一日中なら nil
@@ -264,7 +265,8 @@ class Post < ApplicationRecord
   end
 
   # ローテーションの中の、特定時間の配置か(先頭の「必要な時間」の「特定時間の配置と通常の配置」)。
-  # その日に回るローテーションの始業〜終業のうち、この配置場所に人が要る分数が、半分(50%)以下なら特定時間の配置。
+  # その日に回るローテーションの始業〜終業(時間割を作る範囲。RotationGroup#schedule_window)のうち、
+  # この配置場所に人が要る分数が、半分(50%)以下なら特定時間の配置。
   # 夜勤(日をまたぐ班)・22:00〜翌02:00 の必要な時間も、勤務日の0時からの分で比べる(needed_minutes_within)。
   # 一日中の配置場所・ローテーションに入っていない配置場所(その日だけ単独で使う日も)・ローテーションが見つからないとき・
   # 始業か終業が無いときは false。
@@ -276,8 +278,7 @@ class Post < ApplicationRecord
     group ||= RotationGroup.multi_post.find_by(name: code)
     return false unless group&.start_time && group.end_time
 
-    from = group.day_minute(group.start_time)
-    to = group.day_minute(group.end_time, ending: true)
+    from, to = group.schedule_window(date)
     return false if to <= from
 
     needed_minutes_within(from, to) * 2 <= to - from

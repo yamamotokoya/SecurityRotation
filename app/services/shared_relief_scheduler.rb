@@ -268,7 +268,7 @@ class SharedReliefScheduler
         gs.sum do |g|
           next g.posts.sum { |p| p.required_count.presence || 1 } unless g.start_time && g.end_time
 
-          Post.average_need(g.posts, g.day_minute(g.start_time), g.day_minute(g.end_time, ending: true))
+          Post.average_need(g.posts, *g.schedule_window(date))
         end
       end
       dropped = groups - bundles.flatten

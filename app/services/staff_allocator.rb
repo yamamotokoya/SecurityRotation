@@ -95,7 +95,7 @@ class StaffAllocator
     # ローテーションごとの同時に要る人数(先頭の「必要な時間」)。ここまでしか、そのローテーションの配置場所へ入れない
     @posts_by_key = @posts.group_by { |post| @key_by_post[post.id] }
     @peak_by_key = @posts_by_key.to_h do |key, ps|
-      from, to = RotationScheduleGenerator.cluster_span(key, ps)
+      from, to = RotationScheduleGenerator.cluster_span(key, ps, @date)
       [ key, Post.peak_need(ps, from, to) ]
     end
     # 名札を付けない配置場所(どこにも組み込まない必要な時間のある配置場所と、ローテーションの中の特定時間の配置)

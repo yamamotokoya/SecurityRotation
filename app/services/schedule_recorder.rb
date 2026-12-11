@@ -116,6 +116,7 @@ class ScheduleRecorder
   def start_of(date) = Time.zone.local(date.year, date.month, date.day)
 
   # 班のその日の終業の時刻。終業が始業以前なら日付をまたぐ夜勤として翌日の時刻にする(ShiftClock の先頭)
+  # (現場の終業まで広げた時間割〈RotationGroup#schedule_window〉は、コマの終わりで数える)
   def work_end(date, group)
     return nil if group.start_time.nil? || group.end_time.nil?
 

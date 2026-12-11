@@ -3,6 +3,11 @@
 # ここで回すのは、現場の設定(Site#shared_relief)が「ローテーションごと・配置場所ごとに付ける」の日の班と、標準(現場全体)の日でも
 # コマの刻みがほかとそろわず休憩回しを共有できない班・交代ありの配置(SharedReliefScheduler の先頭の「休憩回しの範囲」)。
 #
+# ■ 時間割の範囲(作り手の決め 2026-12-11 案2・案D。くわしくは RotationGroup#schedule_window)
+# 班の「時間の編集」の時刻が現場より短くても、その側にほかのローテーション・一日中の交代ありの配置の班がいなければ、
+# 現場の始業・終業までコマを作る(出勤した人は終業まで時間割に残る。配置場所の必要な時間の外は休憩・待機)。
+# 早番・遅番のように班を勤務の区切りに使う現場は広げない。班の時刻が現場より長ければ長い分も残す。現場の時間と重ならない班
+# (夜勤など)・現場の始業・終業を決めていない現場は、今までどおり班の時刻
 # ■ 配置どおりに始める(作り手の声 2026-11-27)
 # 時間割の最初のコマは、配置の画面の配置(WorkDay#assignments。自動配置の結果か、名札を動かした結果)どおりの配置場所に
 # その人が入り、そこからローテーション順に回る(assigned_phases)。配置に無い人(待機から入った人)は残りの役割(休憩など)から。
@@ -486,17 +491,22 @@ class RotationScheduleGenerator
       sources = Post.open_sources(date, posts)
       ng_pairs ||= rotation_ng_pairs(posts)
 
-      already_assigned_ids = assignments.values.flatten.map(&:to_i).uniq
+      # 休憩中の人が入る配置場所(Post#open_on?)に名札が残っていても(その形になる前の配置・手動で付けた名札)、その人は
+      # 専用の人ではないので、余った人として数える(ほかの配置場所の不足を先に埋められるように。本番で 2026-12-11 の3回目、
+      # 更新前の配置の名札が短い配置に残り、休憩の見込みが「交代なし（休憩0）」、その人がほかの配置場所に回らなかった)
+      open_keys = post_groups.select { |_, group_posts| group_posts.all? { |p| p.open_on?(date, sources:) } }.keys
+      already_assigned_ids = post_groups.except(*open_keys).values.flatten
+                                        .flat_map { |p| assignments[p.id.to_s] || assignments[p.id] || [] }.map(&:to_i).uniq
       unassigned_staffs = staffs.reject { |s| already_assigned_ids.include?(s.id) }
 
       cluster_data = {}
       post_groups.each do |key, group_posts|
-        assigned = group_posts.flat_map { |p| assignments[p.id.to_s] || assignments[p.id] || [] }.map(&:to_i).uniq
+        open = open_keys.include?(key)
+        assigned = open ? [] : group_posts.flat_map { |p| assignments[p.id.to_s] || assignments[p.id] || [] }.map(&:to_i).uniq
         group_staffs = staffs.select { |s| assigned.include?(s.id) }
         # 人数は時間で数える(Post の先頭の「必要な時間」)。required_count は同時に要る人数(最低これだけは入れる)、
         # need は延べで数えた平均の人数(休憩の割合と、余った人の振り分けに使う)。一日中の配置場所だけなら、どちらも必要人数の合計
-        from, to = spans[key] ||= cluster_span(key, group_posts)
-        open = group_posts.all? { |p| p.open_on?(date, sources:) }
+        from, to = spans[key] ||= cluster_span(key, group_posts, date)
 
         cluster_data[key] = {
           posts: group_posts,
@@ -667,13 +677,14 @@ class RotationScheduleGenerator
     end
 
     # 班(cluster のキー)の勤務時間(勤務日の0時からの分 [始まり, 終わり])。人数を時間で数えるときに使う。
-    # 班の RotationGroup があればその始業・終業、まだ無ければ現場の始業・終業(Site の先頭)
-    def cluster_span(key, posts)
+    # 班の RotationGroup があればその時間割を作る範囲(RotationGroup#schedule_window)、
+    # まだ無ければ現場の始業・終業(Site の先頭)
+    def cluster_span(key, posts, date = Current.work_date)
       name = key.first == "multi_post" && !key.last.to_s.start_with?("SINGLE_POST_") ? key.last : posts.first.name
       group = RotationGroup.find_by(name:)
       group = nil unless group&.start_time && group.end_time
       group ||= RotationGroup.new(start_time: (Current.site || Site.new).default_start_time, end_time: (Current.site || Site.new).default_end_time)
-      [ group.day_minute(group.start_time), group.day_minute(group.end_time, ending: true) ]
+      group.schedule_window(date)
     end
 
     # その日の休憩回しの共有の記録を消す(一括生成で作り直す前に、古い共有で作り直さないように)
@@ -1195,20 +1206,18 @@ class RotationScheduleGenerator
     }
   end
 
-  # この班のコマの刻み。始業から終業まで、基本の交代時間(そのコマだけ交代時間を変えた分は
+  # この班のコマの刻み。時間割を作る範囲(RotationGroup#schedule_window。ほかの班が受け持たない時間は現場の始業〜終業まで。
+  # 作り手の決め 2026-12-11 案2・案D)を、基本の交代時間(そのコマだけ交代時間を変えた分は
   # RotationGroupTimeRule の間隔)で区切る。
   # 夜勤(終業が始業以前)は翌日の終業までを区切る(決まりは ShiftClock の先頭)。
   # 例: 22:00〜翌6:00 の60分交代 → 22:00-23:00 … 翌05:00-翌06:00 の8コマ。
   # 仮眠などで長いコマが要るときは、そのコマだけ交代時間を変える(例: 翌02:00 から180分)
   def calculate_time_slots
     slots = []
-    group_start = @group.start_time || Time.zone.parse("08:00")
-    group_end   = @group.end_time || Time.zone.parse("17:00")
 
     # 勤務日の0時からの分で数える(翌日の時刻は 24時間 = 1440分 を足した分)
     day_minute = ->(time, ending: false) { @group.start_time ? @group.day_minute(time, ending:) : ShiftClock.minutes(time) }
-    current = day_minute.(group_start)
-    end_m   = @group.start_time && @group.end_time ? day_minute.(group_end, ending: true) : ShiftClock.minutes(group_end)
+    current, end_m = @group.schedule_window(@date) || [ ShiftClock.minutes("08:00"), ShiftClock.minutes("17:00") ]
 
     rules = @group.rotation_group_time_rules.to_a
 

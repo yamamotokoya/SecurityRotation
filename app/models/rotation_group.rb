@@ -118,6 +118,53 @@ class RotationGroup < ApplicationRecord
     (ending ? minute <= start : minute < start) ? minute + ShiftClock::DAY_MINUTES : minute
   end
 
+  # ■ 時間割を作る範囲(schedule_window。作り手の決め 2026-12-11 案2・案D)
+  # 出勤した人は、ほかの班が受け持たない時間なら、現場の始業〜終業(Site の先頭)まで時間割に残す。配置場所に入っていない
+  # 時間は休憩・待機(配置場所の必要な時間の外。Post の先頭)。
+  # 本番で: 前の日から使っている現場で、配置Aの班の終業が 16:30 のまま(現場は 10:00〜17:00)になっていて、時間割が
+  # 16:30 で切れ、16:30〜17:00 の配置Cにだれも入らなかった。
+  # - 班の時刻が現場より短ければ、その外側(始業の前・終業の後)を現場の始業・終業まで広げる。ただし、その側に
+  #   勤務の区切りになるほかの班が1つでもあれば、その側は広げない(案D。早番 9:00〜13:00・遅番 13:00〜18:00 のように、
+  #   班を勤務の区切りに使う現場があるため。早番・遅番のあいだに隙間〈13:00〜14:00〉があっても、どちらにも付けない。
+  #   隙間はその現場の決めた区切りとして扱い、配置場所が空けば時間割の画面で知らせる)
+  # - 勤務の区切りになる班は、その日に「必要」の配置場所を回すローテーションと、一日中の交代ありの配置の班
+  #   (shift_group_windows)。交代なしの配置・必要な時間のある配置場所の班は、人の勤務の区切りではない(その時間だけ人が要る
+  #   配置場所)ので数えない(数えると、配置C 16:30〜17:00 の班があるだけで配置Aの班を広げなくなる)
+  # - 班の時刻が現場より長ければ、長い分も残す(現場の時間より早く来る・遅くまでいる勤務を消さない)
+  # - 現場の時間と重ならない班(昼の現場の夜勤など)は、別の勤務なので班の時刻のまま
+  # - 現場の始業・終業を決めていない現場(この決まりの前に作った現場)は、今までどおり班の時刻
+  # 班の時刻は、そのほかは今までどおり使う(交代の間隔・時間帯ごとのコマの決まり〈広げた時間にもその時刻どおり効く〉・
+  # 夜勤かどうか・時刻の書き方)。
+  # [始まり, 終わり](勤務日の0時からの分)。班の時刻も現場の時刻も無ければ nil
+  def schedule_window(date = Current.work_date)
+    own = [ day_minute(start_time), day_minute(end_time, ending: true) ] if start_time && end_time
+    place = site || Current.site
+    return own unless place&.hours_set?
+
+    from = ShiftClock.minutes(place.start_time)
+    to = ShiftClock.minutes(place.end_time)
+    to += ShiftClock::DAY_MINUTES if to <= from
+    return [ from, to ] unless own
+    return own unless own[0] < to && from < own[1]
+
+    others = place.id == Current.site&.id ? RotationGroup.shift_group_windows(date).except(name).values : []
+    before = from < own[0] && others.none? { |a, b| a < own[0] && b > from }
+    after = own[1] < to && others.none? { |a, b| a < to && b > own[1] }
+    [ before ? from : own[0], after ? to : own[1] ]
+  end
+
+  # 勤務の区切りになる班(schedule_window の先頭)のその日の時刻 { 班の名前 => [始まり, 終わり] }。
+  # 今の現場(Current.site)の分だけ数える(リクエストの外で現場が決まっていなければ空。そのときは区切りを見ずに広げる)
+  def self.shift_group_windows(date = Current.work_date)
+    return {} unless Current.site
+
+    names = Post.active_on(date).includes(:post_activations).to_a.filter_map do |post|
+      post.cycle_code_on(date) || (post.name if post.all_day? && post.rotation_type_on(date) != "fixed")
+    end
+    where(name: names.uniq).select { |group| group.start_time && group.end_time }
+                           .to_h { |group| [ group.name, [ group.day_minute(group.start_time), group.day_minute(group.end_time, ending: true) ] ] }
+  end
+
   # この班の時刻を「22:00」「翌02:00」の形で
   def clock_label(time, ending: false) = ShiftClock.label(day_minute(time, ending:))
 
