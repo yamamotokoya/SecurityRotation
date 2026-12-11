@@ -50,6 +50,8 @@ class RotationGroup < ApplicationRecord
   validates :name, presence: true
   # 交代の間隔は5分以上(24時間の当務でも1日のコマが多くなりすぎないように)
   MIN_SLOT_MINUTES = 5
+  # 新しく作るときの交代の間隔(for_post!。配置場所の「1コマ」の長さにも使う。Post#slot_minutes)
+  DEFAULT_SLOT_MINUTES = 30
   validates :slot_duration_minutes, presence: true, numericality: { only_integer: true, greater_than_or_equal_to: MIN_SLOT_MINUTES }
 
   # 循環グループの画面で選んだ配置場所(保存前に入れる)。
@@ -188,7 +190,7 @@ class RotationGroup < ApplicationRecord
         # 時刻は現場の始業・終業から始める(Site の先頭。決めていない現場は 8:00〜17:00)
         g.start_time = Current.site&.default_start_time || Time.zone.parse(Site::DEFAULT_START)
         g.end_time = Current.site&.default_end_time || Time.zone.parse(Site::DEFAULT_END)
-        g.slot_duration_minutes = 30
+        g.slot_duration_minutes = DEFAULT_SLOT_MINUTES
       end
       group.update!(rotation_type: type) unless group.rotation_type == type
       group.post_ids |= [ post.id ] unless group.post_ids.include?(post.id)

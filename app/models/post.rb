@@ -62,6 +62,22 @@
 #     同じ振り分け(RotationScheduleGenerator.distribute_relievers!)。入れる先の班が動いていない時間は、今までどおり待機。
 #     休憩の時間を決めた交代なしの配置と、一日中(必要な時間が空)の交代なしの配置は今までどおり(専用の人が入り、外は待機)。
 #     しくみは RotationScheduleGenerator の先頭の「交代なしの配置の必要な時間の外」。
+#     必要な時間が1コマ以内の交代なしの配置は (D)。
+# (D) 1コマ以内の配置場所(短い配置。short_on?。作り手の決め 2026-12-11 の2回目。本番で、交代あり 10:00〜16:30・
+#     交代なし 16:00〜16:30・交代なし 16:30〜17:00 に2人で、2人とも名札が先の2つに付き、16:30〜17:00 の交代なしの配置に
+#     だれも入らなかった。同時に要る人数〈peak_need〉はどの時刻も2人なのに):
+#     どのローテーションにも組み込まない配置場所で、必要な時間の長さが1コマ以内なら、交代あり・交代なしに関係なく (B) と同じに
+#     専用の人を取らず、その時間に休憩中・空いている人が入る(OpenPostFiller。自動配置で名札を付けない・休憩の見込みの班に数えない・
+#     配置のカードで人数の不足にしない)。短い時間に専用の人を1人取ると、その人がほかの配置場所に回れず、人が足りなくなるため。
+#     1コマは、この配置場所の交代の間隔(slot_minutes。この配置場所の RotationGroup の slot_duration_minutes。まだ無ければ
+#     作るときと同じ30分。時間帯ごとのコマの決まりは見ない)。
+#     休憩の人を出す配置場所(open_sources の rest: 1コマより長い交代ありの配置・一日中の交代ありの配置・ローテーション)が
+#     その日に1つでもあれば、この形にする((B) の線〈relief〉より広い。ローテーションも一日中の交代ありの配置も無い日でも、
+#     必要な時間のある長い交代ありの配置を、その配置場所の人で交代して回せば〈(B) の「ただし」〉、その休憩の人が入れるため)。
+#     1つも無い日(短い配置と交代なしの配置だけの日)は、今までどおり (B)・(C) のとおり(交代なしは専用の人、交代ありはその人で交代)。
+#     1コマより長い配置場所は今までどおり(救護室・お金や鍵を持つ所・資格の要る所は、交代なしの配置で専用の人を付けられる)。
+#     休憩の時間を決めた交代なしの配置は、1コマ以内でも今までどおり(休憩の時間を決めたのは専用の人を付けるつもりのため)。
+#     入れる人がいない時間は (B) と同じに空けて知らせる。
 # 人数は時間で数える(自動配置〈StaffAllocator〉・ローテーションに入る人数〈RotationScheduleGenerator.build_cluster_data〉・
 # 休憩の見込み〈RestForecast〉・「◯人足りない」〈DailyPlanBuilder.staff_shortage〉):
 # - 同時に要る人数(peak_need): その時刻に要る配置場所の必要人数の合計の、いちばん多い時刻の人数
@@ -260,19 +276,57 @@ class Post < ApplicationRecord
     needed_minutes_within(from, to) * 2 <= to - from
   end
 
-  # どのローテーションにも組み込まない、必要な時間のある配置場所で、休憩中の人が入るものか(先頭の「必要な時間」の (B))。
-  # 専用の人は取らず、その時間に休憩中の人が入る(OpenPostFiller)。交代なしの配置は今までどおり(専用の人が入る)。
-  # その日に休憩中の人を出せる配置場所が無ければ(Post.relief_source_on?)、false(一日中の交代ありの配置と同じに、
-  # その配置場所の人で交代して回す。作り手の決め 2026-12-11)。
-  # relief_source: その日に休憩中の人を出せる配置場所があるか(配置場所をまとめて見る呼び出し側が1回だけ数えて渡す。
+  # どのローテーションにも組み込まない、必要な時間のある配置場所で、休憩中の人が入るものか(先頭の「必要な時間」の (B)・(D))。
+  # 専用の人は取らず、その時間に休憩中の人が入る(OpenPostFiller)。
+  # - 1コマ以内の配置場所(short_on?)は、交代あり・交代なしに関係なく、休憩の人を出す配置場所(Sources#rest)があれば true
+  #   (作り手の決め 2026-12-11 の2回目)
+  # - それより長い交代なしの配置は false(専用の人が入る)
+  # - それより長い交代ありの配置は、休憩中の人を出せる配置場所(Sources#relief)があれば true。無ければ false(一日中の交代ありの
+  #   配置と同じに、その配置場所の人で交代して回す。作り手の決め 2026-12-11)
+  # sources: その日の配置場所から数えた Sources(配置場所をまとめて見る呼び出し側が1回だけ数えて渡す。
   # 省略すれば、その日の「必要」の配置場所を読んで数える)
-  def open_on?(date = Current.work_date, relief_source: nil)
-    return false if all_day? || rotation_type_on(date) == "fixed" || cycle_code_on(date)
+  def open_on?(date = Current.work_date, sources: nil)
+    return false if all_day? || cycle_code_on(date)
 
-    relief_source.nil? ? Post.relief_source_on?(date) : relief_source
+    sources ||= Post.open_sources(date)
+    return sources.rest if short_on?(date)
+    return false if rotation_type_on(date) == "fixed"
+
+    sources.relief
   end
 
+  # 必要な時間が1コマ以内か(先頭の「必要な時間」の (D))。1コマは、この配置場所の交代の間隔(slot_minutes)。
+  # ローテーションに組み込んだ配置場所(特定時間の配置。spot?)・一日中の配置場所・休憩の時間を決めた交代なしの配置は false
+  def short_on?(date = Current.work_date)
+    return false if all_day? || cycle_code_on(date) || break_windows.any?
+
+    need_end_minute - need_start_minute <= slot_minutes
+  end
+
+  # 1コマの長さ(分)。この配置場所の RotationGroup(交代ありの配置・交代なしの配置の専用のもの。名前が同じ)の交代の間隔。
+  # まだ無ければ、作るときの既定と同じ30分(RotationGroup.for_post!)。時間帯ごとのコマの決まりは見ない
+  def slot_minutes
+    @slot_minutes ||= RotationGroup.where(name:).pick(:slot_duration_minutes) || RotationGroup::DEFAULT_SLOT_MINUTES
+  end
+
+  def reload(...)
+    @slot_minutes = nil
+    super
+  end
+
+  # 休憩中の人が入る配置場所を決めるための、その日の配置場所の数え(Post.open_sources)
+  # relief: 休憩中の人を出せる配置場所があるか(ローテーションに組み込んだ配置場所・一日中の交代ありの配置)
+  # rest: 休憩の人を出す配置場所があるか(1コマより長い交代ありの配置も含む。その配置場所を交代する人の休憩から入る)
+  Sources = Struct.new(:relief, :rest)
+
   class << self
+    # その日の Sources。posts: その日の「必要」の配置場所(省略すれば読む)
+    def open_sources(date = Current.work_date, posts = nil)
+      posts ||= active_on(date).includes(:post_activations).to_a
+      Sources.new(relief_source_on?(date, posts),
+                  posts.any? { |post| post.rotation_type_on(date) != "fixed" && !post.short_on?(date) })
+    end
+
     # その日に、休憩中の人を出せる配置場所があるか(先頭の「必要な時間」の (B))。ローテーションに組み込んだ配置場所
     # (その日に単独で使うものは除く)と、一日中の交代ありの配置。交代なしの配置・必要な時間のある交代ありの配置だけの日は false。
     # posts: その日の「必要」の配置場所(省略すれば読む)

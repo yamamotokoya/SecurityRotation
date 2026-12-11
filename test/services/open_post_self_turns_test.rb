@@ -101,7 +101,8 @@ class OpenPostSelfTurnsTest < ActiveSupport::TestCase
     attend(2)
     posts = [ a, b ]
     result = StaffAllocator.new(posts:, staffs: @staffs, date: @date).call
-    assert_equal [ 1, 1 ], posts.map { |post| result.assignments[post.id.to_s].size }
+    # 配置b(30分。1コマ以内)には名札を付けず、配置aを交代している人の休憩から入る(作り手の決め 2026-12-11 の2回目)
+    assert_equal [ 1, 0 ], posts.map { |post| result.assignments[post.id.to_s].size }
 
     forecast = RestForecast.new(posts, @staffs, result.assignments, date: @date)
     assert_not forecast.open_post?(a)

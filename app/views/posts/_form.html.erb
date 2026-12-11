@@ -76,7 +76,8 @@
     </div>
   </div>
 
-  <div class="form-card">
+  <%# 必要な時間が1コマ以内なら、交代あり・交代なしに関係なく、その時間に休憩中のスタッフが入る(Post の先頭の「必要な時間」の (D)。short-post) %>
+  <div class="form-card" data-controller="short-post" data-short-post-slot-value="<%= post.slot_minutes %>" data-action="input->short-post#update change->short-post#update">
     <h3>交代のしかた</h3>
 
     <div>
@@ -96,7 +97,7 @@
       <% else %>
         <div class="form-group">
           <label class="form-label required">この配置場所の配置タイプ</label>
-          <div class="type-radio-group">
+          <div class="type-radio-group" data-short-post-target="types">
             <label class="type-radio-card">
               <%= f.radio_button :rotation_type, "single_post", class: "type-radio-input" %>
               <div class="type-radio-content">
@@ -113,6 +114,10 @@
               </div>
             </label>
           </div>
+          <p class="form-help short-post-note" data-short-post-target="note"<%= " hidden" unless post.short_on? %>>
+            必要な時間が<%= post.slot_minutes %>分（1コマ）以内の短い配置なので、交代あり・交代なしに関係なく、その時間に休憩中・空いているスタッフが入ります（この配置場所だけの人は付けません）。
+            ほかに交代している配置場所が無い日は、今までどおり、選んだ配置タイプで入ります。
+          </p>
           <p class="form-help">
             ほかの配置場所と順番に回したいときは、「交代ありの配置」で登録してから、<%= link_to "配置場所の登録・編集", manage_posts_path(anchor: "make-rotation") %>でチェックを付けて［選んだ配置場所でローテーションを作る］を押します。
           </p>
@@ -124,12 +129,13 @@
     <div class="form-group need-time-group">
       <span class="form-label" id="post-need-time-label">必要な時間（この配置場所に人が要る時間・なくてもよい）</span>
       <div class="need-time-row" role="group" aria-labelledby="post-need-time-label">
-        <%= f.time_field :need_start, value: post.need_start, class: "form-control form-control-narrow", "aria-label": "必要な時間の始まり" %>
+        <%= f.time_field :need_start, value: post.need_start, data: { short_post_target: "needStart" }, class: "form-control form-control-narrow", "aria-label": "必要な時間の始まり" %>
         <span class="need-time-sep">〜</span>
-        <%= f.time_field :need_end, value: post.need_end, class: "form-control form-control-narrow", "aria-label": "必要な時間の終わり" %>
+        <%= f.time_field :need_end, value: post.need_end, data: { short_post_target: "needEnd" }, class: "form-control form-control-narrow", "aria-label": "必要な時間の終わり" %>
       </div>
       <p class="form-help">
         この配置場所に人が要る時間です（例: お昼の窓口 11:00〜14:00、閉館の見回り 16:30〜17:00）。空なら一日中です。
+        <%= post.slot_minutes %>分（1コマ）以内なら短い配置として、その時間に休憩中のスタッフが入ります。
         時間割では、この時間だけこの配置場所に人が入り、ほかの時間は休憩になります（交代なしの配置は、ほかの時間はほかの配置場所の交代と休憩回しに入ります。下の「休憩の時間」を決めたときは、ほかの時間は待機で、休憩はその時間です）。
       </p>
     </div>
@@ -138,9 +144,9 @@
     <div class="form-group need-time-group">
       <span class="form-label" id="post-break-time-label">休憩の時間（交代なしの配置の人が休む時間・なくてもよい）</span>
       <div class="need-time-row" role="group" aria-labelledby="post-break-time-label">
-        <%= f.time_field :break_start, value: post.break_start, class: "form-control form-control-narrow", "aria-label": "休憩の時間の始まり" %>
+        <%= f.time_field :break_start, value: post.break_start, data: { short_post_target: "breakStart" }, class: "form-control form-control-narrow", "aria-label": "休憩の時間の始まり" %>
         <span class="need-time-sep">〜</span>
-        <%= f.time_field :break_end, value: post.break_end, class: "form-control form-control-narrow", "aria-label": "休憩の時間の終わり" %>
+        <%= f.time_field :break_end, value: post.break_end, data: { short_post_target: "breakEnd" }, class: "form-control form-control-narrow", "aria-label": "休憩の時間の終わり" %>
       </div>
       <p class="form-help">
         交代なしの配置の人が休む時間です（例: お昼に閉める窓口 12:00〜13:00）。時間割では、この時間がその人の休憩になり、配置場所は空きます（交代の人は入りません）。

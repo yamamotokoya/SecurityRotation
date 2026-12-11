@@ -35,7 +35,9 @@
 #   作ったあとに、その時間に休憩中の人を入れる(OpenPostFiller)。班の時間割を作り直すたびに入れ直す(fill_open)。
 #   その日に休憩中の人を出せる配置場所(ローテーション・一日中の交代ありの配置)が無ければ(作り手の決め 2026-12-11)、
 #   その配置場所は1つの班として、必要な時間のある配置場所を組み込んだローテーションと同じに回す(timed_rotation?。
-#   自動配置で名札を付けた人と余った人で交代し、必要な時間の外は休憩。交代なしの配置の人も、必要な時間の外は交代に入る)
+#   自動配置で名札を付けた人と余った人で交代し、必要な時間の外は休憩。交代なしの配置の人も、必要な時間の外は交代に入る)。
+#   必要な時間が1コマ以内の配置場所(Post#short_on?)は、交代なしの配置でもここに入る(Post の先頭の (D)。作り手の決め 2026-12-11 の2回目)。
+#   その班は交代なしの配置の班のままなので、休憩中の人が入っても交代なしの配置の人として数えない(fixed_duty_windows)
 # - 交代なしの配置の必要な時間の外(作り手の決め 2026-12-10。Post の先頭の「必要な時間」):
 #   休憩の時間を決めていない交代なしの配置で、必要な時間の外のコマがあれば、その人はその時間、ほかの班(ローテーション・
 #   交代ありの配置)の交代・休憩回しに入る(待機にしない)。一括で作るとき(call_grouped_by_code)に、余った人と同じ振り分け
@@ -477,7 +479,7 @@ class RotationScheduleGenerator
     def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date, hold_surplus: false, standby: {}, spans: {},
                            ng_pairs: nil, shared_ids: [], regular_needs: {})
       post_groups = posts.group_by { |p| group_key_for(p, date) }
-      relief_source = Post.relief_source_on?(date, posts)
+      sources = Post.open_sources(date, posts)
       ng_pairs ||= rotation_ng_pairs(posts)
 
       already_assigned_ids = assignments.values.flatten.map(&:to_i).uniq
@@ -490,7 +492,7 @@ class RotationScheduleGenerator
         # 人数は時間で数える(Post の先頭の「必要な時間」)。required_count は同時に要る人数(最低これだけは入れる)、
         # need は延べで数えた平均の人数(休憩の割合と、余った人の振り分けに使う)。一日中の配置場所だけなら、どちらも必要人数の合計
         from, to = spans[key] ||= cluster_span(key, group_posts)
-        open = group_posts.all? { |p| p.open_on?(date, relief_source:) }
+        open = group_posts.all? { |p| p.open_on?(date, sources:) }
 
         cluster_data[key] = {
           posts: group_posts,
@@ -699,7 +701,10 @@ class RotationScheduleGenerator
                                       .pluck(:rotation_group_id, :staff_id)
       return {} if memberships.empty?
 
-      windows = RotationGroup.fixed.where(id: memberships.map(&:first)).includes(:posts).to_h do |group|
+      # 1コマ以内の交代なしの配置で、休憩中の人が入るもの(Post#open_on?。OpenPostFiller が入れた人)は、専用の人ではないので数えない
+      groups = RotationGroup.fixed.where(id: memberships.map(&:first)).includes(:posts).to_a
+      sources = Post.open_sources(date) if groups.any? { |group| group.posts.any? { |post| post.short_on?(date) } }
+      windows = groups.reject { |group| sources && group.posts.any? && group.posts.all? { |post| post.open_on?(date, sources:) } }.to_h do |group|
         [ group.id, fixed_duty_slots(slot_minutes(group, date), group.posts) ]
       end
       memberships.each_with_object(Hash.new { |h, k| h[k] = [] }) do |(group_id, staff_id), result|

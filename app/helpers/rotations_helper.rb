@@ -24,7 +24,7 @@ module RotationsHelper
         a_count: a_count,
         # 必要な時間のある配置場所(交代あり)は、その時間に交代で入る(ローテーションの人か、休憩中の人)ので、人数の不足として出さない。
         # 休憩中の人を出せる配置場所が無い日の交代ありの配置(その配置場所の人で交代する。Post#open_on?)は、一日中と同じに数える
-        count_ok: staffs.size >= post.required_count.to_i || (timed_by_turns?(post) && !self_turns_post?(post)),
+        count_ok: staffs.size >= post.required_count.to_i || open_post_today?(post) || (timed_by_turns?(post) && !self_turns_post?(post)),
         a_ok: a_count >= post.min_a_count.to_i,
         # 重要な配置場所(を含む班)に D(要注意人物)の人が入ったとき
         caution_ok: important_posts_in_cluster(post).empty? || staffs.none? { |s| @score_book.caution?(s) },
@@ -175,8 +175,8 @@ module RotationsHelper
 
   # どこにも組み込まない必要な時間のある配置場所で、休憩中の人が入るものか(Post#open_on?。その日の数えは画面ごとに1回)
   def open_post_today?(post)
-    @relief_source_today = Post.relief_source_on?(Current.work_date) if @relief_source_today.nil?
-    post.open_on?(Current.work_date, relief_source: @relief_source_today)
+    @open_sources_today ||= Post.open_sources(Current.work_date)
+    post.open_on?(Current.work_date, sources: @open_sources_today)
   end
 
   # 必要な時間のある交代ありの配置で、休憩中の人を出せる配置場所が無い日のため、その配置場所の人で交代するものか
@@ -185,8 +185,10 @@ module RotationsHelper
     timed_by_turns?(post) && post.cycle_code_on(Current.work_date).nil? && !open_post_today?(post)
   end
 
-  # 必要な時間のある配置場所に、だれが入るかの一言(配置のカード)。一日中の配置場所・交代なしの配置は nil
+  # 必要な時間のある配置場所に、だれが入るかの一言(配置のカード)。一日中の配置場所・交代なしの配置は nil。
+  # 1コマ以内の配置場所(Post#short_on?)で休憩中の人が入るものは、交代なしの配置でも出す(Post の先頭の「必要な時間」の (D))
   def timed_post_note(post)
+    return "#{post.need_label}は短い配置なので、#{spot_post_note}" if open_post_today?(post) && post.short_on?(Current.work_date)
     return unless timed_by_turns?(post)
 
     if self_turns_post?(post)
@@ -209,7 +211,7 @@ module RotationsHelper
 
   # 配置場所の条件と、今の顔ぶれでの数(配置のカードの下の行)
   def post_condition_summary(post, check)
-    parts = [ timed_by_turns?(post) ? "必要 #{post.required_count}人（#{post.need_label}）" : "必要 #{post.required_count}人（今 #{check.staffs.size}人）" ]
+    parts = [ timed_by_turns?(post) || open_post_today?(post) ? "必要 #{post.required_count}人（#{post.need_label}）" : "必要 #{post.required_count}人（今 #{check.staffs.size}人）" ]
     parts << "A以上 #{post.min_a_count}人（今 #{check.a_count}人）" if post.min_a_count.to_i.positive?
     parts.join("・")
   end

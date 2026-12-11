@@ -4,6 +4,8 @@ require "test_helper"
 # 振り分け先の班の休憩回しの人として数える(RotationScheduleGenerator の先頭の「交代なしの配置の必要な時間の外」)。
 # 開発で: 配置a(交代あり・一日中)・配置b(交代なし 16:30〜17:00)に2人で、時間割では2人とも休憩があるのに、
 # 配置の画面では配置aが「交代なし（休憩0）」、「気をつけること」に「休憩が0になります」と出ていた。
+# 1コマ以内(30分)の交代なしの配置には休憩中の人が入るようになった(作り手の決め 2026-12-11。short_post_test)ので、
+# ここでは1コマより長い 16:00〜17:00 の交代なしの配置で確かめる。
 class RestForecastFixedOutsideNeedTest < ActiveSupport::TestCase
   def setup_site(shared:)
     @date = Date.current + 3
@@ -27,18 +29,18 @@ class RestForecastFixedOutsideNeedTest < ActiveSupport::TestCase
   [ false, true ].each do |shared|
     label = shared ? "休憩回しが全体" : "休憩回しがローテーションごと"
 
-    test "#{label}: 交代なしの配置(16:30〜17:00)の人は、必要な時間の外は配置aの休憩回しに数え、配置aは休憩0にならない" do
+    test "#{label}: 交代なしの配置(16:00〜17:00)の人は、必要な時間の外は配置aの休憩回しに数え、配置aは休憩0にならない" do
       setup_site(shared:)
       a = place("配置a")
-      b = place("配置b", type: "fixed", from: "16:30", to: "17:00")
+      b = place("配置b", type: "fixed", from: "16:00", to: "17:00")
       s = attend(2)
       result = forecast([ a, b ], s, { a.id.to_s => [ s[0].id ], b.id.to_s => [ s[1].id ] })
 
       unit = result.for_post(a)
       assert_not unit.no_relief?, "配置aが休憩0の見込みになっている"
-      # 2人で配置aを回す。配置bの人は 16:30〜17:00(7時間のうち30分)は配置bにいるので、そのぶん休憩は半分より少し減る
+      # 2人で配置aを回す。配置bの人は 16:00〜17:00(7時間のうち1時間)は配置bにいるので、そのぶん休憩は半分より少し減る
       assert_equal 2, unit.people
-      assert_equal 46, unit.rate
+      assert_equal 43, unit.rate
       assert result.for_post(b).fixed
       assert result.for_post(b).lent, "配置bの人は、必要な時間の外はほかの班に入る"
       assert_nil result.suggestion
@@ -69,7 +71,7 @@ class RestForecastFixedOutsideNeedTest < ActiveSupport::TestCase
 
   test "入れるほかの班が無ければ、交代なしの配置の人はほかの班に数えない(必要な時間の外は待機のまま)" do
     setup_site(shared: false)
-    b = place("配置b", type: "fixed", from: "16:30", to: "17:00")
+    b = place("配置b", type: "fixed", from: "16:00", to: "17:00")
     s = attend(1)
     result = forecast([ b ], s, { b.id.to_s => [ s[0].id ] })
 
@@ -79,7 +81,7 @@ class RestForecastFixedOutsideNeedTest < ActiveSupport::TestCase
   test "待機の人の行き先には、交代なしの配置の人を出さない" do
     setup_site(shared: false)
     a = place("配置a")
-    b = place("配置b", type: "fixed", from: "16:30", to: "17:00")
+    b = place("配置b", type: "fixed", from: "16:00", to: "17:00")
     s = attend(3)
     result = forecast([ a, b ], s, { a.id.to_s => [ s[0].id ], b.id.to_s => [ s[1].id ] })
 

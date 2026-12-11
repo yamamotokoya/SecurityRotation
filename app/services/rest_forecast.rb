@@ -8,6 +8,7 @@
 # どのローテーションにも組み込まない必要な時間のある配置場所(Post#open_on?)は、休憩中の人が入るので班に数えない
 # (その分、時間割の休憩は見込みより少し減る)。休憩中の人を出せる配置場所が無い日(Post.relief_source_on?。作り手の決め 2026-12-11)は、
 # 時間割と同じく、その配置場所を1つの班として数える(延べの人数は必要な時間の分だけ)。
+# 必要な時間が1コマ以内の配置場所(Post#short_on?)は、交代なしの配置でも休憩中の人が入るので班に数えない(Post の先頭の (D))。
 # 偏りが大きければ、1人を別の班へ移す・待機の人を入れる、のうち差がいちばん縮まる1手を提案する。
 # ローテーションの中の特定時間の配置(Post#spot?。必要な時間が始業〜終業の50%以下)には名札が付かないので、
 # 「名札を付ける人数」(regular_seats)は通常の配置だけで数える。待機から入る人のうち、この人数の不足を埋める人だけを
@@ -65,8 +66,8 @@ class RestForecast
     @shared_keys = @shared_bundles.flatten(1)
     # どこにも組み込まない、必要な時間のある配置場所(休憩回しを共有するまとまりに入らないもの)は、専用の人を取らず、
     # 時間割を作るときに休憩中の人が入る(OpenPostFiller)。見込みの班には数えない
-    relief_source = Post.relief_source_on?(date, @posts)
-    @open_posts = @posts.select { |post| post.open_on?(date, relief_source:) && !@shared_keys.include?(@key_by_post[post.id]) }
+    sources = Post.open_sources(date, @posts)
+    @open_posts = @posts.select { |post| post.open_on?(date, sources:) && !@shared_keys.include?(@key_by_post[post.id]) }
     @posts -= @open_posts
     @key_by_post = @key_by_post.except(*@open_posts.map(&:id))
     @shared_ids = @shared_keys.map { |key| RotationScheduleGenerator.cluster_id(key) }

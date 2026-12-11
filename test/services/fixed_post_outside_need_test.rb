@@ -3,6 +3,8 @@ require "test_helper"
 # 交代なしの配置の、必要な時間の外(作り手の決め 2026-12-10。Post の先頭の「必要な時間」・RotationScheduleGenerator の先頭)。
 # 本番で: 配置a(交代あり 10:00〜17:00)・配置b(交代なし 16:30〜17:00)に2人で、配置bの人が 16:30 まで待機、
 # 配置aの人は休憩なしになっていた。配置bの人は、必要な時間の外は配置aの交代・休憩回しに入る。
+# 1コマ以内(30分)の交代なしの配置には休憩中の人が入るようになった(作り手の決め 2026-12-11。short_post_test)ので、
+# ここでは1コマより長い 16:00〜17:00 の交代なしの配置で確かめる。
 class FixedPostOutsideNeedTest < ActiveSupport::TestCase
   def setup_site(shared:)
     @date = Date.current + 3
@@ -51,10 +53,10 @@ class FixedPostOutsideNeedTest < ActiveSupport::TestCase
   [ false, true ].each do |shared|
     label = shared ? "休憩回しが全体" : "休憩回しがローテーションごと"
 
-    test "#{label}: 交代なしの配置(16:30〜17:00)の人は、必要な時間の外は交代ありの配置の交代・休憩回しに入り、待機にならない" do
+    test "#{label}: 交代なしの配置(16:00〜17:00)の人は、必要な時間の外は交代ありの配置の交代・休憩回しに入り、待機にならない" do
       setup_site(shared:)
       a = place("配置a")
-      b = place("配置b", type: "fixed", from: "16:30", to: "17:00")
+      b = place("配置b", type: "fixed", from: "16:00", to: "17:00")
       attend(2)
       plan!
 
@@ -125,7 +127,7 @@ class FixedPostOutsideNeedTest < ActiveSupport::TestCase
                             slot_duration_minutes: 30)
       r1 = place("入口", type: "multi_post", code: "R")
       r2 = place("出口", type: "multi_post", code: "R")
-      b = place("配置b", type: "fixed", from: "16:30", to: "17:00")
+      b = place("配置b", type: "fixed", from: "16:00", to: "17:00")
       attend(3)
       plan!
 
@@ -142,7 +144,7 @@ class FixedPostOutsideNeedTest < ActiveSupport::TestCase
     setup_site(shared: true)
     a1 = place("配置a1")
     a2 = place("配置a2")
-    b = place("配置b", type: "fixed", from: "16:30", to: "17:00")
+    b = place("配置b", type: "fixed", from: "16:00", to: "17:00")
     attend(3)
     plan!
 
@@ -157,7 +159,7 @@ class FixedPostOutsideNeedTest < ActiveSupport::TestCase
   test "どちらかの班だけ作り直しても二重にならず、交代なしの配置の必要な時間を変えて作り直すと、もう一方の班も合わせて作り直す" do
     setup_site(shared: false)
     a = place("配置a")
-    b = place("配置b", type: "fixed", from: "16:30", to: "17:00")
+    b = place("配置b", type: "fixed", from: "16:00", to: "17:00")
     attend(2)
     plan!
     group_a = RotationGroup.find_by!(name: "配置a")
@@ -179,7 +181,7 @@ class FixedPostOutsideNeedTest < ActiveSupport::TestCase
   test "交代なしの配置が2つあっても、どちらの人も必要な時間の外は交代ありの配置の交代・休憩回しに入る" do
     setup_site(shared: false)
     a = place("配置a")
-    b1 = place("配置b1", type: "fixed", from: "16:30", to: "17:00")
+    b1 = place("配置b1", type: "fixed", from: "16:00", to: "17:00")
     b2 = place("配置b2", type: "fixed", from: "10:00", to: "11:00")
     attend(3)
     plan!
@@ -198,7 +200,7 @@ class FixedPostOutsideNeedTest < ActiveSupport::TestCase
   test "入れる先の交代ありの配置が動いていない時間(交代なしの配置の班だけが早く始まる)は、今までどおり待機" do
     setup_site(shared: false)
     a = place("配置a")
-    b = place("配置b", type: "fixed", from: "16:30", to: "17:00")
+    b = place("配置b", type: "fixed", from: "16:00", to: "17:00")
     RotationGroup.for_post!(b).update!(start_time: Time.zone.parse("09:00"))
     attend(2)
     plan!

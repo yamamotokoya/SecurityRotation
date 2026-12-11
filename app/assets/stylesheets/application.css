@@ -704,6 +704,8 @@ textarea.form-control { min-height: 0; }
 
 /* 種類を選ぶラジオのカード */
 .type-radio-group { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+/* 短い配置(必要な時間が1コマ以内)は、配置タイプが効かないので薄くする(short-post) */
+.type-radio-group.is-muted { opacity: .55; }
 
 .type-radio-card {
   display: flex;
