@@ -25,7 +25,7 @@ class RestSummaryDisplayTest < ActionDispatch::IntegrationTest
     get board_rotation_groups_url(view: "place")
     assert_response :success
 
-    assert_select "#rotation-board-#{alone.id} .rest-warning", text: /交代がありません.*一人班1/
+    assert_select "#rotation-board-#{alone.id} .rest-warning", text: /人が足りないため、休憩0分の人がいます.*一人班1/
     assert_select "#rotation-board-#{pair.id} .rest-warning", count: 0
     # 2人で4コマ(08:00〜10:00を30分ずつ)を交代するので、1人2コマ = 60分休める
     assert_select "#rotation-board-#{pair.id} .staff-rest-minutes", text: "休憩・待機 60分", count: 2

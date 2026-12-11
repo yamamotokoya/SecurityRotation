@@ -193,9 +193,10 @@ class DailyPlanScreensTest < ActionDispatch::IntegrationTest
     assert_match(/\A出勤者が1人足りません（必要 2人 ／ 出勤 1人）。人が入らない配置場所があります。.*か？\z/, form["data-turbo-confirm"])
   end
 
-  test "配置場所の登録で「基本の配置場所に設定する」は最初は外れていて、付けると保存され、一覧には「基本」の印を出さない" do
+  # 2026-12-11 新しい配置場所は、チェックを入れた状態で始める(PostsController#new)
+  test "配置場所の登録で「基本の配置場所に設定する」は最初から付いていて、保存され、一覧には「基本」の印を出さない" do
     get new_post_url
-    assert_select "input[type=checkbox][name=?]:not([checked])", "post[base_post]"
+    assert_select "input[type=checkbox][name=?][checked]", "post[base_post]"
     assert_select "a[href=?]", help_path(anchor: "help-base-posts"), text: "くわしい説明"
 
     post posts_url, params: { post: { name: "北門", required_count: 1, min_a_count: 0, rotation_type: "single_post", base_post: "1" } }

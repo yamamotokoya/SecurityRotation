@@ -20,8 +20,8 @@ class FixedPostOutsideNeedScreenTest < ActionDispatch::IntegrationTest
     assert_select "#post-card-#{@a.id} .rest-forecast-none", count: 0
     assert_select "#post-card-#{@a.id} .rest-forecast", text: /休憩の見込み 約\d+%/
     assert_select "#post-card-#{@b.id} .rest-forecast-fixed", text: /必要な時間（16:00〜17:00）の外は、ほかの配置場所の交代と休憩回しに入ります/
-    assert_select "#post-card-#{@b.id} .rest-forecast-fixed", text: /時間割の画面で入れてください/, count: 0
+    assert_select "#post-card-#{@b.id} .rest-forecast-fixed", text: /「休憩の時間」を決め/, count: 0
     assert_select ".caution-list li", text: /休憩が0になります/, count: 0
-    assert_select ".caution-list li", text: /配置b.*時間割の画面で入れてください/m, count: 0
+    assert_select ".caution-list li", text: /配置b.*「休憩の時間」を決め/m, count: 0
   end
 end

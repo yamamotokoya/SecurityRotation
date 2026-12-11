@@ -49,6 +49,26 @@
       <p><%= link_to "スタッフの登録・編集", manage_staffs_path %>から、現場のスタッフを登録してください（エクセルからの貼り付けもできます）。</p>
     </div>
   <% else %>
+    <%# 出勤がまだ0人の日に、前の日(直近で出勤のあった日)と同じ人をまとめて出勤にする(StaffsController#attend_previous)。
+        毎朝の最初の一手だが、この画面のオレンジは仕上げの［配置から時間割まで作る］なので、ここは紺の枠のボタンにする %>
+    <% if @previous_date && @previous_count.positive? %>
+      <% previous_label = japanese_date_label(@previous_date) %>
+      <section class="previous-attendance" aria-labelledby="previous-attendance-title">
+        <div class="previous-attendance-text">
+          <h2 id="previous-attendance-title">前の日と同じ人で始める</h2>
+          <p><%= previous_label %>に出勤した<strong><%= @previous_count %>人</strong>を、まとめて「出勤」にします。来ない人は、あとでその人のスイッチを押して休みにします。</p>
+        </div>
+        <% if AttendanceLimit.new.allows_adding?(@previous_count) %>
+          <%= button_to attend_previous_staffs_path, class: "btn btn-outline",
+                form: { class: "previous-attendance-form", data: { turbo_confirm: "#{previous_label}に出勤した#{@previous_count}人を、#{work_day_word}の「出勤」にします。よろしいですか？" } } do %>
+            <%= icon(:check, small: true) %>前の日と同じ人を出勤にする（<%= @previous_count %>人）
+          <% end %>
+        <% else %>
+          <p class="previous-attendance-limit"><%= AttendanceLimit.new.message %>来る人のスイッチを1人ずつ押してください。</p>
+        <% end %>
+      </section>
+    <% end %>
+
     <%= form_with url: staffs_path, method: :get, class: "attendance-search", role: "search" do |f| %>
       <% if @add_mode %>
         <%= hidden_field_tag :add, 1, id: nil %>

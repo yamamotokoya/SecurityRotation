@@ -48,6 +48,10 @@
 #   休憩の時間を決めた交代なしの配置・一日中の交代なしの配置は今までどおり(必要な時間の外は待機)
 # ローテーションに入る人数(build_cluster_data)は時間で数える: 最低これだけ入れるのは同時に要る人数、余った人を配るときの
 # 「人数 ÷ 必要人数」は延べの人数(Post の先頭の「必要な時間」。一日中の配置場所だけなら今までと同じ)。
+# ■ 人が足りないコマ(作り手の決め 2026-12-11 の3回目。SharedReliefScheduler の先頭の「人が足りないコマ」と同じ。fill_by_rank!)
+# 必要な人数に足りないコマは、重要な配置場所 → 一日中の配置場所 → 必要な時間のある配置場所 の順に埋め、短い配置場所から空ける。
+# 一日中の配置場所だけのローテーションでは、空く配置場所がローテーション順に移るので、重要な配置場所が空くコマだけ
+# 重要でない配置場所の人をそこへ移す(人が足りている日・固定配置は変えない)。
 # ■ 時間割のマスの変更(ScheduleOverride の先頭。休憩・必要な時間の配置場所)
 # その人のその時刻は変更どおりにし、抜けた配置場所はだれも入れずに空けておく(資格者の入れ替えでも動かさない)。
 # 作り直しても残る(来た時刻から後だけ組み直すときも)。
@@ -861,7 +865,8 @@ class RotationScheduleGenerator
     planned = tail.map do |slot_idx|
       start_time, end_time = time_slots[slot_idx]
       from, to = ShiftClock.slot_minute(start_time), ShiftClock.slot_minute(end_time)
-      staffs.to_h do |staff|
+      vacated = []
+      roles = staffs.to_h do |staff|
         role_idx = (type == "fixed") ? phases[staff] : (slot_idx - phases[staff]) % total_roles
         role = role_sequence[role_idx] || { type: :rest, post: nil }
         post = role[:post] if role[:type] == :duty
@@ -877,10 +882,13 @@ class RotationScheduleGenerator
         # 時間割のマスの変更(休憩・必要な時間の配置場所。ScheduleOverride の先頭)。抜けた配置場所は空けたまま
         if (change = changes[[ staff.id, from ]])
           change_vacated[change] = (post if role[:type] == :duty)
+          vacated << post if role[:type] == :duty
           role = change.off_duty? ? { type: change.slot_type.to_sym, post: nil, pinned: true } : { type: :duty, post: change.post, pinned: true }
         end
         [ staff, role ]
       end
+      fill_by_rank!(roles, role_sequence, from, to, vacated) unless type == "fixed"
+      roles
     end
     record_vacated!(change_vacated)
 
@@ -903,6 +911,31 @@ class RotationScheduleGenerator
     end
     # コマはまとめて書く(ScheduleSlot.insert_built!)
     ScheduleSlot.insert_built!(rows.compact)
+  end
+
+  # 人が足りないコマ(クラスの先頭の「人が足りないコマ」。作り手の決め 2026-12-11 の3回目)。
+  # ローテーション順で回ると、人が足りない日は空く配置場所も順に移る。先に埋める順(Post#staffing_rank)の早い配置場所が空くコマは、
+  # 順の遅い配置場所の人(同じ順ならローテーション順の後ろの配置場所の人)をそこへ移す。人が足りているコマは何も変えない。
+  # マスの変更で入った人は動かさず、変更で抜けて空けたままにする配置場所は埋まっているものとして数える。
+  # NGペアの相手がいる配置場所へは移さない。資格者の入れ替えは、このあと(place_qualified!)
+  def fill_by_rank!(roles, role_sequence, from, to, vacated)
+    order = role_sequence.filter_map { |role| role[:post] if role[:type] == :duty }.uniq
+    needed = role_sequence.filter_map { |role| role[:post] if role[:type] == :duty && role[:post].needed_between?(from, to) }.tally
+    held = (roles.values.filter_map { |role| role[:post] if role[:type] == :duty } + vacated.compact).tally
+    order.sort_by.with_index { |post, i| [ post.staffing_rank, i ] }.each do |post|
+      (needed.fetch(post, 0) - held.fetch(post, 0)).times do
+        donor = roles.select do |staff, role|
+          role[:type] == :duty && role[:post] && !role[:pinned] && role[:post].staffing_rank > post.staffing_rank &&
+            roles.none? { |other, r| other != staff && r[:type] == :duty && r[:post] == post && ng_pairs.include?([ staff.id, other.id ]) }
+        end.max_by { |_, role| [ role[:post].staffing_rank, order.index(role[:post]).to_i ] }
+        break unless donor
+
+        staff, role = donor
+        held[role[:post]] -= 1
+        held[post] = held.fetch(post, 0) + 1
+        roles[staff] = { type: :duty, post: }
+      end
+    end
   end
 
   # 配置の画面の配置(自動配置の結果か、名札を動かした結果。WorkDay#assignments)どおりに、最初のコマを始める回り始めの位置。

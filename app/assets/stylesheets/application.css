@@ -1443,6 +1443,7 @@ ul[data-drag-swap="hover"] > li.drop-target-highlight::after {
 .rest-forecast { display: inline; font-size: 13px; color: var(--muted); font-weight: 400; }
 .rest-forecast-none { color: var(--warn-text); font-weight: 700; }
 .rest-forecast-fixed { color: var(--muted); }
+.rest-forecast-link { color: var(--navy-2); text-decoration: underline; white-space: nowrap; }
 .post-card-rest { margin: 0 0 8px; }
 
 /* 自動配置で選んだ理由と、配置場所ごとの気をつけること(小さく灰色で) */
@@ -2120,6 +2121,32 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   .daily-plan-form { flex: 1 1 100%; }
 }
 
+/* 出勤がまだ0人の日の［前の日と同じ人を出勤にする］(staffs/index)。毎朝の最初の一手なので一覧の上に出す。
+   オレンジは仕上げの［配置から時間割まで作る］に譲り、ここは白いカードに紺の枠のボタン */
+.previous-attendance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.previous-attendance-text { flex: 1 1 260px; min-width: 0; }
+.previous-attendance-text h2 { margin: 0 0 2px; color: var(--navy); font-size: 15px; }
+.previous-attendance-text p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.previous-attendance-text strong { color: var(--text); }
+.previous-attendance-form { margin: 0; }
+.previous-attendance-form .btn { display: inline-flex; align-items: center; gap: 6px; }
+.previous-attendance-limit { margin: 0; flex: 1 1 100%; color: var(--warn-text); font-size: 13px; }
+@media (max-width: 640px) {
+  .previous-attendance-form { flex: 1 1 100%; }
+  .previous-attendance-form .btn { width: 100%; justify-content: center; white-space: normal; }
+}
+
 /* チェックを付けた人をまとめて出勤にする */
 .bulk-attend-bar {
   position: sticky;
@@ -2465,6 +2492,8 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
   line-height: 1.6;
 }
 .guide-caution .icon { flex: none; margin-top: 2px; }
+.guide-caution[hidden] { display: none; }
+.need-time-group .guide-caution { margin-top: 8px; }
 
 /* 現場のルール(Site#rules_text)。共有ページでは時間割の上に閉じて置き、押すと開く(JS なし)。
    掲示板に貼った紙のように、左に紺の線を引いて「全員の決まり」と分かるようにする */

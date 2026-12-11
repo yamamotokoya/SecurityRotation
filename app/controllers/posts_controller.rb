@@ -23,8 +23,10 @@ class PostsController < ApplicationController
   def show
   end
 
+  # 新しく作る配置場所は「基本の配置場所」にチェックを入れて出す(2026-12-11。使い始めた人が、次の日に全部「不要」に
+  # 戻って毎日スイッチを押し直していたため)。使う日だけの配置場所は、チェックを外して作る
   def new
-    @post = Post.new(rotation_type: "single_post")
+    @post = Post.new(rotation_type: "single_post", base_post: true)
     build_blank_requirement(@post)
   end
 

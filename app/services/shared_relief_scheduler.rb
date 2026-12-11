@@ -76,6 +76,16 @@
 #      順番で回る配置場所と「休憩」の印だけで並べる)。時間だけの配置場所が1つも要らない時間は、一日中の配置場所だけの
 #      ローテーションと同じ回り方になる(4人で2か所なら「入口 → 出口 → 休 → 休」)
 #
+# ■ 人が足りないコマ(作り手の決め 2026-12-11 の3回目「人が足りない日は、一日中の配置場所と重要な配置場所を先に埋め、
+# 短い配置場所から空ける」。fill_by_rank!)
+# 開発の現場で、2人で入口・出口(一日中)・休憩所前(12:00〜13:00)を持つローテーションの日に、ローテーション順で回すと
+# 入口 12:30〜13:00 が空き、短い休憩所前に人が入っていた(どれを空けるかの基準が無かった)。
+# どの回し方でも、席を埋めたあとに空いた席が残れば(必要な人数に足りないコマ)、先に埋める順(Post#staffing_rank)で並べ直す:
+#   1. 重要な配置場所 2. 一日中の配置場所 3. 必要な時間のある配置場所(ここから空ける)
+# 空いた席より順の遅い席に人がいれば、その人を空いた席へ移す(同じ順の中は今の順のまま)。人が足りているコマは何も変えない。
+# マスの変更で入った人は動かさない。NGペアの相手がいる配置場所へは移さない。資格者・D の人の入れ替えはこのあと。
+# 最後まで空いた席を「入れる人がいません」と知らせる。一日中の配置場所だけのローテーション(RotationScheduleGenerator)も同じ。
+#
 # 共有するのは、固定配置でなく、上の「共有できる」班どうしだけ(shared_bundles で束ねる)。
 # 巡回順序に「休憩」の印がある班も共有する。共有する日は休憩の位置を自動で決めるので、
 # 巡回順序の休憩の印は使わず、持ち場を回る順番だけを使う(1つの班だけで回すときは、印の位置で休む)。
@@ -555,13 +565,12 @@ class SharedReliefScheduler
     # 4. 空いた席を、休憩回しの人で埋める(資格が要る席から先に)
     free_seats(t, filled).sort_by { |seat| requirement_for(seat.post).empty? ? 1 : 0 }.each do |seat|
       staff = floaters.min_by { |candidate| fit_cost(candidate, seat, filled) }
-      if staff
-        filled[seat] = staff
-        floaters.delete(staff)
-      else
-        @warnings << "#{ShiftClock.label(time_key)} の「#{seat.post.name}」に入れる人がいません"
-      end
+      next unless staff
+
+      filled[seat] = staff
+      floaters.delete(staff)
     end
+    fill_by_rank!(filled, time_key)
     resting.concat(floaters) # 席が足りずに余った人は休憩
     satisfy_qualifications!(filled, resting)
     keep_caution_off_important!(filled, resting, t)
@@ -649,7 +658,7 @@ class SharedReliefScheduler
         [ ng_at?(candidate, seat.post, filled, except: nil) ? 1 : 0, @arrived_now.include?(candidate.id) ? 0 : 1,
           *(@pick == :total ? [ total, streak ] : [ streak, total ]), rest_order(candidate, t) ]
       end
-      fill_cycle_seat(seat, staff, filled, candidates, from)
+      fill_cycle_seat(seat, staff, filled, candidates)
     end
     # 3. 時間だけの配置場所には、休んでいる人のうち1日の休憩がいちばん多い人を入れる(余分な仕事なので、休憩の多い人に回す)。
     #    順番の最後を終えたばかりの人は、休んでいる人で足りないときだけ(順番の続き)
@@ -659,8 +668,9 @@ class SharedReliefScheduler
         [ ng_at?(candidate, seat.post, filled, except: nil) ? 1 : 0, finished.include?(candidate) ? 1 : 0,
           -@rests[candidate.id], -@rest_streak[candidate.id], rest_order(candidate, t) ]
       end
-      fill_cycle_seat(seat, staff, filled, candidates, from)
+      fill_cycle_seat(seat, staff, filled, candidates)
     end
+    fill_by_rank!(filled, from)
     resting = pool + marked
     satisfy_qualifications!(filled, resting)
     keep_caution_off_important!(filled, resting, t)
@@ -683,13 +693,31 @@ class SharedReliefScheduler
     end
   end
 
-  def fill_cycle_seat(seat, staff, filled, candidates, from)
-    if staff
+  def fill_cycle_seat(seat, staff, filled, candidates)
+    return unless staff
+
+    filled[seat] = staff
+    candidates.delete(staff)
+  end
+
+  # 人が足りないコマ(先頭の「人が足りないコマ」。作り手の決め 2026-12-11 の3回目)。
+  # 空いた席より後に埋める順(Post#staffing_rank)の席に人がいれば、その人を空いた席へ移す。
+  # 空いた席は埋める順の早い席から(同じ順ならローテーション順の前から)、移す人は埋める順のいちばん遅い席の人から
+  # (同じ順なら、資格が足りる人・ローテーション順の後ろの席の人から)。マスの変更で入った人は動かさない。
+  # NGペアの相手がいる配置場所へは移さない。資格者・D の人の入れ替えは、このあと(satisfy_qualifications! など)。
+  # 最後まで空いた席は「入れる人がいません」と知らせる
+  def fill_by_rank!(filled, from)
+    free_seats(nil, filled).sort_by { |seat| [ seat.post.staffing_rank, @active_seats.index(seat) ] }.each do |seat|
+      donor = filled.select do |other, staff|
+        other.post.staffing_rank > seat.post.staffing_rank && !@busy.key?(staff) && !ng_at?(staff, seat.post, filled, except: nil)
+      end.max_by { |other, staff| [ other.post.staffing_rank, seat_qualified?(staff, seat) ? 1 : 0, @active_seats.index(other) ] }
+      next unless donor
+
+      other, staff = donor
+      filled.delete(other)
       filled[seat] = staff
-      candidates.delete(staff)
-    else
-      @warnings << "#{ShiftClock.label(from)} の「#{seat.post.name}」に入れる人がいません"
     end
+    free_seats(nil, filled).each { |seat| @warnings << "#{ShiftClock.label(from)} の「#{seat.post.name}」に入れる人がいません" }
   end
 
   # ローテーション順で、位置 from_position の次に進む先。先に「休憩」の印があればその印、

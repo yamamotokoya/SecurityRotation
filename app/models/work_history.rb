@@ -18,4 +18,11 @@ class WorkHistory < ApplicationRecord
   belongs_to :staff, optional: true
 
   scope :retired, -> { where(staff_id: nil) }
+
+  # ■ 前の日と同じ人を出勤にする(StaffsController#attend_previous。2026-12-11)
+  # 「前の日」は、その日より前で、いちばん近い出勤のあった日(休みの日をはさんでもよい)。
+  # 今の現場の名簿にいる人の出勤だけで見る(名簿から消した人の行・ほかの現場へ移った人は見ない)
+  def self.last_date_before(date)
+    where(work_date: ...date, staff_id: Staff.in_current_site.select(:id)).maximum(:work_date)
+  end
 end

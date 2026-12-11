@@ -17,6 +17,29 @@ class PostsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # 2026-12-11 使い始めた人が、次の日に配置場所が全部「不要」に戻り、毎日スイッチを押し直していた
+  test "新しく作る配置場所は「基本の配置場所」にチェックが入った状態で出る。外して作れば基本にならない" do
+    get new_post_url
+    assert_select "input[type=checkbox][name='post[base_post]'][checked]"
+
+    post posts_url, params: { post: { name: "使う日だけの窓口", required_count: 1, rotation_type: "single_post", base_post: "0" } }
+    assert_not Post.find_by!(name: "使う日だけの窓口").base_post?
+    post posts_url, params: { post: { name: "毎日の正門", required_count: 1, rotation_type: "single_post", base_post: "1" } }
+    assert Post.find_by!(name: "毎日の正門").base_post?
+  end
+
+  test "基本にして作った配置場所は、次の日に開いても「必要」で始まる" do
+    post posts_url, params: { post: { name: "毎日の正門", required_count: 1, rotation_type: "single_post", base_post: "1" } }
+    gate = Post.find_by!(name: "毎日の正門")
+    Current.set(site: sites(:one)) { assert_includes Post.active_on(Date.current + 1).ids, gate.id }
+  end
+
+  test "前からある配置場所の基本の印は、編集画面を開いても変わらない" do
+    @post.update_column(:base_post, false)
+    get edit_post_url(@post)
+    assert_select "input[type=checkbox][name='post[base_post]'][checked]", count: 0
+  end
+
   test "should create post" do
     assert_difference("Post.count") do
       post posts_url, params: { post: { important: "1", min_a_count: 1, name: @post.name, notes: @post.notes, required_count: @post.required_count, rotation_type: @post.rotation_type } }

@@ -32,11 +32,11 @@
       <p class="form-help" id="post-burden-help">きつい配置場所を見える形にしたいときに。1（普通）〜3 で、数が大きいほどきつい場所です。設定しなければ 1 として数えます。スタッフには見えません。</p>
     </div>
 
-    <%# 基本の配置場所(Post の先頭。ROADMAP 2-14)。新しく登録するときは外しておく(サービスを使い始めるときに決めるもの) %>
+    <%# 基本の配置場所(Post の先頭。ROADMAP 2-14)。新しく登録するときはチェックを入れて出す(PostsController#new。2026-12-11) %>
     <div class="form-group">
       <label class="checkbox-card">
         <%= f.check_box :base_post, aria: { describedby: "post-base-help" } %>
-        <span>基本の配置場所に設定する<small class="checkbox-desc" id="post-base-help">基本にすると、毎日自動で「必要」になります（毎日使う配置場所向け）。土日やイベントの日は、その日だけ足したり外したりできます。<%= link_to "くわしい説明", help_path(anchor: "help-base-posts") %></small></span>
+        <span>基本の配置場所に設定する<small class="checkbox-desc" id="post-base-help">基本にすると、毎日自動で「必要」になります（毎日使う配置場所向け）。土日やイベントの日は、その日だけ足したり外したりできます。使う日だけの配置場所は、チェックを外してください。<%= link_to "くわしい説明", help_path(anchor: "help-base-posts") %></small></span>
       </label>
     </div>
   </div>
@@ -151,6 +151,10 @@
       <p class="form-help">
         交代なしの配置の人が休む時間です（例: お昼に閉める窓口 12:00〜13:00）。時間割では、この時間がその人の休憩になり、配置場所は空きます（交代の人は入りません）。
         「必要な時間」と一緒に決められます（例: 必要な時間 9:00〜17:00、休憩の時間 12:00〜13:00）。交代ありの配置・ローテーションの配置場所では使いません（余った人が順番に休みます）。
+      </p>
+      <%# 一日中の交代なしの配置(救護室など)で休憩の時間を決めていないと、時間割では休憩0分のまま(2026-12-11 案C: 計算は変えずに知らせる)。short-post が出し入れする %>
+      <p class="guide-caution" data-short-post-target="breakNote"<%= " hidden" unless !post.in_cycle? && post.rotation_type == "fixed" && post.all_day? && post.break_label.nil? %>>
+        <%= icon(:alert, small: true) %><span>休憩の時間を決めないと、この配置場所の人の休憩は0分になります（交代の人が入らないため）。</span>
       </p>
     </div>
 

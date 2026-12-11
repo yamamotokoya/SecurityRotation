@@ -4,7 +4,13 @@
   <% need_label = local_assigns[:post]&.need_label %>
   <span class="rest-forecast rest-forecast-fixed">交代なしの配置：<%= need_label ? "必要な時間（#{need_label}）" : "必要な時間" %>の外は、ほかの配置場所の交代と休憩回しに入ります</span>
 <% elsif unit.fixed %>
-  <span class="rest-forecast rest-forecast-fixed">交代なしの配置：休憩は時間割の画面で入れてください</span>
+  <%# 休憩は配置場所の「休憩の時間」で決める(Post の先頭)。決めていなければ休憩0分になるので、編集画面へのリンクを添える %>
+  <% fixed_post = local_assigns[:post] %>
+  <% if fixed_post&.break_label %>
+    <span class="rest-forecast rest-forecast-fixed">交代なしの配置：休憩は<%= fixed_post.break_label %>（配置場所の登録で決めた休憩の時間）</span>
+  <% else %>
+    <span class="rest-forecast rest-forecast-fixed">交代なしの配置：配置場所の登録で「休憩の時間」を決めてください（決めないと休憩0分）<% if fixed_post %> <%= link_to "休憩の時間を決める", edit_post_path(fixed_post, return_to: rotation_path, anchor: "post-break-time-label"), class: "rest-forecast-link" %><% end %></span>
+  <% end %>
 <% elsif unit.no_relief? %>
   <span class="rest-forecast rest-forecast-none">交代なし（休憩0）。休憩回しの人を入れるか、近い配置場所と同じローテーションにまとめてください</span>
 <% elsif unit.shared %>

@@ -162,6 +162,14 @@ module RotationGroupsHelper
     columns
   end
 
+  # その班の人が、同時に配置につく人数以下しかいない(人が足りなくて交代できない日)か。
+  # 出勤が必要人数より少ない日・班の人数が必要人数ちょうどの日。どの時間も全員が配置についていて、休める人がいない
+  def short_handed?(group, schedule_slots)
+    slots = schedule_slots.select { |slot| slot.rotation_group_id == group.id }
+    busiest = slots.select(&:duty?).group_by { |slot| [ slot.next_day, slot.start_time ] }.values.map(&:size).max.to_i
+    busiest.positive? && slots.map(&:staff_id).uniq.size <= busiest
+  end
+
   # コマがどの列に入るか(配置場所の無い勤務のコマは待機の列に出す)
   def place_matrix_column_key(slot)
     return "standby:rest" if slot.rest?
@@ -190,8 +198,10 @@ module RotationGroupsHelper
       end
       if no_rest.any? && group.fixed?
         messages << [ "交代なしの配置のため休憩が入っていません（#{no_rest.map(&:name).join("、")}）。配置場所の登録で「休憩の時間」（例: 12:00〜13:00）を決めてください。次に時間割を作るときから、その時間が休憩になります。", "rest-warning" ]
+      elsif no_rest.any? && short_handed?(group, schedule_slots)
+        messages << [ "人が足りないため、休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。出勤を増やすか、必要人数を見直してください。", "rest-warning" ]
       elsif no_rest.any?
-        messages << [ "このローテーションは交代がありません。休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。", "rest-warning" ]
+        messages << [ "休憩0分の人がいます（#{no_rest.map(&:name).join("、")}）。時間割を直すか、作り直してください。", "rest-warning" ]
       end
 
       # 前の日・次の日の時間割と同じ人の時間が重なる(夜勤明けなど)。作るのは止めずに知らせる(CrossDayOverlap)
@@ -204,6 +214,12 @@ module RotationGroupsHelper
       OpenPostFiller.gaps(gap_date, posts: open_posts).group_by(&:first).each do |post, gaps|
         ranges = gaps.map { |_, from, to| "#{ShiftClock.label(from)}〜#{ShiftClock.label(to)}" }.join("・")
         messages << [ "「#{post.name}」の#{ranges}は、休憩中の人がいないため空いています。出勤を増やすか、ほかの配置の時間を見直してください。", "rest-warning" ]
+      end
+
+      # ローテーションで回している配置場所に、だれも入っていない(必要人数に足りない)時間(人が足りない日。PostGapBook の先頭)
+      if schedule_slots.any?
+        @post_gap_books ||= {}
+        (@post_gap_books[gap_date] ||= PostGapBook.new(gap_date)).texts_for(group.id).each { |text| messages << [ text, "rest-warning" ] }
       end
 
       date = schedule_slots.first&.work_date

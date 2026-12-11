@@ -33,7 +33,7 @@ class NoticeBoxTest < ActionDispatch::IntegrationTest
         assert_select ".notice-toggle-note", text: "気をつけることがあります"
       end
       # 開くと一覧(details の中)。今までの知らせのクラスも付いている
-      assert_select ".notice-list li.notice-item.notice-item-strong.rest-warning", text: /交代がありません.*一人班1/
+      assert_select ".notice-list li.notice-item.notice-item-strong.rest-warning", text: /人が足りないため、休憩0分の人がいます.*一人班1/
     end
     # 表の上に知らせをそのまま並べない
     assert_select "#rotation-board-#{alone.id} .header-card > .rest-warning", 0
@@ -70,7 +70,7 @@ class NoticeBoxTest < ActionDispatch::IntegrationTest
       assert_select "li.notice-item.rest-overview", text: /いちばん少ない人 0分/
       assert_select "#caution-#{alone.id}" do
         assert_select ".notice-section-title", text: "一人班"
-        assert_select "li.notice-item.rest-warning", text: /交代がありません/
+        assert_select "li.notice-item.rest-warning", text: /人が足りないため、休憩0分の人がいます/
       end
     end
     assert_select ".notice-box", 1

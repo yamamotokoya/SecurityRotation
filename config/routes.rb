@@ -107,6 +107,7 @@ Rails.application.routes.draw do
       patch :default_sort # 一覧の並び順を、この現場の既定にする
       patch :grade_settings # スタッフの評価の目安(この現場)
       post :attend        # チェックを付けた人をまとめて出勤にする
+      post :attend_previous # 前の日(直近で出勤のあった日)と同じ人を出勤にする
     end
     member do
       post :toggle_attendance # ★ 追加：個別の本日の出勤/休み切り替え

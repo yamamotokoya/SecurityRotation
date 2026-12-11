@@ -78,6 +78,12 @@ module RotationsHelper
       places.empty? ? add.call(text) : places.each { |post| add.call(text, post) }
     end
     rest_unit_caution_texts(posts, forecast).each { |text| add.call(text) }
+    # 時間割で配置場所が空いている時間(休憩中の人が入る配置場所はカードの一言と同じ文。ローテーションの配置場所は PostGapBook)
+    posts.each { |post| (note = open_post_gap_note(post)) && add.call(note, post) }
+    gap_texts = PostGapBook.new(Current.work_date).texts_by_post
+    posts.each { |post| (text = gap_texts[post]) && add.call(text, post) }
+    # 出勤者が足りない(必要人数の合計に届かない)ことも、押す前の確認・作ったあとの知らせだけでなく、ここに残す
+    add.call(shortage_message(@staff_shortage)) if @staff_shortage
     items.values
   end
 
@@ -156,7 +162,7 @@ module RotationsHelper
       if unit.fixed && unit.lent
         nil
       elsif unit.fixed
-        "「#{unit.label}」は交代なしの配置なので、休憩は時間割の画面で入れてください"
+        "「#{unit.label}」は交代なしの配置です。休憩は、配置場所の登録で「休憩の時間」を決めます（決めないと休憩0分）"
       elsif unit.no_relief?
         "「#{unit.label}」は交代がなく、休憩が0になります"
       end

@@ -29,6 +29,10 @@ class ScheduleSlotsController < ApplicationController
   # 枠（配置場所・時間帯・種別）はそのままに、担当するスタッフ（staff_id）だけを入れ替える。
   # 別のグループのコマとも、時間帯がまったく同じなら入れ替えられる
   # （例: 10:00-10:30 の正門の山本 ↔ 駐車場の鈴木）
+  # 配置場所のコマは、配置場所のローテーションのまま(休憩回しでほかのローテーションの配置場所に入るコマと同じ)。
+  # 休憩・待機のコマだけは、休む人のローテーションに移す(休憩のコマは休む人のローテーションに書く。
+  # SharedReliefScheduler#write_memberships と同じ決め)。元のローテーションに残すと、共有リンクのローテーションごとの表で、
+  # 休む人が自分の表とその表の2つに出てしまう(2026-12-11 新しく使い始めた人の目線の確かめ。救護室の人と休憩の人の入れ替え)
   def swap
     target_slot = ScheduleSlot.find(params[:target_slot_id])
 
@@ -42,8 +46,15 @@ class ScheduleSlotsController < ApplicationController
     ScheduleSlot.transaction do
       source_staff_id = @schedule_slot.staff_id
 
+      # 動かす前に、2人のローテーションを決めておく(動かしたあとのコマで数えると、入れ替えたコマに引きずられる)
+      homes = { source_staff_id => home_group_id(source_staff_id, @schedule_slot, target_slot),
+                target_slot.staff_id => home_group_id(target_slot.staff_id, target_slot, @schedule_slot) }
       @schedule_slot.update!(staff_id: target_slot.staff_id)
       target_slot.update!(staff_id: source_staff_id)
+      [ @schedule_slot, target_slot ].each do |slot|
+        home = homes[slot.staff_id]
+        slot.update!(rotation_group_id: home) if !slot.duty? && home && slot.rotation_group_id != home
+      end
     end
     warn_early_arrivals([ @schedule_slot, target_slot ])
     add_caution_alert(caution_duty_messages(caution_before, moved_ids, @schedule_slot.work_date))
@@ -156,6 +167,18 @@ class ScheduleSlotsController < ApplicationController
 
   def set_schedule_slot
     @schedule_slot = ScheduleSlot.find(params[:id])
+  end
+
+  # 入れ替えで休憩・待機のコマに入る人のローテーション。その日のほかのコマがいちばん多いローテーション
+  # (どこにも組み込まない配置場所のコマは数えない。OpenPostFiller#undo_previous! と同じ)。
+  # ほかにコマが無ければ、その人が入れ替える前にいたコマのローテーション
+  def home_group_id(staff_id, own_slot, other_slot)
+    return nil unless staff_id
+
+    open_ids = OpenPostFiller.targets(own_slot.work_date).values.map(&:id)
+    ScheduleSlot.where(work_date: own_slot.work_date, staff_id:).where.not(id: [ own_slot.id, other_slot.id ])
+                .where.not(rotation_group_id: open_ids).pluck(:rotation_group_id).tally.max_by(&:last)&.first ||
+      own_slot.rotation_group_id
   end
 
   def swap_error(slot_a, slot_b)

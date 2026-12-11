@@ -24,6 +24,7 @@ class StaffsController < ApplicationController
     @score_book = ScoreBook.new(staffs, Current.work_date)
     @staffs = StaffListOrder.new(staffs, key: Current.site.staff_sort, score_book: @score_book).sorted
     load_schedule_additions
+    load_previous_attendance
   end
 
   # スタッフの登録・編集(最初に登録するとき・人が増えたときの画面)。出勤の切り替えは出さない
@@ -183,15 +184,34 @@ class StaffsController < ApplicationController
                            flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
     end
 
-    WorkHistory.transaction do
-      staffs.each { |staff| staff.work_histories.create!(work_date: Current.work_date) }
-    end
-
+    attend_all!(staffs)
     names = staffs.map { |staff| "「#{staff.name}」さん" }
     flash[:notice] = "#{names.first(3).join('、')}#{"ほか#{names.size - 3}名" if names.size > 3}を#{helpers.work_day_word}の『出勤』にしました。"
-    elsewhere = WorkHistory.unscoped.where(staff: staffs, work_date: Current.work_date).where.not(site_id: Current.site.id)
-      .includes(:staff, :site).map { |work| "「#{work.staff.name}」さん（#{work.site.name}）" }
-    flash[:alert] = "同じ日にほかの現場でも出勤になっている人がいます: #{elsewhere.join('、')}" if elsewhere.any?
+    redirect_back fallback_location: staffs_path
+  end
+
+  # 前の日(直近で出勤のあった日。WorkHistory.last_date_before)に出勤した人を、この日も出勤にする(2026-12-11)。
+  # この日にまだ出勤になっていない人だけ足す(すでに出勤の人はそのまま)。休みは「出勤の記録が無い」ことなので、
+  # スイッチで休みにした人と、まだ付けていない人は見分けられない。そのため画面のボタンは、この日の出勤が
+  # まだ0人のときだけ出す(staffs/index)。間違えたら、その人のスイッチで1人ずつ休みに戻せる。
+  # 無料プランの上限を超えるときは、まとめて出勤にする(attend)と同じく、1人も付けずに理由を出す
+  def attend_previous
+    previous = WorkHistory.last_date_before(Current.work_date)
+    staffs = previous ? Staff.attending_on(previous).where.not(id: Staff.attending_on(Current.work_date).select(:id)).to_a : []
+    if staffs.empty?
+      message = previous ? "#{helpers.japanese_date_label(previous)}に出勤した人は、もう全員出勤になっています。" : "前に出勤した日が見つかりません。来る人のスイッチを押して「出勤」にしてください。"
+      return redirect_back(fallback_location: staffs_path, alert: message)
+    end
+
+    limit = AttendanceLimit.new
+    unless limit.allows_adding?(staffs.size)
+      left = [ limit.limit - limit.attending_count, 0 ].max
+      return redirect_back fallback_location: staffs_path, alert: "前の日の#{staffs.size}人を出勤にすると上限を超えます。あと#{left}人までしか出勤にできません。#{limit.message}来る人のスイッチを1人ずつ押してください。",
+                           flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
+    end
+
+    attend_all!(staffs)
+    flash[:notice] = "#{helpers.japanese_date_label(previous)}と同じ#{staffs.size}人を#{helpers.work_day_word}の『出勤』にしました。来ない人は、その人のスイッチを押して休みにしてください。"
     redirect_back fallback_location: staffs_path
   end
 
@@ -222,6 +242,25 @@ class StaffsController < ApplicationController
   end
 
   private
+    # まだ出勤が0人の日に［前の日と同じ人を出勤にする］を出すための、前の日(直近で出勤のあった日)とその人数(attend_previous)。
+    # 時間割に人を足しているとき・済んだ日は出さない
+    def load_previous_attendance
+      return if @attending_ids.any? || @add_mode || work_day_closed?
+
+      @previous_date = WorkHistory.last_date_before(Current.work_date)
+      @previous_count = @previous_date ? Staff.attending_on(@previous_date).count : 0
+    end
+
+    # まとめて出勤にし、同じ日にほかの現場でも出勤になっている人がいれば知らせる(attend・attend_previous)
+    def attend_all!(staffs)
+      WorkHistory.transaction do
+        staffs.each { |staff| staff.work_histories.create!(work_date: Current.work_date) }
+      end
+      elsewhere = WorkHistory.unscoped.where(staff: staffs, work_date: Current.work_date).where.not(site_id: Current.site.id)
+        .includes(:staff, :site).map { |work| "「#{work.staff.name}」さん（#{work.site.name}）" }
+      flash[:alert] = "同じ日にほかの現場でも出勤になっている人がいます: #{elsewhere.join('、')}" if elsewhere.any?
+    end
+
     # 時間割を作ったあとに出勤にした人を、その場でローテーションに入れる(2026-11-26 作り手の決め)。
     # - その日に時間割があれば、出勤していて、どのローテーションにも入っていない人の行に［時間割に追加］を出す
     #   (来る時刻とローテーションを選んで RotationGroupsController#add_staff へ送る)
