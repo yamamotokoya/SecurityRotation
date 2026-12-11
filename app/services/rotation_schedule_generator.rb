@@ -678,11 +678,15 @@ class RotationScheduleGenerator
       return false unless data[:type] == "fixed" && group && data[:staffs].any?
       return false if data[:posts].any? { |post| post.all_day? || post.break_windows.any? }
 
-      new(group, date:).time_slots.any? do |a, b|
-        from, to = ShiftClock.slot_minute(a), ShiftClock.slot_minute(b)
-        data[:posts].none? { |post| post.needed_between?(from, to) }
-      end
+      slots = slot_minutes(group, date)
+      fixed_duty_slots(slots, data[:posts]).size < slots.size
     end
+
+    # 班のコマ([[始まり, 終わり], ...]。勤務日の0時からの分)
+    def slot_minutes(group, date) = new(group, date:).time_slots.map { |a, b| [ ShiftClock.slot_minute(a), ShiftClock.slot_minute(b) ] }
+
+    # 交代なしの配置の班のコマ(slot_minutes)のうち、配置場所に入るコマ(必要な時間と重なるコマ)
+    def fixed_duty_slots(slots, posts) = slots.select { |from, to| posts.any? { |post| post.needed_between?(from, to) } }
 
     # 交代なしの配置の班で、その人が配置場所に入るコマ(必要な時間と重なるコマ。休憩の時間のコマも含む)。
     # { スタッフID => [[始まり, 終わり], ...] }(勤務日の0時からの分)。except_group_ids の班は見ない
@@ -692,8 +696,7 @@ class RotationScheduleGenerator
       return {} if memberships.empty?
 
       windows = RotationGroup.fixed.where(id: memberships.map(&:first)).includes(:posts).to_h do |group|
-        slots = new(group, date:).time_slots.map { |a, b| [ ShiftClock.slot_minute(a), ShiftClock.slot_minute(b) ] }
-        [ group.id, slots.select { |from, to| group.posts.any? { |post| post.needed_between?(from, to) } } ]
+        [ group.id, fixed_duty_slots(slot_minutes(group, date), group.posts) ]
       end
       memberships.each_with_object(Hash.new { |h, k| h[k] = [] }) do |(group_id, staff_id), result|
         result[staff_id].concat(windows.fetch(group_id, []))

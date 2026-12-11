@@ -19,13 +19,21 @@
 # 休憩回しを共有するまとまり(現場の設定 Site#shared_relief が入=標準の日。コマの刻みごとに分かれる。
 # SharedReliefScheduler.shared_bundles)は、まとまりごとに1つの見込み([:shared, まとまりの番号])にする。
 # 待機の人をどのまとまりへ回すかは、時間割を作るときと同じ振り分け(RotationScheduleGenerator.distribute_relievers!)で決める。
+#
+# 交代なしの配置の必要な時間の外(RotationScheduleGenerator の先頭の「交代なしの配置の必要な時間の外」。2026-12-10):
+# 休憩の時間を決めていない、一日中でない交代なしの配置の人は、時間割を作るときと同じく、余った人を配り終えてから
+# 同じ振り分けでどこかの班(共有するまとまり)に足し、その班の人数に数える(lendable_fixed?)。
+# その人は必要な時間のコマは交代なしの配置にいるので、そのぶん(必要な時間のコマ ÷ 班のコマ)を、入った班の延べの人数に足す
+# (1人で丸1日いる人より休憩の見込みが少し下がる)。交代なしの配置の見込みは今までどおり(割合は出さない)で、
+# 人がほかの班に入ることだけ覚える(Unit#lent。配置のカードの文)。
 class RestForecast
   # 提案するのは、休憩の割合の差がこれ以上縮まるときだけ
   MIN_IMPROVEMENT = 5
 
   # seats: 同時に要る人数(画面の「必要人数」)。need: 延べで数えた平均の人数(休憩の割合に使う。一日中の配置場所だけなら seats と同じ)
   # regular_seats: 名札を付ける人数(通常の配置だけの同時に要る人数。特定時間の配置が無ければ seats と同じ)
-  Unit = Struct.new(:label, :people, :seats, :need, :fixed, :shared, :regular_seats, keyword_init: true) do
+  # lent: 交代なしの配置の人が、必要な時間の外はほかの班の交代・休憩回しに入る(先頭の「交代なしの配置の必要な時間の外」)
+  Unit = Struct.new(:label, :people, :seats, :need, :fixed, :shared, :regular_seats, :lent, keyword_init: true) do
     def rate = people.positive? ? (([ people - (need || seats), 0 ].max * 100.0) / people).round : 0
     def no_relief? = !fixed && rate.zero?
   end
@@ -162,15 +170,17 @@ class RestForecast
 
   # track: true のときは、待機の人の行き先も覚える(提案のために何度も試す計算では覚えない)
   def units_for(assignments, standby, track: false)
-    cluster_data, surplus_ids, relievers = cluster_state(assignments, standby)
+    cluster_data, surplus_ids, relievers, lent = cluster_state(assignments, standby)
     if track
-      track_destinations(cluster_data, surplus_ids, relievers, assignments)
+      track_destinations(cluster_data, surplus_ids, relievers, assignments, lent)
       @coverage = coverage(cluster_data, relievers)
     end
-    build_units(cluster_data, relievers)
+    build_units(cluster_data, relievers, lent)
   end
 
-  # 時間割を作るときと同じ振り分けで、各班の人と、班をまたぐ休憩回しの人を出す
+  # 時間割を作るときと同じ振り分けで、各班の人と、班をまたぐ休憩回しの人を出す。
+  # 交代なしの配置の人も、必要な時間の外は同じ振り分けでどこかの班に足す(RotationScheduleGenerator.call_grouped_by_code と同じ。先頭)。
+  # lent: 足した人と、その人が入った見込みのキー・必要な時間の割合({ スタッフID => [Unit のキー, 割合] })
   def cluster_state(assignments, standby)
     cluster_data, surplus = RotationScheduleGenerator.build_cluster_data(@posts, @staffs, assignments, score_book: @score_book,
                                                                          date: @date, hold_surplus: true, standby:, spans: @spans,
@@ -180,15 +190,47 @@ class RestForecast
     shared_bundles = @shared_bundles.map { |keys| keys & cluster_data.keys }
     relievers = RotationScheduleGenerator.distribute_relievers!(cluster_data, surplus, shared_bundles:, qualifications: qualification_context,
                                                                 ng_pairs: rotation_ng_pairs)
-    [ cluster_data, surplus_ids, relievers ]
+    homes = cluster_data.select { |key, data| lendable?(key, data) }.flat_map { |key, data| data[:staffs].map { |staff| [ staff, key ] } }.uniq(&:first)
+    lent = {}
+    if homes.any?
+      RotationScheduleGenerator.distribute_relievers!(cluster_data, homes.map(&:first), shared_bundles:, qualifications: qualification_context,
+                                                      ng_pairs: rotation_ng_pairs).each_with_index { |list, i| relievers[i].concat(list) }
+      homes.each do |staff, home|
+        i = relievers.index { |list| list.include?(staff) }
+        key = i ? nil : cluster_data.find { |k, data| k != home && data[:staffs].include?(staff) }&.first
+        lent[staff.id] = [ i ? [ :shared, i ] : unit_key(key), duty_share(home) ] if i || key
+      end
+    end
+    [ cluster_data, surplus_ids, relievers, lent ]
   end
 
-  def build_units(cluster_data, relievers)
+  # 必要な時間の外は、ほかの班の交代・休憩回しに入る交代なしの配置か(RotationScheduleGenerator.lendable_fixed?。1回だけ調べる)
+  def lendable?(key, data)
+    return false if data[:type] != "fixed" || data[:staffs].empty?
+
+    (@lendable ||= {}).fetch(key) { @lendable[key] = RotationScheduleGenerator.lendable_fixed?(data, @groups[key], @date) }
+  end
+
+  # 交代なしの配置の班のコマのうち、必要な時間のコマの割合(その人が交代なしの配置にいる分)
+  def duty_share(key)
+    (@duty_shares ||= {})[key] ||= begin
+      slots = RotationScheduleGenerator.slot_minutes(@groups[key], @date)
+      minutes = ->(list) { list.sum { |from, to| to - from } }
+      total = minutes.(slots)
+      total.positive? ? minutes.(RotationScheduleGenerator.fixed_duty_slots(slots, @posts.select { |post| @key_by_post[post.id] == key })).fdiv(total) : 0
+    end
+  end
+
+  def build_units(cluster_data, relievers, lent = {})
+    # 交代なしの配置の人が必要な時間にいない分を、入った班の延べの人数に足す(先頭の「交代なしの配置の必要な時間の外」)
+    extra = Hash.new(0)
+    lent.each_value { |unit, share| extra[unit] += share }
     units = cluster_data.each_with_object({}) do |(key, data), result|
       next if @shared_keys.include?(key)
 
-      result[key] = Unit.new(label: label_for(key, data), people: data[:staffs].size, seats: data[:required_count], need: data[:need],
-                             fixed: data[:type] == "fixed", shared: false, regular_seats: regular_seats(key, data))
+      result[key] = Unit.new(label: label_for(key, data), people: data[:staffs].size, seats: data[:required_count], need: data[:need] + extra[key],
+                             fixed: data[:type] == "fixed", shared: false, regular_seats: regular_seats(key, data),
+                             lent: data[:type] == "fixed" && data[:staffs].any? { |staff| lent.key?(staff.id) })
     end
     @shared_bundles.each_with_index do |keys, i|
       keys &= cluster_data.keys
@@ -199,7 +241,7 @@ class RestForecast
       label = "休憩回しを共有するまとまり"
       label += "（#{keys.map { |key| label_for(key, cluster_data[key]) }.join('・')}）" if @shared_bundles.size >= 2
       units[[ :shared, i ]] = Unit.new(label:, people: bundle_data.sum { |d| d[:staffs].size } + relievers[i].size,
-                                       seats: bundle_data.sum { |d| d[:required_count] }, need: bundle_data.sum { |d| d[:need] },
+                                       seats: bundle_data.sum { |d| d[:required_count] }, need: bundle_data.sum { |d| d[:need] } + extra[[ :shared, i ]],
                                        fixed: false, shared: true, regular_seats: keys.sum { |key| regular_seats(key, cluster_data[key]) })
     end
     units
@@ -236,12 +278,15 @@ class RestForecast
 
   # 班に入る待機の人のうち、名札を付ける人数(regular_seats)の不足を埋める人を :fill、残りを :rest(休憩要員)とする
   # (特定時間の配置の分の人は、名札が付かないので休憩回し。先頭)
-  def track_destinations(cluster_data, _surplus_ids, relievers, assignments)
+  # 交代なしの配置の人(lent)は待機の人ではないので行き先を覚えず、ほかの班の名札の数にも数えない
+  # (必要な時間はその班にいないので、名札の不足は待機の人で埋める)
+  def track_destinations(cluster_data, _surplus_ids, relievers, assignments, lent = {})
     assigned_ids = assignments.values.flatten
     @destination_keys = {}
     cluster_data.each do |key, data|
       from_standby = data[:staffs].reject { |staff| assigned_ids.include?(staff.id) }
-      missing = [ regular_seats(key, data) - (data[:staffs].size - from_standby.size), 0 ].max
+      seated = data[:staffs].count { |staff| assigned_ids.include?(staff.id) && (data[:type] == "fixed" || !lent.key?(staff.id)) }
+      missing = [ regular_seats(key, data) - seated, 0 ].max
       from_standby.each_with_index do |staff, i|
         @destination_keys[staff.id] = key
         @destinations[staff.id] = Destination.new(label: label_for(key, data), kind: i < missing ? :fill : :rest)
@@ -249,6 +294,8 @@ class RestForecast
     end
     relievers.each_with_index do |bundle_relievers, i|
       bundle_relievers.each do |staff|
+        next if lent.key?(staff.id)
+
         @destination_keys[staff.id] = [ :shared, i ]
         @destinations[staff.id] = Destination.new(label: "休憩回し", kind: :shared)
       end
@@ -268,6 +315,7 @@ class RestForecast
       group.rotation_type = post.rotation_type_on(@date) if group.new_record?
       [ key, group ]
     end
+    @groups = groups
     SharedReliefScheduler.shared_bundles(groups.values, @date).map { |bundle| groups.select { |_, group| bundle.include?(group) }.keys }
   end
 
@@ -315,7 +363,7 @@ class RestForecast
         next if to_unit && to_unit == from_unit
 
         trial, trial_standby = trial_move(staff_id, from_post_id, drop_to)
-        cluster_data, _, relievers = cluster_state(trial, trial_standby)
+        cluster_data, _, relievers, lent = cluster_state(trial, trial_standby)
         landed = landed_unit(staff_id, cluster_data, relievers)
         # 「待機（休憩を回す人）」の欄へ入れた人は、まとまりの休憩回しになるときだけ提案する
         next if landed.nil? || landed == from_unit || (to_unit && landed != to_unit) || (to_unit.nil? && !pool_unit?(landed))
@@ -327,7 +375,7 @@ class RestForecast
         # 資格者が足りなくなる移し方はしない(資格の要る席の人・休憩回しに残した資格者を動かさない)
         next if coverage_drops?(coverage(cluster_data, relievers))
 
-        units = build_units(cluster_data, relievers)
+        units = build_units(cluster_data, relievers, lent)
         next if short_of_seats?(units) && !short_of_seats?(@units)
 
         value = spread(units)

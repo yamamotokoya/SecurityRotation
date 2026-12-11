@@ -24,7 +24,7 @@
 
   <%# 単独・固定の配置場所は、そのカードに休憩の見込みを出す(班は班の見出しに出す) %>
   <% if solo && (forecast = @rest_forecast&.for_post(post)) %>
-    <p class="post-card-rest"><%= render "rest_forecast", unit: forecast %></p>
+    <p class="post-card-rest"><%= render "rest_forecast", unit: forecast, post: %></p>
   <% end %>
 
   <%# A以上の不足は下の「A以上 N人（今 M人）」と札で今の数を出すので、自動配置のときの古い数は出さない %>

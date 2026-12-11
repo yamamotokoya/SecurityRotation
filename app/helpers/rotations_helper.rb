@@ -150,7 +150,11 @@ module RotationsHelper
     return [] unless forecast
 
     posts.filter_map { |post| forecast.for_post(post) }.uniq(&:object_id).filter_map do |unit|
-      if unit.fixed
+      # 必要な時間の外はほかの配置場所の交代・休憩回しに入る交代なしの配置は、休憩はその班の休憩回しで入るので出さない
+      # (RotationScheduleGenerator の先頭の「交代なしの配置の必要な時間の外」)
+      if unit.fixed && unit.lent
+        nil
+      elsif unit.fixed
         "「#{unit.label}」は交代なしの配置なので、休憩は時間割の画面で入れてください"
       elsif unit.no_relief?
         "「#{unit.label}」は交代がなく、休憩が0になります"

@@ -1,5 +1,9 @@
-<%# 班の休憩の見込み。unit は RestForecast::Unit %>
-<% if unit.fixed %>
+<%# 班の休憩の見込み。unit は RestForecast::Unit。post は単独・固定の配置場所のカードのときのその配置場所 %>
+<%# 必要な時間の外はほかの配置場所の交代・休憩回しに入る交代なしの配置(RotationScheduleGenerator の先頭の「交代なしの配置の必要な時間の外」) %>
+<% if unit.fixed && unit.lent %>
+  <% need_label = local_assigns[:post]&.need_label %>
+  <span class="rest-forecast rest-forecast-fixed">交代なしの配置：<%= need_label ? "必要な時間（#{need_label}）" : "必要な時間" %>の外は、ほかの配置場所の交代と休憩回しに入ります</span>
+<% elsif unit.fixed %>
   <span class="rest-forecast rest-forecast-fixed">交代なしの配置：休憩は時間割の画面で入れてください</span>
 <% elsif unit.no_relief? %>
   <span class="rest-forecast rest-forecast-none">交代なし（休憩0）。休憩回しの人を入れるか、近い配置場所と同じローテーションにまとめてください</span>
