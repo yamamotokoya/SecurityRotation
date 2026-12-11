@@ -1,5 +1,7 @@
 # どのローテーションにも組み込まない、必要な時間のある配置場所(Post#open_on?。Post の先頭の「必要な時間」の (B))に、
 # その時間に休憩になっている人を入れる(作り手の決め 2026-12-01)。
+# その日に休憩中の人を出せる配置場所(ローテーション・一日中の交代ありの配置)が無い日は、ここでは扱わず、その配置場所の人で
+# 交代する(Post.relief_source_on?。作り手の決め 2026-12-11)。
 #
 # - その配置場所専用の人は取らない(自動配置〈StaffAllocator〉で人を入れず、ローテーションの人数にも数えない)
 # - ローテーションごとの時間割を作ったあとに、必要な時間の中を時刻の順に見て、その時刻に休憩のコマにいる人
@@ -31,7 +33,9 @@ class OpenPostFiller
 
   # その日の、ここで扱う配置場所と RotationGroup({ 配置場所 => 班 })
   def self.targets(date)
-    Post.active_on(date).includes(:post_activations).order(:id).select { |post| post.open_on?(date) }.filter_map do |post|
+    posts = Post.active_on(date).includes(:post_activations).order(:id).to_a
+    relief_source = Post.relief_source_on?(date, posts)
+    posts.select { |post| post.open_on?(date, relief_source:) }.filter_map do |post|
       group = RotationGroup.for_post!(post, solo: post.solo_on?(date))
       [ post, group ] unless SharedReliefScheduler.shared_on?(group, date)
     end.to_h
@@ -60,7 +64,10 @@ class OpenPostFiller
   # 空いている時間 [[配置場所, 始まり, 終わり], ...](勤務日の0時からの分)。時間割の画面・配置の画面の知らせに使う。
   # 時間割がまだ無い日は空
   def self.gaps(date, posts: nil)
-    posts ||= Post.active_on(date).includes(:post_activations).select { |post| post.open_on?(date) }
+    posts ||= Post.active_on(date).includes(:post_activations).to_a.then do |all|
+      relief_source = Post.relief_source_on?(date, all)
+      all.select { |post| post.open_on?(date, relief_source:) }
+    end
     return [] if posts.empty?
 
     slots = ScheduleSlot.where(work_date: date).to_a

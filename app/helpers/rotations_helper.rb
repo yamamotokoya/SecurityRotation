@@ -22,8 +22,9 @@ module RotationsHelper
       PostCheck.new(
         staffs: staffs,
         a_count: a_count,
-        # 必要な時間のある配置場所(交代あり)は、その時間に交代で入る(ローテーションの人か、休憩中の人)ので、人数の不足として出さない
-        count_ok: staffs.size >= post.required_count.to_i || timed_by_turns?(post),
+        # 必要な時間のある配置場所(交代あり)は、その時間に交代で入る(ローテーションの人か、休憩中の人)ので、人数の不足として出さない。
+        # 休憩中の人を出せる配置場所が無い日の交代ありの配置(その配置場所の人で交代する。Post#open_on?)は、一日中と同じに数える
+        count_ok: staffs.size >= post.required_count.to_i || (timed_by_turns?(post) && !self_turns_post?(post)),
         a_ok: a_count >= post.min_a_count.to_i,
         # 重要な配置場所(を含む班)に D(要注意人物)の人が入ったとき
         caution_ok: important_posts_in_cluster(post).empty? || staffs.none? { |s| @score_book.caution?(s) },
@@ -172,11 +173,25 @@ module RotationsHelper
   # 特定時間の配置と、ローテーションに入っていない時間だけの配置場所に、だれが入るかの一言
   def spot_post_note = "この時間の休憩中のスタッフが配置されます。"
 
+  # どこにも組み込まない必要な時間のある配置場所で、休憩中の人が入るものか(Post#open_on?。その日の数えは画面ごとに1回)
+  def open_post_today?(post)
+    @relief_source_today = Post.relief_source_on?(Current.work_date) if @relief_source_today.nil?
+    post.open_on?(Current.work_date, relief_source: @relief_source_today)
+  end
+
+  # 必要な時間のある交代ありの配置で、休憩中の人を出せる配置場所が無い日のため、その配置場所の人で交代するものか
+  # (Post の先頭の「必要な時間」の (B)。作り手の決め 2026-12-11)
+  def self_turns_post?(post)
+    timed_by_turns?(post) && post.cycle_code_on(Current.work_date).nil? && !open_post_today?(post)
+  end
+
   # 必要な時間のある配置場所に、だれが入るかの一言(配置のカード)。一日中の配置場所・交代なしの配置は nil
   def timed_post_note(post)
     return unless timed_by_turns?(post)
 
-    if post.open_on?(Current.work_date) || spot_post?(post)
+    if self_turns_post?(post)
+      "#{post.need_label}は、この配置場所のスタッフが交代で入ります（ほかの時間は休憩）"
+    elsif open_post_today?(post) || spot_post?(post)
       spot_post_note
     else
       "#{post.need_label}は、ローテーションの人が交代で入ります"
@@ -185,7 +200,7 @@ module RotationsHelper
 
   # どこにも組み込まない必要な時間のある配置場所で、時間割で人が入らなかった時間(OpenPostFiller.gaps)の一言
   def open_post_gap_note(post)
-    return unless post.open_on?(Current.work_date)
+    return unless open_post_today?(post)
 
     @open_post_gaps ||= OpenPostFiller.gaps(Current.work_date).group_by(&:first)
     ranges = Array(@open_post_gaps[post]).map { |_, from, to| "#{ShiftClock.label(from)}〜#{ShiftClock.label(to)}" }

@@ -35,7 +35,8 @@
 #
 # ■ 必要な時間のある配置場所(Post の先頭の「必要な時間」。作り手の決め 2026-12-01)
 # 人数は時間で数える。どのローテーションにも組み込まない配置場所(Post#open_on?)には専用の人を入れない(その時間に
-# 休憩中の人が入る。OpenPostFiller)。
+# 休憩中の人が入る。OpenPostFiller)。ただし、その日に休憩中の人を出せる配置場所(ローテーション・一日中の交代ありの配置)が
+# 無い日は、一日中の交代ありの配置と同じに名札を付ける(その人たちで交代する。作り手の決め 2026-12-11)。
 # ローテーションの中の特定時間の配置(Post#spot?。必要な時間がローテーションの始業〜終業の50%以下。作り手の決め 2026-12-01 の3回目)
 # にも名札(専用の人)を付けない。本番で、ビバリウム閉館(16:00〜16:30)に名札が付いた人が、一日中その配置場所の人に見えていた。
 # その分の人は、ローテーションの休憩回し(余った人・待機)になる: ローテーションに入る人数(同時に要る人数・延べの人数。
@@ -97,7 +98,8 @@ class StaffAllocator
       [ key, Post.peak_need(ps, from, to) ]
     end
     # 名札を付けない配置場所(どこにも組み込まない必要な時間のある配置場所と、ローテーションの中の特定時間の配置)
-    @no_tag_ids = @posts.select { |post| post.open_on?(date) || post.spot?(date) }.map(&:id).to_set
+    relief_source = Post.relief_source_on?(date, @posts)
+    @no_tag_ids = @posts.select { |post| post.open_on?(date, relief_source:) || post.spot?(date) }.map(&:id).to_set
   end
 
   def call

@@ -32,7 +32,10 @@
 #   時間だけの配置場所が1つも要らない時間は、一日中の配置場所だけのローテーションと同じ回り方
 #   (4人で2か所なら「入口 → 出口 → 休 → 休」。下の role_sequence と同じ)。一日中の配置場所だけのローテーションは今までどおり
 # - どのローテーションにも組み込まない、必要な時間のある配置場所(Post#open_on?)は、班として回さず、全部の班の時間割を
-#   作ったあとに、その時間に休憩中の人を入れる(OpenPostFiller)。班の時間割を作り直すたびに入れ直す(fill_open)
+#   作ったあとに、その時間に休憩中の人を入れる(OpenPostFiller)。班の時間割を作り直すたびに入れ直す(fill_open)。
+#   その日に休憩中の人を出せる配置場所(ローテーション・一日中の交代ありの配置)が無ければ(作り手の決め 2026-12-11)、
+#   その配置場所は1つの班として、必要な時間のある配置場所を組み込んだローテーションと同じに回す(timed_rotation?。
+#   自動配置で名札を付けた人と余った人で交代し、必要な時間の外は休憩。交代なしの配置の人も、必要な時間の外は交代に入る)
 # - 交代なしの配置の必要な時間の外(作り手の決め 2026-12-10。Post の先頭の「必要な時間」):
 #   休憩の時間を決めていない交代なしの配置で、必要な時間の外のコマがあれば、その人はその時間、ほかの班(ローテーション・
 #   交代ありの配置)の交代・休憩回しに入る(待機にしない)。一括で作るとき(call_grouped_by_code)に、余った人と同じ振り分け
@@ -474,6 +477,7 @@ class RotationScheduleGenerator
     def build_cluster_data(posts, staffs, assignments, score_book: ScoreBook.new(staffs), date: Current.work_date, hold_surplus: false, standby: {}, spans: {},
                            ng_pairs: nil, shared_ids: [], regular_needs: {})
       post_groups = posts.group_by { |p| group_key_for(p, date) }
+      relief_source = Post.relief_source_on?(date, posts)
       ng_pairs ||= rotation_ng_pairs(posts)
 
       already_assigned_ids = assignments.values.flatten.map(&:to_i).uniq
@@ -486,7 +490,7 @@ class RotationScheduleGenerator
         # 人数は時間で数える(Post の先頭の「必要な時間」)。required_count は同時に要る人数(最低これだけは入れる)、
         # need は延べで数えた平均の人数(休憩の割合と、余った人の振り分けに使う)。一日中の配置場所だけなら、どちらも必要人数の合計
         from, to = spans[key] ||= cluster_span(key, group_posts)
-        open = group_posts.all? { |p| p.open_on?(date) }
+        open = group_posts.all? { |p| p.open_on?(date, relief_source:) }
 
         cluster_data[key] = {
           posts: group_posts,
