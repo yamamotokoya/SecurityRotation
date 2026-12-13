@@ -12,6 +12,8 @@
     </div>
   </div>
 
+  <%= render "shared/shift_tabs", label: "配置" %>
+
   <% if closed %>
     <%= render "shared/closed_day_note" %>
   <% end %>
@@ -109,19 +111,25 @@
           自動の配置からやり直す［配置を自動で組み直す］は、手動で直した配置が消えるので、白い枠の小さなボタンにして方針と一緒に畳む
           (2026-11-27 作り手の声。直した配置で作り直すつもりで［配置から時間割まで作る］を押し、直す前の配置に戻ってしまっていた) %>
       <% plan_first = @assignments.blank? || @assignments_stale %>
+      <%# 勤務を分けた現場では、ここのボタンは今の勤務(タブ)だけを作り直す(shift を付けて送る。RotationsController#daily_plan_builder)。
+          確かめの文にも、どの勤務を作り直すかを書く %>
+      <% shift_word = Current.site_shift ? "#{Current.site_shift.name}の" : "" %>
+      <% other_shifts_note = Current.site_shift ? "（ほかの勤務は変わりません）" : "" %>
       <% if closed %>
         <%# 済んだ日は、配置も時間割も作り直さない %>
       <% elsif plan_first %>
         <%
           plan_confirm = nil
           if @assignments.present? || @schedule_exists
-            plan_confirm = "#{work_day_word}の配置と時間割を作り直します。手動で動かした配置や、時間割で手動で変えた分は元に戻ります。よろしいですか？"
+            plan_confirm = "#{work_day_word}の#{shift_word}配置と時間割を作り直します#{other_shifts_note}。手動で動かした配置や、時間割で手動で変えた分は元に戻ります。よろしいですか？"
           end
+          plan_confirm ||= "#{shift_word}配置と時間割を作ります#{other_shifts_note}。よろしいですか？" if Current.site_shift
           plan_confirm = "#{shortage_message(@staff_shortage)}#{plan_confirm || "このまま配置と時間割を作りますか？"}" if @staff_shortage
         %>
         <div class="policy-card" id="step3">
           <h2>配置と時間割を作る</h2>
           <%= form_with url: daily_plan_rotation_path, method: :post, local: true do |f| %>
+            <%= hidden_field_tag :shift, Current.site_shift.id, id: nil if Current.site_shift %>
             <%= render "policy_fields", f: f %>
             <div class="policy-actions">
               <%= f.submit "配置から時間割まで作る", name: nil, class: "btn btn-large btn-primary",
@@ -136,6 +144,7 @@
         <%
           redo_confirm = @schedule_exists ? "手動で直した配置と、時間割で変えたマスは消えて、自動の配置からやり直します。よろしいですか？" :
                                             "手動で直した配置は消えて、自動の配置からやり直します。よろしいですか？"
+          redo_confirm = "#{shift_word}配置を自動で組み直します#{other_shifts_note}。#{redo_confirm}" if Current.site_shift
           redo_confirm = "#{shortage_message(@staff_shortage)}#{redo_confirm}" if @staff_shortage
         %>
         <details class="day-posts-bar redo-plan" id="step3">
@@ -146,6 +155,7 @@
           </summary>
           <div class="day-posts-bar-body">
             <%= form_with url: daily_plan_rotation_path, method: :post, local: true do |f| %>
+              <%= hidden_field_tag :shift, Current.site_shift.id, id: nil if Current.site_shift %>
               <%= render "policy_fields", f: f %>
               <div class="policy-actions">
                 <%= f.submit "配置を自動で組み直す", name: nil, class: "btn btn-outline",
@@ -156,6 +166,7 @@
               <p class="form-help policy-actions-help redo-plan-help">
                 <strong>組み直す</strong>: 人の割り振りから自動でやり直し、時間割も<%= @schedule_exists ? "作り直します" : "作ります" %>。手動で直した配置<%= "と、時間割で変えたマス" if @schedule_exists %>は消えます。
                 今の配置のまま時間割だけ<%= @schedule_exists ? "作り直す" : "作る" %>ときは、カードの下の［この配置で時間割を<%= @schedule_exists ? "再作成する" : "作る" %>］を押します。
+                <% if Current.site_shift %>組み直すのは<%= Current.site_shift.name %>だけです（ほかの勤務は変わりません）。<% end %>
               </p>
             <% end %>
           </div>
@@ -328,9 +339,9 @@
           make_label = @schedule_exists ? "この配置で時間割を再作成する" : "この配置で時間割を作る"
           make_confirm =
             if @schedule_exists
-              "この配置（ドラッグで直した分も含む）で、#{work_day_word}の時間割を作り直します。時間割で変えたマスは残ります。よろしいですか？"
+              "この配置（ドラッグで直した分も含む）で、#{work_day_word}の#{Current.site_shift ? "#{Current.site_shift.name}の" : ""}時間割を作り直します#{"（ほかの勤務は変わりません）" if Current.site_shift}。時間割で変えたマスは残ります。よろしいですか？"
             else
-              "この配置で、ローテーションごとに時間割を作ります。交代の間隔・始業と終業の時刻は、あとから時間割の画面の［時間の編集］で変えられます。よろしいですか？"
+              "この配置で、#{Current.site_shift ? "#{Current.site_shift.name}の" : ""}ローテーションごとに時間割を作ります。交代の間隔・始業と終業の時刻は、あとから時間割の画面の［時間の編集］で変えられます。よろしいですか？"
             end
           make_confirm = "#{shortage_message(@staff_shortage)}#{make_confirm}" if @staff_shortage
         %>
@@ -340,6 +351,7 @@
             <p class="alert alert-warning shortage-note"><%= shortage_message(@staff_shortage) %></p>
           <% end %>
           <%= button_to make_label, generate_by_code_rotation_groups_path, method: :post,
+                        params: { shift: Current.site_shift&.id }.compact,
                         class: "btn btn-large #{@assignments_stale ? 'btn-outline' : 'btn-submit-schedule'}",
                         data: { turbo_confirm: make_confirm } %>
           <p class="form-help make-schedule-help">

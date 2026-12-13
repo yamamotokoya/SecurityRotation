@@ -187,11 +187,12 @@ class SharedReliefScheduler
     # 現場の設定(Site#shared_relief)。入(標準)なら現場全体で休憩をそろえる。切ならローテーションの中だけで回す
     def enabled?(groups) = (groups.filter_map(&:site).first || Current.site)&.shared_relief? || false
 
-    # その日の共有の記録(WorkDay#shared_relief)
-    def saved(site_id, date) = WorkDay.unscoped.find_by(site_id:, date:)&.shared_relief.presence || {}
+    # その日の共有の記録(WorkDay#shared_relief)。勤務を分けた現場でも日の行に持つ(WorkDay の先頭。
+    # 勤務ごとのまとまりの記録が並ぶ。まとまりは勤務をまたがない)
+    def saved(site_id, date) = WorkDay.unscoped.find_by(site_id:, date:, site_shift_id: nil)&.shared_relief.presence || {}
 
     def save!(site_id, date, value)
-      WorkDay.unscoped.find_or_create_by!(site_id:, date:).update!(shared_relief: value)
+      WorkDay.unscoped.find_or_create_by!(site_id:, date:, site_shift_id: nil).update!(shared_relief: value)
     end
 
     def shared_on?(group, date) = shared_record_for(group, date).present?

@@ -23,7 +23,7 @@ class DemoGuide
         done: schedule_exists?, path: [ :rotation_path, { anchor: "step3" } ]),
       Step.new(key: :share, title: "スタッフのスマホで見る",
         description: "時間割の画面で「共有リンクを作る」を押し、スタッフに届く画面を開いてみます",
-        done: schedule_exists? && work_day.share_token.present?, path: [ :board_rotation_groups_path ])
+        done: schedule_exists? && day_share_token.present?, path: [ :board_rotation_groups_path ])
     ]
   end
 
@@ -31,11 +31,14 @@ class DemoGuide
   def total = steps.size
   def complete? = done_count == total
   def next_step = steps.find { |step| !step.done? }
-  def share_token = (work_day.share_token if schedule_exists?)
+  def share_token = (day_share_token if schedule_exists?)
 
   private
 
   def assigned? = work_day.assignments.present?
+
+  # 共有リンクは日の行に持つ(勤務を分けた現場でも1日1つ。WorkDay の先頭)
+  def day_share_token = WorkDay.find_day_row(date)&.share_token
 
   def attendance_changed?
     Staff.attending_on(date).count != DemoSite.initial_attending_count

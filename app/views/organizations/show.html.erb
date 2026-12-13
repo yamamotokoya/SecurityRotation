@@ -34,20 +34,37 @@
         <tbody>
           <% @sites.each do |site| %>
             <tr>
-              <td class="cell-main">
+              <td class="cell-main cell-block">
                 <%# 始業・終業は、新しく作るローテーションの初めの時刻(Site の先頭) %>
-                <%= form_with model: site, url: organization_site_path(site), method: :patch, class: "template-bar-form site-hours-form" do |f| %>
+                <% shifts = @site_shifts[site.id] %>
+                <% split = shifts.size >= 2 %>
+                <%# 分けていない現場は、始業・終業が9時間を超えたらその場で「勤務を分けますか？」を出す(site_shifts_controller.js) %>
+                <%= form_with model: site, url: organization_site_path(site), method: :patch, class: "template-bar-form site-hours-form",
+                      data: (site_shifts_data(site, mode: "guide", impact: @split_impacts[site.id]) unless split) do |f| %>
                   <%= f.text_field :name, class: "form-control", required: true, aria: { label: "現場名" } %>
+                  <% hours_data = ->(target) { split ? {} : { site_shifts_target: target, action: "input->site-shifts#hoursChanged change->site-shifts#hoursChanged" } } %>
                   <span class="need-time-row">
-                    <%= f.time_field :start_time, value: site.start_time&.strftime("%H:%M"), class: "form-control form-control-narrow", aria: { label: "「#{site.name}」の始業" } %>
+                    <%= f.time_field :start_time, value: site.start_time&.strftime("%H:%M"), class: "form-control form-control-narrow", aria: { label: "「#{site.name}」の始業" }, data: hours_data.("siteStart") %>
                     <span class="need-time-sep">〜</span>
-                    <%= f.time_field :end_time, value: site.end_time&.strftime("%H:%M"), class: "form-control form-control-narrow", aria: { label: "「#{site.name}」の終業" } %>
+                    <%= f.time_field :end_time, value: site.end_time&.strftime("%H:%M"), class: "form-control form-control-narrow", aria: { label: "「#{site.name}」の終業" }, data: hours_data.("siteEnd") %>
                   </span>
                   <%= f.submit "変更", class: "btn btn-outline btn-sm" %>
+                  <% unless split %>
+                    <%= render "site_shifts/fields", site:, shifts: [], mode: "guide", id_prefix: "site_#{site.id}" %>
+                  <% end %>
                 <% end %>
                 <% unless site.hours_set? %>
                   <p class="form-help">始業・終業を決めていないので、新しいローテーションは<%= site.hours_label %>で作ります。</p>
                 <% end %>
+                <p class="site-shift-line">
+                  <% if split %>
+                    <span class="site-shift-label">勤務:</span> <%= shift_list_label(shifts) %>
+                    <%= link_to "勤務を変える", edit_site_shifts_path(site, return_to: organization_path), class: "btn btn-outline btn-sm" %>
+                  <% else %>
+                    <%= link_to "勤務を分ける", edit_site_shifts_path(site, return_to: organization_path), class: "site-shift-link" %>
+                    <span class="form-help">（日勤・夜勤、早番・遅番のように、勤務を分ける現場）</span>
+                  <% end %>
+                </p>
               </td>
               <td data-label="スタッフ"><%= site.site_staffs.size %>名
                 <% unless @usable_site_ids.include?(site.id) %>

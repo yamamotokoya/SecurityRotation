@@ -68,6 +68,29 @@
         22
       ],
       "note": "FreeTemplate はコードに書いた決まった一覧から slug で探すだけで、ファイルの場所は利用者が決められない"
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "67bff5a9bf95948fa654d2c7657ea8f377d88387664edd0cf2966e0bcbd4cf0d",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/post.rb",
+      "line": 156,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "where(\"posts.need_start_minute IS NULL OR posts.need_end_minute IS NULL OR #{[-ShiftClock::DAY_MINUTES, 0, ShiftClock::DAY_MINUTES].map do\n sanitize_sql_array([\"(posts.need_start_minute + ? < ? AND posts.need_end_minute + ? > ?)\", offset, to, offset, from])\n end.join(\" OR \")}\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Post",
+        "method": "within_shift"
+      },
+      "user_input": "[-ShiftClock::DAY_MINUTES, 0, ShiftClock::DAY_MINUTES].map do\n sanitize_sql_array([\"(posts.need_start_minute + ? < ? AND posts.need_end_minute + ? > ?)\", offset, to, offset, from])\n end.join(\" OR \")",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "within_shift の式は、勤務の時刻(SiteShift#window の分)と ShiftClock の決まった数だけを sanitize_sql_array で埋めたもの(利用者の文字は入らない)。誤検知"
     }
   ],
   "brakeman_version": "8.1.1"

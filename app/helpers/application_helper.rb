@@ -52,7 +52,9 @@ module ApplicationHelper
     # ドクロ(配置場所の負担度の印。PostsHelper#burden_skulls)
     skull: "M12 3a7.5 7.5 0 0 0-7.5 7.5c0 2.4 1.1 4.3 3 5.5V19a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-3c1.9-1.2 3-3.1 3-5.5A7.5 7.5 0 0 0 12 3z " \
            "M9 9.8a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z M15 9.8a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z " \
-           "M12 14l-.9 1.6h1.8z M10.5 20v-2.2 M13.5 20v-2.2"
+           "M12 14l-.9 1.6h1.8z M10.5 20v-2.2 M13.5 20v-2.2",
+    # 消す(勤務の行の削除など)
+    close: "M6 6l12 12 M18 6L6 18"
   }.freeze
 
   def icon(name, small: false)
@@ -75,6 +77,7 @@ module ApplicationHelper
     when "staffs" then action_name == "index" ? :attendance : :staff_manage
     when "posts" then action_name == "index" ? :posts : :post_manage
     when "organizations" then :organization
+    when "site_shifts" then :shifts # 勤務の分け方(設定▾の中。会社の設定の現場の行からも開く)
     when "billing" then :billing
     when "funnels" then :funnel
     # 「記録」の画面のタブ(時間割の記録・その日のメモ・トラブル報告・スタッフからの報告。RecordsHelper#record_tabs)
@@ -84,7 +87,7 @@ module ApplicationHelper
   end
 
   # 設定▾の中の画面(開いているときは「設定」を今いる印にする)
-  SETTINGS_SECTIONS = %i[staff_manage post_manage groups organization billing].freeze
+  SETTINGS_SECTIONS = %i[staff_manage post_manage groups shifts organization billing].freeze
 
   # 上の帯に日付(前の日・次の日・日付選び)を出す画面。日付で中身が変わる毎日の画面だけ
   # (出勤登録・配置場所・配置・時間割・記録)。スタッフの登録・資格・ローテーションの登録・会社の設定などは

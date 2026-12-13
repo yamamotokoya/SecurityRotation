@@ -93,26 +93,34 @@ class PostsController < ApplicationController
     # 済んだ日(WorkDay.closed? の先頭)を開いたまま消したときは、その日の時間割を作り直さない(見るだけの日なので)
     closed = work_day_closed?
 
+    # 勤務を分けた現場では、写しごとにその勤務(Current.site_shift)で作り直す(その勤務の名札の配置・出勤で。
+    # 休憩回しを勤務をまたいで組まないように)。元(勤務の無いローテーション)は時間割に使わないので作り直さない
+    split = Current.site.split_shifts?
+
     groups.each do |group|
-      if group.posts.reload.empty?
-        disbanded_names << group.name
-        # ★ 追加：グループを消す前に担当スタッフを控えておく。他のグループにも
-        # 所属していれば移動先で引き続き配置されるが、このグループにしか
-        # 所属していなかったスタッフは行き場を失う(グループ推測での自動再配置は
-        # 前回の二重配置事故の原因になったため行わない)。誰が行き場を失ったかを
-        # 削除完了メッセージではっきり伝える。
-        group.staffs_on(Current.work_date).to_a.each { |staff| orphaned_staffs << staff unless orphaned_staffs.include?(staff) }
-        group.destroy
-      elsif closed
-        next
-      elsif limit.blocks_new_schedule?(group, had_slots: had_slots[group.id])
-        skipped_names << group.name
-      else
-        regenerated_names << group.name if RotationScheduleGenerator.new(group, assignments: Current.work_day.assignments).call
+      Current.set(site_shift: split ? group.site_shift : Current.site_shift) do
+        if group.posts.reload.empty?
+          disbanded_names |= [ group.name ]
+          # ★ 追加：グループを消す前に担当スタッフを控えておく。他のグループにも
+          # 所属していれば移動先で引き続き配置されるが、このグループにしか
+          # 所属していなかったスタッフは行き場を失う(グループ推測での自動再配置は
+          # 前回の二重配置事故の原因になったため行わない)。誰が行き場を失ったかを
+          # 削除完了メッセージではっきり伝える。
+          group.staffs_on(Current.work_date).to_a.each { |staff| orphaned_staffs << staff unless orphaned_staffs.include?(staff) }
+          group.destroy
+        elsif closed || (split && group.site_shift_id.nil?)
+          next
+        elsif limit.blocks_new_schedule?(group, had_slots: had_slots[group.id])
+          skipped_names |= [ group.name ]
+        elsif RotationScheduleGenerator.new(group, assignments: Current.work_day.assignments).call
+          regenerated_names |= [ group.name ]
+        end
       end
     end
 
-    orphaned_staffs.select! { |staff| !RotationGroupStaff.exists?(staff: staff, work_date: Current.work_date) }
+    orphaned_staffs.select! do |staff|
+      !RotationGroupStaff.unscoped.exists?(staff:, work_date: Current.work_date, rotation_group_id: RotationGroup.across_shifts.select(:id))
+    end
 
     flash_skipped_schedules(skipped_names)
     redirect_to manage_posts_url, notice: destroy_notice(disbanded_names, regenerated_names, orphaned_staffs)

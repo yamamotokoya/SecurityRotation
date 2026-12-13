@@ -1,0 +1,18 @@
+<%#
+  勤務のタブ(勤務を分けた現場だけ。SiteShift の先頭)。押すと ?shift=勤務のID で同じ画面を開き直し、
+  今の勤務(Current.site_shift)を切り替える(ShiftScoped。選んだ勤務は現場ごとに覚える)。
+  locals: label(何を勤務ごとに見ているか。例「配置」)
+%>
+<% if site_shifts.any? %>
+  <nav class="shift-tabs no-print" aria-label="勤務の切り替え">
+    <% site_shifts.each do |shift| %>
+      <% current = Current.site_shift&.id == shift.id %>
+      <%= link_to "#{request.path}?#{request.query_parameters.except("shift").merge("shift" => shift.id).to_query}",
+            class: [ "shift-tab", ("is-current" if current) ], aria: { current: (current ? "page" : nil) } do %>
+        <span class="shift-tab-name"><%= shift.name %></span>
+        <span class="shift-tab-hours"><%= shift.hours_label %></span>
+      <% end %>
+    <% end %>
+  </nav>
+  <p class="shift-tabs-note no-print"><%= label %>は勤務ごとです。今は<strong><%= Current.site_shift.name %></strong>（<%= Current.site_shift.hours_label %>）を見ています。</p>
+<% end %>

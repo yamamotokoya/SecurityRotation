@@ -158,11 +158,16 @@
 
     <!-- スクロールしても常に見える位置に固定し、ボタンを見落とさないようにする -->
     <div class="sticky-actions">
+      <% if Current.site.split_shifts? %>
+        <%# 勤務を分けた現場では、どの勤務か分からないので出勤にしない(StaffsController#attend_param?) %>
+        <p class="roster-confirm-attend form-help">勤務を分けた現場なので、出勤にはしません。登録したあと、出勤登録の画面で勤務ごとに付けてください。</p>
+      <% else %>
       <label class="roster-confirm-attend">
         <%= hidden_field_tag :attend, "0", id: nil %>
         <%= check_box_tag :attend, "1", true %>
         <%= day_label %>の出勤にもする
       </label>
+      <% end %>
       <div class="roster-confirm-buttons">
         <%= submit_tag "チェックした人を登録する", class: "btn btn-primary btn-large" %>
         <%= link_to "やめる", manage_staffs_path, class: "btn btn-outline" %>

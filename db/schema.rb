@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_090000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -263,10 +263,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
     t.integer "rotation_style", default: 0, null: false
     t.integer "rotation_type", default: 0, null: false
     t.integer "site_id", null: false
+    t.integer "site_shift_id"
     t.integer "slot_duration_minutes", default: 30, null: false
     t.time "start_time", default: "2000-01-01 08:00:00", null: false
     t.datetime "updated_at", null: false
     t.index ["site_id"], name: "index_rotation_groups_on_site_id"
+    t.index ["site_shift_id"], name: "index_rotation_groups_on_site_shift_id"
   end
 
   create_table "schedule_change_logs", force: :cascade do |t|
@@ -363,6 +365,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
     t.index ["site_id", "user_id"], name: "index_site_memberships_on_site_id_and_user_id", unique: true
     t.index ["site_id"], name: "index_site_memberships_on_site_id"
     t.index ["user_id"], name: "index_site_memberships_on_user_id"
+  end
+
+  create_table "site_shifts", force: :cascade do |t|
+    t.boolean "auto_name", default: true, null: false
+    t.datetime "created_at", null: false
+    t.time "end_time", null: false
+    t.string "name", null: false
+    t.integer "position", default: 0, null: false
+    t.integer "site_id", null: false
+    t.time "start_time", null: false
+    t.datetime "updated_at", null: false
+    t.index ["site_id"], name: "index_site_shifts_on_site_id"
   end
 
   create_table "site_staffs", force: :cascade do |t|
@@ -502,11 +516,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
     t.string "share_token"
     t.json "shared_relief", default: {}, null: false
     t.integer "site_id", null: false
+    t.integer "site_shift_id"
     t.json "standby_groups", default: {}, null: false
     t.json "unassigned_staff_ids", default: [], null: false
     t.datetime "updated_at", null: false
     t.index ["share_token"], name: "index_work_days_on_share_token", unique: true
-    t.index ["site_id", "date"], name: "index_work_days_on_site_id_and_date", unique: true
+    t.index ["site_id", "date", "site_shift_id"], name: "index_work_days_on_site_id_and_date_and_shift", unique: true, where: "site_shift_id IS NOT NULL"
+    t.index ["site_id", "date"], name: "index_work_days_on_site_id_and_date_day_row", unique: true, where: "site_shift_id IS NULL"
     t.index ["site_id"], name: "index_work_days_on_site_id"
   end
 
@@ -516,13 +532,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
     t.string "employee_number"
     t.date "retired_on"
     t.integer "site_id", null: false
+    t.integer "site_shift_id"
     t.integer "staff_id"
     t.string "staff_name"
     t.string "staff_type"
     t.datetime "updated_at", null: false
     t.date "work_date"
+    t.index ["site_id", "staff_id", "work_date", "site_shift_id"], name: "index_work_histories_on_shift_day", unique: true, where: "site_shift_id IS NOT NULL"
+    t.index ["site_id", "staff_id", "work_date"], name: "index_work_histories_on_day_without_shift", unique: true, where: "site_shift_id IS NULL AND staff_id IS NOT NULL"
     t.index ["site_id", "staff_id", "work_date"], name: "index_work_histories_on_site_id_and_staff_id_and_work_date"
     t.index ["site_id"], name: "index_work_histories_on_site_id"
+    t.index ["site_shift_id"], name: "index_work_histories_on_site_shift_id"
     t.index ["staff_id"], name: "index_work_histories_on_staff_id"
   end
 
@@ -548,6 +568,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
   add_foreign_key "rotation_group_staffs", "rotation_groups"
   add_foreign_key "rotation_group_staffs", "staffs"
   add_foreign_key "rotation_group_time_rules", "rotation_groups"
+  add_foreign_key "rotation_groups", "site_shifts"
   add_foreign_key "rotation_groups", "sites"
   add_foreign_key "schedule_change_logs", "sites"
   add_foreign_key "schedule_overrides", "posts"
@@ -562,6 +583,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
   add_foreign_key "sessions", "users"
   add_foreign_key "site_memberships", "sites"
   add_foreign_key "site_memberships", "users"
+  add_foreign_key "site_shifts", "sites"
   add_foreign_key "site_staffs", "sites"
   add_foreign_key "site_staffs", "staffs"
   add_foreign_key "sites", "organizations"
@@ -576,7 +598,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_090000) do
   add_foreign_key "trouble_reports", "staff_reports", on_delete: :nullify
   add_foreign_key "trouble_reports", "users", on_delete: :nullify
   add_foreign_key "users", "organizations"
+  add_foreign_key "work_days", "site_shifts"
   add_foreign_key "work_days", "sites"
+  add_foreign_key "work_histories", "site_shifts", on_delete: :nullify
   add_foreign_key "work_histories", "sites"
   add_foreign_key "work_histories", "staffs"
 end

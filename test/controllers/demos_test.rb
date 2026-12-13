@@ -14,6 +14,8 @@ class DemosTest < ActionDispatch::IntegrationTest
   def current_demo = Organization.demos.order(:id).last
 
   test "紹介ページのボタンから見本を始めると、ログインして配置の画面へ。帯と手順が出る" do
+    # 消える時刻が日をまたがない時刻に止める(18時すぎに流すと「明日の1:33ごろ」になり、下の時刻の形に合わないため)
+    travel_to Time.zone.now.change(hour: 9, min: 0)
     get landing_url
     assert_select "form[action=?][method=post] button", demo_path, text: /登録せずに見本を触ってみる/
     assert_select "form[action=?] .lp-btn-primary", demo_path, 0, "見本のボタンはオレンジにしない"

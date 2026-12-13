@@ -36,7 +36,8 @@ class ScheduleRecord < ApplicationRecord
       staff_name: staff&.name,
       employee_number: staff&.employee_number,
       post_name: slot.duty? ? (slot.custom_title.presence || post&.name) : nil,
-      group_name: group&.name
+      # 勤務の写しのローテーションは「早番・東まわり」(RotationGroup#record_name)
+      group_name: group&.record_name
     }
   end
 

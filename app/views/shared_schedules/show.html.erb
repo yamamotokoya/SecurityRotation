@@ -71,7 +71,19 @@
       <%# 表を先に組み立て、「別の現場」が実際に出たかを見てから色の見本を出す %>
       <% other_site_shown = false %>
       <% tables = capture do %>
-      <% @groups.each do |group, group_slots| %>
+      <%# 勤務を分けた現場は、勤務ごとに見出しを出し、その中にローテーションの表と全体の休憩回しの表を並べる %>
+      <%
+        split_view = @shifts_by_id.any?
+        groups_by_section = split_view ? @groups.group_by { |group, _| group.site_shift_id } : { all: @groups }
+        relief_by_section = split_view ? @relief_slots.group_by { |slot| slot.rotation_group.site_shift_id } : { all: @relief_slots }
+        shift_order = @shifts_by_id.keys
+        sections = (groups_by_section.keys | relief_by_section.keys).sort_by { |key| shift_order.index(key) || -1 }
+      %>
+      <% sections.each do |section| %>
+      <% if split_view && (shift = @shifts_by_id[section]) %>
+        <h2 class="shared-shift-head"><%= shift.name %> <span class="shared-shift-hours"><%= shift.hours_label %></span></h2>
+      <% end %>
+      <% (groups_by_section[section] || []).each do |group, group_slots| %>
         <%
           # 全体の休憩回しの人は班に属さないので、班の表には出さない(下の「全体の休憩回し」の表に出す)
           staff_columns = group_slots.map(&:staff).uniq.sort_by { |s| s.name.to_s }.reject { |s| @relief_staff_ids.include?(s.id) }
@@ -141,54 +153,9 @@
           </div>
         </section>
       <% end %>
-      <% if @relief_slots.any? %>
-        <%
-          relief_staffs = @relief_slots.map(&:staff).uniq.sort_by { |s| s.name.to_s }
-          relief_times = @relief_slots.sort_by(&:start_minute).map { |s| [ s.start_label, s.time_range_label ] }.uniq
-          relief_map = @relief_slots.index_by { |s| [ s.staff_id, s.start_label ] }
-          relief_ranges = @relief_slots.uniq(&:start_label).to_h { |s| [ s.start_label, s.real_range ] }
-          relief_minutes = @relief_slots.uniq(&:start_label).to_h { |s| [ s.start_label, [ s.start_minute, s.end_minute ] ] }
-          relief_spans = @relief_slots.group_by(&:staff_id).transform_values { |list| [ list.map(&:start_minute).min, list.map(&:end_minute).max ] }
-        %>
-        <section class="shared-group shared-relief-group">
-          <h2>全体の休憩回し</h2>
-          <p class="shared-relief-lead">ローテーションに属さず、休憩回しを共有するローテーション・交代ありの配置を回る人です。配置場所の横に、どのローテーションの配置場所かを書いています。</p>
-          <div class="matrix-scroll-wrapper">
-            <table class="matrix-table shared-matrix-table">
-              <thead>
-                <tr>
-                  <th class="sticky-col">時間</th>
-                  <% relief_staffs.each do |staff| %>
-                    <th><%= staff.name %></th>
-                  <% end %>
-                </tr>
-              </thead>
-              <tbody>
-                <% relief_times.each do |start_time, time_range| %>
-                  <tr<% if now_range?(relief_ranges[start_time]) %> class="is-now"<% end %> <%= now_range_attributes(relief_ranges[start_time]) %>>
-                    <td class="sticky-col shared-time"><%= time_range %></td>
-                    <% relief_staffs.each do |staff| %>
-                      <% slot = relief_map[[ staff.id, start_time ]] %>
-                      <% if slot %>
-                        <td class="<%= slot.color_class %>"><%= render "posts/staff_guide", post: (slot.post if slot.duty?), label: slot.display_name %><% if slot.duty? %><small class="shared-relief-group-name">（<%= slot.rotation_group.name %>）</small><% end %></td>
-                      <% else %>
-                        <% from, to = relief_minutes[start_time] %>
-                        <% first, last = relief_spans[staff.id] %>
-                        <% if first && to <= first %>
-                          <td class="shared-outside-cell"><span class="shared-outside">開始前</span></td>
-                        <% elsif last && from >= last %>
-                          <td class="shared-outside-cell"><span class="shared-outside">終了後</span></td>
-                        <% else %>
-                          <td></td>
-                        <% end %>
-                      <% end %>
-                    <% end %>
-                  </tr>
-                <% end %>
-              </tbody>
-            </table>
-          </div>
-        </section>
+      <% if (relief_slots = relief_by_section[section]).present? %>
+        <%= render "relief_table", relief_slots: %>
+      <% end %>
       <% end %>
       <% end %>
       <%# 表の見かた。色は少なく(持ち場は白、休憩は灰色、待機は点線、今は紺)、どれも文字でも分かるように表のコマと同じ書き方で並べる %>

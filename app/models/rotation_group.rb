@@ -3,6 +3,39 @@ class RotationGroup < ApplicationRecord
   include DemoLimited
   demo_limit 30, "ローテーション", "つ"
 
+  # ■ 勤務の写し(site_shift_id。勤務を分けた現場だけ。SiteShift の先頭)
+  # 勤務を分けた現場では、ローテーションを勤務ごとの写しにする(利用者には選ばせない。for_post! が作る)。
+  # 写しは元と同じ名前で、site_shift_id で見分ける。時刻は勤務の時刻(schedule_window も広げない)、
+  # 順番(rotation_sequence)・交代の間隔は元・ほかの写しとそろえる(sync_copies)。時間帯ごとのコマの決まりは写しごと。
+  # 今の勤務(Current.site_shift)で絞る:
+  # - 勤務が決まっていれば、その勤務の写しだけ
+  # - 分けていない現場(勤務が1つ以下)は、勤務の無いローテーションだけ(今までと同じ。勤務の無い現場には写しが無い)
+  # - 分けた現場で勤務が決まっていなければ絞らない(元と、全部の勤務の写し)
+  # 勤務をまたいで見るときは across_shifts
+  belongs_to :site_shift, optional: true
+  default_scope do
+    if Current.site_shift then where(site_shift_id: Current.site_shift.id)
+    else where("rotation_groups.site_shift_id IS NULL OR rotation_groups.site_id IN (#{SPLIT_SITE_IDS})")
+    end
+  end
+  SPLIT_SITE_IDS = "SELECT site_shifts.site_id FROM site_shifts GROUP BY site_shifts.site_id HAVING COUNT(*) >= 2".freeze
+
+  # 今の現場の、全部の勤務のローテーション(勤務の絞り込みを通さない。夜勤が続いているか・済んだ日かを見るとき)
+  def self.across_shifts
+    if Current.site then unscoped.where(site_id: Current.site.id)
+    elsif Current.tenant_required then none
+    else unscoped
+    end
+  end
+
+  # 記録(ScheduleRecord)に残す名前。勤務の写しは「早番・東まわり」
+  def record_name
+    return name unless site_shift_id
+
+    @record_shift_name ||= SiteShift.unscoped.where(id: site_shift_id).pick(:name)
+    @record_shift_name ? "#{@record_shift_name}・#{name}" : name
+  end
+
   attribute :start_time, WallClockTime.new
   attribute :end_time, WallClockTime.new
   enum :rotation_type, { single_post: 0, multi_post: 1, fixed: 2 }
@@ -60,7 +93,10 @@ class RotationGroup < ApplicationRecord
 
   # グループは名前で探して使い回す(for_post!)ので、同じ現場のほかのグループや
   # 配置場所と名前が重なると、別のものが混ざってしまう
+  # (勤務の写しは元と同じ名前なので、同じ勤務の中でだけ比べる)
   validate :cycle_name_not_taken, if: :multi_post?
+  # 順番・交代の間隔・名前を変えたら、元・ほかの勤務の写しにもそろえる(先頭の「勤務の写し」)
+  after_update :sync_copies
   validate :enough_chosen_posts, if: -> { multi_post? && chosen_posts }
 
   MIN_CYCLE_POSTS = 2
@@ -136,8 +172,10 @@ class RotationGroup < ApplicationRecord
   # 班の時刻は、そのほかは今までどおり使う(交代の間隔・時間帯ごとのコマの決まり〈広げた時間にもその時刻どおり効く〉・
   # 夜勤かどうか・時刻の書き方)。
   # [始まり, 終わり](勤務日の0時からの分)。班の時刻も現場の時刻も無ければ nil
+  # 勤務の写し(先頭)は、勤務の始業〜終業のまま(勤務が1日の勤務の区切りなので広げない)
   def schedule_window(date = Current.work_date)
     own = [ day_minute(start_time), day_minute(end_time, ending: true) ] if start_time && end_time
+    return own if site_shift_id && own
     place = site || Current.site
     return own unless place&.hours_set?
 
@@ -182,13 +220,14 @@ class RotationGroup < ApplicationRecord
   # 終わり(班の終業と、翌日のコマの終わりの遅いほう)がまだ来ていなければ、前の日を返す。
   # 日をまたぐ班があっても、前の日に動いていなければ今日のまま(当務と日勤がある現場で、
   # 当務の無かった日の翌朝に日勤の出勤を付けると前の日に入る、ということが無いように)
+  # 勤務を分けた現場では、全部の勤務で見る(今の勤務が早番でも、前の日の夜勤が続いていれば前の日)
   def self.running_night_shift(now = Time.current)
     yesterday = now.to_date - 1
-    groups = all.select(&:crosses_midnight?)
+    groups = across_shifts.select(&:crosses_midnight?)
     return nil if groups.empty?
 
-    slots = ScheduleSlot.where(work_date: yesterday, rotation_group_id: groups.map(&:id)).to_a
-    members = RotationGroupStaff.where(work_date: yesterday, rotation_group_id: groups.map(&:id)).distinct.pluck(:rotation_group_id)
+    slots = ScheduleSlot.unscoped.where(work_date: yesterday, rotation_group_id: groups.map(&:id)).to_a
+    members = RotationGroupStaff.unscoped.where(work_date: yesterday, rotation_group_id: groups.map(&:id)).distinct.pluck(:rotation_group_id)
     ends = groups.select { |group| members.include?(group.id) || slots.any? { |slot| slot.rotation_group_id == group.id } }
                  .map { |group| ShiftClock.at(yesterday, group.day_minute(group.end_time, ending: true)) }
     return nil if ends.empty?
@@ -227,21 +266,45 @@ class RotationGroup < ApplicationRecord
     # 一覧(候補グループ表示)とローテーショングループ一覧の表示が食い違う
     # 原因になる。
     # solo: 循環グループに入っている配置場所を、その日は交代ありの配置として使うとき
+    # 勤務が決まっていれば(Current.site_shift)、その勤務の写しを探して、無ければ作る(先頭の「勤務の写し」)。
+    # 写しの時刻は勤務の時刻。順番・交代の間隔などは、同じ名前の元(無ければほかの勤務の写し)から写す
     def for_post!(post, solo: false)
       type = solo ? "single_post" : (post.rotation_type.presence || "single_post")
-      code = post.rotation_group_code.presence
-      name = (type == "multi_post" && code.present?) ? code : post.name
+      name = name_for(post, solo:)
 
-      group = find_or_create_by!(name: name) do |g|
+      # 勤務が決まっていなければ元(勤務の無いローテーション)を使う(分けていない現場では、もともと全部が元)
+      group = (Current.site_shift ? all : where(site_shift_id: nil)).find_or_create_by!(name: name) do |g|
         g.rotation_type = type
         # 時刻は現場の始業・終業から始める(Site の先頭。決めていない現場は 8:00〜17:00)
         g.start_time = Current.site&.default_start_time || Time.zone.parse(Site::DEFAULT_START)
         g.end_time = Current.site&.default_end_time || Time.zone.parse(Site::DEFAULT_END)
         g.slot_duration_minutes = DEFAULT_SLOT_MINUTES
+        copy_from_source!(g, name) if Current.site_shift
       end
       group.update!(rotation_type: type) unless group.rotation_type == type
       group.post_ids |= [ post.id ] unless group.post_ids.include?(post.id)
       group
+    end
+
+    # 配置場所が入るローテーションの名前(for_post!。循環グループならその名前、ほかは配置場所の名前)
+    def name_for(post, solo: false)
+      type = solo ? "single_post" : (post.rotation_type.presence || "single_post")
+      code = post.rotation_group_code.presence
+      (type == "multi_post" && code.present?) ? code : post.name
+    end
+
+    private
+
+    # 勤務の写しを作るときの中身(for_post!)
+    COPIED_COLUMNS = %w[slot_duration_minutes rotation_sequence rotation_style base_rotation].freeze
+    def copy_from_source!(group, name)
+      shift = Current.site_shift
+      group.site_shift = shift
+      group.start_time = shift.start_time
+      group.end_time = shift.end_time
+      source = unscoped.where(site_id: shift.site_id, name:).where("rotation_groups.site_shift_id IS NULL OR rotation_groups.site_shift_id <> ?", shift.id)
+                       .order(Arel.sql("rotation_groups.site_shift_id IS NOT NULL"), :id).first
+      group.assign_attributes(source.attributes.slice(*COPIED_COLUMNS)) if source
     end
   end
 
@@ -294,10 +357,24 @@ class RotationGroup < ApplicationRecord
     ScheduleRecorder.preserve!(schedule_slots) unless destroyed_by_association&.active_record.in?([ Site, Organization ])
   end
 
+  # 同じ名前の元・ほかの勤務の写し(先頭の「勤務の写し」。勤務の無い現場では、名前が重ならないので空)
+  def copies
+    others = RotationGroup.unscoped.where(site_id:, name: name_before_last_save || name).where.not(id:)
+    site_shift_id ? others : others.where.not(site_shift_id: nil)
+  end
+
+  SYNCED_COLUMNS = %w[name slot_duration_minutes rotation_sequence rotation_style base_rotation].freeze
+  def sync_copies
+    changed = saved_changes.slice(*SYNCED_COLUMNS).transform_values(&:last)
+    return if changed.empty?
+
+    copies.update_all(changed.merge("updated_at" => Time.current))
+  end
+
   def cycle_name_not_taken
     return if name.blank?
 
-    if RotationGroup.where(name:).where.not(id:).exists? || Post.where(name:).exists?
+    if RotationGroup.unscoped.where(site_id: site_id || Current.site&.id, site_shift_id:, name:).where.not(id:).exists? || Post.where(name:).exists?
       errors.add(:name, "「#{name}」は、ほかのローテーションか配置場所で使われています。別の名前にしてください")
     end
   end

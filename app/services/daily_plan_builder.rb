@@ -10,6 +10,15 @@
 # - その日の配置場所か出勤者が無ければ、配置しない
 # 基本の配置場所(Post#base_post)は、その日の必要の一覧を読むときに入る(PostActivation の先頭)。
 # 前の日に翌日の分を作るときは、date に翌日を渡す(画面では Current.work_date を翌日に切り替えて押す)。
+#
+# ■ 勤務を分けた現場(Site#split_shifts?。SiteShift の先頭)
+# 勤務ごとに今の勤務(Current.site_shift)を切り替えて、1日分と同じ処理を繰り返す(1つのトランザクション)。
+# - 出勤の上限は、先に1日の合計で1回だけ確かめる(超えていれば、どの勤務も作らない)
+# - 配置場所か出勤者が無い勤務は飛ばす(全部の勤務が飛んだら :missing)
+# - 勤務ごとの結果は shift_results(ShiftResult)。「◯人足りない」(shortage)も勤務ごと(勤務の時間で数える)
+# - only_shift: その勤務だけ作る(ほかの勤務の配置・時間割には触らない。上限は1日の合計のまま)。
+#   作り手の決め(2026-12-11): 配置の画面の勤務のタブで押した［配置を自動で組み直す］［配置から時間割まで作る］はその勤務だけ、
+#   出勤登録の画面から押したときは全部の勤務
 class DailyPlanBuilder
   # status:
   #   :created        配置して、すべての班の時間割を作った
@@ -21,16 +30,26 @@ class DailyPlanBuilder
   # balanced: 休憩の偏りを縮めるために待機へ回した提案(RestForecast::Suggestion)の一覧
   # shortage: 必要人数の合計に出勤者が足りないとき { required:, attending:, short: }(足りていれば nil)
   # groups: 時間割を作った班(RotationGroup)。failed_groups: そのうち作れなかった班
+  # shift_results: 勤務を分けた現場だけ。勤務ごとの結果(ShiftResult)の一覧(勤務の並び順)。分けていない現場は nil。
+  #   分けた現場では、balanced・groups・failed_groups は全部の勤務を合わせたもの、shortage は nil(勤務ごとの shortage を見る)
   Result = Struct.new(:status, :message, :policy, :balanced, :shortage, :missing, :posts_registered, :staffs_registered,
-                      :groups, :failed_groups, keyword_init: true) do
+                      :groups, :failed_groups, :shift_results, keyword_init: true) do
     def success? = status.in?(%i[created allocated])
     def stopped? = status.in?(%i[limit_exceeded missing])
   end
 
-  # policy: 自動配置の方針(StaffAllocator::POLICIES)。省略したら、その日に最後に選んだ方針(画面の既定と同じ)
-  def initialize(date: Current.work_date, policy: nil)
+  # 勤務ごとの結果。status は Result と同じ(:limit_exceeded は無い。:missing はその勤務を飛ばした)
+  ShiftResult = Struct.new(:shift, :status, :policy, :balanced, :shortage, :missing, :groups, :failed_groups, keyword_init: true)
+
+  # policy: 自動配置の方針(StaffAllocator::POLICIES)。省略したら、その日に最後に選んだ方針(画面の既定と同じ。勤務を分けた現場は勤務ごと)
+  # only_shift: 勤務を分けた現場で、その勤務(SiteShift)だけ作る(先頭)。分けていない現場では見ない
+  # per_shift: 勤務ごとに繰り返す中の1回(中だけで使う)
+  def initialize(date: Current.work_date, policy: nil, only_shift: nil, per_shift: false)
     @date = date
-    @policy = StaffAllocator.normalize_policy(policy.presence || WorkDay.for(date).policy)
+    @requested_policy = policy.presence
+    @only_shift = only_shift
+    @policy = StaffAllocator.normalize_policy(@requested_policy || Current.set(site_shift: only_shift || Current.site_shift) { WorkDay.for(date).policy })
+    @per_shift = per_shift
   end
 
   # 配置から時間割まで作る。
@@ -40,6 +59,8 @@ class DailyPlanBuilder
   # 一部の班の時間割が作れなかった(:partly_failed。例外ではなく false が返る)ときは、［時間割を作る］と同じく
   # 作れた班と配置は残す
   def call
+    return each_shift(limit_action: "作成", &:call) if split?
+
     ActiveRecord::Base.transaction do
       allocation = allocate(limit_action: "作成")
       next allocation if allocation.stopped?
@@ -61,8 +82,12 @@ class DailyPlanBuilder
 
   # 自動配置だけする(limit_action: 上限の案内の「〜してください」の言葉)。画面からは call の中でだけ使う
   def allocate(limit_action: "実行")
+    return each_shift(limit_action:, &:allocate) if split?
+
     limit = AttendanceLimit.new(@date)
-    return Result.new(status: :limit_exceeded, message: limit.exceeded_message(limit_action), policy: @policy) if limit.exceeded?
+    if !@per_shift && limit.exceeded?
+      return Result.new(status: :limit_exceeded, message: limit.exceeded_message(limit_action), policy: @policy)
+    end
 
     # 何度押しても同じ結果になるよう、登録の順(ID)で渡す(StaffAllocator・RestForecast.balance とも)
     staffs = Staff.attending_on(@date).order(:id).to_a
@@ -90,17 +115,56 @@ class DailyPlanBuilder
     WorkDay.for(@date).update!(assignments:, unassigned_staff_ids: unassigned_ids,
                                policy: @policy, assignment_notes: notes, standby_groups: standby)
 
-    Result.new(status: :allocated, policy: @policy, balanced:, shortage: self.class.staff_shortage(posts, staffs.size),
+    Result.new(status: :allocated, policy: @policy, balanced:, shortage: self.class.staff_shortage(posts, staffs.size, *Current.site_shift&.window),
                groups: [], failed_groups: [])
   end
 
   # 同時に要る人数と出勤者の数。出勤者が少なければ { required:, attending:, short: } を返す(足りていれば nil)。
   # 必要な時間のある配置場所は、その時間だけ数える(Post.peak_need。いちばん多く要る時刻の人数。
-  # 一日中の配置場所だけなら、今までどおり必要人数の合計)
-  def self.staff_shortage(posts, attending)
-    required = Post.peak_need(posts)
+  # 一日中の配置場所だけなら、今までどおり必要人数の合計)。
+  # from・to: 勤務の始まり・終わり(勤務日の0時からの分。SiteShift#window)。渡せば、その時間の中で数える
+  def self.staff_shortage(posts, attending, from = nil, to = nil)
+    required = Post.peak_need(posts, from, to)
     return nil if posts.empty? || attending.zero? || attending >= required
 
     { required:, attending:, short: required - attending }
+  end
+
+  private
+
+  def split? = !@per_shift && Current.site&.split_shifts?
+
+  # 勤務ごとに繰り返す(クラスの先頭の「勤務を分けた現場」)。1日の合計で上限を先に確かめる
+  def each_shift(limit_action:)
+    ActiveRecord::Base.transaction do
+      limit = AttendanceLimit.new(@date)
+      next Result.new(status: :limit_exceeded, message: limit.exceeded_message(limit_action), policy: @policy) if limit.exceeded?
+
+      shifts = Current.site.shift_list
+      shifts = shifts.select { |shift| shift.id == @only_shift.id } if @only_shift
+      results = shifts.map do |shift|
+        Current.set(site_shift: shift) do
+          result = yield self.class.new(date: @date, policy: @requested_policy, per_shift: true)
+          ShiftResult.new(shift:, **result.to_h.slice(*ShiftResult.members))
+        end
+      end
+      combine(results)
+    end
+  end
+
+  def combine(results)
+    built = results.reject { |result| result.status == :missing }
+    if built.empty?
+      return Result.new(status: :missing, policy: @policy, missing: results.flat_map(&:missing).compact.uniq, shift_results: results,
+                        posts_registered: Post.exists?, staffs_registered: Staff.in_current_site.exists?)
+    end
+
+    failed = built.flat_map { |result| result.failed_groups.to_a }
+    status = if built.all? { |result| result.status == :allocated } then :allocated
+    elsif failed.any? then :partly_failed
+    else :created
+    end
+    Result.new(status:, policy: built.first.policy, balanced: built.flat_map { |result| result.balanced.to_a },
+               groups: built.flat_map { |result| result.groups.to_a }, failed_groups: failed, shift_results: results)
   end
 end

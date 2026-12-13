@@ -28,6 +28,12 @@ class SharedSchedulesController < ApplicationController
                         .sort_by.with_index { |slot, i| [ slot.start_minute, i ] }
     slots_by_group = slots.group_by(&:rotation_group)
     @groups = sort_groups_like_rotation(slots_by_group.keys.sort_by(&:name), @work_day.date).map { |group| [ group, slots_by_group[group] ] }
+    # 勤務を分けた現場(SiteShift の先頭)は、リンクは1日1つのまま、勤務の順に並べて「早番 07:00〜15:00」の見出しで分ける
+    @shifts_by_id = @work_day.site.split_shifts? ? @work_day.site.shift_list.index_by(&:id) : {}
+    if @shifts_by_id.any?
+      order = @shifts_by_id.keys
+      @groups = @groups.each_with_index.sort_by { |(group, _), i| [ order.index(group.site_shift_id) || -1, i ] }.map(&:first)
+    end
     # その人がほかの表(別の班・別の配置場所)に入っている時間を、空きに見えないよう薄く出すためのコマ。
     # 夜勤は翌朝まで続くので、前の日・次の日のコマも実際の日時で重ねて見る
     # 人ごとに [実際の日時の範囲, コマ] を先に作っておく(空いたマスごとに作り直さない)

@@ -38,7 +38,7 @@ class ApplicationController < ActionController::Base
     "demo_switches" => :all,
     # 名簿の写真の読み取り(AI。1回ごとに費用がかかる)と CSV の取り込みは止める。エクセルからの貼り付けは使える
     "staffs" => %w[index manage show new create edit update destroy paste_confirm paste_save default_sort
-                   grade_settings attend toggle_attendance],
+                   grade_settings attend toggle_attendance attendance],
     "sessions" => %w[destroy],
     "landing" => :all, "pages" => :all, "guides" => :all, "templates" => :all, "for_companies" => :all,
     "search_engines" => :all, "shared_schedules" => :all

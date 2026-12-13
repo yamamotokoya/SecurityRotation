@@ -1,0 +1,28 @@
+<% content_for :title, "勤務の分け方" %>
+
+<div class="page-container shift-edit-page">
+  <%= link_to @return_to == edit_site_shifts_path(@site) ? rotation_path : @return_to, class: "back-link" do %><%= icon(:arrow_left, small: true) %>戻る<% end %>
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">勤務の分け方</h1>
+      <p class="page-subtitle"><%= @site.name %>（始業・終業 <%= @site.hours_label %>）。日勤・夜勤、早番・遅番のように勤務を分けると、出勤登録・配置・時間割を勤務ごとに作れます。</p>
+    </div>
+  </div>
+
+  <% if @split_impact[:slots].positive? %>
+    <p class="alert alert-warning shift-impact-note">
+      この現場には、これからの時間割が<strong><%= @split_impact[:dates].size %>日分</strong>あります（<%= @split_impact[:dates].first(3).map { |date| japanese_date_label(date) }.join("、") %><%= " ほか" if @split_impact[:dates].size > 3 %>）。勤務を分けると、それらの時間割は消えます。出勤はそのまま残ります。
+    </p>
+  <% end %>
+
+  <%= form_with url: site_shifts_path(@site), method: :patch, class: "shift-edit-form", data: site_shifts_data(@site, mode: "edit", impact: @split_impact) do %>
+    <%= hidden_field_tag :return_to, @return_to, id: nil %>
+    <div class="form-card">
+      <%= render "site_shifts/fields", site: @site, shifts: @shifts, mode: "edit", id_prefix: "site_#{@site.id}" %>
+    </div>
+    <div class="form-actions">
+      <%= submit_tag "保存する", class: "btn btn-primary btn-large", data: { turbo_submits_with: "保存しています" } %>
+    </div>
+  <% end %>
+  <p class="form-help">勤務を変えられるのは、会社の管理者と現場の責任者です。勤務を分けた現場では、出勤登録で勤務ごとに出勤を付け、配置と時間割は勤務のタブで切り替えて見ます。</p>
+</div>

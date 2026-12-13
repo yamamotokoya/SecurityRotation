@@ -31,7 +31,7 @@ class OnboardingChecklist
         schedule_exists?, :rotation_path, anchor: "step3"),
       # 時間割が無いのにリンクだけ発行済み(サンプルを消した後など)は済にしない
       item(:share, "スタッフに共有リンクを送る", "時間割の画面で共有リンクを発行し、LINEなどでスタッフに送ります",
-        schedule_exists? && work_day.share_token.present?, :board_rotation_groups_path)
+        schedule_exists? && share_token.present?, :board_rotation_groups_path)
     ]
   end
 
@@ -43,6 +43,9 @@ class OnboardingChecklist
   def next_item = items.find { |i| !i.done? }
 
   private
+
+  # 共有リンクは日の行に持つ(勤務を分けた現場でも1日1つ。WorkDay の先頭)
+  def share_token = WorkDay.find_day_row(date)&.share_token
 
   def schedule_exists?
     return @schedule_exists if defined?(@schedule_exists)

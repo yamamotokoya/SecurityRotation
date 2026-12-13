@@ -11,6 +11,8 @@
     <%# 見本(DemoSite の先頭)では Turbo の先読みを切る(ログインの画面などを先読みしただけで見本を終えないように) %>
     <% if demo_organization %><meta name="turbo-prefetch" content="false"><% end %>
     <%= csp_meta_tag %>
+    <%# 勤務を分けた現場で、今見ている勤務(勤務のタブ。ShiftScoped)。名札のドラッグなどの送信に付ける(controllers/current_shift.js) %>
+    <% if Current.site_shift %><meta name="site-shift" content="<%= Current.site_shift.id %>"><% end %>
     <%# 検索に出す公開ページ(利用規約・申し込みなど)だけが、説明と正しいアドレス(canonical)を持つ。
         アドレスは SearchEnginesController の本番のホスト名で書く %>
     <% if content_for?(:description) %>
@@ -73,6 +75,10 @@
               <%= nav_settings_link "スタッフの登録・編集", manage_staffs_path, :staff_manage %>
               <%= nav_settings_link "配置場所の登録・編集", manage_posts_path, :post_manage %>
               <%= nav_settings_link "ローテーションの登録・編集", rotation_groups_path, :groups %>
+              <%# 勤務の分け方(早番・遅番など)。会社の管理者と現場の責任者が変えられる(SiteShiftsController) %>
+              <% if Current.site && !demo_organization %>
+                <%= nav_settings_link "勤務の分け方", edit_site_shifts_path(Current.site), :shifts %>
+              <% end %>
               <% if Current.user&.admin? && !demo_organization %>
                 <span class="nav-settings-sep" role="separator"></span>
                 <%= nav_settings_link "会社の設定", organization_path, :organization %>

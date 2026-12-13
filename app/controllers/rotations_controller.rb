@@ -1,4 +1,6 @@
 class RotationsController < ApplicationController
+  # 勤務を分けた現場は、勤務のタブで今の勤務(Current.site_shift)を決めて、その勤務の配置を見る・直す
+  include ShiftScoped
   # 済んだ日は、配置も時間割も見るだけ(ドラッグでの名札の移動も断る。WorkDay.closed? の先頭)
   refuse_on_closed_day only: %i[daily_plan update]
   # ［配置から時間割まで作る］は時間割のコマを変えるので、変更の記録に残す(ScheduleChangeRecording)。
@@ -13,12 +15,15 @@ class RotationsController < ApplicationController
 
   def show
     # 班が1つも無い場合は、最初の班を作成
-    @rotation_group = RotationGroup.first_or_create!(
-      name: "本日のローテーション",
-      start_time: Current.site.default_start_time,
-      end_time: Current.site.default_end_time,
-      slot_duration_minutes: 30
-    )
+    # (勤務を分けた現場は、ローテーションを勤務ごとの写しにするので作らない。RotationGroup の先頭)
+    unless Current.site_shift
+      @rotation_group = RotationGroup.first_or_create!(
+        name: "本日のローテーション",
+        start_time: Current.site.default_start_time,
+        end_time: Current.site.default_end_time,
+        slot_duration_minutes: 30
+      )
+    end
 
     # 登録した順(時間割の画面・共有画面の表もこの順にそろえる。RotationDisplayOrder)
     @posts = Post.active_on(Current.work_date).includes(:post_activations).order(:id)
@@ -84,7 +89,7 @@ class RotationsController < ApplicationController
   # 止まったとき(上限・配置場所か出勤者が無い)は、配置の画面へ戻して、何が足りないかを知らせる。
   # 作れたら時間割の画面へ。知らせは［この配置で時間割を作る］(RotationGroupsController#generate_by_code)に合わせる
   def daily_plan
-    result = DailyPlanBuilder.new(policy: params[:policy]).call
+    result = daily_plan_builder.call
     case result.status
     when :limit_exceeded
       redirect_to rotation_path, alert: result.message, flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
@@ -106,6 +111,13 @@ class RotationsController < ApplicationController
 
     if staff_id.zero?
       render json: { status: "error", message: "対象のスタッフIDが不正です" }, status: :bad_request
+      return
+    end
+
+    # 動かす人(入れ替えの相手も)は、その日に出勤している人だけ。勤務を分けた現場は、今の勤務(送られた shift)に出勤している人だけ
+    # (別のタブで出勤を変えた・勤務を切り替えたあとの古い画面から、出勤していない人を配置に書かないように)
+    if (message = not_attending_message([ staff_id, target_staff_id ]))
+      render json: { status: "error", message: }, status: :unprocessable_entity
       return
     end
 
@@ -199,6 +211,24 @@ class RotationsController < ApplicationController
 
   private
 
+  # 勤務を分けた現場で、配置の画面の勤務のタブから押したとき(shift を付けて送る)は、その勤務だけを作り直す。
+  # 出勤登録の画面から押したとき(shift なし)は、全部の勤務を作る(作り手の決め 2026-12-11)
+  def daily_plan_builder
+    if Current.site_shift && params[:shift].present?
+      DailyPlanBuilder.new(policy: params[:policy], only_shift: Current.site_shift)
+    else
+      DailyPlanBuilder.new(policy: params[:policy])
+    end
+  end
+
+  def not_attending_message(staff_ids)
+    attending = Staff.attending_on(Current.work_date).where(id: staff_ids.compact).pluck(:id)
+    return if (staff_ids.compact - attending).empty?
+
+    whom = Current.site_shift ? "#{Current.site_shift.name}に出勤" : "#{helpers.work_day_word}に出勤"
+    "#{whom}していない人は動かせません。出勤が変わったかもしれないので、画面を読み直してください。"
+  end
+
   def short_after_standby_move(assignments, staff_id, target_staff_id, from_id, to_id)
     return if target_staff_id.present? && target_staff_id != staff_id
     return unless to_id == "unassigned" || to_id.blank? || to_id.start_with?("standby:")
@@ -223,7 +253,8 @@ class RotationsController < ApplicationController
   end
 
   # 配置場所の必要人数の合計と出勤者の数(DailyPlanBuilder.staff_shortage)
-  def staff_shortage(posts, attending) = DailyPlanBuilder.staff_shortage(posts, attending)
+  # 勤務を分けた現場は、今の勤務の時間で数える
+  def staff_shortage(posts, attending) = DailyPlanBuilder.staff_shortage(posts, attending, *Current.site_shift&.window)
 
   # 自動配置で、休憩の偏りを縮めるために待機へ回した人の知らせ(1行)
   def balanced_message(balanced)
@@ -238,6 +269,8 @@ class RotationsController < ApplicationController
   # 表まで下へスクロールし直す手間になるため。作り手の声 2026-11-28)。自動で休憩の偏りを直した・作れなかった・
   # 人数が足りないなど、画面を見ても分からないことだけを知らせる
   def daily_plan_messages(result)
+    return shift_plan_messages(result) if result.shift_results
+
     notice = balanced_message(result.balanced) if result.balanced.any?
     alerts = []
     if result.status == :partly_failed
@@ -245,6 +278,25 @@ class RotationsController < ApplicationController
     end
     alerts << shortage_message(result.shortage) if result.shortage
     { notice:, alert: alerts.join(" ").presence }.compact
+  end
+
+  # 勤務を分けた現場(DailyPlanBuilder の先頭)。勤務ごとに「早番: 〜」の形で知らせる
+  def shift_plan_messages(result)
+    notices = []
+    alerts = []
+    result.shift_results.each do |shift_result|
+      name = shift_result.shift.name
+      if shift_result.status == :missing
+        alerts << "#{name}: 配置場所か出勤者が無いので、作っていません。"
+        next
+      end
+      notices << "#{name}: #{balanced_message(shift_result.balanced)}" if shift_result.balanced.present?
+      if shift_result.failed_groups.present?
+        alerts << "#{name}: 一部のローテーションで時間割の作成に失敗しました: #{shift_result.failed_groups.map(&:name).join("、")}"
+      end
+      alerts << "#{name}: #{shortage_message(shift_result.shortage)}" if shift_result.shortage
+    end
+    { notice: notices.join(" ").presence, alert: alerts.join(" ").presence }.compact
   end
 
   def shortage_message(shortage)

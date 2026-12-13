@@ -9,9 +9,18 @@
 # 時間割はまだ前の配置のまま(スタッフの共有リンクも前のまま)なので、配置の画面と時間割の画面の上で知らせ、
 # 作り直しへ案内する。まとめて時間割を作り直す(［この配置で時間割を再作成する］・［配置から時間割まで作る］)と消える。
 # 時間割の画面でマスを変えるのは時間割そのものを直すことなので、この印は付けない(2026-11-28)
+#
+# ■ 日の行と勤務の行(勤務を分けた現場。SiteShift の先頭)
+# - 日の行(site_shift_id が空): 共有リンク(share_token)・必要を決めた印(posts_decided)・休憩回しの共有の記録(shared_relief)。
+#   分けていない現場は、今までどおり日の行1つに全部を持つ
+# - 勤務の行: その勤務の名札の配置(assignments など)・方針・「時間割が前の配置のまま」の印
+# 今の勤務(Current.site_shift)の行だけを読む(勤務が決まっていなければ日の行)。WorkDay.for はその行、
+# 日の行がほしいときは WorkDay.day_row
 class WorkDay < ApplicationRecord
   include SiteScoped
-  validates :date, presence: true, uniqueness: { scope: :site_id }
+  belongs_to :site_shift, optional: true
+  default_scope { where(site_shift_id: Current.site_shift&.id) }
+  validates :date, presence: true, uniqueness: { scope: %i[site_id site_shift_id] }
   validates :share_token, uniqueness: true, allow_nil: true
 
   # ★ 追加: 隊員向けの閲覧専用リンクのトークンを発行する。既に発行済みなら
@@ -44,11 +53,12 @@ class WorkDay < ApplicationRecord
   # その日の「必要」を決めた印を付ける(PostActivation の先頭の「基本の配置場所」)。
   # 配置場所を外したときは、配置場所の現場(site_id)で付ける
   # 同時にほかの画面が同じ日を作ったとき(一意の制約・一意の検証のどちらで当たっても)は、作られた方を読み直す
+  # 印は日の行に付ける(勤務を分けた現場でも、必要は1日で決める)
   def self.mark_posts_decided!(date, site_id: Current.site&.id)
     day = begin
-      unscoped.find_or_create_by!(site_id:, date:)
+      unscoped.find_or_create_by!(site_id:, date:, site_shift_id: nil)
     rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
-      unscoped.find_by(site_id:, date:) || raise
+      unscoped.find_by(site_id:, date:, site_shift_id: nil) || raise
     end
     day.update_column(:posts_decided, true) unless day.posts_decided?
   end
@@ -70,7 +80,9 @@ class WorkDay < ApplicationRecord
 
     return false if RotationGroup.running_night_shift(now)&.first == date
 
-    ScheduleSlot.where(work_date: date).none? { |slot| slot.real_range.end > now }
+    # 勤務を分けた現場では、全部の勤務のコマで見る
+    ScheduleSlot.unscoped.where(work_date: date, rotation_group_id: RotationGroup.across_shifts.select(:id))
+                .none? { |slot| slot.real_range.end > now }
   end
 
   # 済んだ日の操作を断るときの一言(コントローラーの帯・JSON で同じ文を出す)
@@ -79,8 +91,19 @@ class WorkDay < ApplicationRecord
   end
 
   # 指定日の WorkDay を返す。無ければ空の状態で作成する。
+  # 今の勤務(Current.site_shift)の行。勤務が決まっていなければ日の行
   def self.for(date)
     find_or_create_by!(date: date)
+  rescue ActiveRecord::RecordNotUnique
+    retry
+  end
+
+  # 指定日の日の行。無ければ nil(作らない。画面で共有リンクがあるかを見るとき)
+  def self.find_day_row(date) = unscope(where: :site_shift_id).find_by(date:, site_shift_id: nil)
+
+  # 指定日の日の行(共有リンク・必要を決めた印・休憩回しの記録。先頭の「日の行と勤務の行」)。無ければ作る
+  def self.day_row(date)
+    unscope(where: :site_shift_id).find_or_create_by!(date:, site_shift_id: nil)
   rescue ActiveRecord::RecordNotUnique
     retry
   end

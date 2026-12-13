@@ -89,6 +89,10 @@ Rails.application.routes.draw do
   # 現場の登録(初めて使う人が申し込みのすぐあとに、現場名と始業・終業を決めて最初の現場を作る)
   resource :site_setup, only: %i[new create], path: "site/setup"
   resource :site_rule, only: %i[edit update]
+  # 勤務を分ける(早番・遅番など。SiteShift の先頭)。会社の管理者と、その現場の責任者が変えられる
+  resources :sites, only: [] do
+    resource :shifts, only: %i[edit update], controller: "site_shifts"
+  end
   resources :posts do
     member do
       post :toggle_activation # ★ 追加：個別の本日の必要/不要切り替え
@@ -111,6 +115,7 @@ Rails.application.routes.draw do
     end
     member do
       post :toggle_attendance # ★ 追加：個別の本日の出勤/休み切り替え
+      patch :attendance # 勤務を分けた現場で、勤務ごとの出勤を付ける・外す(site_shift_id と on)
     end
   end
 

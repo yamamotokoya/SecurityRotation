@@ -390,14 +390,14 @@ class Organization < ApplicationRecord
     user.id == primary_admin_id
   end
 
-  # 試用中の、1日・1現場の出勤の最大人数(選ぶ画面に、何人だったかを出す)
+  # 試用中の、1日・1現場の出勤の最大人数(選ぶ画面に、何人だったかを出す)。人で数える
   def trial_max_attendance
     return 0 if signup_date.nil?
 
     WorkHistory.unscoped.where(site_id: Site.unscoped.where(organization_id: id).select(:id))
                .where(work_date: signup_date..trial_ends_at.to_date).where.not(staff_id: nil)
                .where(created_at: created_at..) # 見本から切り替えた会社の、見本の出勤は数えない(schedule_made? と同じ)
-               .group(:site_id, :work_date).count.values.max.to_i
+               .group(:site_id, :work_date).distinct.count(:staff_id).values.max.to_i # 2つの勤務に入る人も1人(SiteShift の先頭)
   end
 
   # 選ぶ画面を出せる相手か(試用が終わり、まだ選んでいない、支払いを登録していない個人プラン)。
@@ -420,7 +420,7 @@ class Organization < ApplicationRecord
   private
 
   def destroy_without_tenant_scope(&)
-    Current.set(site: nil, tenant_required: nil, &)
+    Current.set(site: nil, site_shift: nil, tenant_required: nil, &)
   end
 
   def destroy_roster

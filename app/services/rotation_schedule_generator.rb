@@ -687,10 +687,15 @@ class RotationScheduleGenerator
       group.schedule_window(date)
     end
 
-    # その日の休憩回しの共有の記録を消す(一括生成で作り直す前に、古い共有で作り直さないように)
+    # その日の休憩回しの共有の記録を消す(一括生成で作り直す前に、古い共有で作り直さないように)。
+    # 勤務が決まっていれば(Current.site_shift。SiteShift の先頭)、その勤務のまとまりの記録だけを消す
+    # (記録は日の行に勤務をまたいで並ぶので、ほかの勤務の記録は残す)
     def clear_shared_relief!(group_ids, date)
       site_id = RotationGroup.unscoped.where(id: group_ids).pick(:site_id)
-      SharedReliefScheduler.save!(site_id, date, {}) if site_id
+      return unless site_id
+      return SharedReliefScheduler.drop_shared!(site_id, date, RotationGroup.ids) if Current.site_shift
+
+      SharedReliefScheduler.save!(site_id, date, {})
     end
 
     # 必要な時間の外は、ほかの班の交代・休憩回しに入る交代なしの配置か(クラスの先頭の「交代なしの配置の必要な時間の外」)。

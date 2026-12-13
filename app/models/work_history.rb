@@ -12,10 +12,17 @@
 #   同じ社員番号で名簿に入れ直しても別の人として扱い、前の出勤日数は引き継がない
 # - 出勤の一覧 CSV では「退職」として出す(RecordCsv の先頭)
 # - 名簿にいる人の行は、控えの列を空のままにする(名前などはスタッフ台帳から引く)
+#
+# ■ 勤務(site_shift_id。勤務を分けた現場だけ。SiteShift の先頭)
+# 出勤は勤務ごとに1行(同じ人・同じ日・同じ勤務は1行だけ。Staff#attend_on!)。同じ人が同じ日に2つの勤務に入ってよい。
+# 勤務の無い行は、分けていない現場の出勤(今までどおり)と、分ける前・勤務を消したあとに残った出勤。
+# 勤務を消すと勤務を空にして残す(同じ人・同じ日のほかの出勤があれば、その行は消す。SiteShift.release_histories!)。
+# 出勤の人数の上限・評価の日数は、人と日で数える(同じ人の同じ日の行がいくつあっても1人・1日。AttendanceLimit・ScoreBook)
 class WorkHistory < ApplicationRecord
   include SiteScoped
   # 名簿から消した人の行は staff_id が空
   belongs_to :staff, optional: true
+  belongs_to :site_shift, optional: true
 
   scope :retired, -> { where(staff_id: nil) }
 

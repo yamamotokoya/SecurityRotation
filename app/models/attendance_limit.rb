@@ -30,11 +30,18 @@ class AttendanceLimit
   # フラッシュに入れる、上限の案内の場面の名前(PlanGuide::KINDS)
   PLAN_GUIDE = "attendance".freeze
 
-  def attending_count = Staff.attending_on(date).count
+  # その日の出勤の人数。勤務を分けた現場でも、勤務で絞らず1日全体の人で数える
+  # (同じ人が早番と遅番に入っても1人。作り手の決め 3・4)
+  def attending_count = Staff.attending_on(date, shift: :all).count
 
   # あと count 人を出勤にできるか
   def allows_adding?(count = 1)
     limit.nil? || attending_count + count <= limit
+  end
+
+  # この人を(どれかの勤務に)出勤にできるか。その日にもう出勤している人(ほかの勤務)は人数が増えないので、いつでも付けられる
+  def allows_staff?(staff)
+    limit.nil? || Staff.attending_on(date, shift: :all).exists?(staff.id) || allows_adding?
   end
 
   # お試し中に上限を超えて出勤を付けた日など、すでに上限を超えているか

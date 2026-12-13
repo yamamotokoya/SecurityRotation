@@ -253,8 +253,36 @@ class Staff < ApplicationRecord
   # ★ 追加: 指定日に「出勤」登録されているスタッフだけを対象にする
   # (WorkHistoryが無いスタッフを含めてしまうと、自動配置では出勤者のみで
   # 構成したのに時間割生成では欠勤者まで混ざってしまう、という不整合が起きるため)
-  def self.attending_on(date = Current.work_date)
-    in_current_site.where(id: WorkHistory.where(work_date: date).select(:staff_id))
+  # shift: 勤務(SiteShift の先頭)。勤務を渡せば、その勤務の出勤だけ。nil(勤務が決まっていない・分けていない現場)と
+  # :all は1日全体(同じ人が2つの勤務に入っていても1人)
+  def self.attending_on(date = Current.work_date, shift: Current.site_shift)
+    histories = WorkHistory.where(work_date: date)
+    histories = histories.where(site_shift_id: shift.id) if shift.is_a?(SiteShift)
+    in_current_site.where(id: histories.select(:staff_id))
+  end
+
+  # 1日の勤務の合計が長くなる人を知らせる目安(作り手の決め 3。止めはしない)
+  LONG_SHIFT_MINUTES = 13 * 60
+
+  # その日に勤務の合計がこの長さを超える人 { スタッフ => 分 }(勤務を分けた現場で、2つの勤務に入った人)
+  def self.long_shift_hours_on(date = Current.work_date, over: LONG_SHIFT_MINUTES)
+    rows = WorkHistory.where(work_date: date, staff_id: in_current_site.select(:id)).where.not(site_shift_id: nil)
+                      .distinct.pluck(:staff_id, :site_shift_id)
+    shifts = SiteShift.where(id: rows.map(&:last).uniq).index_by(&:id)
+    minutes = rows.group_by(&:first).transform_values { |pairs| pairs.sum { |_, shift_id| shifts[shift_id]&.minutes.to_i } }
+    long = minutes.select { |_, total| total > over }
+    where(id: long.keys).to_h { |staff| [ staff, long[staff.id] ] }
+  end
+
+  # その日の、その勤務の出勤を付ける(on: true)・外す(on: false)(勤務を分けた現場の出勤登録。SiteShift の先頭)。
+  # 付けた・外した(もともとそうだった)ら true。付けられなければ false を返し、理由を errors に入れる:
+  # - 時間が重なる2つの勤務には、同じ人を入れない(前の日の夜勤と今日の早番のように、日をまたいで重なる勤務も)
+  # 出勤の上限(AttendanceLimit#allows_staff?)は呼ぶ側で先に確かめる。
+  # 同じ日に勤務の無い出勤(分ける前に付けた出勤)があれば、その行をこの勤務の出勤にする。
+  # 外したときは、済んでいない日なら、その勤務のその日のメンバー・コマ・名札から外し、時間割があれば
+  # 勤務の行に「時間割が前の配置のまま」の印を付ける(作り直しへ案内する。WorkDay の先頭)
+  def attend_on!(date, site_shift, on: true)
+    on ? attend_shift!(date, site_shift) : leave_shift!(date, site_shift)
   end
 
   # ★ 追加: 本日出勤しているが、どのローテーショングループにも所属していない
@@ -266,6 +294,72 @@ class Staff < ApplicationRecord
   end
 
   private
+
+  def attend_shift!(date, site_shift)
+    histories = WorkHistory.where(staff_id: id, work_date: date)
+    return true if histories.exists?(site_shift_id: site_shift&.id)
+
+    if site_shift && (clash = overlapping_shift(date, site_shift))
+      errors.add(:base, "「#{name}」さんは#{clash}に出勤になっています。時間が重なる勤務には入れられません")
+      return false
+    end
+
+    record_shift!(date, site_shift, histories)
+  end
+
+  # 出勤の行を書く。二度押しなどで、確かめたあとにほかの画面が同じ行を先に書いていたら(同じ人・同じ日・同じ勤務は
+  # 1行だけの一意の索引に当たる)、もう出勤になっているので、そのまま付けたことにする
+  def record_shift!(date, site_shift, histories = WorkHistory.where(staff_id: id, work_date: date))
+    transaction(requires_new: true) do
+      if site_shift && (blank = histories.find_by(site_shift_id: nil))
+        blank.update!(site_shift:)
+      else
+        work_histories.create!(work_date: date, site_shift:)
+      end
+    end
+    true
+  rescue ActiveRecord::RecordNotUnique
+    true
+  end
+
+  # 時間が重なる、この人のほかの勤務の出勤(前の日・次の日の勤務も見る)の書き方。無ければ nil
+  def overlapping_shift(date, site_shift)
+    WorkHistory.where(staff_id: id, work_date: (date - 1)..(date + 1)).where.not(site_shift_id: [ nil, site_shift.id ])
+               .or(WorkHistory.where(staff_id: id, work_date: [ date - 1, date + 1 ], site_shift_id: site_shift.id))
+               .includes(:site_shift).find do |history|
+      next false unless history.site_shift
+
+      offset = (history.work_date - date).to_i
+      next false unless site_shift.overlaps?(history.site_shift, day_offset: offset)
+
+      day = { -1 => "前の日の", 0 => "", 1 => "次の日の" }.fetch(offset)
+      break "#{day}#{history.site_shift.name}（#{history.site_shift.hours_label}）"
+    end
+  end
+
+  def leave_shift!(date, site_shift)
+    history = WorkHistory.find_by(staff_id: id, work_date: date, site_shift_id: site_shift&.id)
+    return true unless history
+
+    transaction do
+      history.destroy!
+      leave_shift_schedule!(date, site_shift) if site_shift && !WorkDay.closed?(date)
+    end
+    true
+  end
+
+  def leave_shift_schedule!(date, site_shift)
+    Current.set(site_shift:) do
+      groups = RotationGroup.all.select(:id)
+      slots = ScheduleSlot.where(rotation_group_id: groups, staff_id: id, work_date: date)
+      had_slots = slots.exists?
+      slots.destroy_all
+      RotationGroupStaff.where(rotation_group_id: groups, staff_id: id, work_date: date).delete_all
+      work_day = WorkDay.find_by(date:)
+      work_day&.remove_ids!(staff_ids: [ id ])
+      work_day&.update!(schedule_outdated: true) if had_slots && !work_day.schedule_outdated
+    end
+  end
 
   def site_records = (@site_records ||= {})
 

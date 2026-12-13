@@ -1,4 +1,7 @@
 class RotationGroupsController < ApplicationController
+  # 勤務を分けた現場は、勤務のタブで今の勤務(Current.site_shift)を決める。ローテーションを開いた・動かしたときは、
+  # そのローテーションの勤務にそろえる(set_rotation_group)
+  include ShiftScoped
   # 済んだ日の時間割は見るだけ(WorkDay.closed? の先頭)。ローテーションの設定(時刻・交代の間隔・ローテーション順)の
   # 保存はできるが、済んだ日の時間割は作り直さない(regenerate_schedule)
   refuse_on_closed_day only: %i[generate_schedule generate_by_code update_time_slot add_staff swap_staff_schedules]
@@ -201,7 +204,9 @@ class RotationGroupsController < ApplicationController
   def destroy
     RotationGroup.transaction do
       disband_member_posts!(@rotation_group)
-      @rotation_group.destroy
+      # 勤務を分けた現場では、ほかの勤務の写しと元も一緒に消す(写しはアプリが作るもので、利用者には1つのローテーションに見える)
+      targets = Current.site.split_shifts? ? RotationGroup.across_shifts.where(name: @rotation_group.name).to_a : [ @rotation_group ]
+      targets.each(&:destroy)
     end
     redirect_to rotation_groups_url, notice: "ローテーションを削除しました。担当していた配置場所は交代ありの配置に戻しました。"
   end
@@ -374,15 +379,10 @@ class RotationGroupsController < ApplicationController
       posts |= Post.where(rotation_type: "multi_post", rotation_group_code: rotation_group.name).to_a
     end
 
+    # 勤務を分けた現場では、元と全部の勤務に、勤務の時刻の交代ありの配置を作る(PostGroupMembership.each_shift)
     posts.each do |post|
       post.update!(rotation_type: "single_post")
-
-      RotationGroup.find_or_create_by!(name: post.name) do |g|
-        g.rotation_type = "single_post"
-        g.start_time = Current.site.default_start_time
-        g.end_time = Current.site.default_end_time
-        g.slot_duration_minutes = 30
-      end.post_ids |= [ post.id ]
+      PostGroupMembership.each_shift { RotationGroup.for_post!(post, solo: true) }
     end
   end
 
@@ -546,7 +546,9 @@ class RotationGroupsController < ApplicationController
       redirect_to url_from(params[:back_to]) || add_staff_return_path, alert: "入れるローテーションを選んでください。", status: :see_other
       return
     end
-    @rotation_group = RotationGroup.find(group_id)
+    # 勤務を分けた現場では、ほかの勤務のタブを開いたあとでも、押した表のローテーションで動くよう、勤務をまたいで探す
+    @rotation_group = (site_shifts.any? ? RotationGroup.across_shifts : RotationGroup).find(group_id)
+    follow_group_shift(@rotation_group)
   end
 
   # ［入れる］ボタン(ふつうのフォーム)から来たか。ドラッグは JSON で送り、return_to を付けない

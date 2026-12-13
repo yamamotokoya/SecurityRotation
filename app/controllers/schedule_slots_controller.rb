@@ -1,4 +1,6 @@
 class ScheduleSlotsController < ApplicationController
+  # 勤務を分けた現場は、動かすコマのローテーションの勤務にそろえる(ShiftScoped)
+  include ShiftScoped
   include ScheduleChangeRecording
   # D(要注意)の人を手動で重要な配置場所のコマに入れたときの知らせ
   include CautionPlacementAlert
@@ -34,7 +36,7 @@ class ScheduleSlotsController < ApplicationController
   # SharedReliefScheduler#write_memberships と同じ決め)。元のローテーションに残すと、共有リンクのローテーションごとの表で、
   # 休む人が自分の表とその表の2つに出てしまう(2026-12-11 新しく使い始めた人の目線の確かめ。救護室の人と休憩の人の入れ替え)
   def swap
-    target_slot = ScheduleSlot.find(params[:target_slot_id])
+    target_slot = find_slot_across_shifts(params[:target_slot_id])
 
     if (message = swap_error(@schedule_slot, target_slot))
       render json: { status: "error", message: }, status: :unprocessable_entity
@@ -165,8 +167,16 @@ class ScheduleSlotsController < ApplicationController
   # 済んだ日かどうかも、動かすコマの日付で見る
   def closed_day_date = @schedule_slot&.work_date || Current.work_date
 
+  # 勤務を分けた現場では、別のタブで勤務を切り替えたあと(セッションの勤務が変わったあと)でも、
+  # 押したコマを探せるよう、勤務をまたいで探す(今の現場のコマだけ)。そのあと、コマのローテーションの勤務にそろえる
   def set_schedule_slot
-    @schedule_slot = ScheduleSlot.find(params[:id])
+    @schedule_slot = find_slot_across_shifts(params[:id])
+    follow_group_shift(RotationGroup.unscoped.find_by(id: @schedule_slot.rotation_group_id, site_id: Current.site.id))
+  end
+
+  # 今の現場の、全部の勤務のコマから探す(ほかの現場・会社のコマは見つからない)
+  def find_slot_across_shifts(id)
+    ScheduleSlot.unscoped.where(rotation_group_id: RotationGroup.unscoped.where(site_id: Current.site&.id).select(:id)).find(id)
   end
 
   # 入れ替えで休憩・待機のコマに入る人のローテーション。その日のほかのコマがいちばん多いローテーション
@@ -183,12 +193,15 @@ class ScheduleSlotsController < ApplicationController
 
   def swap_error(slot_a, slot_b)
     return "別の日の時間割とは入れ替えられません。" if slot_a.work_date != slot_b.work_date
+    return "別の勤務の時間割とは入れ替えられません。" if shift_id_of(slot_a) != shift_id_of(slot_b)
     return OPEN_POST_SWAP_MESSAGE if open_post_slot?(slot_a) || open_post_slot?(slot_b)
     if slot_a.rotation_group_id != slot_b.rotation_group_id && slot_a.real_range != slot_b.real_range
       return "別のローテーションとは、時間帯がまったく同じコマどうしでのみ入れ替えられます。"
     end
     "この入れ替えを行うと同じ時間帯に同じスタッフが重複して配置されてしまいます。" if double_booking?(slot_a, slot_b)
   end
+
+  def shift_id_of(slot) = RotationGroup.unscoped.where(id: slot.rotation_group_id).pick(:site_shift_id)
 
   # 入れ替え後、どちらかのスタッフが同じ時間帯の別の枠にも重複して配置されてしまわないか確認する
   # （例: 8:30-9:00の田中 と 9:00-9:30の佐藤 を入れ替えると、

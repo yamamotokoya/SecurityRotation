@@ -81,7 +81,7 @@ class SampleData
         group.destroy unless group.schedule_slots.exists?
       end
 
-      WorkDay.find_each { |work_day| work_day.remove_ids!(post_ids:, staff_ids:) }
+      WorkDay.unscope(where: :site_shift_id).find_each { |work_day| work_day.remove_ids!(post_ids:, staff_ids:) }
     end
   end
 end

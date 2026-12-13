@@ -15,11 +15,33 @@
     <div class="day-posts-title">
       <h1 class="page-title"><%= work_day_word %>の出勤登録</h1>
     </div>
+    <% unless @split %>
     <p class="day-posts-total attendance-total">
       出勤 <strong><%= attending %></strong>人 <span class="attendance-total-sep" aria-hidden="true">／</span> <span title="その日の必要な配置場所に、同時に要る人数（休憩回しの人は入りません）">必要</span> <strong><%= @plan_required %></strong>人
       <% if @plan_shortage %><span class="attendance-short">あと<%= @plan_shortage[:short] %>人</span><% end %>
     </p>
+    <% end %>
   </div>
+  <%# 勤務を分けた現場(SiteShift の先頭)は、勤務ごとの出勤・必要人数と合計 %>
+  <% if @split %>
+    <ul class="shift-totals" aria-label="勤務ごとの出勤">
+      <% @shift_summaries.each do |summary| %>
+        <li class="shift-total<%= " is-short" if summary[:shortage] %>">
+          <span class="shift-total-name"><%= summary[:shift].name %></span>
+          <span class="shift-total-hours"><%= summary[:shift].hours_label %></span>
+          <span class="shift-total-count">
+            出勤 <strong><%= summary[:attending] %></strong>人<span class="attendance-total-sep" aria-hidden="true">／</span><span title="その勤務の時間に、必要な配置場所に同時に要る人数（休憩回しの人は入りません）">必要</span> <strong><%= summary[:required] %></strong>人
+            <% if summary[:shortage] %><span class="attendance-short">あと<%= summary[:shortage][:short] %>人</span><% end %>
+          </span>
+        </li>
+      <% end %>
+      <li class="shift-total shift-total-sum">
+        <span class="shift-total-name">合計</span>
+        <span class="shift-total-count">出勤 <strong><%= attending %></strong>人<% if @attendance_limit %><span class="attendance-total-sep" aria-hidden="true">／</span>1日<%= @attendance_limit %>人まで<% end %></span>
+        <small class="shift-total-note">2つの勤務に入る人も1人と数えます</small>
+      </li>
+    </ul>
+  <% end %>
   <%# 説明はこの1行だけ(「この画面でやること」の枠と同じことを2回書かない。配置場所の画面と同じ。2026-11-21 作り手の指摘) %>
   <% if @add_mode %>
     <%# 時間割の画面の［スタッフを追加する］から来たとき(StaffsController#load_schedule_additions) %>
@@ -37,7 +59,11 @@
     <%# 済んだ日(WorkDay.closed? の先頭)は、出勤の付け忘れを直すだけ。時間割は変わらない %>
     <%= render "shared/closed_day_note", text: "出勤の付け忘れは直せます（時間割は変わりません）。" %>
   <% else %>
+    <% if @split %>
+      <p class="page-subtitle day-posts-lead"><%= work_day_word %>来る人の、入る勤務のスイッチを押して「出勤」にします（どれも付けなければ休み）。同じ人が2つの勤務に入ることもできます。スイッチは押すとすぐ保存されます。付け終わったら、［配置から時間割まで作る］を押します。</p>
+    <% else %>
     <p class="page-subtitle day-posts-lead"><%= work_day_word %>来る人のスイッチを押して「出勤」にします。スイッチは押すとすぐ保存されます。休みの人をまとめて出勤にするときは、チェックを付けて下の［チェックをつけた人を出勤にする］を押します。付け終わったら、［配置から時間割まで作る］を押します。</p>
+    <% end %>
     <% if @unplaced_ids.any? %>
       <p class="schedule-add-alert" role="status"><%= icon(:alert, small: true) %><span>時間割を作ったあとに出勤にした人が<strong><%= @unplaced_ids.size %>人</strong>います。その人の行の「時間割に追加」で、どのローテーションに入るかを決めてください。</span></p>
     <% end %>
@@ -51,14 +77,28 @@
   <% else %>
     <%# 出勤がまだ0人の日に、前の日(直近で出勤のあった日)と同じ人をまとめて出勤にする(StaffsController#attend_previous)。
         毎朝の最初の一手だが、この画面のオレンジは仕上げの［配置から時間割まで作る］なので、ここは紺の枠のボタンにする %>
-    <% if @previous_date && @previous_count.positive? %>
+    <% if @previous_date && (@previous_count.positive? || @previous_undecided.to_i.positive?) %>
       <% previous_label = japanese_date_label(@previous_date) %>
       <section class="previous-attendance" aria-labelledby="previous-attendance-title">
         <div class="previous-attendance-text">
           <h2 id="previous-attendance-title">前の日と同じ人で始める</h2>
-          <p><%= previous_label %>に出勤した<strong><%= @previous_count %>人</strong>を、まとめて「出勤」にします。来ない人は、あとでその人のスイッチを押して休みにします。</p>
+          <% if @split && @previous_count.zero? %>
+            <%# 写せる人が0人(前の日が全員、勤務を分ける前の出勤)のときは、「0人を出勤にします」とは書かない %>
+            <p class="previous-attendance-undecided"><%= @previous_undecided %>人は勤務が決まっていないので、スイッチで選んでください。</p>
+          <% else %>
+            <% if @split %>
+              <p><%= previous_label %>に出勤した<strong><%= @previous_count %>人</strong>を、同じ勤務でまとめて「出勤」にします。来ない人は、あとでその勤務のスイッチを押して休みにします。</p>
+            <% else %>
+            <p><%= previous_label %>に出勤した<strong><%= @previous_count %>人</strong>を、まとめて「出勤」にします。来ない人は、あとでその人のスイッチを押して休みにします。</p>
+            <% end %>
+            <% if @previous_undecided.to_i.positive? %>
+              <p class="previous-attendance-undecided"><%= @previous_undecided %>人は勤務が決まっていない（勤務を分ける前の出勤）ので、出勤にしません。スイッチで選んでください。</p>
+            <% end %>
+          <% end %>
         </div>
-        <% if AttendanceLimit.new.allows_adding?(@previous_count) %>
+        <% if @previous_count.zero? %>
+          <%# 勤務を分けた現場で、前の日が全員分ける前の出勤だったとき。ボタンは出さない %>
+        <% elsif AttendanceLimit.new.allows_adding?(@previous_count) %>
           <%= button_to attend_previous_staffs_path, class: "btn btn-outline",
                 form: { class: "previous-attendance-form", data: { turbo_confirm: "#{previous_label}に出勤した#{@previous_count}人を、#{work_day_word}の「出勤」にします。よろしいですか？" } } do %>
             <%= icon(:check, small: true) %>前の日と同じ人を出勤にする（<%= @previous_count %>人）
@@ -89,7 +129,12 @@
           <input type="checkbox" data-bulk-select-target="all" data-action="bulk-select#toggleAll">
           休みの人を全て出勤にする
         </label>
+        <%# 勤務を分けた現場は、チェックが出ている人(どの勤務にも出勤していない人)の数を出す %>
+        <% if @split %>
+          <span class="switch-meta"><%= @staffs.count { |staff| !@attending_ids.include?(staff.id) } %>名</span>
+        <% else %>
         <span class="switch-meta"><%= @filter.active? ? "#{@site_staff_count}名中 #{@staffs.size}名" : "#{@staffs.size}名" %></span>
+        <% end %>
       </div>
       <% if @staffs.empty? %>
         <p class="attendance-empty">「<%= @filter.name %>」に当てはまるスタッフはいません。</p>
@@ -102,7 +147,17 @@
           長い一覧の途中でも押せるよう、一覧を見ている間は画面の下に付いてくる %>
       <%= form_with url: attend_staffs_path, id: "bulk-attend-form", class: "bulk-attend-bar",
             data: { turbo_confirm: "チェックを付けた人を出勤にします。よろしいですか？" } do |f| %>
+        <% if @split %>
+          <%# 勤務を分けた現場は、どの勤務に出勤にするかを選ぶ %>
+          <label class="bulk-attend-shift">
+            <span>勤務</span>
+            <%= select_tag :site_shift_id, options_for_select(@shifts.map { |shift| [ "#{shift.name}（#{shift.hours_label}）", shift.id ] }, (Current.site_shift || SiteShift.current_for(Current.site))&.id),
+                  id: "bulk_attend_shift", class: "form-control" %>
+          </label>
+          <span class="form-help">チェックした人を、選んだ勤務に出勤にします。</span>
+        <% else %>
         <span class="form-help">チェックした人をまとめて出勤にします。休みに戻すときは、その人のスイッチを押してください。</span>
+        <% end %>
         <button type="submit" class="btn btn-outline btn-sm" data-bulk-select-target="submit">チェックをつけた人を出勤にする<span data-bulk-select-target="count"></span></button>
       <% end %>
     </div>
@@ -120,13 +175,24 @@
     <div class="daily-plan-card">
       <div class="daily-plan-text">
         <strong>出勤を付け終わったら</strong>
+        <% if @split %>
+          <span class="daily-plan-count">勤務ごと（<%= @shifts.map(&:name).join("・") %>）に、配置と時間割を作ります。</span>
+        <% else %>
         <span class="daily-plan-count">出勤 <%= attending %>人 ／ 必要な配置場所 <%= @plan_posts_count %>カ所（必要人数 <%= @plan_required %>人）</span>
+        <% end %>
         <%# 出勤が必要人数より多いのに配置の画面で注意が出る、と見えるので数え方を添える(2026-12-04 本番の画面の見直し) %>
         <small class="daily-plan-count-note">必要人数は、配置場所に同時に要る人数です。休憩回しの人は入らないので、交代で休憩を回すには、これより多い出勤が要ることがあります。</small>
       </div>
-      <% confirm = ("#{work_day_word}の配置と時間割を作り直します。手動で動かした配置や、時間割で手動で変えた分は元に戻ります。よろしいですか？" if @plan_redo) %>
+      <%# 勤務を分けた現場では、ここのボタンは全部の勤務を作る(配置の画面の勤務のタブのボタンは、その勤務だけ)。どれを作るかを確かめの文に書く %>
+      <% plan_target = @split ? "全部の勤務（#{@shifts.map(&:name).join("・")}）の" : "" %>
+      <% confirm = ("#{work_day_word}の#{plan_target}配置と時間割を作り直します。手動で動かした配置や、時間割で手動で変えた分は元に戻ります。よろしいですか？" if @plan_redo) %>
+      <% confirm ||= "#{plan_target}配置と時間割を作ります。よろしいですか？" if @split %>
       <%# 出勤者が足りない日は、配置の画面と同じく、足りない人数を先に知らせてから確かめる %>
       <% confirm = "#{plan_shortage_message(@plan_shortage)}#{confirm || "このまま配置と時間割を作りますか？"}" if @plan_shortage %>
+      <%# 勤務を分けた現場は、足りない勤務ごとに知らせる %>
+      <% if @split && (short = @shift_summaries.select { |summary| summary[:shortage] }).any? %>
+        <% confirm = "#{short.map { |summary| "#{summary[:shift].name}は出勤者が#{summary[:shortage][:short]}人足りません。" }.join}#{confirm || "このまま配置と時間割を作りますか？"}" %>
+      <% end %>
       <%= button_to "配置から時間割まで作る", daily_plan_rotation_path, class: "btn btn-primary",
             form: { class: "daily-plan-form", data: { turbo_confirm: confirm }.compact } %>
     </div>

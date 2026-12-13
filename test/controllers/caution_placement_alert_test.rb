@@ -12,6 +12,8 @@ class CautionPlacementAlertTest < ActionDispatch::IntegrationTest
     [ @gate, @lot ].each { |post| post.post_activations.create!(active_date: @date) }
     @careful = Staff.create!(name: "大川", grade_override: "D")
     @plain = Staff.create!(name: "小池")
+    # 名札を動かせるのは、その日に出勤している人だけ(RotationsController#update)
+    [ @careful, @plain ].each { |staff| staff.work_histories.create!(work_date: @date) }
   end
 
   def share_page_body

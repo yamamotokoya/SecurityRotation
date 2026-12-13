@@ -7,7 +7,7 @@
 %>
 <% is_working = @attending_ids.include?(staff.id) %>
 <% schedule_add = is_working && @unplaced_ids.include?(staff.id) %>
-<li class="switch-row attendance-row<%= " is-working" if is_working %><%= " has-schedule-add" if schedule_add %>" id="<%= dom_id(staff) %>">
+<li class="switch-row attendance-row<%= " attendance-row-shifts" if @split %><%= " is-working" if is_working %><%= " has-schedule-add" if schedule_add %>" id="<%= dom_id(staff) %>">
   <span class="attendance-pick">
     <% unless is_working %>
       <%= check_box_tag "staff_ids[]", staff.id, false, id: "pick_staff_#{staff.id}", form: "bulk-attend-form",
@@ -24,6 +24,32 @@
     <% if is_working %><%= returning_badge(@score_book, staff) %><% end %>
     <% if staff.name_kana %><span class="staff-kana"><%= staff.name_kana %></span><% end %>
   </div>
+  <% if @split %>
+    <%# 勤務を分けた現場(SiteShift の先頭)。勤務ごとのスイッチ(どれも付けなければ休み。同じ人が2つの勤務に入ってよい) %>
+    <% shift_ids = @shift_ids_by_staff[staff.id] || [] %>
+    <div class="shift-switches" role="group" aria-label="<%= staff.name %>さんの勤務">
+      <% @shifts.each do |shift| %>
+        <% on = shift_ids.include?(shift.id) %>
+        <%= button_to attendance_staff_path(staff), method: :patch, params: { site_shift_id: shift.id, on: on ? "0" : "1" },
+              form: { class: "shift-switch-form", data: { turbo_frame: "_top", save_toast: true } },
+              class: "shift-switch#{" is-on" if on}", role: "switch",
+              aria: { checked: on.to_s, label: "#{staff.name}さんの#{shift.name}（#{shift.hours_label}）" },
+              title: on ? "押すと#{shift.name}を休みにします" : "押すと#{shift.name}に出勤にします" do %>
+          <span class="shift-switch-box" aria-hidden="true"><%= icon(:check, small: true) %></span><span class="shift-switch-name"><%= shift.name %></span>
+        <% end %>
+      <% end %>
+    </div>
+    <% error = flash[:attendance_error] %>
+    <% if error.is_a?(Hash) && error["staff_id"].to_i == staff.id %>
+      <p class="attendance-row-note is-error" role="alert"><%= icon(:alert, small: true) %><span><%= error["message"] %></span></p>
+    <% end %>
+    <% if @undecided_ids.include?(staff.id) %>
+      <p class="attendance-row-note">勤務を分ける前に出勤にした人です。入る勤務のスイッチを選んでください。</p>
+    <% end %>
+    <% if (minutes = @long_shift_minutes[staff.id]) %>
+      <p class="attendance-row-note is-warn"><%= icon(:alert, small: true) %><span>勤務が合わせて<%= hours_length_label(minutes) %>になります。休憩や交代を確かめてください。</span></p>
+    <% end %>
+  <% else %>
   <%= button_to toggle_attendance_staff_path(staff), method: :post,
         form: { class: "day-switch-form", data: { turbo_frame: "_top", save_toast: true } },
         class: "day-switch day-switch-#{is_working ? 'on' : 'off'} attendance-switch", role: "switch",
@@ -31,6 +57,7 @@
         title: is_working ? "押すと休みにします" : "押すと出勤にします" do %>
     <span class="day-switch-text" aria-hidden="true"><%= is_working ? "出勤" : "休み" %></span>
     <span class="day-switch-track" aria-hidden="true"><span class="day-switch-knob"></span></span>
+  <% end %>
   <% end %>
   <%= render "schedule_add", staff: staff if schedule_add %>
 </li>

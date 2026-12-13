@@ -80,7 +80,8 @@ class AttendanceScreensTest < ActionDispatch::IntegrationTest
     assert_select ".nav-settings-panel a[href=?]", manage_posts_path, text: "配置場所の登録・編集"
     assert_select ".nav-settings-panel a[href=?]", rotation_groups_path, text: "ローテーションの登録・編集"
     # 資格だけのページは無くした(配置場所・スタッフの編集でその場で登録する。2026-12-04)
-    assert_equal %w[スタッフの登録・編集 配置場所の登録・編集 ローテーションの登録・編集 会社の設定],
+    # 勤務の分け方(早番・遅番など)は、現場の責任者も変えられるので設定▾の中に置く(2026-12-11)
+    assert_equal %w[スタッフの登録・編集 配置場所の登録・編集 ローテーションの登録・編集 勤務の分け方 会社の設定],
                  css_select(".nav-settings-panel a").map { |a| a.text.strip }
     assert_select ".nav-settings-panel a[href=?]", organization_path, text: "会社の設定"
     assert_select ".nav-settings-panel a", text: "お支払い", count: 0 # complimentary の会社

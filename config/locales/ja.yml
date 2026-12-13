@@ -14,6 +14,7 @@ ja:
       schedule_override: 時間割の個別の変更
       schedule_slot: 時間割の枠
       site: 現場
+      site_shift: 勤務
       staff: スタッフ
       staff_report: スタッフからの報告
       trouble_report: トラブル報告
@@ -83,6 +84,14 @@ ja:
         grade_a_days: 「A」になる出勤日数
         grade_drop_gap_days: 1段下げる、あいた日数
         rules_text: 現場のルール
+        site_shifts: 勤務
+        site_shifts/name: 勤務の名前
+        site_shifts/start_time: 勤務の始まり
+        site_shifts/end_time: 勤務の終わり
+      site_shift:
+        name: 勤務の名前
+        start_time: 勤務の始まり
+        end_time: 勤務の終わり
       staff_report:
         body: 報告
         reporter_name: 名前

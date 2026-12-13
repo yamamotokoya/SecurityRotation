@@ -18,6 +18,8 @@ class StaffsController < ApplicationController
     # 出勤者が足りないときは、押す前の確認に配置の画面と同じ一文を出す
     @plan_shortage = DailyPlanBuilder.staff_shortage(plan_posts, @attending_ids.size)
     @plan_redo = Current.work_day.assignments.present? || ScheduleSlot.where(work_date: Current.work_date).exists?
+    # 勤務を分けた現場(SiteShift の先頭)は、勤務ごとの出勤・必要人数と、1人ずつ勤務ごとのスイッチ
+    load_shift_attendance if split_site?
     # 毎朝使うのは名前で探すことだけ。並び順は現場の既定のまま
     @filter = StaffListFilter.new(staffs, params.permit(:name))
     staffs = @filter.filtered
@@ -173,6 +175,8 @@ class StaffsController < ApplicationController
   # ★ 追加：本日の出勤/休み切り替えアクション
   # チェックを付けた人をまとめて出勤にする。休みに戻すのは1人ずつ(toggle_attendance)
   def attend
+    return attend_shift_bulk if split_site?
+
     attending_ids = Staff.attending_on(Current.work_date).select(:id)
     staffs = Staff.in_current_site.where(id: Array(params[:staff_ids]).compact_blank).where.not(id: attending_ids).to_a
     return redirect_back(fallback_location: staffs_path, alert: "出勤にする人を選んでください。") if staffs.empty?
@@ -196,6 +200,8 @@ class StaffsController < ApplicationController
   # まだ0人のときだけ出す(staffs/index)。間違えたら、その人のスイッチで1人ずつ休みに戻せる。
   # 無料プランの上限を超えるときは、まとめて出勤にする(attend)と同じく、1人も付けずに理由を出す
   def attend_previous
+    return attend_previous_shifts if split_site?
+
     previous = WorkHistory.last_date_before(Current.work_date)
     staffs = previous ? Staff.attending_on(previous).where.not(id: Staff.attending_on(Current.work_date).select(:id)).to_a : []
     if staffs.empty?
@@ -217,6 +223,9 @@ class StaffsController < ApplicationController
 
   def toggle_attendance
     @staff = Staff.in_current_site.find(params[:id])
+    if split_site?
+      return redirect_back fallback_location: staffs_path, alert: "勤務を分けた現場では、名前の横の勤務ごとのスイッチで出勤を付けます。"
+    end
     today_work = @staff.work_histories.find_by(work_date: Current.work_date)
 
     limit = AttendanceLimit.new
@@ -228,7 +237,7 @@ class StaffsController < ApplicationController
       today_work.destroy
       flash_msg = "「#{@staff.name}」さんを#{helpers.work_day_word}の『休み』に変更しました。"
     else
-      @staff.work_histories.create!(work_date: Current.work_date)
+      @staff.attend_on!(Current.work_date, nil) # 二度押しで同じ行が先にできていても例外にしない(一意の索引)
       flash_msg = "「#{@staff.name}」さんを#{helpers.work_day_word}の『出勤』に変更しました！"
       other_sites = Site.where(id: WorkHistory.unscoped.where(staff: @staff, work_date: Current.work_date)
         .where.not(site_id: Current.site.id).select(:site_id)).pluck(:name)
@@ -241,6 +250,37 @@ class StaffsController < ApplicationController
     redirect_back fallback_location: staffs_path, notice: flash_msg
   end
 
+
+  # 勤務を分けた現場の、勤務ごとの出勤のスイッチ(site_shift_id と on。SiteShift の先頭)。
+  # 同じ人が2つの勤務に入ってよい(作り手の決め 3)。時間が重なる勤務には入れられず、その理由を名前の下に出す。
+  # 勤務の合計が長くなる人は知らせる(止めない。Staff.long_shift_hours_on)
+  def attendance
+    @staff = Staff.in_current_site.find(params[:id])
+    shift = Current.site.shift_list.find { |candidate| candidate.id.to_s == params[:site_shift_id].to_s }
+    return redirect_back(fallback_location: staffs_path, alert: "勤務を選んでください。") unless shift
+
+    on = params[:on] == "1"
+    limit = AttendanceLimit.new
+    if on && !limit.allows_staff?(@staff)
+      return redirect_back fallback_location: staffs_path, alert: limit.message, flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
+    end
+
+    unless @staff.attend_on!(Current.work_date, shift, on:)
+      message = full_sentences(@staff.errors[:base])
+      flash[:attendance_error] = { "staff_id" => @staff.id, "message" => message }
+      return redirect_back fallback_location: staffs_path, alert: message
+    end
+
+    if on
+      flash[:notice] = "「#{@staff.name}」さんを#{helpers.work_day_word}の#{shift.name}に『出勤』にしました。"
+      alerts = [ other_site_alert(@staff), long_shift_alert(@staff) ].compact
+      flash[:alert] = alerts.join(" ") if alerts.any?
+    else
+      flash[:notice] = "「#{@staff.name}」さんの#{helpers.work_day_word}の#{shift.name}を『休み』にしました。"
+    end
+    redirect_back fallback_location: staffs_path
+  end
+
   private
     # まだ出勤が0人の日に［前の日と同じ人を出勤にする］を出すための、前の日(直近で出勤のあった日)とその人数(attend_previous)。
     # 時間割に人を足しているとき・済んだ日は出さない
@@ -248,13 +288,156 @@ class StaffsController < ApplicationController
       return if @attending_ids.any? || @add_mode || work_day_closed?
 
       @previous_date = WorkHistory.last_date_before(Current.work_date)
-      @previous_count = @previous_date ? Staff.attending_on(@previous_date).count : 0
+      if @split && @previous_date
+        plan = previous_shift_plan(@previous_date)
+        @previous_count = plan[:pairs].map(&:first).uniq.size
+        @previous_undecided = plan[:undecided]
+      else
+        @previous_count = @previous_date ? Staff.attending_on(@previous_date).count : 0
+      end
+    end
+
+    def split_site? = Current.site.split_shifts?
+
+    # 勤務ごとの出勤の人数と必要人数(勤務の時間で数える。DailyPlanBuilder.staff_shortage と同じ数え方)、
+    # 1人ずつの出勤している勤務、勤務が決まっていない人(分ける前に付けた出勤)、勤務の合計が長い人
+    def load_shift_attendance
+      @split = true
+      @shifts = Current.site.shift_list
+      pairs = WorkHistory.where(work_date: Current.work_date, staff_id: Staff.in_current_site.select(:id)).distinct.pluck(:staff_id, :site_shift_id)
+      @shift_ids_by_staff = pairs.group_by(&:first).transform_values { |rows| rows.map(&:last) }
+      @undecided_ids = @shift_ids_by_staff.select { |_, ids| ids.compact.empty? }.keys.to_set
+      @shift_summaries = @shifts.map do |shift|
+        Current.set(site_shift: shift) do
+          posts = Post.active_on(Current.work_date).to_a
+          attending = pairs.count { |_, shift_id| shift_id == shift.id }
+          { shift:, attending:, required: Post.peak_need(posts, *shift.window),
+            shortage: DailyPlanBuilder.staff_shortage(posts, attending, *shift.window) }
+        end
+      end
+      @plan_shortage = nil
+      @long_shift_minutes = Staff.long_shift_hours_on(Current.work_date).transform_keys(&:id)
+      @attendance_limit = AttendanceLimit.new.limit
+    end
+
+    # まとめて出勤(勤務を分けた現場)。選んだ勤務に、チェックを付けた人を出勤にする
+    def attend_shift_bulk
+      shift = Current.site.shift_list.find { |candidate| candidate.id.to_s == params[:site_shift_id].to_s }
+      return redirect_back(fallback_location: staffs_path, alert: "出勤にする勤務を選んでください。") unless shift
+
+      staffs = Staff.in_current_site.where(id: Array(params[:staff_ids]).compact_blank)
+                    .where.not(id: Staff.attending_on(Current.work_date, shift:).select(:id)).to_a
+      return redirect_back(fallback_location: staffs_path, alert: "出勤にする人を選んでください。") if staffs.empty?
+
+      return if refuse_over_limit(staffs, "#{staffs.size}人を選びましたが、")
+
+      attended, failed = attend_shift_all!(staffs.map { |staff| [ staff, shift ] })
+      if attended.any?
+        names = attended.map { |staff, _| "「#{staff.name}」さん" }
+        flash[:notice] = "#{names.first(3).join('、')}#{"ほか#{names.size - 3}名" if names.size > 3}を#{helpers.work_day_word}の#{shift.name}に『出勤』にしました。"
+      end
+      flash[:alert] = [ flash[:alert], failed.presence&.join(" ") ].compact.join(" ").presence
+      redirect_back fallback_location: staffs_path
+    end
+
+    # 前の日と同じ人を、前の日と同じ勤務で出勤にする(勤務を分けた現場)。
+    # 前の日が分ける前だった人(勤務の無い出勤)は出勤にせず、スイッチで選んでもらう(作り手の決め 8)
+    def attend_previous_shifts
+      previous = WorkHistory.last_date_before(Current.work_date)
+      unless previous
+        return redirect_back(fallback_location: staffs_path, alert: "前に出勤した日が見つかりません。来る人の勤務のスイッチを押して「出勤」にしてください。")
+      end
+
+      plan = previous_shift_plan(previous)
+      if plan[:pairs].empty?
+        message = plan[:undecided].positive? ? "#{helpers.japanese_date_label(previous)}の#{undecided_message(plan[:undecided])}" : "#{helpers.japanese_date_label(previous)}に出勤した人は、もう全員出勤になっています。"
+        return redirect_back(fallback_location: staffs_path, alert: message)
+      end
+
+      staffs = plan[:pairs].map(&:first).uniq
+      return if refuse_over_limit(staffs, "前の日の#{staffs.size}人を出勤にすると上限を超えます。", suffix: "来る人のスイッチを1人ずつ押してください。")
+
+      attended, failed = attend_shift_all!(plan[:pairs])
+      count = attended.map(&:first).uniq.size
+      notice = "#{helpers.japanese_date_label(previous)}と同じ勤務で#{count}人を#{helpers.work_day_word}の『出勤』にしました。来ない人は、その勤務のスイッチを押して休みにしてください。"
+      notice += undecided_message(plan[:undecided]) if plan[:undecided].positive?
+      flash[:notice] = notice
+      flash[:alert] = [ flash[:alert], failed.presence&.join(" ") ].compact.join(" ").presence
+      redirect_back fallback_location: staffs_path
+    end
+
+    # 前の日の出勤から、写す [スタッフ, 勤務] と、勤務が決まっていない(分ける前の)人の数
+    def previous_shift_plan(previous)
+      shifts = Current.site.shift_list.index_by(&:id)
+      rows = WorkHistory.where(work_date: previous, staff_id: Staff.in_current_site.select(:id)).distinct.pluck(:staff_id, :site_shift_id)
+      today = WorkHistory.where(work_date: Current.work_date).pluck(:staff_id, :site_shift_id).to_set
+      staffs = Staff.in_current_site.where(id: rows.map(&:first)).index_by(&:id)
+      pairs = rows.filter_map do |staff_id, shift_id|
+        next unless shifts[shift_id] && staffs[staff_id] && !today.include?([ staff_id, shift_id ])
+
+        [ staffs[staff_id], shifts[shift_id] ]
+      end
+      attending_today = today.map(&:first).to_set
+      undecided = rows.group_by(&:first).count do |staff_id, staff_rows|
+        staff_rows.none? { |_, shift_id| shifts[shift_id] } && !attending_today.include?(staff_id)
+      end
+      { pairs:, undecided: }
+    end
+
+    def undecided_message(count) = "#{count}人は勤務が決まっていないので、スイッチで選んでください。"
+
+    # 出勤の上限(1日の人数。勤務を合わせて人で数える)を超えるなら、理由を出して true
+    def refuse_over_limit(staffs, lead, suffix: "")
+      limit = AttendanceLimit.new
+      new_count = staffs.count { |staff| !Staff.attending_on(Current.work_date, shift: :all).exists?(staff.id) }
+      return false if limit.allows_adding?(new_count)
+
+      left = [ limit.limit - limit.attending_count, 0 ].max
+      redirect_back fallback_location: staffs_path, alert: "#{lead}あと#{left}人までしか出勤にできません。#{limit.message}#{suffix}",
+                    flash: { plan_guide: AttendanceLimit::PLAN_GUIDE }
+      true
+    end
+
+    # [スタッフ, 勤務] を出勤にする。[出勤にできた組, 付けられなかった理由] を返す
+    def attend_shift_all!(pairs)
+      attended = []
+      failed = []
+      WorkHistory.transaction do
+        pairs.each do |staff, shift|
+          if staff.attend_on!(Current.work_date, shift)
+            attended << [ staff, shift ]
+          else
+            failed << full_sentences(staff.errors[:base])
+          end
+        end
+      end
+      people = attended.map(&:first).uniq
+      alerts = people.filter_map { |staff| other_site_alert(staff) } + people.filter_map { |staff| long_shift_alert(staff) }
+      flash[:alert] = alerts.join(" ") if alerts.any?
+      [ attended, failed ]
+    end
+
+    # 出勤を断った理由(Staff#attend_on! の errors[:base])を、文の終わりに「。」を付けて並べる
+    def full_sentences(messages)
+      messages.map { |message| message.to_s.end_with?("。") ? message.to_s : "#{message}。" }.join(" ")
+    end
+
+    # 同じ日にほかの現場でも出勤になっている人の知らせ
+    def other_site_alert(staff)
+      names = Site.where(id: WorkHistory.unscoped.where(staff:, work_date: Current.work_date).where.not(site_id: Current.site.id).select(:site_id)).pluck(:name)
+      "「#{staff.name}」さんは、同じ日に「#{names.join('」「')}」にも出勤になっています。" if names.any?
+    end
+
+    # 勤務の合計が長くなる人の知らせ(止めない)
+    def long_shift_alert(staff)
+      minutes = Staff.long_shift_hours_on(Current.work_date)[staff]
+      "「#{staff.name}」さんは、#{helpers.work_day_word}の勤務が合わせて#{helpers.hours_length_label(minutes)}になります。休憩や交代を確かめてください。" if minutes
     end
 
     # まとめて出勤にし、同じ日にほかの現場でも出勤になっている人がいれば知らせる(attend・attend_previous)
     def attend_all!(staffs)
       WorkHistory.transaction do
-        staffs.each { |staff| staff.work_histories.create!(work_date: Current.work_date) }
+        staffs.each { |staff| staff.attend_on!(Current.work_date, nil) }
       end
       elsewhere = WorkHistory.unscoped.where(staff: staffs, work_date: Current.work_date).where.not(site_id: Current.site.id)
         .includes(:staff, :site).map { |work| "「#{work.staff.name}」さん（#{work.site.name}）" }
@@ -411,7 +594,8 @@ class StaffsController < ApplicationController
     end
 
     # 確認画面の「この日の出勤にもする」。チェック欄が無い(古い画面から送られた)ときは出勤にする
-    def attend_param? = params[:attend] != "0"
+    # 勤務を分けた現場では、どの勤務か分からないので出勤にしない(出勤登録の画面で勤務ごとに付ける)
+    def attend_param? = params[:attend] != "0" && !split_site?
 
     def attendance_skipped_message(skipped)
       "#{skipped}人は名簿にだけ入れ、出勤にはしていません。#{AttendanceLimit.new.message}"

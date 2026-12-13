@@ -9,15 +9,20 @@
 # 「時間割は前の配置のまま」の知らせ(WorkDay#schedule_outdated・#schedule-outdated)が出るので、その所へ戻す
 # (切り替えの所へ戻すと、知らせが画面の外になって見えなかった)
 class ReliefSettingsController < ApplicationController
+  include ShiftScoped
   def update
     shared = params[:shared_relief] == "1"
     Current.site.update!(shared_relief: shared)
-    schedule_exists = ScheduleSlot.where(work_date: Current.work_date).exists?
-    work_day = WorkDay.find_by(date: Current.work_date)
+    # 時間割があるかは、その日の全部の勤務で見る(勤務を分けた現場で、今のタブの勤務に時間割が無くても、ほかの勤務にあれば印を付ける)
+    schedule_exists = ScheduleSlot.unscoped.where(work_date: Current.work_date, rotation_group_id: RotationGroup.across_shifts.select(:id)).exists?
+    # 勤務を分けた現場では、その日の全部の行(日の行と勤務ごとの行)に印を付ける(休憩回しの範囲は現場のきまり)
+    rows = WorkDay.unscope(where: :site_shift_id).where(date: Current.work_date).to_a
     unless WorkDay.closed?(Current.work_date)
       # 時間割を作ってある日は、時間割が前の範囲のままになったことを覚えておく(WorkDay の先頭)
-      work_day&.update!(standby_groups: {}, schedule_outdated: work_day.schedule_outdated || schedule_exists)
+      rows.each { |row| row.update!(standby_groups: {}, schedule_outdated: row.schedule_outdated || schedule_exists) }
     end
+    # 知らせは、配置の画面で見ている行(今の勤務の行。分けていない現場は日の行)で決める
+    work_day = rows.find { |row| row.site_shift_id == Current.site_shift&.id }
 
     # 知らせが出る日(配置があり、時間割が前のまま・済んでいない日)は知らせの所へ。ほかは切り替えの所へ
     outdated_note = work_day&.schedule_outdated && work_day.assignments.present? && schedule_exists && !WorkDay.closed?(Current.work_date)

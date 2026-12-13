@@ -9,7 +9,7 @@
     </div>
   </div>
 
-  <%= form_with model: @site, url: site_setup_path, scope: :site do |f| %>
+  <%= form_with model: @site, url: site_setup_path, scope: :site, data: site_shifts_data(@site, mode: "guide") do |f| %>
     <% if @site.errors.any? %>
       <div class="flash flash-alert" role="alert">
         <%= icon(:alert) %><span><%= @site.errors.full_messages.join("。") %></span>
@@ -24,14 +24,18 @@
       <div class="form-group need-time-group">
         <span class="form-label" id="site-hours-label">始業・終業</span>
         <div class="need-time-row" role="group" aria-labelledby="site-hours-label">
-          <%= f.time_field :start_time, value: @site.start_time&.strftime("%H:%M"), required: true, class: "form-control form-control-narrow", "aria-label": "始業" %>
+          <%= f.time_field :start_time, value: @site.start_time&.strftime("%H:%M"), required: true, class: "form-control form-control-narrow", "aria-label": "始業",
+                data: { site_shifts_target: "siteStart", action: "input->site-shifts#hoursChanged change->site-shifts#hoursChanged" } %>
           <span class="need-time-sep">〜</span>
-          <%= f.time_field :end_time, value: @site.end_time&.strftime("%H:%M"), required: true, class: "form-control form-control-narrow", "aria-label": "終業" %>
+          <%= f.time_field :end_time, value: @site.end_time&.strftime("%H:%M"), required: true, class: "form-control form-control-narrow", "aria-label": "終業",
+                data: { site_shifts_target: "siteEnd", action: "input->site-shifts#hoursChanged change->site-shifts#hoursChanged" } %>
         </div>
         <p class="form-help">
           あとで作るローテーションや配置場所は、この時刻から始まります。配置場所ごと・ローテーションごとに、あとから直せます。夜勤なら、終業を始業より前の時刻にします（例: 22:00〜06:00 は、次の日の朝 6:00 まで）。
         </p>
       </div>
+      <%# 始業から終業まで9時間を超えたら、その場で「勤務を分けますか？」を出す(site_shifts_controller.js) %>
+      <%= render "site_shifts/fields", site: @site, shifts: [], mode: "guide", id_prefix: "setup" %>
     </div>
 
     <div class="form-actions">

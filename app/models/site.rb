@@ -43,6 +43,13 @@
 # 空の現場(この決まりの前に作った現場)は、今までどおり 8:00〜17:00 で作る。
 # 初めて使う人は、申し込みのあと「現場の登録」(SiteSetupsController)で、現場名と一緒に決める。
 #
+# ■ 勤務を分ける(site_shifts。くわしくは SiteShift の先頭。2026-12-11)
+# 勤務が2つ以上の現場が「勤務を分けた現場」(split_shifts?)。勤務の無い現場・1つだけの現場は今までどおり。
+# - 使用中の現場をあとで分けたとき: 今日以降の、勤務の無いローテーションのまだ済んでいない時間割は使わなくなるので消す
+#   (画面で数を見せて確かめてから。split_impact・clear_unsplit_schedules!)
+# - 戻したとき(勤務を1つ以下にした): 勤務ごとのローテーションの写しを消し(コマは記録へ先に残す)、出勤は勤務が空の出勤として残す
+#   (unsplit!。勤務を消すと SiteShift が呼ぶ)
+#
 # ■ トラブル報告(法人プランだけ。くわしくは TroubleReport の先頭)
 # 現場を消すと、その現場のトラブル報告・コメント・写真(ファイルも)が一緒に消える。
 class Site < ApplicationRecord
@@ -64,11 +71,16 @@ class Site < ApplicationRecord
     has_many :rotation_groups
     has_many :ng_pairs
     has_many :day_templates
-    has_many :work_days
+    # 日の行も勤務の行も(WorkDay の先頭。今の勤務の絞り込みを外す)
+    has_many :work_days, -> { unscope(where: :site_shift_id) }
     has_many :work_histories
     # 写真のファイルも消すので、1件ずつ destroy する(コメントは報告と一緒に消える)
     has_many :trouble_reports
+    # ローテーション・名札の配置・出勤が勤務を指すので、それらのあとに消す
+    has_many :site_shifts, -> { order(:position, :id) }, inverse_of: :site
   end
+  accepts_nested_attributes_for :site_shifts, allow_destroy: true
+  validate :site_shifts_within_max
   # 時間割の記録(ScheduleRecordDay)・変更の記録・その日のメモ。書き換えない記録なので、
   # 現場を消すときだけ、まとめて消す(記録が先、書き写しの印があと)
   with_options dependent: :delete_all do
@@ -107,8 +119,9 @@ class Site < ApplicationRecord
   end
 
   # 現場と、その中のデータ(配置場所・時間割・出勤など)をすべて消す。会社の名簿のスタッフは残す
+  # (勤務の絞り込みも外して、全部の勤務の分を消す)
   def destroy_with_data!
-    Current.set(site: self) { destroy! }
+    Current.set(site: self, site_shift: nil) { destroy! }
   end
 
   # 始業・終業を決めた現場か
@@ -121,7 +134,104 @@ class Site < ApplicationRecord
   # 「09:00〜18:00」「22:00〜翌06:00」(決めていない現場は 8:00〜17:00)
   def hours_label = RotationGroup.new(start_time: default_start_time, end_time: default_end_time).hours_label
 
+  # 始業から終業までの分(決めていない現場は 8:00〜17:00 の9時間)。9時間を超えたら「勤務を分けますか？」と案内する
+  def hours_minutes
+    from = ShiftClock.minutes(default_start_time)
+    to = ShiftClock.minutes(default_end_time)
+    to += ShiftClock::DAY_MINUTES if to <= from
+    to - from
+  end
+
+  # 勤務を分ける案内を出す長さ(作り手の決め 2026-12-11)
+  SPLIT_GUIDE_MINUTES = 9 * 60
+  def suggest_split? = hours_set? && hours_minutes > SPLIT_GUIDE_MINUTES && !split_shifts?
+
+  # 勤務を分けた現場か(勤務が2つ以上。SiteShift の先頭)
+  def split_shifts? = shift_list.size >= 2
+
+  # この現場の勤務(並び順)。今の現場の絞り込み(SiteScoped)を通さずに読むので、会社の設定でほかの現場の行を見ても使える
+  def shift_list = SiteShift.unscoped.where(site_id: id).order(:position, :id).to_a
+
+  # 分けたら消える時間割(先頭の「勤務を分ける」)。今日以降の、勤務の無いローテーションの、まだ済んでいない日の
+  # { dates: [日付, ...], slots: コマの数 }
+  def split_impact(from: Date.current)
+    slots = unsplit_slots(from)
+    { dates: slots.distinct.pluck(:work_date).sort, slots: slots.count }
+  end
+
+  # 分けたら消える時間割を消す(split_impact の分。コマ・その日のメンバー・時間割のマスの変更)。消したコマの数を返す。
+  # 今日の分も消す(分けたあとの今日は勤務の写しで作り直すので、元の時間割は画面にもう出ない)。
+  # 昼に分けても午前の動きが残るよう、今日の分は消す前に記録へ残す(ScheduleRecorder.preserve!。明日以降は残さない)
+  def clear_unsplit_schedules!(from: Date.current)
+    slots = unsplit_slots(from)
+    dates = slots.distinct.pluck(:work_date)
+    return 0 if dates.empty?
+
+    groups = RotationGroup.unscoped.where(site_id: id, site_shift_id: nil).select(:id)
+    transaction do
+      ScheduleRecorder.preserve!(slots)
+      count = slots.delete_all
+      RotationGroupStaff.unscoped.where(rotation_group_id: groups, work_date: dates).delete_all
+      ScheduleOverride.unscoped.where(rotation_group_id: groups, work_date: dates).delete_all
+      count
+    end
+  end
+
+  # 分けていない現場に戻す(勤務が1つ以下になったとき。先頭の「勤務を分ける」)。
+  # 勤務ごとのローテーションの写しを消し(コマは記録へ先に残す)、勤務ごとの名札の配置を消し、出勤は勤務を空にして残す
+  def unsplit!
+    transaction do
+      SiteShift.unscoped.where(site_id: id).find_each do |shift|
+        Current.set(site: self, site_shift: shift) { shift.rotation_groups.find_each(&:destroy!) }
+      end
+      WorkDay.unscoped.where(site_id: id).where.not(site_shift_id: nil).delete_all
+      SiteShift.release_histories!(WorkHistory.unscoped.where(site_id: id).where.not(site_shift_id: nil))
+    end
+  end
+
+  # 時間が重なる2つの勤務に入っている人の知らせ(勤務の時刻を変えたあと、画面に出す。止めない)。
+  # 出勤を付けるときは重なる勤務に入れない(Staff#attend_on!)が、あとで勤務の時刻を変えると重なることがある。
+  # from 以降の日を見る(前の日の夜勤と重なる今日の早番も)。
+  # 「「早川」さん: 12月13日の早番（06:00〜15:00）と遅番（14:00〜23:00）の時間が重なっています」の一覧
+  # (前の日の夜勤と重なるときは「12月12日の夜勤（…）と12月13日の早番（…）」)
+  def shift_overlap_notices(from: Date.current)
+    shifts = shift_list.index_by(&:id)
+    rows = WorkHistory.unscoped.where(site_id: id, site_shift_id: shifts.keys, work_date: (from - 1)..)
+                      .where.not(staff_id: nil).includes(:staff).order(:work_date, :id).to_a
+    rows.group_by(&:staff_id).flat_map do |_, list|
+      list.combination(2).filter_map do |a, b|
+        offset = (b.work_date - a.work_date).to_i
+        next if offset > 1 || b.work_date < from
+        next unless shifts[a.site_shift_id].overlaps?(shifts[b.site_shift_id], day_offset: offset)
+
+        first, second = shifts.values_at(a.site_shift_id, b.site_shift_id)
+        day = ->(date) { "#{date.month}月#{date.day}日" }
+        pair = if offset.zero?
+          "#{day.(b.work_date)}の#{first.name}（#{first.hours_label}）と#{second.name}（#{second.hours_label}）"
+        else
+          "#{day.(a.work_date)}の#{first.name}（#{first.hours_label}）と#{day.(b.work_date)}の#{second.name}（#{second.hours_label}）"
+        end
+        "「#{a.staff.name}」さん: #{pair}の時間が重なっています"
+      end
+    end
+  end
+
   private
+
+  def site_shifts_within_max
+    return unless site_shifts.loaded? || site_shifts.target.any?
+
+    kept = site_shifts.reject(&:marked_for_destruction?)
+    errors.add(:base, "勤務は#{SiteShift::MAX}つまでです") if kept.size > SiteShift::MAX
+  end
+
+  # 今日以降の、勤務の無いローテーションの、まだ済んでいない日のコマ
+  def unsplit_slots(from)
+    groups = RotationGroup.unscoped.where(site_id: id, site_shift_id: nil).select(:id)
+    slots = ScheduleSlot.unscoped.where(rotation_group_id: groups, work_date: from..)
+    open_dates = Current.set(site: self) { slots.distinct.pluck(:work_date).reject { |date| WorkDay.closed?(date) } }
+    slots.where(work_date: open_dates)
+  end
 
   def hours_both_or_none
     return if start_time.present? == end_time.present?

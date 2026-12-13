@@ -134,6 +134,14 @@ class OrganizationTrialTest < ActiveSupport::TestCase
       5.times { |i| Staff.create!(name: "別の現場#{i}", employee_number: "N#{i}").work_histories.create!(work_date: Date.current - 3) }
     end
     assert_equal 12, @organization.trial_max_attendance, "1つの現場・1日あたりで数える(現場を足さない)"
+
+    # 勤務を分けた現場で、同じ人が早番と遅番の2つの勤務に入っても1人と数える(SiteShift の先頭)
+    Current.set(site: sites(:one)) do
+      Staff.where(employee_number: %w[M0 M1]).each do |staff|
+        staff.work_histories.create!(work_date: Date.current - 3, site_shift: SiteShift.create!(start_time: "06:00", end_time: "14:00"))
+      end
+    end
+    assert_equal 12, @organization.trial_max_attendance, "同じ人の同じ日の行がいくつあっても1人"
   end
 
   test "選ぶ画面: 試用が終わった、まだ選んでいない・支払いを登録していない個人プランに、1回だけ全面で出し、そのあと7日間は帯" do

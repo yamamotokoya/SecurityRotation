@@ -1,0 +1,19 @@
+<%# 勤務の1行(名前・始まり〜終わり・削除)。shift が nil なら、JS が足す行のひな形(index は "__INDEX__") %>
+<% field = ->(key) { "site[site_shifts_attributes][#{index}][#{key}]" } %>
+<li class="shift-row" data-site-shifts-target="row">
+  <%= hidden_field_tag field.(:id), shift&.id, id: nil, data: { role: "id" } %>
+  <%= hidden_field_tag field.(:_destroy), "0", id: nil, data: { role: "destroy" } %>
+  <%= hidden_field_tag field.(:auto_name), (shift.nil? || shift.auto_name?) ? "1" : "0", id: nil, data: { role: "auto" } %>
+  <%= text_field_tag field.(:name), shift&.name, id: nil, maxlength: SiteShift::NAME_MAX, class: "form-control shift-row-name",
+        aria: { label: "勤務の名前" }, data: { role: "name", action: "input->site-shifts#rename" } %>
+  <span class="need-time-row shift-row-times">
+    <%= time_field_tag field.(:start_time), shift&.start_time&.strftime("%H:%M"), id: nil, required: true, class: "form-control form-control-narrow",
+          aria: { label: "始まり" }, data: { role: "start", action: "input->site-shifts#timeChanged change->site-shifts#timeChanged" } %>
+    <span class="need-time-sep">〜</span>
+    <%= time_field_tag field.(:end_time), shift&.end_time&.strftime("%H:%M"), id: nil, required: true, class: "form-control form-control-narrow",
+          aria: { label: "終わり" }, data: { role: "end", action: "input->site-shifts#timeChanged change->site-shifts#timeChanged" } %>
+  </span>
+  <button type="button" class="shift-row-remove" data-role="remove" data-action="site-shifts#remove" aria-label="この勤務を削除">
+    <%= icon(:close, small: true) %>
+  </button>
+</li>

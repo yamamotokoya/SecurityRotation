@@ -138,8 +138,23 @@ class Post < ApplicationRecord
   }
 
   # その日に「必要」と書いてある配置場所だけを読む(基本の配置場所を埋めない。書き込まない)。
-  # 見るだけの画面(ログインなしの共有リンクの並べ替えなど)で使う
-  scope :activated_on, ->(date = Current.work_date) { where(id: PostActivation.where(active_date: date).select(:post_id)) }
+  # 見るだけの画面(ログインなしの共有リンクの並べ替えなど)で使う。
+  # 勤務が決まっていれば(Current.site_shift。SiteShift の先頭)、その勤務で使う配置場所だけ(within_shift)
+  scope :activated_on, lambda { |date = Current.work_date|
+    relation = where(id: PostActivation.where(active_date: date).select(:post_id))
+    Current.site_shift ? relation.within_shift(Current.site_shift) : relation
+  }
+
+  # その勤務で使う配置場所: 必要な時間が空(一日中)の配置場所と、必要な時間が勤務の時間と重なる配置場所
+  # (勤務日の0時からの分で比べ、日をまたいだ同じ時刻とも比べる。needed_between? と同じ)。
+  # 一日中の配置場所は全部の勤務で使う。例: 受付 8:00〜20:00 は早番・遅番には出て、夜勤 22:00〜翌6:00 には出ない
+  scope :within_shift, lambda { |shift|
+    from, to = shift.window
+    overlaps = [ -ShiftClock::DAY_MINUTES, 0, ShiftClock::DAY_MINUTES ].map do |offset|
+      sanitize_sql_array([ "(posts.need_start_minute + ? < ? AND posts.need_end_minute + ? > ?)", offset, to, offset, from ])
+    end
+    where("posts.need_start_minute IS NULL OR posts.need_end_minute IS NULL OR #{overlaps.join(' OR ')}")
+  }
 
   # 基本の配置場所(前に例外専用だった配置場所は、印が残っていても入れない。先頭の「例外専用の配置場所」)
   scope :base_posts, -> { where(base_post: true, exception_only: false) }

@@ -4643,3 +4643,218 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .qualification-row input[list]::-webkit-calendar-picker-indicator {
   display: none !important;
 }
+
+/* ==================================================================
+   勤務を分ける(SiteShift の先頭。2026-12-11)
+   - 勤務を分けますか？の欄(現場の登録・会社の設定の現場の行・勤務の編集。site_shifts_controller.js)
+   - 1日の帯: 勤務ごとに1段、始業から終業までのどこにあるか。1時間ごとのマス目(ロゴの時間割のマス目)
+   - 出勤登録の勤務ごとの人数と、1人ずつの勤務のスイッチ
+   - 配置の画面・時間割の画面の勤務のタブ、共有リンクの勤務の見出し
+================================================================== */
+.shift-split { flex-basis: 100%; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.shift-split[hidden] { display: none; }
+.shift-edit-page .shift-split { margin-top: 0; padding-top: 0; border-top: 0; }
+.shift-split-question { margin: 0; padding: 0; border: 0; min-width: 0; }
+.shift-split-question legend { display: grid; gap: 2px; padding: 0; margin-bottom: 10px; color: var(--navy); font-size: 15px; font-weight: 700; }
+.shift-split-hours { color: var(--warn-text); }
+.shift-split-ask small { margin-left: 4px; color: var(--muted); font-size: 13px; font-weight: 400; }
+.shift-split-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.shift-split-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 48px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--navy);
+  font-weight: 700;
+  cursor: pointer;
+}
+.shift-split-choice input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--navy-2); }
+.shift-split-choice span { display: grid; gap: 2px; }
+.shift-split-choice small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.shift-split-choice:has(input:checked) { border-color: var(--navy-2); background: var(--group-bg); }
+.shift-split-choice:has(input:focus-visible) { outline: 2px solid var(--navy-2); outline-offset: 2px; }
+
+.shift-editor { margin-top: 14px; }
+.shift-editor[hidden] { display: none; }
+.shift-bar { display: grid; gap: 4px; margin-bottom: 12px; }
+.shift-bar:empty { display: none; }
+.shift-bar-lane {
+  position: relative;
+  height: 24px;
+  border-radius: 4px;
+  background-color: var(--gray-50);
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+  background-size: var(--shift-hour, 10%) 100%;
+}
+.shift-bar-block {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--navy);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.shift-bar-scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.shift-list { display: grid; gap: 8px; margin: 0 0 10px; padding: 0; list-style: none; }
+.shift-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.shift-row[hidden] { display: none; }
+.shift-row .shift-row-name { flex: 0 1 7.5em; width: 7.5em; min-width: 0; font-weight: 700; }
+.shift-row-times { flex: 1 1 auto; flex-wrap: nowrap; gap: 6px; min-width: 0; }
+.shift-row-times .form-control-narrow { width: auto; min-width: 0; flex: 1 1 0; max-width: 8.5em; }
+.shift-row-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.shift-row-remove:hover { border-color: var(--danger); color: var(--danger); }
+.shift-row-remove[hidden] { display: none; }
+.shift-add[hidden] { display: none; }
+.shift-impact-note { margin-bottom: 16px; }
+
+/* 会社の設定の現場の行の「勤務: 早番 07:00〜15:00・遅番 14:00〜22:00 ［勤務を変える］」 */
+.site-shift-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 0; font-size: 14px; }
+.site-shift-label { color: var(--muted); font-weight: 700; }
+.site-shift-line .form-help { margin: 0; }
+.site-hours-form .shift-split-choice { font-size: 14px; }
+
+/* 出勤登録の勤務ごとの人数。1つの表に勤務を1行ずつ(朝のスマホで縦に長くならないように) */
+.shift-totals {
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+.shift-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  border-left: 4px solid var(--navy);
+}
+.shift-total:first-child { border-top: 0; }
+.shift-total.is-short { border-left-color: var(--warn); }
+.shift-total-name { color: var(--navy); font-size: 16px; font-weight: 700; }
+.shift-total-hours { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.shift-total-count { margin-left: auto; color: var(--muted); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.shift-total-count strong { color: var(--navy); font-size: 20px; margin: 0 2px; font-variant-numeric: tabular-nums; }
+.shift-total-count .attendance-short { white-space: nowrap; }
+.shift-total-sum { border-left-color: var(--line-strong); background: var(--gray-25); }
+.shift-total-note { flex-basis: 100%; color: var(--muted); font-size: 12px; }
+
+/* 1人ずつの勤務のスイッチ。押すとすぐ保存(どれも付けなければ休み) */
+.attendance-row-shifts { flex-wrap: wrap; row-gap: 6px; padding-top: 8px; padding-bottom: 8px; }
+.shift-switches { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.shift-switch-form { margin: 0; }
+.shift-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.shift-switch-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: transparent;
+}
+.shift-switch.is-on { border-color: var(--switch-on); background: var(--switch-on); color: #fff; }
+.shift-switch.is-on .shift-switch-box { border-color: #fff; color: var(--switch-on); }
+.shift-switch:focus-visible { outline: 2px solid var(--navy-2); outline-offset: 2px; }
+.attendance-row-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: 34px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.attendance-row-note.is-error { color: var(--danger-text); }
+.attendance-row-note.is-warn { color: var(--warn-text); }
+.attendance-row-note .icon { flex: none; margin-top: 1px; }
+.previous-attendance-undecided { color: var(--warn-text); font-size: 13px; }
+.bulk-attend-shift { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--navy); font-size: 14px; font-weight: 700; }
+.bulk-attend-shift .form-control { width: auto; min-width: 0; max-width: 100%; }
+@media (max-width: 560px) {
+  .attendance-row-shifts .shift-switches { flex-basis: 100%; margin-left: 0; padding-left: 34px; }
+}
+
+/* 配置の画面・時間割の画面の勤務のタブ */
+.shift-tabs { display: flex; gap: 4px; margin: 12px 0 6px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.shift-tab {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: 1px;
+  padding: 8px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--navy);
+  text-align: center;
+  text-decoration: none;
+}
+.shift-tab:hover { background: var(--gray-50); }
+.shift-tab.is-current { background: var(--navy); color: #fff; }
+.shift-tab-name { font-size: 15px; font-weight: 700; }
+.shift-tab-hours { font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; opacity: 0.85; }
+.shift-tabs-note { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.shift-tabs-note strong { color: var(--navy); }
+
+/* 共有リンクの勤務の見出し */
+.shared-shift-head {
+  margin: 28px 0 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--navy);
+  color: #fff;
+  font-size: 18px;
+}
+.shared-shift-hours { margin-left: 6px; font-size: 14px; font-weight: 400; color: var(--on-navy); font-variant-numeric: tabular-nums; }

@@ -4,6 +4,8 @@
 <%# 場所ごと・人ごとの表とも、ふだんは「見る」状態。［編集する］を押したときだけ入れ替え・配置の変更の道具を出す
     (schedule_edit_controller.js。JS が動かないときは全部出る)。
     済んだ日(WorkDay.closed? の先頭)は「見る」のまま固定し、［編集する］・［スタッフを追加する］を出さない %>
+<%# 共有リンクは日の行に持つ(勤務を分けた現場でも1日1つ。WorkDay の先頭) %>
+<% share_token = WorkDay.find_day_row(Current.work_date)&.share_token %>
 <div <%= schedule_page_attributes %>>
 <div class="board-page">
   <div class="page-header">
@@ -39,6 +41,8 @@
     </div>
   </div>
 
+  <%= render "shared/shift_tabs", label: "時間割" %>
+
   <%# 済んだ日は［編集する］を出さないので、編集を案内するひと言(はじめての人向け)も出さない %>
   <% if work_day_closed? %>
     <%= render "shared/closed_day_note" %>
@@ -49,12 +53,11 @@
         配置の画面で配置が変わっています。この時間割（スタッフの共有リンクも）は、まだ前の配置のままです。<%= link_to "配置に戻って作り直す", rotation_path(anchor: "make-schedule") %>
       </div>
     <% end %>
-    <%= onboarding_hint(Current.work_day.share_token ? :board_shared : :board) %>
+    <%= onboarding_hint(share_token ? :board_shared : :board) %>
   <% end %>
 
   <%# ★ 追加: スタッフ向けの閲覧専用リンク(ログイン不要)。LINEなどで送れるよう、
       URLをそのままコピーできるようにする %>
-  <% share_token = Current.work_day.share_token %>
   <div class="share-box no-print">
     <div class="share-box-head">
       <strong><%= icon(:link) %>スタッフへの共有リンク</strong>

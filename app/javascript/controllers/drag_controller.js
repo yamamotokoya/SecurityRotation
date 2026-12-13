@@ -1,6 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 import Sortable from "sortablejs"
 import { swapStaffDays } from "controllers/tap_swap_controller"
+import { withShift } from "controllers/current_shift"
 
 export default class extends Controller {
   // mode: "rotation"（配置の画面：セッション上の割当を更新）
@@ -186,14 +187,15 @@ export default class extends Controller {
               "Content-Type": "application/json",
               "X-CSRF-Token": csrfToken
             },
-            body: JSON.stringify({
+            // 今見ている勤務(shift)も付ける(別のタブで勤務を切り替えたあとでも、この画面の勤務の配置に書く)
+            body: JSON.stringify(withShift({
               slot_id: slotId,
               target_slot_id: targetSlotId,
               staff_id: staffId,
               from_id: fromId,
               to_id: toId,
               cascade: true
-            })
+            }))
           })
 
           if (!response.ok) {

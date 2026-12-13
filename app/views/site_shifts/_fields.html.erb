@@ -1,0 +1,42 @@
+<%#
+  勤務を分ける欄(site_shifts_controller.js)。外側の要素に site_shifts_data(...) の data を付けて、その中で描く。
+  現場の登録・会社の設定の現場の行・勤務の編集で使う。保存は SiteShiftSaving。
+  locals: site, shifts(今の勤務。分けていなければ空), mode("guide" か "edit"), id_prefix(1画面に何回も出すときの id の頭)
+%>
+<% split = shifts.size >= 2 %>
+<% minutes = site.hours_minutes %>
+<div class="shift-split" data-site-shifts-target="guide"<%= " hidden" if mode == "guide" && minutes <= Site::SPLIT_GUIDE_MINUTES %>>
+  <fieldset class="shift-split-question">
+    <legend>
+      <span class="shift-split-hours" data-site-shifts-target="hoursText"<%= " hidden" unless minutes > Site::SPLIT_GUIDE_MINUTES %>>始業から終業まで<%= hours_length_label(minutes) %>あります。</span>
+      <span class="shift-split-ask">勤務を分けますか？<small>（例：日勤・夜勤、早番・遅番）</small></span>
+    </legend>
+    <div class="shift-split-choices">
+      <label class="shift-split-choice">
+        <%= radio_button_tag "site[split]", "0", mode == "edit" && !split, id: "#{id_prefix}_split_0",
+              data: { site_shifts_target: "choice", action: "site-shifts#choose" } %>
+        <span>分けない<small>同じ人が始業から終業まで</small></span>
+      </label>
+      <label class="shift-split-choice">
+        <%= radio_button_tag "site[split]", "1", split, id: "#{id_prefix}_split_1",
+              data: { site_shifts_target: "choice", action: "site-shifts#choose" } %>
+        <span>分ける<small>日勤・夜勤、早番・遅番など</small></span>
+      </label>
+    </div>
+  </fieldset>
+
+  <div class="shift-editor" data-site-shifts-target="editor"<%= " hidden" unless split %>>
+    <div class="shift-bar" data-site-shifts-target="bar" aria-hidden="true"></div>
+    <ol class="shift-list" data-site-shifts-target="list" aria-label="勤務">
+      <% shifts.each_with_index do |shift, index| %>
+        <%= render "site_shifts/row", shift:, index: %>
+      <% end %>
+    </ol>
+    <button type="button" class="btn btn-outline btn-sm shift-add" data-site-shifts-target="addButton" data-action="site-shifts#add">
+      <%= icon(:plus, small: true) %>勤務を足す
+    </button>
+    <p class="form-help">名前は時刻から自動で付きます（直すこともできます。<%= SiteShift::NAME_MAX %>文字まで）。勤務は<%= SiteShift::MAX %>つまでです。時間が重なる所は引き継ぎの時間で、両方の勤務の人が入ります。</p>
+  </div>
+  <%= hidden_field_tag :confirm_clear, "0", id: nil, disabled: true, data: { site_shifts_target: "confirm" } %>
+  <template data-site-shifts-target="template"><%= render "site_shifts/row", shift: nil, index: "__INDEX__" %></template>
+</div>
