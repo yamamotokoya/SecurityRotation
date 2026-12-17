@@ -192,7 +192,9 @@
       </div>
     <% elsif organization&.in_trial? %>
       <div class="account-notice">
-        お試し中は、法人プランと同じく無料で使えます（<%= japanese_date_label(organization.trial_ends_at.to_date) %>まで。あと<%= organization.trial_days_left %>日）。そのあとも1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料です。それより多いときは、法人プラン（上限なし）で使えます。
+        <%# 毎日目に入る帯なので短く。お試しのあとのことは、終わりが近づいた(残り3日)ときだけ書く(2026-12-17) %>
+        お試し中は、法人プランと同じく、すべての機能を無料で使えます（<%= japanese_date_label(organization.trial_ends_at.to_date) %>まで。あと<%= organization.trial_days_left %>日）。
+        <% if organization.trial_days_left <= 3 %>そのあとも1日の出勤<%= Organization::FREE_ATTENDANCE_LIMIT %>人までなら無料です。それより多いときは、法人プラン（上限なし）で使えます。<% end %>
         <%# 試用のアンケート(Feedback の先頭)。答えると試用が延びる会社にだけ %>
         <% if controller_name != "feedbacks" && Feedback.extension_offer_for?(Current.user) %>
           <span class="account-notice-survey"><%= link_to "アンケート（1分）に答えると、#{japanese_date_label(organization.extended_trial_ends_at.to_date)}まで延びます", new_feedback_path %></span>
