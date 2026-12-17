@@ -275,9 +275,10 @@ class SharedReliefScheduler
       # 人数は時間で数える(延べの人数。Post の先頭の「必要な時間」。一日中の配置場所だけなら必要人数の合計)
       required = lambda do |gs|
         gs.sum do |g|
-          next g.posts.sum { |p| p.required_count.presence || 1 } unless g.start_time && g.end_time
+          posts = g.posts_on(date).to_a
+          next posts.sum { |p| p.required_count.presence || 1 } unless g.start_time && g.end_time
 
-          Post.average_need(g.posts, *g.schedule_window(date))
+          Post.average_need(posts, *g.schedule_window(date))
         end
       end
       dropped = groups - bundles.flatten
@@ -401,7 +402,7 @@ class SharedReliefScheduler
       @groups.select { |group| by_group[group].any? { |pair| pair.map { |time| ShiftClock.slot_minute(time) } == key } }
     end
     # 特定時間の配置(先頭の「1つの班だけで回す」。Post#spot?。ローテーションの始業〜終業の50%以下しか要らない配置場所)
-    @spot_post_ids = @groups.to_h { |group| [ group, group.posts.select { |post| post.spot?(@date, group:) }.map(&:id).to_set ] }
+    @spot_post_ids = @groups.to_h { |group| [ group, group.posts_on(@date).select { |post| post.spot?(@date, group:) }.map(&:id).to_set ] }
   end
 
   # 通常の配置(順番で回る配置場所)の席か(そうでなければ、特定時間の配置の席)
@@ -485,8 +486,9 @@ class SharedReliefScheduler
 
   # 班の巡回順序から、休憩を除いた席(必要人数ぶん)を並べる。
   # 「休憩」の印も入れた並び(@items_by_group)も残す(1つの班だけで回すときに、その位置で休むため)
+  # 配置場所は、その日(今の勤務)に必要なものだけ(RotationGroup#posts_on)
   def seats_for(group)
-    posts = group.posts.to_a
+    posts = group.posts_on(@date).to_a
     by_id = posts.index_by(&:id)
     items = []
     group.normalized_sequence_items(posts).each do |item|

@@ -47,7 +47,7 @@
 # 勤務が2つ以上の現場が「勤務を分けた現場」(split_shifts?)。勤務の無い現場・1つだけの現場は今までどおり。
 # - 使用中の現場をあとで分けたとき: 今日以降の、勤務の無いローテーションのまだ済んでいない時間割は使わなくなるので消す
 #   (画面で数を見せて確かめてから。split_impact・clear_unsplit_schedules!)
-# - 戻したとき(勤務を1つ以下にした): 勤務ごとのローテーションの写しを消し(コマは記録へ先に残す)、出勤は勤務が空の出勤として残す
+# - 戻したとき(勤務を1つ以下にした): 最初の勤務のローテーションの設定を元へ戻してから(RotationGroup.restore_from_first_shift!)、勤務ごとのローテーションの写しを消し(コマは記録へ先に残す)、出勤は勤務が空の出勤として残す
 #   (unsplit!。勤務を消すと SiteShift が呼ぶ)
 #
 # ■ トラブル報告(法人プランだけ。くわしくは TroubleReport の先頭)
@@ -181,10 +181,14 @@ class Site < ApplicationRecord
   # 勤務ごとのローテーションの写しを消し(コマは記録へ先に残す)、勤務ごとの名札の配置を消し、出勤は勤務を空にして残す
   def unsplit!
     transaction do
+      # 写しを消す前に、最初の勤務の交代の間隔・ローテーション順・例外ルールを元へ戻す(作り手の決め 3。RotationGroup の先頭)
+      RotationGroup.restore_from_first_shift!(self)
       SiteShift.unscoped.where(site_id: id).find_each do |shift|
         Current.set(site: self, site_shift: shift) { shift.rotation_groups.find_each(&:destroy!) }
       end
       WorkDay.unscoped.where(site_id: id).where.not(site_shift_id: nil).delete_all
+      # 配置場所の必要な勤務も消す(分けていない現場では見ない。Post の先頭の「必要な勤務」)
+      PostSiteShift.unscoped.where(site_shift_id: SiteShift.unscoped.where(site_id: id).select(:id)).delete_all
       SiteShift.release_histories!(WorkHistory.unscoped.where(site_id: id).where.not(site_shift_id: nil))
     end
   end

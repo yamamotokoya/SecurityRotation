@@ -21,8 +21,9 @@
       <p>「＋ 配置場所を登録」から、人を配置する場所（例: 正面ゲート・受付）を登録してください。</p>
     </div>
   <% else %>
-    <%# 必要な時間が空のときの時間(その配置場所のローテーションの時間。まだ無ければ現場の始業・終業。Site の先頭) %>
-    <% groups_by_name = RotationGroup.all.index_by(&:name) %>
+    <%# 必要な時間が空のときの時間(その配置場所のローテーションの時間。まだ無ければ現場の始業・終業。Site の先頭)。
+        勤務を分けた現場では同じ名前の元と勤務ごとの写しがあるので、1日全体の時刻を持つ元を使う(無ければ最初に見つかったもの) %>
+    <% groups_by_name = RotationGroup.all.group_by(&:name).transform_values { |rows| rows.find { |group| group.site_shift_id.nil? } || rows.first } %>
     <%# まだどのローテーションにも入っていない交代ありの配置場所は、チェックを付けて、そのままローテーションを作れる
         (RotationGroupsController#new が post_ids を受け取り、作る画面で最初からチェックを入れておく。2026-11-28) %>
     <% pickable = @posts.select { |post| %w[single_post multi_post].include?(post.rotation_type) && !post.in_cycle? } %>

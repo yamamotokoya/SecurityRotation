@@ -29,7 +29,7 @@
             <li><strong>編集</strong>: ローテーション名、開始・終了の時刻、何分ごとに交代するか、回る配置場所の組み替え</li>
             <li><strong>ローテーション順</strong>: 配置場所をどの順番で回るか（例: 正面ゲート → 受付 → 搬入口 → 休憩）</li>
           </ul>
-          時間割を作ったあとに保存すると、そのローテーションの時間割が作り直されます。交代ありの配置の時刻と交代の間隔は、時間割の画面の［時間の編集］で変えられます。<% if Current.site_shift %>勤務を分けているので、開始・終了の時刻は勤務の時刻です（<%= demo_organization ? "［勤務の分け方］の画面" : link_to("［勤務の分け方］の画面", edit_site_shifts_path(Current.site)) %>で変えます）。<% end %>
+          時間割を作ったあとに保存すると、そのローテーションの時間割が作り直されます。交代ありの配置の時刻と交代の間隔は、時間割の画面の［時間の編集］で変えられます。<% if @shift_list.any? %>勤務を分けているので、開始・終了の時刻は勤務の時刻です（<%= demo_organization ? "［勤務の分け方］の画面" : link_to("［勤務の分け方］の画面", edit_site_shifts_path(Current.site)) %>で変えます）。交代の間隔・回る配置場所・ローテーション順は、［編集］で勤務ごとに決められます。<% end %>
         </li>
         <li>メンバーの入れ替えは、<%= link_to "時間割", board_rotation_groups_path %>の画面で行います。名札(または表の上の名前)を1回押して選び、入れ替える相手を押すと入れ替わります。ドラッグでもできます。</li>
       </ul>
@@ -56,15 +56,28 @@
           <% end %>
           <% @rotation_groups.each do |rotation_group| %>
             <% candidate_posts = rotation_group.candidate_posts.to_a %>
+            <%# 勤務を分けた現場: 勤務ごとの写し(RotationGroupsController#index。同じ名前は1行) %>
+            <% copies = @shift_list.any? ? (@shift_copies[rotation_group.name] || {}) : {} %>
+            <% copy_shifts = @shift_list.select { |shift| copies[shift.id] } %>
             <tr>
               <td class="cell-main"><strong><%= rotation_group.name %></strong></td>
               <%# 勤務を分けた現場は、1日全体の時間と勤務ごとの時刻(RotationGroup#day_hours_label。写しの時刻は勤務の時刻なので、
                   早番のタブで「09:30〜15:00」とだけ出すと「20時まで要るのに15時まで？」と迷う) %>
               <td data-label="時間設定">
                 <div class="group-hours">
-                  <span class="nowrap"><%= rotation_group.day_hours_range %></span><span class="nowrap">（<%= rotation_group.slot_duration_minutes %>分ごとに交代）</span>
-                  <% if (breakdown = rotation_group.day_hours_breakdown) %>
-                    <small class="group-shift-hours">（<%= breakdown %>）</small>
+                  <% if copy_shifts.any? %>
+                    <%# 1日全体の時間の下に、勤務ごとの時刻と交代の間隔(交代の間隔は勤務ごと。2026-12-17) %>
+                    <span class="nowrap"><%= rotation_group.day_hours_range %></span>
+                    <ul class="group-shift-list">
+                      <% copy_shifts.each do |shift| %>
+                        <li class="group-shift-hours"><span class="nowrap"><%= shift.name %> <%= shift.hours_label %></span> <span class="nowrap"><%= copies[shift.id].slot_duration_minutes %>分ごと</span></li>
+                      <% end %>
+                    </ul>
+                  <% else %>
+                    <span class="nowrap"><%= rotation_group.day_hours_range %></span><span class="nowrap">（<%= rotation_group.slot_duration_minutes %>分ごとに交代）</span>
+                    <% if (breakdown = rotation_group.day_hours_breakdown) %>
+                      <small class="group-shift-hours">（<%= breakdown %>）</small>
+                    <% end %>
                   <% end %>
                 </div>
               </td>
@@ -73,6 +86,14 @@
                   <%# 回る配置場所の名前をそのまま出す(以前は別の画面「基本情報だけ見る」へのリンクだった) %>
                   <span class="group-post-names"><%= candidate_posts.map(&:name).join("・") %></span>
                   <span class="text-muted">（<%= candidate_posts.size %>カ所）</span>
+                  <%# 勤務を分けた現場で、一部の勤務だけで回る配置場所(Post#shift_ids)は「遅番だけ: 閉館」のように添える %>
+                  <% if @shift_list.any? %>
+                    <% all_ids = @shift_list.map(&:id) %>
+                    <% only = candidate_posts.filter_map { |post| ids = post.shift_ids(all_ids:, chosen: @post_shift_rows.fetch(post.id, [])); [ ids, post ] unless (all_ids - ids).empty? } %>
+                    <% only.group_by(&:first).each do |ids, rows| %>
+                      <small class="group-shift-hours group-shift-posts"><%= @shift_list.select { |shift| ids.include?(shift.id) }.map(&:name).join("・") %>だけ: <%= rows.map { |_, post| post.name }.join("・") %></small>
+                    <% end %>
+                  <% end %>
                 <% else %>
                   <span class="text-muted">なし</span>
                 <% end %>
@@ -80,7 +101,8 @@
               <td class="text-center" data-label="必要人数"><%= candidate_posts.sum { |post| post.required_count || 0 } %>名</td>
               <td class="cell-actions">
                 <div class="staff-row-actions">
-                <% if candidate_posts.size > 1 %>
+                <%# 勤務を分けた現場のローテーション順は、［編集］の勤務ごとの欄から開く %>
+                <% if candidate_posts.size > 1 && @shift_list.empty? %>
                   <%= link_to "ローテーション順", edit_sequence_rotation_group_path(rotation_group, return_to: rotation_groups_path), class: "btn btn-outline btn-sm" %>
                 <% end %>
                 <%= link_to "編集", edit_rotation_group_path(rotation_group), class: "btn btn-outline btn-sm" %>

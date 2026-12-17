@@ -17,5 +17,6 @@
       <% end %>
     </div>
   </div>
-  <%= render "form", rotation_group: @rotation_group %>
+  <%# 勤務を分けた現場のローテーションは、勤務ごとの欄を並べる画面(_shift_form) %>
+  <%= render(@shift_cards ? "shift_form" : "form", rotation_group: @rotation_group) %>
 </div>

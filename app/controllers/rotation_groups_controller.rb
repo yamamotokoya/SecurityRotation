@@ -2,10 +2,15 @@ class RotationGroupsController < ApplicationController
   # 勤務を分けた現場は、勤務のタブで今の勤務(Current.site_shift)を決める。ローテーションを開いた・動かしたときは、
   # そのローテーションの勤務にそろえる(set_rotation_group)
   include ShiftScoped
+  # 設定の画面(一覧・作る・編集・ローテーション順・削除)は勤務のタブを使わない(作り手の決め 2026-12-17)。
+  # 1画面に勤務ごとの欄を並べ、開いても配置の画面のタブ(セッション)を変えない。時間割を作り直すときだけ、
+  # 写しごとにその勤務(Current.set(site_shift:))で作り直す。タブはその日の作業の画面(時間割・コマの操作)だけで使う
+  SETTING_ACTIONS = %i[index new create edit update edit_sequence update_sequence destroy copy_shift].freeze
+  skip_before_action :set_site_shift, only: SETTING_ACTIONS
   # 済んだ日の時間割は見るだけ(WorkDay.closed? の先頭)。ローテーションの設定(時刻・交代の間隔・ローテーション順)の
   # 保存はできるが、済んだ日の時間割は作り直さない(regenerate_schedule)
   refuse_on_closed_day only: %i[generate_schedule generate_by_code update_time_slot add_staff swap_staff_schedules]
-  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule update_time_slot add_staff swap_staff_schedules edit_sequence update_sequence]
+  before_action :set_rotation_group, only: %i[show edit update destroy generate_schedule update_time_slot add_staff swap_staff_schedules edit_sequence update_sequence copy_shift]
 
   # 時間割のコマを変える操作は、変更の記録に残す(ScheduleChangeRecording)
   include ScheduleChangeRecording
@@ -27,13 +32,25 @@ class RotationGroupsController < ApplicationController
     @rotation_group.multi_post? ? "ローテーション「#{@rotation_group.name}」の変更" : "「#{@rotation_group.name}」の交代時間・始業・終業の変更"
   end
   record_schedule_changes(only: :destroy) { "ローテーション「#{@rotation_group.name}」の削除" }
+  record_schedule_changes(only: :copy_shift) { "ローテーション「#{@rotation_group.name}」の#{@copied_to&.name}を#{@copied_from&.name}と同じに" }
 
   # ★ 修正: 交代ありの配置・固定配置のポストにも内部管理用に専用のRotationGroupが
   # 自動的に作られるが、これらはユーザーが「グループ」として意識して管理する
   # 対象ではない(配置場所一覧の方で個別に管理する)。一覧には本来の循環
   # グループ(multi_post)だけを表示する。
+  # 勤務を分けた現場は、同じ名前の元と勤務ごとの写しを1行にまとめる(行は元。無ければ最初の勤務の写し)。
+  # @shift_copies: 名前 → { 勤務ID → 写し }(時間設定の列に勤務ごとの時刻・交代の間隔・回る配置場所を出す)
   def index
-    @rotation_groups = RotationGroup.multi_post.order(:name)
+    groups = RotationGroup.multi_post.order(:name).to_a
+    @shift_list = Current.site.split_shifts? ? Current.site.shift_list : []
+    if @shift_list.any?
+      @shift_copies = groups.select(&:site_shift_id).group_by(&:name).transform_values { |rows| rows.index_by(&:site_shift_id) }
+      # 配置場所ごとの必要な勤務(Post#shift_ids)をまとめて読む(行ごとに問い合わせない)
+      @post_shift_rows = PostSiteShift.where(post_id: Post.select(:id)).pluck(:post_id, :site_shift_id)
+                                      .group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
+      groups = groups.group_by(&:name).values.map { |rows| representative_of(rows) }
+    end
+    @rotation_groups = groups
   end
 
   def show
@@ -183,19 +200,39 @@ class RotationGroupsController < ApplicationController
       @rotation_group.name = picked.map(&:name).join("・")
     end
     load_cycle_post_choices
+    load_shift_cards if Current.site.split_shifts?
   end
 
   def edit
-    load_cycle_post_choices if @rotation_group.multi_post?
+    return unless @rotation_group.multi_post?
+
+    use_representative if split_cycle?
+    load_cycle_post_choices
+    load_shift_cards if split_cycle?
   end
 
+  # 勤務を分けた現場では、勤務のタブを開いていても元(勤務の無いローテーション)を作り、全部の勤務の写しをフォームの値で作る
+  # (save_cycle の ensure_shift_copies!)。前は今のタブの勤務の写しだけがフォームの値になり、元とほかの勤務の写しは
+  # 30分の既定の間隔で作られていた(2026-12-17)。元の時刻は現場の始業・終業(写しの時刻は勤務の時刻)
   def create
-    @rotation_group = RotationGroup.new(cycle_params.merge(rotation_type: "multi_post"))
+    attributes = cycle_params.merge(rotation_type: "multi_post")
+    if Current.site.split_shifts?
+      attributes = attributes.merge(site_shift_id: nil, start_time: Current.site.default_start_time, end_time: Current.site.default_end_time)
+    end
+    @rotation_group = RotationGroup.new(attributes)
+    return save_split_cycle(:new) if Current.site.split_shifts?
+
     save_cycle(:new, "ローテーション「%s」を作りました。")
   end
 
   def update
     return update_times unless @rotation_group.multi_post?
+
+    if split_cycle?
+      use_representative
+      @rotation_group.assign_attributes(cycle_params.except(:start_time, :end_time, :slot_duration_minutes))
+      return save_split_cycle(:edit)
+    end
 
     @shift_hours_alert = shift_hours_ignored_alert
     @rotation_group.assign_attributes(cycle_params)
@@ -323,33 +360,265 @@ class RotationGroupsController < ApplicationController
 
   # ★ 追加: 循環の並び順（「ポストA→ポストB→休憩→ポストC」のように、休憩を
   # 好きな位置に挟んだ巡回順）を編集する画面。
+  # 勤務を分けた現場では、勤務ごとのローテーション順(写しごと)。勤務は ?shift= で受け取る(タブは使わない)。
+  # 指定が無ければ、開いた写しの勤務か、最初の勤務(use_sequence_shift)
+  # 並びに出すのは、その勤務で使う配置場所だけ(RotationGroup#shift_candidate_posts)。開いただけでは写しを作らない
+  # (写しが無い勤務は、作るときと同じ値〈最初の勤務の写し、無ければ元〉で見せ、保存したときに作る)
   def edit_sequence
-    @sequence_items = @rotation_group.normalized_sequence_items
-    @posts_by_id = @rotation_group.candidate_posts.index_by(&:id)
+    use_sequence_shift(create: false)
+    load_sequence_items(@sequence_group || @rotation_group)
   end
 
   def update_sequence
+    use_sequence_shift
     redirect_target = url_from(params[:return_to]) || @rotation_group
 
     @rotation_group.sequence_items = parse_sequence_params(params[:sequence_items])
 
     if @rotation_group.save
-      case regenerate_schedule
+      # 勤務を分けた現場は「遅番のローテーション順を更新し、遅番の時間割に反映しました。」
+      shift_name = @sequence_shift&.name
+      what = shift_name ? "#{shift_name}のローテーション順" : "ローテーション順"
+      case Current.set(site_shift: @rotation_group.site_shift) { regenerate_schedule }
       when false
-        redirect_to redirect_target, alert: "ローテーション順は更新しましたが、時間割の再作成に失敗しました。"
+        redirect_to redirect_target, alert: "#{what}は更新しましたが、時間割の再作成に失敗しました。"
       when :closed
-        redirect_to redirect_target, notice: "ローテーション順を更新しました。#{closed_day_kept_note}"
+        redirect_to redirect_target, notice: "#{what}を更新しました。#{closed_day_kept_note}"
+      when true
+        redirect_to redirect_target, notice: shift_name ? "#{what}を更新し、#{shift_name}の時間割に反映しました。" : "#{what}を更新しました。"
       else
-        redirect_to redirect_target, notice: "ローテーション順を更新しました。"
+        redirect_to redirect_target, notice: "#{what}を更新しました。"
       end
     else
-      @sequence_items = @rotation_group.normalized_sequence_items
-      @posts_by_id = @rotation_group.candidate_posts.index_by(&:id)
+      load_sequence_items(@rotation_group)
       render :edit_sequence, status: :unprocessable_entity
     end
   end
 
+  # ［早番と同じにする］(勤務を分けた現場のローテーションの編集の画面。作り手の決め 5)。
+  # 最初の勤務の交代の間隔・ローテーション順・コマごとの交代時間を、?shift= の勤務へ写し、その勤務の時間割だけ作り直す
+  def copy_shift
+    shifts = Current.site.split_shifts? ? Current.site.shift_list : []
+    @copied_from = shifts.first
+    @copied_to = shifts.find { |shift| shift.id.to_s == params[:shift].to_s }
+    back = edit_rotation_group_path(@rotation_group, return_to: url_from(params[:return_to]).presence)
+    unless @rotation_group.multi_post? && @copied_to && @copied_to != @copied_from
+      return redirect_to back, alert: "写す先の勤務が見つかりません。"
+    end
+
+    @rotation_group.ensure_shift_copies!
+    target = @rotation_group.copy_shift!(from: @copied_from, to: @copied_to)
+    what = "#{@copied_to.name}の交代の間隔・ローテーション順・コマごとの交代時間を#{@copied_from.name}と同じにしました。"
+    result = Current.set(site_shift: @copied_to) { regenerate_group(target) }
+    case result
+    when true    then redirect_to back, notice: "#{what}#{@copied_to.name}の時間割に反映しました。"
+    when false   then redirect_to back, notice: what, alert: "#{@copied_to.name}の時間割の作り直しに失敗しました。"
+    when :closed then redirect_to back, notice: "#{what}#{closed_day_kept_note}"
+    else              redirect_to back, notice: what
+    end
+  end
+
   private
+
+  # 勤務を分けた現場のローテーション(配置場所を回るもの)。編集の画面は勤務ごとの欄を並べる
+  def split_cycle? = @rotation_group.multi_post? && Current.site.split_shifts?
+
+  # 同じ名前の元・写しのうち、一覧の行・編集の画面の出どころにするもの(元。無ければ勤務の並び順で最初の写し)
+  def representative_of(rows)
+    order = Current.site.shift_list.map(&:id)
+    rows.find { |row| row.site_shift_id.nil? } || rows.min_by { |row| order.index(row.site_shift_id) || order.size }
+  end
+
+  # 勤務を分けた現場で写しを開いたとき(時間割の画面の［時間の編集］など)も、元を出どころにして全部の勤務の欄を出す
+  def use_representative
+    @rotation_group = representative_of(RotationGroup.across_shifts.multi_post.where(name: @rotation_group.name).to_a)
+  end
+
+  # ローテーション順の画面の勤務(勤務を分けた現場だけ)。?shift= の勤務の写しにする。
+  # 指定が無ければ、開いた写しのまま(元を開いたときは最初の勤務の写し)。
+  # 写しが無いとき: 保存(create: true)なら作る(作り手の決め 2)。開いただけ(create: false)なら作らず、作るときと同じ値の
+  # 保存しない写しを @sequence_group に入れる(@rotation_group は開いたもののまま。フォームの送り先は ?shift= 付き)
+  def use_sequence_shift(create: true)
+    return unless split_cycle?
+
+    shifts = Current.site.shift_list
+    @sequence_shift = shifts.find { |shift| shift.id.to_s == params[:shift].to_s } if params[:shift].present?
+    @sequence_shift ||= shifts.find { |shift| shift.id == @rotation_group.site_shift_id } || shifts.first
+    return if @rotation_group.site_shift_id == @sequence_shift.id
+
+    copy = RotationGroup.across_shifts.find_by(name: @rotation_group.name, site_shift_id: @sequence_shift.id)
+    if copy
+      @rotation_group = copy
+    elsif create
+      @rotation_group.ensure_shift_copies!
+      @rotation_group = RotationGroup.across_shifts.find_by!(name: @rotation_group.name, site_shift_id: @sequence_shift.id)
+    else
+      @sequence_group = RotationGroup.new(name: @rotation_group.name, rotation_type: "multi_post", site_shift: @sequence_shift)
+      Current.set(site_shift: @sequence_shift) { RotationGroup.send(:copy_from_source!, @sequence_group, @rotation_group.name) }
+    end
+  end
+
+  # ローテーション順の画面の並び(その勤務で使う配置場所だけ)
+  def load_sequence_items(group)
+    posts = group.shift_candidate_posts.to_a
+    @sequence_items = group.normalized_sequence_items(posts)
+    @posts_by_id = posts.index_by(&:id)
+  end
+
+  # 勤務ごとの欄(勤務を分けた現場の、ローテーションを作る・編集の画面)。
+  # 1つの欄: 勤務・その勤務の写し・交代の間隔・回る配置場所(その勤務で使う配置場所。Post#shift_ids)。
+  # 保存できずに出し直すときは、送られた値で出す
+  def load_shift_cards
+    shifts = Current.site.shift_list
+    name = @rotation_group.name_in_database
+    copies = name ? RotationGroup.across_shifts.where(name:).where.not(site_shift_id: nil).index_by(&:site_shift_id) : {}
+    post_shifts = Post.where(id: @chosen_post_ids).to_h { |post| [ post.id, post.shift_ids ] }
+    @shift_cards = shifts.map do |shift|
+      sent = submitted_shift_values(shift)
+      copy = copies[shift.id]
+      slot = sent ? sent[:slot] : (copy || @rotation_group).slot_duration_minutes
+      post_ids = sent ? sent[:post_ids] : @chosen_post_ids.select { |id| post_shifts[id]&.include?(shift.id) }
+      { shift:, copy:, slot:, post_ids:, first: shift == shifts.first, first_name: shifts.first.name }
+    end
+  end
+
+  # 勤務の欄から送られた値(shifts[勤務ID][slot_duration_minutes]・shifts[勤務ID][post_ids][])。
+  # 欄が無い送信(前の形の画面・テスト)は、全部の勤務に rotation_group の交代の間隔・回る配置場所を使う
+  def submitted_shift_values(shift)
+    row = params.dig(:shifts, shift.id.to_s)
+    if row
+      { slot: row[:slot_duration_minutes].to_s.strip, post_ids: Array(row[:post_ids]).compact_blank.map(&:to_i) }
+    elsif params.dig(:rotation_group, :post_ids) || params.dig(:rotation_group, :slot_duration_minutes)
+      { slot: (params.dig(:rotation_group, :slot_duration_minutes).presence || @rotation_group.slot_duration_minutes).to_s,
+        post_ids: Array(params.dig(:rotation_group, :post_ids)).compact_blank.map(&:to_i) }
+    end
+  end
+
+  # 勤務を分けた現場のローテーションを作る・保存する(勤務ごとの欄。作り手の決め 2026-12-17)。
+  # - 名前・基本の印は全部の勤務にそろう(RotationGroup#sync_copies)
+  # - 勤務ごとに交代の間隔と回る配置場所を保存する。どれかの勤務で選んだ配置場所がこのローテーションに入り、
+  #   どの勤務でも選ばなかった配置場所は交代ありの配置に戻る。選ばなかった勤務では、その配置場所は要らない(案A。Post#set_shifts!)
+  # - 時間割は、変わった勤務の写しだけ作り直す(配置場所の出し入れ・名前を変えたときは PostGroupMembership.sync! が全部の勤務で作り直す)
+  # - 欄が送られてこなかった勤務(編集を開いたあとに足された勤務など)は、交代の間隔も配置場所ごとの必要な勤務も変えない
+  # - ある勤務で回る配置場所は、2カ所以上か0カ所(その勤務ではこのローテーションを使わない)。1カ所だけなら保存しない
+  # - どの勤務でも選ばずにローテーションから外した配置場所は、必要な勤務の決まりを消して全部の勤務に戻す(Post#clear_shifts!)
+  def save_split_cycle(form)
+    shifts = Current.site.shift_list
+    plan = shifts.to_h { |shift| [ shift, submitted_shift_values(shift) ] }
+    old_name = @rotation_group.name_in_database
+    members_before = old_name ? Post.where(rotation_type: "multi_post", rotation_group_code: old_name).to_a : []
+    # 欄の無い勤務は、今その勤務で回っている配置場所のまま(配置場所がローテーションから外れないように数える)
+    kept_ids = members_before.select { |post| plan.any? { |shift, row| row.nil? && post.shift_ids.include?(shift.id) } }.map(&:id)
+    union_ids = (plan.values.compact.flat_map { |row| row[:post_ids] } + kept_ids).uniq
+    @rotation_group.chosen_posts = Post.where(id: union_ids).to_a
+    slot_errors = plan.filter_map do |shift, row|
+      next if row.nil?
+      next "#{shift.name}の交代の間隔は#{RotationGroup::MIN_SLOT_MINUTES}分以上にしてください" unless row[:slot].match?(/\A\d+\z/) && row[:slot].to_i >= RotationGroup::MIN_SLOT_MINUTES
+
+      "#{shift.name}は配置場所を#{RotationGroup::MIN_CYCLE_POSTS}カ所以上選ぶか、全部外してください（全部外すと、#{shift.name}ではこのローテーションを使いません）" if row[:post_ids].size.between?(1, RotationGroup::MIN_CYCLE_POSTS - 1)
+    end
+    # 元(新しい写しの値の出どころ・分けるのをやめたときの戻り先)の交代の間隔は、最初の勤務の値にする
+    first_slot = plan[shifts.first]&.dig(:slot)
+    @rotation_group.slot_duration_minutes = first_slot.to_i if slot_errors.empty? && first_slot
+    @rotation_group.slot_duration_minutes ||= RotationGroup::DEFAULT_SLOT_MINUTES
+
+    changed = []
+    synced = false
+    skipped = []
+    saved = RotationGroup.transaction do
+      valid = @rotation_group.valid?
+      slot_errors.each { |message| @rotation_group.errors.add(:base, message) }
+      next false unless valid && slot_errors.empty? && @rotation_group.save
+
+      @rotation_group.ensure_shift_copies!
+      copies = RotationGroup.across_shifts.where(name: @rotation_group.name).where.not(site_shift_id: nil).index_by(&:site_shift_id)
+      plan.each do |shift, row|
+        copy = copies[shift.id]
+        next if row.nil? || copy.nil? || copy.slot_duration_minutes == row[:slot].to_i
+
+        copy.update!(slot_duration_minutes: row[:slot].to_i)
+        changed |= [ shift.id ]
+      end
+      # 配置場所ごとの、このローテーションを回る勤務
+      @rotation_group.chosen_posts.each do |post|
+        before = post.shift_ids
+        ids = shifts.select { |shift| plan[shift] ? plan[shift][:post_ids].include?(post.id) : before.include?(shift.id) }.map(&:id)
+        next if before.sort == ids.sort
+
+        unless post.set_shifts!(ids)
+          post.errors.full_messages.each { |message| @rotation_group.errors.add(:base, message) }
+          raise ActiveRecord::Rollback
+        end
+        changed |= (before - ids) | (ids - before)
+      end
+      chosen_ids = @rotation_group.chosen_posts.map(&:id)
+      members_before.reject { |post| chosen_ids.include?(post.id) }.each do |post|
+        post.update!(rotation_type: "single_post")
+        post.clear_shifts!
+        skipped |= PostGroupMembership.sync!(post)
+        synced = true
+      end
+      renamed = old_name && old_name != @rotation_group.name
+      before_ids = members_before.map(&:id)
+      @rotation_group.chosen_posts.each do |post|
+        next unless renamed || !before_ids.include?(post.id)
+
+        post.update!(rotation_type: "multi_post", rotation_group_code: @rotation_group.name)
+        skipped |= PostGroupMembership.sync!(post)
+        synced = true
+      end
+      true
+    end
+
+    unless saved
+      load_cycle_post_choices
+      load_shift_cards
+      return render form, status: :unprocessable_entity
+    end
+
+    if @rotation_group.base_rotation?
+      added = @rotation_group.saved_change_to_base_rotation? ? @rotation_group.chosen_posts : @rotation_group.chosen_posts - members_before
+      PostActivation.add_base_posts_to_decided_days!(added.map(&:id))
+    end
+    # 配置場所の出し入れ・名前の変更は sync! が全部の勤務で作り直した。そうでなければ、変わった勤務だけ作り直す
+    results = synced ? shifts_with_slots(shifts) : regenerate_shift_copies(shifts.select { |shift| changed.include?(shift.id) })
+    alerts = []
+    if skipped.any?
+      alerts << "ローテーション「#{skipped.join('」「')}」の時間割は作っていません。#{AttendanceLimit.new.exceeded_message('作成')}"
+      flash[:plan_guide] = AttendanceLimit::PLAN_GUIDE
+    end
+    failed = results.select { |_, result| result == false }.keys
+    alerts << "#{failed.map(&:name).join('・')}の時間割の作り直しに失敗しました。" if failed.any?
+    message = "ローテーション「#{@rotation_group.name}」を#{form == :new ? '作りました' : '更新しました'}。"
+    if form == :edit
+      reflected = results.select { |_, result| result == true }.keys
+      if results.values.include?(:closed) then message += closed_day_kept_note
+      elsif reflected.any? then message = message.sub("を更新しました。", "を更新し、#{reflected.map(&:name).join('・')}の時間割に反映しました。")
+      end
+    end
+    redirect_to url_from(params[:return_to]) || rotation_groups_path, notice: message, alert: alerts.join.presence
+  end
+
+  # 勤務ごとに、このローテーションの写しで時間割を作り直す(時間割がある勤務だけ)。勤務 → true / false / :closed
+  def regenerate_shift_copies(shifts)
+    shifts.each_with_object({}) do |shift, results|
+      Current.set(site_shift: shift) do
+        copy = RotationGroup.find_by(name: @rotation_group.name)
+        result = copy && regenerate_group(copy)
+        results[shift] = result unless result.nil?
+      end
+    end
+  end
+
+  # 時間割のある勤務(sync! が作り直したあと。勤務 → true。済んだ日は :closed)
+  def shifts_with_slots(shifts)
+    shifts.each_with_object({}) do |shift, results|
+      Current.set(site_shift: shift) do
+        copy = RotationGroup.find_by(name: @rotation_group.name)
+        results[shift] = work_day_closed? ? :closed : true if copy&.slots_on(Current.work_date)&.exists?
+      end
+    end
+  end
 
   # フォームから送られてくる並び順（<li>内のhidden inputがDOM順のまま
   # 送信される）を、rotation_sequenceに保存するJSON配列の形に変換する。
@@ -383,6 +652,8 @@ class RotationGroupsController < ApplicationController
     # 勤務を分けた現場では、元と全部の勤務に、勤務の時刻の交代ありの配置を作る(PostGroupMembership.each_shift)
     posts.each do |post|
       post.update!(rotation_type: "single_post")
+      # 勤務ごとに回っていた決まり(必要な勤務)も消して、全部の勤務に戻す(Post#clear_shifts!)
+      post.clear_shifts!
       PostGroupMembership.each_shift { RotationGroup.for_post!(post, solo: true) }
     end
   end
@@ -395,7 +666,7 @@ class RotationGroupsController < ApplicationController
     if @rotation_group.update(rotation_group_settings_params)
       name = @rotation_group.name
       what = @rotation_group.site_shift_id ? "交代の間隔" : "時間"
-      notice = case regenerate_schedule
+      notice = case regenerate_times
       when true    then "「#{name}」の#{what}を更新し、時間割に反映しました。"
       when false   then "「#{name}」の#{what}は更新しましたが、時間割の作り直しに失敗しました。"
       when :closed then "「#{name}」の#{what}を更新しました。#{closed_day_kept_note}"
@@ -424,6 +695,8 @@ class RotationGroupsController < ApplicationController
     saved = RotationGroup.transaction do
       next false unless @rotation_group.save
 
+      # 勤務を分けた現場では、写しの無い勤務にも写しを作ってから配置場所を入れる(create の先頭)
+      @rotation_group.ensure_shift_copies!
       (members_before - @rotation_group.chosen_posts).each do |post|
         post.update!(rotation_type: "single_post")
         skipped |= PostGroupMembership.sync!(post)
@@ -534,11 +807,27 @@ class RotationGroupsController < ApplicationController
   # 戻り値: 再作成した場合は成功可否(true/false)、そもそも未作成の場合は nil
   # 出勤の上限(AttendanceLimit)では止めない: 新しく作るのではなく、すでにある時間割の見直しなので(generate_schedule の先頭)
   # 済んだ日(WorkDay.closed? の先頭)は、時間割があっても作り直さず :closed を返す(設定の保存だけにする)
-  def regenerate_schedule
-    return nil unless @rotation_group.slots_on(Current.work_date).exists?
+  def regenerate_schedule = regenerate_group(@rotation_group)
+
+  def regenerate_group(group)
+    return nil unless group.slots_on(Current.work_date).exists?
     return :closed if work_day_closed?
 
-    RotationScheduleGenerator.new(@rotation_group, assignments: Current.work_day.assignments).call
+    RotationScheduleGenerator.new(group, assignments: Current.work_day.assignments).call
+  end
+
+  # 交代ありの配置などの［時間の編集］の作り直し。勤務を分けた現場の写しは交代の間隔が全部の勤務にそろうので
+  # (RotationGroup の先頭の「勤務の写し」)、時間割のある勤務の写しをそれぞれの勤務で作り直す。
+  # どれかが失敗したら false、どれかを作り直したら true、済んだ日は :closed、時間割が無ければ nil
+  def regenerate_times
+    return regenerate_schedule unless @rotation_group.site_shift_id
+
+    copies = RotationGroup.across_shifts.where(name: @rotation_group.name).where.not(site_shift_id: nil).includes(:site_shift)
+    results = copies.map { |copy| Current.set(site_shift: copy.site_shift) { regenerate_group(copy) } }.compact
+    return false if results.include?(false)
+    return true if results.include?(true)
+
+    results.first
   end
 
   # 済んだ日に設定を保存したときの一言(その日の時間割は作り直していない)
@@ -553,7 +842,8 @@ class RotationGroupsController < ApplicationController
     end
     # 勤務を分けた現場では、ほかの勤務のタブを開いたあとでも、押した表のローテーションで動くよう、勤務をまたいで探す
     @rotation_group = (site_shifts.any? ? RotationGroup.across_shifts : RotationGroup).find(group_id)
-    follow_group_shift(@rotation_group)
+    # 設定の画面は、開いても配置の画面のタブ(セッション)を変えない(SETTING_ACTIONS)
+    follow_group_shift(@rotation_group) unless SETTING_ACTIONS.include?(action_name.to_sym)
   end
 
   # ［入れる］ボタン(ふつうのフォーム)から来たか。ドラッグは JSON で送り、return_to を付けない

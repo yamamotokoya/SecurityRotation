@@ -28,8 +28,14 @@ module SiteShiftSaving
     shifts = site.shift_list
     return nil if shifts.empty?
 
-    SiteShift.transaction { shifts.each(&:destroy!) }
-    @site_shift_notice = "勤務を分けない形に戻しました。出勤は残っています。勤務ごとの時間割は記録に残して消しました。"
+    freed = freed_posts_note(site, shifts.map(&:id), "1日を通して使うようになります")
+    # 最初の勤務(早番)の設定を元へ戻してから、後ろの勤務から消す(作り手の決め 3)。前から消すと、早番を消した時点で
+    # 勤務が1つになって Site#unsplit! が動き、残った遅番の値で元を上書きしていた(2026-12-17 レビュー)
+    SiteShift.transaction do
+      RotationGroup.restore_from_first_shift!(site)
+      shifts.reverse_each(&:destroy!)
+    end
+    @site_shift_notice = "勤務を分けない形に戻しました。出勤は残っています。勤務ごとの時間割は記録に残して消しました。#{freed}"
     nil
   end
 
@@ -47,6 +53,8 @@ module SiteShiftSaving
     end
 
     before = shift_snapshot(site) if was_split
+    removed_ids = rows.select { |row| row[:_destroy] == "1" && row[:id].present? }.map { |row| row[:id].to_i }
+    freed = freed_posts_note(site, removed_ids, "全部の勤務で使うようになります") if was_split
     saved = Site.transaction do
       next false unless site.update(site_shifts_attributes: rows)
 
@@ -60,11 +68,31 @@ module SiteShiftSaving
       elsif before == shift_snapshot(site) then "勤務は変わっていません。"
       else "勤務を保存しました。"
       end
+    @site_shift_notice += freed if freed.present?
     @site_shift_notice += "前に作ったこれからの時間割（#{impact[:dates].size}日分）は消しました。勤務ごとに作り直してください。" if clearing
     # 勤務の時刻を変えて、2つの勤務に入っている人の時間が重なるようになったら知らせる(止めない。Site#shift_overlap_notices)
     overlaps = site.shift_overlap_notices
     @site_shift_notice += overlaps.map { |text| "#{text}。" }.join if overlaps.any?
     nil
+  end
+
+  # 勤務を消すと、その勤務だけで使っていた配置場所(必要な勤務。Post の先頭)は行が無くなり、残る勤務の全部で使う(作り手の決め 1 の案A)。
+  # 消す前に「遅番だけの配置場所「閉館」は、全部の勤務で使うようになります。」を作る。該当が無ければ nil
+  def freed_posts_note(site, removed_ids, outcome)
+    return nil if removed_ids.empty?
+
+    names = site.shift_list.to_h { |shift| [ shift.id, shift.name ] }
+    rows = PostSiteShift.unscoped.where(site_shift_id: names.keys).pluck(:post_id, :site_shift_id).group_by(&:first)
+    freed = rows.filter_map do |post_id, pairs|
+      ids = pairs.map(&:last)
+      [ names.keys.select { |id| ids.include?(id) }.map { |id| names[id] }.join("・"), post_id ] if (ids - removed_ids).empty?
+    end
+    return nil if freed.empty?
+
+    post_names = Post.unscoped.where(site_id: site.id, id: freed.map(&:last)).order(:name).pluck(:id, :name).to_h
+    freed.group_by(&:first).map do |label, pairs|
+      "#{label}だけの配置場所「#{pairs.filter_map { |_, id| post_names[id] }.join('」「')}」は、#{outcome}。"
+    end.join
   end
 
   # 送られた順に並び順を付ける。名前を自動にする行(auto_name が "1" か名前が空)は、名前をサーバーで付ける

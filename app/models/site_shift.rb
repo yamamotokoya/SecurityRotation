@@ -5,7 +5,7 @@
 # 勤務を「1日の中の小さな現場」として扱い、今の1日分の処理(自動配置・時間割・休憩の見込み)を勤務ごとにそのまま回す。
 # 今の勤務は Current.site_shift。決まっていれば、次をその勤務に絞る:
 # - ローテーション(RotationGroup): 勤務ごとの写し(RotationGroup.for_post!)。利用者には選ばせない。
-#   名前は元と同じで、site_shift_id で見分ける。時刻は勤務の時刻、順番・交代の間隔は元と同じ
+#   名前は元と同じで、site_shift_id で見分ける。時刻は勤務の時刻、ローテーションの交代の間隔・ローテーション順は勤務ごと(新しい写しは最初の勤務の値で始まる。RotationGroup の先頭)
 # - 出勤(Staff.attending_on): 出勤は勤務ごとに1行(work_histories.site_shift_id)。同じ人が同じ日に2つの勤務に入ってよい
 #   (作り手の決め 3)。時間が重なる2つの勤務には同じ人を入れない(Staff#attend_on!)
 # - その日の配置場所(Post.activated_on): 必要な時間が空の配置場所と、必要な時間が勤務と重なる配置場所だけ
@@ -178,6 +178,13 @@ class SiteShift < ApplicationRecord
       rotation_groups.find_each(&:destroy!)
     end
     WorkDay.unscoped.where(site_shift_id: id).delete_all
+    # 配置場所の必要な勤務からも外す(その勤務だけだった配置場所は、行が無くなって全部の勤務に戻る。Post の先頭)。
+    # 残る勤務の全部を選んだことになった配置場所も、行を消す(「全部の勤務を選んだら行を持たない」にそろえる)
+    PostSiteShift.unscoped.where(site_shift_id: id).delete_all
+    remaining = SiteShift.unscoped.where(site_id:).where.not(id:).ids
+    rows = PostSiteShift.unscoped.where(site_shift_id: remaining).pluck(:post_id, :site_shift_id).group_by(&:first)
+    covering = rows.select { |_, pairs| (remaining - pairs.map(&:last)).empty? }.keys
+    PostSiteShift.unscoped.where(post_id: covering).delete_all if covering.any?
     self.class.release_histories!(WorkHistory.unscoped.where(site_shift_id: id))
   end
 

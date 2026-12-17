@@ -60,3 +60,11 @@ shared_relief_scheduler.rb 191・194行、work_day.rb mark_posts_decided!、rota
 - 画面側で day_row に直す所: rotation_groups/board.html.erb、share_links_controller、relief_settings_controller、OnboardingChecklist、DemoGuide
 - 出勤を付ける所（StaffsController の toggle_attendance・attend・attend_previous、名簿の取り込み upsert_from_roster_row!）は分けた現場では attend_on! に
 - 会社の設定から別の現場の勤務を編集するときは Current.set(site: その現場) { site.site_shifts }
+
+## 2026-12-17 勤務ごとのローテーション設定（作り手の決定）
+勤務ごとに「交代の間隔・ローテーション順・回る/必要な配置場所」が違う現場に対応する。設定の画面（ローテーション・配置場所）は勤務のタブを使わず、1画面に勤務ごとの欄を並べる。タブはその日の作業の画面（出勤・配置・時間割）だけで使う。
+- 段階0: 今の不具合（タブを開いて作ると遅番が既定値になる／不要にした配置場所が1班だけの作り直しで戻る）を直す
+- 段階1: slot_duration_minutes・rotation_sequence を SYNCED_COLUMNS から外し、勤務ごとに持つ。［早番と同じにする］
+- 段階2: post_site_shifts（DB変更あり）。配置場所の「必要な勤務」
+- 段階3: 画面（ui-builder）
+決め事: 1 外した配置場所はその勤務では不要（案A） 2 足した勤務は最初の勤務の値で始める 3 分けるのをやめたら最初の勤務の設定を残す 4 交代ありの配置の間隔は勤務ごとにしない（要望が出たら） 5 ［早番と同じにする］は例外ルールも写す 6 必要な勤務を全部外す保存は止める

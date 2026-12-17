@@ -96,6 +96,17 @@
 # 12:00〜13:00 なら 12:00 のコマだけ、20分の休憩なら始まりの入っている1コマ、90分の休憩なら2コマ。
 # 例外配置(✎)で交代なしの配置の休憩を手動で入れていた代わり。交代なしの配置でなくなったら空に戻す。
 #
+# ■ 必要な勤務(post_site_shifts。勤務を分けた現場だけ。作り手の決め 2026-12-17)
+# 早番だけ・遅番だけ要る配置場所の印。行の無い配置場所は全部の勤務で使う(今までと同じ)。必要な時間と一緒に決められる
+# (その勤務の行があって、必要な時間が勤務と重なれば、その勤務で使う。within_shift)。
+# 早番 06:00〜15:00・遅番 14:00〜23:00 のように重なる勤務では、必要な時間だけでは遅番だけにできないため、時刻とは別に持つ。
+# - 全部の勤務を外しては保存できない(使わない日は、その日の「必要」のスイッチで決める。作り手の決め 6)
+# - 全部の勤務を選んだら行を持たない(あとから勤務を足したときも、その勤務で使う)
+# - ローテーションの勤務の欄で外した配置場所は、その勤務では要らない(RotationGroupsController#save_split_cycle。作り手の決め 1 の案A)。
+#   どの勤務の欄でも選ばずにローテーションから外した配置場所は、行を消して全部の勤務に戻す(clear_shifts!)
+# - 勤務を消すと、その勤務の行も消える(その勤務だけだった配置場所・残る勤務の全部を選んだことになった配置場所は、
+#   行を持たず全部の勤務で使う)。分けるのをやめると全部消す
+#
 # ■ 例外専用の配置場所(exception_only)は 2026-11-26 に外した。列は残し、読むだけにする。
 # 前に例外専用だった配置場所は、時間割に入れない古い配置場所として扱う: 基本の印と今日以降の「必要」は
 # マイグレーション(20261126110000)で外した。不要な日にローテーションを作らない
@@ -122,6 +133,8 @@ class Post < ApplicationRecord
   # 例外配置(✎)は 2026-11-26 に外した。前の記録を消すときのためだけに残す
   has_many :schedule_overrides, dependent: :destroy
   has_many :post_activations, dependent: :destroy
+  # 必要な勤務(先頭の「必要な勤務」)
+  has_many :post_site_shifts, dependent: :delete_all
   # ★ 追加: 必要な資格と有資格者の人数
   has_many :post_qualification_requirements, dependent: :destroy
   has_many :day_template_posts, dependent: :destroy
@@ -147,13 +160,16 @@ class Post < ApplicationRecord
 
   # その勤務で使う配置場所: 必要な時間が空(一日中)の配置場所と、必要な時間が勤務の時間と重なる配置場所
   # (勤務日の0時からの分で比べ、日をまたいだ同じ時刻とも比べる。needed_between? と同じ)。
-  # 一日中の配置場所は全部の勤務で使う。例: 受付 8:00〜20:00 は早番・遅番には出て、夜勤 22:00〜翌6:00 には出ない
+  # 一日中の配置場所は全部の勤務で使う。例: 受付 8:00〜20:00 は早番・遅番には出て、夜勤 22:00〜翌6:00 には出ない。
+  # そのうえ、必要な勤務(先頭の「必要な勤務」)の行がある配置場所は、その勤務の行があるときだけ使う
   scope :within_shift, lambda { |shift|
     from, to = shift.window
     overlaps = [ -ShiftClock::DAY_MINUTES, 0, ShiftClock::DAY_MINUTES ].map do |offset|
       sanitize_sql_array([ "(posts.need_start_minute + ? < ? AND posts.need_end_minute + ? > ?)", offset, to, offset, from ])
     end
+    chosen = sanitize_sql_array([ "EXISTS (SELECT 1 FROM post_site_shifts WHERE post_site_shifts.post_id = posts.id AND post_site_shifts.site_shift_id = ?)", shift.id ])
     where("posts.need_start_minute IS NULL OR posts.need_end_minute IS NULL OR #{overlaps.join(' OR ')}")
+      .where("NOT EXISTS (SELECT 1 FROM post_site_shifts WHERE post_site_shifts.post_id = posts.id) OR #{chosen}")
   }
 
   # 基本の配置場所(前に例外専用だった配置場所は、印が残っていても入れない。先頭の「例外専用の配置場所」)
@@ -168,6 +184,43 @@ class Post < ApplicationRecord
     return post_activations.any? { |activation| activation.active_date == date } if post_activations.loaded?
 
     post_activations.exists?(active_date: date)
+  end
+
+  # 必要な勤務の勤務ID(勤務の並び順)。行が無ければ、現場の全部の勤務
+  # all_ids・chosen: 一覧でまとめて読んだもの(現場の勤務ID〈並び順〉・この配置場所の行の勤務ID)。無ければここで読む
+  def shift_ids(all_ids: nil, chosen: nil)
+    all_ids ||= SiteShift.unscoped.where(site_id:).order(:position, :id).ids
+    chosen ||= PostSiteShift.unscoped.where(post_id: id).pluck(:site_shift_id)
+    chosen.empty? ? all_ids : all_ids & chosen
+  end
+
+  # 必要な勤務の決まりを消す(全部の勤務で使う。ローテーションから外したとき。先頭の「必要な勤務」)
+  def clear_shifts! = PostSiteShift.unscoped.where(post_id: id).delete_all
+
+  # 必要な勤務を決める(先頭の「必要な勤務」)。ids: この現場の勤務ID。全部を外す・ほかの現場の勤務を含むときは
+  # 書かずに false(errors に理由)。全部の勤務なら行を消す(全部の勤務で使う)
+  def set_shifts!(ids)
+    ids = Array(ids).compact_blank.map(&:to_i).uniq
+    all_ids = SiteShift.unscoped.where(site_id:).ids
+    if ids.empty?
+      errors.add(:base, "「#{name}」の必要な勤務を1つ以上選んでください")
+      return false
+    end
+    unless (ids - all_ids).empty?
+      errors.add(:base, "「#{name}」の必要な勤務に、この現場に無い勤務が入っています")
+      return false
+    end
+
+    transaction do
+      rows = PostSiteShift.unscoped.where(post_id: id)
+      if (all_ids - ids).empty?
+        rows.delete_all
+      else
+        rows.where.not(site_shift_id: ids).delete_all
+        (ids - rows.pluck(:site_shift_id)).each { |shift_id| PostSiteShift.create!(post: self, site_shift_id: shift_id) }
+      end
+    end
+    true
   end
 
   # rotation_type の定義

@@ -37,7 +37,7 @@ class PostsController < ApplicationController
   def create
     @post = Post.new(post_params)
 
-    if save_post { @post.save }
+    if save_post { save_with_shifts { @post.save } }
       flash_skipped_schedules(PostGroupMembership.sync!(@post))
       add_to_decided_days_if_base(@post)
       redirect_to manage_posts_path, notice: "配置場所「#{@post.name}」を作成しました。"
@@ -52,7 +52,7 @@ class PostsController < ApplicationController
     # 資格の名前は params を作るとき(resolve_qualification_names)に資格へ直すので、保存の前に作っておく
     # (save_post が登録できなかった資格を見てから保存するため)
     attributes = inline_post_params
-    if save_post { @post.update(attributes) }
+    if save_post { save_with_shifts { @post.update(attributes) } }
       flash_skipped_schedules(PostGroupMembership.sync!(@post))
       add_to_decided_days_if_base(@post, was_base:)
       # return_to があればそこへ、なければ登録・編集の画面へ。
@@ -198,6 +198,17 @@ class PostsController < ApplicationController
     end
   end
 
+  # 配置場所と、必要な勤務(勤務を分けた現場の編集の画面だけ。Post の先頭の「必要な勤務」)を一緒に保存する。
+  # 必要な勤務を全部外したときなどは、配置場所も保存しない(post.errors に理由)
+  def save_with_shifts
+    sent = @sent_shift_ids
+    return yield unless sent && Current.site.split_shifts?
+
+    Post.transaction do
+      yield && @post.set_shifts!(Array(sent)) || raise(ActiveRecord::Rollback)
+    end || false
+  end
+
   # 配置場所を保存し、どこにも付いていない資格を消す(Qualification の先頭)。
   # その場で登録できなかった資格(見本の上限など)があれば、保存せずに理由を出す
   def save_post
@@ -300,8 +311,11 @@ class PostsController < ApplicationController
       :break_end,
       :staff_guide,
       :burden,
-      post_qualification_requirements_attributes: [ :id, :qualification_id, :qualification_name, :required_count, :_destroy ]
+      post_qualification_requirements_attributes: [ :id, :qualification_id, :qualification_name, :required_count, :_destroy ],
+      site_shift_ids: []
     )
+    # 必要な勤務は配置場所の列ではないので分けて持ち、保存のあとに Post#set_shifts! で書く(save_with_shifts)
+    @sent_shift_ids = permitted.delete(:site_shift_ids)
     resolve_qualification_names(permitted[:post_qualification_requirements_attributes])
     permitted.delete(:rotation_type) unless %w[single_post fixed].include?(permitted[:rotation_type])
     permitted

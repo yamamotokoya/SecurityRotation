@@ -24,6 +24,26 @@
       <%= f.number_field :required_count, class: "form-control", min: 1, required: true %>
     </div>
 
+    <%# 必要な勤務(勤務を分けた現場だけ。Post の先頭の「必要な勤務」)。初めは全部にチェック。全部外すと保存しない %>
+    <% if Current.site&.split_shifts? %>
+      <% shifts = Current.site.shift_list %>
+      <% sent = params.dig(:post, :site_shift_ids) %>
+      <% chosen_shift_ids = sent ? Array(sent).compact_blank.map(&:to_i) : (post.persisted? ? post.shift_ids : shifts.map(&:id)) %>
+      <fieldset class="form-group post-shift-choice">
+        <legend class="form-label">必要な勤務</legend>
+        <div class="checkbox-grid">
+          <% shifts.each do |shift| %>
+            <label class="checkbox-card">
+              <%= check_box_tag "post[site_shift_ids][]", shift.id, chosen_shift_ids.include?(shift.id), id: "post_site_shift_#{shift.id}", aria: { describedby: "post-shift-help" } %>
+              <span class="checkbox-name"><%= shift.name %><small class="checkbox-desc"><%= shift.hours_label %></small></span>
+            </label>
+          <% end %>
+        </div>
+        <%= hidden_field_tag "post[site_shift_ids][]", "", id: nil %>
+        <p class="form-help" id="post-shift-help">チェックを外した勤務では、この配置場所に人を配置しません。</p>
+      </fieldset>
+    <% end %>
+
     <%# 負担度(任意。Post の先頭)。配置場所の画面と配置の画面にドクロの数で出る %>
     <div class="form-group">
       <%= f.label :burden, "負担度（なくてもよい）", class: "form-label" %>

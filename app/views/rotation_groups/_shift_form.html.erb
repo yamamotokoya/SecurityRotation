@@ -1,0 +1,119 @@
+<%# 勤務を分けた現場のローテーションを作る・編集する画面(作り手の決め 2026-12-17)。
+    勤務のタブは使わず、1画面に勤務ごとの欄(交代の間隔・回る配置場所・ローテーション順)を並べる。
+    ローテーション名と基本の印は全部の勤務で1つ。最初の勤務より後の欄には［早番と同じにする］(copy_shift)を出す。
+    値は RotationGroupsController#load_shift_cards が用意する(@shift_cards) %>
+<% persisted = rotation_group.persisted? %>
+<% site = Current.site %>
+<% shift_link = demo_organization ? "［勤務の分け方］の画面" : link_to("［勤務の分け方］の画面", edit_site_shifts_path(site)) %>
+<% return_to = params[:return_to].presence %>
+<%= form_with(model: rotation_group, local: true, class: "rotation-group-form shift-cycle-form") do |f| %>
+  <%= hidden_field_tag :return_to, return_to if return_to %>
+  <% if rotation_group.errors.any? %>
+    <div class="alert alert-danger">
+      <h4>保存できませんでした。次の<%= rotation_group.errors.count %>点を直してください。</h4>
+      <ul>
+        <% rotation_group.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="form-card">
+    <h3>基本設定</h3>
+    <div class="form-group">
+      <%= f.label :name, "ローテーション名", class: "form-label required" %>
+      <%= f.text_field :name, class: "form-control", required: true, placeholder: "例: 正面ゲート・受付" %>
+    </div>
+    <div class="form-group">
+      <label class="checkbox-card">
+        <%= f.check_box :base_rotation, aria: { describedby: "rotation-group-base-help" } %>
+        <span>基本のローテーションに設定する<small class="checkbox-desc" id="rotation-group-base-help">基本にすると、入っている配置場所が毎日自動で「必要」になります（基本の配置場所でなくても）。土日やイベントの日は、その日だけ足したり外したりできます。<%= link_to "くわしい説明", help_path(anchor: "help-base-posts") %></small></span>
+      </label>
+    </div>
+    <p class="form-help shift-hours-note">
+      勤務を分けているので、交代の間隔・回る配置場所・ローテーション順は勤務ごとに決めます（何も変えなければ、どの勤務も同じです）。
+      時刻は勤務の時刻（<%= @shift_cards.map { |card| "#{card[:shift].name} #{card[:shift].hours_label}" }.join("・") %>）で、<%= shift_link %>で変えます。
+    </p>
+  </div>
+
+  <% if @cycle_posts.empty? %>
+    <div class="form-card">
+      <p class="text-muted">交代ありの配置場所がまだありません。先に<%= link_to "配置場所", new_post_path %>を登録してください。</p>
+    </div>
+  <% end %>
+
+  <% @shift_cards.each do |card| %>
+    <% shift = card[:shift] %>
+    <section class="form-card shift-card" id="shift-card-<%= shift.id %>" aria-labelledby="shift-card-title-<%= shift.id %>">
+      <div class="shift-card-head">
+        <h3 id="shift-card-title-<%= shift.id %>"><%= shift.name %><span class="shift-card-hours"><%= shift.hours_label %></span></h3>
+        <% if persisted && !card[:first] %>
+          <button type="submit" form="copy-shift-<%= shift.id %>" class="btn btn-outline btn-sm shift-copy-button"><%= card[:first_name] %>と同じにする</button>
+        <% end %>
+      </div>
+
+      <div class="form-group">
+        <%= label_tag "shift_#{shift.id}_slot", "交代の間隔（分）", class: "form-label required" %>
+        <%= number_field_tag "shifts[#{shift.id}][slot_duration_minutes]", card[:slot], id: "shift_#{shift.id}_slot",
+              class: "form-control form-control-narrow", min: RotationGroup::MIN_SLOT_MINUTES, step: 1, required: true %>
+      </div>
+
+      <% if @cycle_posts.any? %>
+        <fieldset class="shift-card-posts">
+          <legend class="form-label">回る配置場所</legend>
+          <div class="checkbox-grid">
+            <% @cycle_posts.each do |post| %>
+              <% used_elsewhere = post.in_cycle? && !@chosen_post_ids.include?(post.id) && post.rotation_group_code != rotation_group.name_in_database %>
+              <label class="checkbox-card<%= ' is-disabled' if used_elsewhere %>">
+                <%= check_box_tag "shifts[#{shift.id}][post_ids][]", post.id, card[:post_ids].include?(post.id),
+                      id: "shift_#{shift.id}_post_#{post.id}", disabled: used_elsewhere %>
+                <span class="checkbox-name">
+                  <%= post.name %>
+                  <% if used_elsewhere %><small class="text-muted">（「<%= post.rotation_group_code %>」で使用中）</small><% end %>
+                </span>
+              </label>
+            <% end %>
+          </div>
+          <%= hidden_field_tag "shifts[#{shift.id}][post_ids][]", "", id: nil %>
+        </fieldset>
+      <% end %>
+
+      <div class="shift-card-sequence">
+        <span class="form-label">ローテーション順</span>
+        <% if persisted && (copy = card[:copy]) %>
+          <%# その勤務で使う配置場所だけで並べる(RotationGroup#shift_candidate_posts) %>
+          <% shift_posts = copy.shift_candidate_posts.to_a %>
+          <% posts_by_id = shift_posts.index_by(&:id) %>
+          <% items = copy.normalized_sequence_items(shift_posts).filter_map { |item| item["type"] == "rest" ? "休憩" : posts_by_id[item["post_id"]]&.name } %>
+          <% if items.any? %><p class="shift-sequence-summary"><%= items.join(" → ") %></p><% end %>
+          <%= link_to "#{shift.name}のローテーション順を変える",
+                edit_sequence_rotation_group_path(rotation_group, shift: shift.id, return_to: edit_rotation_group_path(rotation_group, return_to:)),
+                class: "btn btn-outline btn-sm" %>
+        <% else %>
+          <p class="form-help">作ったあとに、この欄から変えられます。</p>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <p class="form-help shift-cycle-help">
+    チェックを外した勤務では、その配置場所に人を配置しません。どの勤務でも選ばなかった配置場所は、交代ありの配置に戻ります。
+    <% if persisted %>保存すると、変えた勤務の時間割だけ作り直します（済んだ日は作り直しません）。<% end %>
+  </p>
+
+  <div class="form-actions">
+    <%= f.submit persisted ? "更新する" : "ローテーションを作る", class: "btn btn-primary btn-large" %>
+    <%= link_to "キャンセル", safe_return_path(rotation_groups_path), class: "btn btn-secondary" %>
+  </div>
+<% end %>
+
+<%# ［早番と同じにする］の送り先(ボタンは勤務の欄の中。フォームの中にフォームは置けないので、form 属性でつなぐ) %>
+<% if persisted %>
+  <% @shift_cards.reject { |card| card[:first] }.each do |card| %>
+    <%= form_with url: copy_shift_rotation_group_path(rotation_group, shift: card[:shift].id, return_to:), method: :post, local: true,
+          id: "copy-shift-#{card[:shift].id}", class: "shift-copy-form",
+          data: { turbo_confirm: "#{card[:shift].name}の交代の間隔・ローテーション順・コマごとの交代時間を、#{card[:first_name]}と同じにします。この画面で保存していない変更は消えます。よろしいですか？" } do %>
+    <% end %>
+  <% end %>
+<% end %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_090000) do
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
@@ -183,6 +183,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_090000) do
     t.index ["post_id", "qualification_id"], name: "index_post_qualification_requirements_on_post_and_qualification", unique: true
     t.index ["post_id"], name: "index_post_qualification_requirements_on_post_id"
     t.index ["qualification_id"], name: "index_post_qualification_requirements_on_qualification_id"
+  end
+
+  create_table "post_site_shifts", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "post_id", null: false
+    t.integer "site_shift_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id", "site_shift_id"], name: "index_post_site_shifts_on_post_id_and_site_shift_id", unique: true
+    t.index ["site_shift_id"], name: "index_post_site_shifts_on_site_shift_id"
   end
 
   create_table "posts", force: :cascade do |t|
@@ -560,6 +569,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_090000) do
   add_foreign_key "post_activations", "posts"
   add_foreign_key "post_qualification_requirements", "posts"
   add_foreign_key "post_qualification_requirements", "qualifications"
+  add_foreign_key "post_site_shifts", "posts", on_delete: :cascade
+  add_foreign_key "post_site_shifts", "site_shifts", on_delete: :cascade
   add_foreign_key "posts", "rotation_groups", column: "relief_rotation_group_id", on_delete: :nullify
   add_foreign_key "posts", "sites"
   add_foreign_key "qualifications", "organizations"

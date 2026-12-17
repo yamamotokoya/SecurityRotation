@@ -3,15 +3,28 @@
   <%= link_to safe_return_path(rotation_group_path(@rotation_group)), class: "back-link" do %><%= icon(:arrow_left, small: true) %>前の画面へ戻る<% end %>
   <div class="page-header">
     <div>
-      <h1 class="page-title">「<%= @rotation_group.name %>」のローテーション順</h1>
+      <%# 勤務を分けた現場は、勤務ごとのローテーション順(?shift=。RotationGroupsController#use_sequence_shift)。見出しに勤務を出す %>
+      <% shift = @sequence_shift %>
+      <h1 class="page-title">「<%= @rotation_group.name %>」のローテーション順<% if shift %><span class="sequence-shift-name"><%= shift.name %> <%= shift.hours_label %></span><% end %></h1>
       <p class="page-subtitle">
         ドラッグで順番を入れ替えたり、「＋ 休憩を挟む」で好きな位置に休憩を入れたりできます（例: 正面ゲート → 受付 → 休憩 → 搬入口）。
         出勤の人数がこの並びより多いときは、余った人数分の休憩が後ろに自動で足されます。
       </p>
+      <% if shift %>
+        <p class="form-help shift-sequence-note"><%= shift.name %>（<%= shift.hours_label %>）のローテーション順です。
+          <% others = Current.site.shift_list - [ shift ] %>
+          <% if others.any? %>
+            ほかの勤務:
+            <% others.each do |other| %>
+              <%= link_to "#{other.name}のローテーション順", edit_sequence_rotation_group_path(@rotation_group, shift: other.id, return_to: params[:return_to].presence), class: "sequence-shift-link" %>
+            <% end %>
+          <% end %>
+        </p>
+      <% end %>
     </div>
   </div>
 
-  <%= form_with url: update_sequence_rotation_group_path(@rotation_group), method: :patch, local: true do %>
+  <%= form_with url: update_sequence_rotation_group_path(@rotation_group, shift: shift&.id), method: :patch, local: true do %>
     <%= hidden_field_tag :return_to, params[:return_to] if params[:return_to].present? %>
 
     <div class="form-card" data-controller="sequence-editor">

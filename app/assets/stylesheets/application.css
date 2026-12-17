@@ -2118,6 +2118,28 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 /* 勤務を分けた現場のローテーションの、勤務ごとの時刻(RotationGroup#day_hours_breakdown)。一覧・時間割の見出しの下に小さく */
 .group-hours { min-width: 0; }
 .group-shift-hours { display: block; color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+/* 一覧の時間設定の列: 1日全体の時間の下に、勤務ごとの「早番 09:30〜15:00 30分ごと」 */
+.group-shift-list { list-style: none; margin: 2px 0 0; padding: 0; }
+.group-shift-posts { margin-top: 2px; }
+
+/* 勤務を分けた現場のローテーションの編集(rotation_groups/_shift_form)。勤務ごとの欄 */
+.shift-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 12px; }
+.shift-card-head h3 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.shift-card-hours { color: var(--muted); font-size: 14px; font-weight: 400; }
+.shift-card-posts { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+.shift-card-posts legend { padding: 0; }
+.shift-card-sequence { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.shift-card-sequence .form-label { margin: 0; }
+.shift-card-sequence .form-help { margin: 0; }
+.shift-sequence-summary { margin: 0; color: var(--text); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.shift-cycle-help { margin: 0 0 16px; }
+.shift-copy-form { display: none; }
+/* ローテーション順の画面の見出しの勤務 */
+.sequence-shift-name { display: block; margin-top: 4px; color: var(--muted); font-size: 15px; font-weight: 400; }
+.sequence-shift-link { margin-right: 10px; white-space: nowrap; }
+/* 配置場所の「必要な勤務」 */
+.post-shift-choice { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
+.post-shift-choice legend { padding: 0; }
 .daily-plan-form { margin: 0; }
 @media (max-width: 640px) {
   .daily-plan-form, .daily-plan-form .btn { width: 100%; }

@@ -160,6 +160,7 @@ Rails.application.routes.draw do
       patch :swap_staff_schedules # 名前を2人押す(ドラッグで重ねる)と、2人の1日の担当を丸ごと入れ替える(StaffDaySwap)
       get :edit_sequence   # 循環の並び順（休憩を挟んだ巡回順）編集画面
       patch :update_sequence
+      post :copy_shift # 勤務を分けた現場の［早番と同じにする］(最初の勤務の交代の間隔・ローテーション順を ?shift= の勤務へ写す)
     end
     collection do
       post :generate_by_code # 自動配置画面からの一括生成（rotation_group_codeごとにグループを作り分ける）

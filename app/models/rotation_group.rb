@@ -5,8 +5,14 @@ class RotationGroup < ApplicationRecord
 
   # ■ 勤務の写し(site_shift_id。勤務を分けた現場だけ。SiteShift の先頭)
   # 勤務を分けた現場では、ローテーションを勤務ごとの写しにする(利用者には選ばせない。for_post! が作る)。
-  # 写しは元と同じ名前で、site_shift_id で見分ける。時刻は勤務の時刻(schedule_window も広げない)、
-  # 順番(rotation_sequence)・交代の間隔は元・ほかの写しとそろえる(sync_copies)。時間帯ごとのコマの決まりは写しごと。
+  # 写しは元と同じ名前で、site_shift_id で見分ける。時刻は勤務の時刻(schedule_window も広げない)。
+  # ローテーション(multi_post)の交代の間隔・ローテーション順(rotation_sequence)・時間帯ごとのコマの決まりは勤務ごと
+  # (作り手の決め 2026-12-17。早番30分・遅番40分の現場がある)。名前・基本の印は全部の勤務にそろえる(sync_copies)。
+  # 交代ありの配置・交代なしの配置の専用のものは、交代の間隔もそろえる(作り手の決め 4。勤務ごとにしない)。
+  # - 新しい写しは、最初の勤務の写し(無ければ元)の値で始める(copy_from_source!。作り手の決め 2)
+  # - ［早番と同じにする］は copy_shift!(交代の間隔・ローテーション順・交代時間の例外ルールを写す。作り手の決め 5)
+  # - 勤務の分け方をやめるときは、最初の勤務の値を元へ戻す(Site#unsplit!・restore_from_first_shift!。作り手の決め 3)
+  # 元(勤務の無いローテーション)は分けた現場では時間割に使わず、新しい写しの値の出どころ・分けるのをやめたときの戻り先
   # 今の勤務(Current.site_shift)で絞る:
   # - 勤務が決まっていれば、その勤務の写しだけ
   # - 分けていない現場(勤務が1つ以下)は、勤務の無いローテーションだけ(今までと同じ。勤務の無い現場には写しが無い)
@@ -99,17 +105,34 @@ class RotationGroup < ApplicationRecord
   # 配置場所と名前が重なると、別のものが混ざってしまう
   # (勤務の写しは元と同じ名前なので、同じ勤務の中でだけ比べる)
   validate :cycle_name_not_taken, if: :multi_post?
-  # 順番・交代の間隔・名前を変えたら、元・ほかの勤務の写しにもそろえる(先頭の「勤務の写し」)
+  # 名前・基本の印を変えたら、元・ほかの勤務の写しにもそろえる(交代ありの配置などは交代の間隔も。先頭の「勤務の写し」)
   after_update :sync_copies
   validate :enough_chosen_posts, if: -> { multi_post? && chosen_posts }
 
   MIN_CYCLE_POSTS = 2
+  # 新しい写し・元を作るとき、分けるのをやめるときに写す列(copy_from_source!・restore_from_first_shift!)
+  COPIED_COLUMNS = %w[slot_duration_minutes rotation_sequence rotation_style base_rotation].freeze
 
   # ★ 追加: 時間割(コマ)・メンバーは日付ごとに持つ(work_date)。
   # 担当ポスト(posts)・時間設定・巡回順序は「パターンの定義」として日付を
   # またいで共有する。
   def slots_on(date)
     schedule_slots.where(work_date: date)
+  end
+
+  # その日(今の勤務)に使う、このローテーションの配置場所。時間割を作るときはこれを使う(2026-12-17)。
+  # つながり(posts)は日付を持たないので、ほかの日の作成や配置場所の編集でつながった配置場所も入っている。そのうち:
+  # - その日の「必要」を決めた日(PostActivation.decided_on?)なら、「不要」の配置場所を除く
+  # - 勤務の写しはその勤務、元は今の勤務(Current.site_shift。決まっていれば)で使わない配置場所(Post.within_shift)を除く
+  #   (写しを今のタブと違う勤務で作り直しても、写しの勤務で絞る)
+  # まだ決めていない日は、つながりのまま(ここでは「必要」を書き込まない)
+  def posts_on(date = Current.work_date)
+    relation = posts
+    shift = site_shift || Current.site_shift
+    relation = relation.merge(Post.within_shift(shift)) if shift
+    return relation unless PostActivation.decided_on?(date)
+
+    relation.where(id: PostActivation.where(active_date: date).select(:post_id))
   end
 
   def staffs_on(date)
@@ -296,6 +319,12 @@ class RotationGroup < ApplicationRecord
     @shifts_with_copies = SiteShift.unscoped.where(site_id:, id: shift_ids).order(:position, :id).to_a
   end
 
+  # この写しの勤務で使う、このローテーションの配置場所(勤務ごとのローテーション順の画面・編集の画面の並び。日付は見ない)。
+  # 元・分けていない現場は candidate_posts のまま
+  def shift_candidate_posts
+    site_shift ? candidate_posts.merge(Post.within_shift(site_shift)) : candidate_posts
+  end
+
   # この循環グループに入っている配置場所(このグループ名を持つもの)。
   # 時間割を作った日かどうかに関係なく、グループの中身を見せる画面で使う。
   # 交代ありの配置・固定配置の専用グループでは、リンクしている配置場所をそのまま返す
@@ -319,8 +348,12 @@ class RotationGroup < ApplicationRecord
     # 原因になる。
     # solo: 循環グループに入っている配置場所を、その日は交代ありの配置として使うとき
     # 勤務が決まっていれば(Current.site_shift)、その勤務の写しを探して、無ければ作る(先頭の「勤務の写し」)。
-    # 写しの時刻は勤務の時刻。順番・交代の間隔などは、同じ名前の元(無ければほかの勤務の写し)から写す
-    def for_post!(post, solo: false)
+    # 写しの時刻は勤務の時刻。順番・交代の間隔などは、最初の勤務の写し(無ければ元)から写す(copy_from_source!)。
+    # 分けた現場で元を作るときも、写しがあれば写しから写す(早番のタブで40分で作ったローテーションの元が30分の既定で作られ、
+    # あとから作る遅番の写しもその30分を写していた。2026-12-17)
+    # link: false なら、ローテーションを探す・作るだけで、配置場所をつながない(その日「不要」の配置場所。
+    # RotationScheduleGenerator.protect_dormant_post_groups!)
+    def for_post!(post, solo: false, link: true)
       type = solo ? "single_post" : (post.rotation_type.presence || "single_post")
       name = name_for(post, solo:)
 
@@ -331,12 +364,12 @@ class RotationGroup < ApplicationRecord
         g.start_time = Current.site&.default_start_time || Time.zone.parse(Site::DEFAULT_START)
         g.end_time = Current.site&.default_end_time || Time.zone.parse(Site::DEFAULT_END)
         g.slot_duration_minutes = DEFAULT_SLOT_MINUTES
-        copy_from_source!(g, name) if Current.site_shift
+        copy_from_source!(g, name) if Current.site_shift || Current.site&.split_shifts?
       end
       group.update!(rotation_type: type) unless group.rotation_type == type
       # 前に勤務と違う時刻で保存された写し(先頭の follow_shift_hours の本番の例)は、ここで勤務の時刻に直す
       group.save! if group.site_shift_id && group.tap(&:follow_shift_hours).changed?
-      group.post_ids |= [ post.id ] unless group.post_ids.include?(post.id)
+      group.post_ids |= [ post.id ] if link && !group.post_ids.include?(post.id)
       group
     end
 
@@ -349,16 +382,83 @@ class RotationGroup < ApplicationRecord
 
     private
 
-    # 勤務の写しを作るときの中身(for_post!)
-    COPIED_COLUMNS = %w[slot_duration_minutes rotation_sequence rotation_style base_rotation].freeze
+    # 勤務の写し・分けた現場の元を作るときの中身(for_post!)。値は、最初の勤務の写し → 元 → ほかの勤務の写し(勤務の並び順)
+    # の順に、あるものから写す(先頭の「勤務の写し」。作り手の決め 2)
     def copy_from_source!(group, name)
       shift = Current.site_shift
-      group.site_shift = shift
-      group.start_time = shift.start_time
-      group.end_time = shift.end_time
-      source = unscoped.where(site_id: shift.site_id, name:).where("rotation_groups.site_shift_id IS NULL OR rotation_groups.site_shift_id <> ?", shift.id)
-                       .order(Arel.sql("rotation_groups.site_shift_id IS NOT NULL"), :id).first
+      if shift
+        group.site_shift = shift
+        group.start_time = shift.start_time
+        group.end_time = shift.end_time
+      end
+      source = value_source(shift&.site_id || Current.site.id, name, except_shift_id: shift&.id)
       group.assign_attributes(source.attributes.slice(*COPIED_COLUMNS)) if source
+    end
+
+    # 同じ名前のローテーションのうち、新しい写し・元の値の出どころ(copy_from_source!)。except_shift_id の勤務の写しは除く
+    def value_source(site_id, name, except_shift_id: nil)
+      rows = unscoped.where(site_id:, name:).to_a
+      rows.reject! { |row| except_shift_id && row.site_shift_id == except_shift_id }
+      order = SiteShift.unscoped.where(site_id:).order(:position, :id).ids
+      first, *rest = order.filter_map { |shift_id| rows.find { |row| row.site_shift_id == shift_id } }
+      first_shift_copy = first if first&.site_shift_id == order.first
+      first_shift_copy || rows.find { |row| row.site_shift_id.nil? } || ([ first ] + rest).compact.first
+    end
+  end
+
+  # 分けた現場で、まだ写しの無い勤務に、このローテーションの写しを作る(順番・交代の間隔などは最初の勤務の写し〈無ければ元〉から写す。for_post! と同じ)。
+  # ローテーションの画面で作る・保存するときに呼ぶ。写しを使うときまで作らないと、あとから作る写しが元の値とずれることがあった
+  # (先頭の「勤務の写し」。2026-12-17)。分けていない現場では何もしない
+  def ensure_shift_copies!
+    return unless site&.split_shifts?
+
+    site.shift_list.each do |shift|
+      next if RotationGroup.unscoped.exists?(site_id:, site_shift_id: shift.id, name:)
+
+      Current.set(site:, site_shift: shift) do
+        RotationGroup.create!(name:, rotation_type:, slot_duration_minutes:) { |copy| RotationGroup.send(:copy_from_source!, copy, name) }
+      end
+    end
+  end
+
+  # ［早番と同じにする］(先頭の「勤務の写し」。作り手の決め 5): from の勤務の写しの交代の間隔・ローテーション順・
+  # 交代時間の例外ルールを、to の勤務の写しへ写す(to の例外ルールは入れ替える)。to の写しが無ければ作る。
+  # 時刻は勤務の時刻のまま。時間割は作り直さない(呼んだ画面で作り直す)。写した先の写しを返す
+  def copy_shift!(from:, to:)
+    source = RotationGroup.unscoped.find_by!(site_id:, site_shift_id: from.id, name:)
+    ensure_shift_copies!
+    target = RotationGroup.unscoped.find_by!(site_id:, site_shift_id: to.id, name:)
+    target.copy_values_from!(source)
+    target
+  end
+
+  # 交代の間隔・ローテーション順・交代時間の例外ルールを source と同じにする(copy_shift!・restore_from_first_shift!)。
+  # ほかの勤務へそろえる処理(sync_copies)は通さない
+  def copy_values_from!(source)
+    transaction do
+      update_columns(slot_duration_minutes: source.slot_duration_minutes, rotation_sequence: source.rotation_sequence, updated_at: Time.current)
+      rotation_group_time_rules.destroy_all
+      source.rotation_group_time_rules.each do |rule|
+        rotation_group_time_rules.create!(rule.attributes.slice("start_time", "end_time", "slot_duration_minutes", "until_full_rotation"))
+      end
+    end
+  end
+
+  # 勤務の分け方をやめる前に、最初の勤務の写し(無ければ勤務の並び順で最初にある写し)の値を元へ戻す(作り手の決め 3)。
+  # 元が無いローテーションは、その写しから元を作る(時刻は現場の始業・終業)。Site#unsplit! が写しを消す前に呼ぶ
+  def self.restore_from_first_shift!(site)
+    order = site.shift_list.map(&:id)
+    copies = unscoped.where(site_id: site.id).where.not(site_shift_id: nil).to_a.group_by(&:name)
+    copies.each do |name, rows|
+      first = rows.min_by { |row| order.index(row.site_shift_id) || order.size }
+      origin = unscoped.find_by(site_id: site.id, site_shift_id: nil, name:)
+      origin ||= Current.set(site:, site_shift: nil) do
+        unscoped.create!(site:, name:, rotation_type: first.rotation_type, slot_duration_minutes: first.slot_duration_minutes,
+                         start_time: site.default_start_time || Time.zone.parse(Site::DEFAULT_START),
+                         end_time: site.default_end_time || Time.zone.parse(Site::DEFAULT_END))
+      end
+      origin.update_columns(first.attributes.slice(*COPIED_COLUMNS).merge("updated_at" => Time.current))
+      origin.copy_values_from!(first)
     end
   end
 
@@ -417,9 +517,12 @@ class RotationGroup < ApplicationRecord
     site_shift_id ? others : others.where.not(site_shift_id: nil)
   end
 
+  # ローテーションの交代の間隔・ローテーション順は勤務ごと。交代ありの配置などは交代の間隔もそろえる(先頭の「勤務の写し」)
   SYNCED_COLUMNS = %w[name slot_duration_minutes rotation_sequence rotation_style base_rotation].freeze
+  PER_SHIFT_COLUMNS = %w[slot_duration_minutes rotation_sequence].freeze
   def sync_copies
-    changed = saved_changes.slice(*SYNCED_COLUMNS).transform_values(&:last)
+    columns = multi_post? ? SYNCED_COLUMNS - PER_SHIFT_COLUMNS : SYNCED_COLUMNS
+    changed = saved_changes.slice(*columns).transform_values(&:last)
     return if changed.empty?
 
     copies.update_all(changed.merge("updated_at" => Time.current))

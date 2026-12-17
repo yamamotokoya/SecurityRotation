@@ -74,10 +74,88 @@ class SplitShiftsTest < ActiveSupport::TestCase
     assert_operator late_times.max, :<, "23:00"
   end
 
-  test "元のローテーションの交代の間隔・順番を変えると、勤務の写しにもそろう" do
+  def origin(name = "東まわり") = RotationGroup.unscoped.find_by!(site_id: @site.id, site_shift_id: nil, name:)
+  def copy_of(shift, name = "東まわり") = copies(shift).find_by!(name:)
+  def rest_first = [ { "type" => "rest" }, { "type" => "post", "post_id" => @gate.id }, { "type" => "post", "post_id" => @east.id } ]
+
+  test "ローテーションの交代の間隔・ローテーション順は勤務ごと: 遅番を変えても早番と元は変わらない" do
     build!
-    RotationGroup.unscoped.find_by(site_id: @site.id, site_shift_id: nil, name: "東まわり").update!(slot_duration_minutes: 30)
-    assert_equal [ 30 ], RotationGroup.unscoped.where(name: "東まわり").distinct.pluck(:slot_duration_minutes)
+    copy_of(@late).update!(slot_duration_minutes: 40, sequence_items: rest_first)
+
+    assert_equal 40, copy_of(@late).slot_duration_minutes
+    assert_equal rest_first, copy_of(@late).sequence_items
+    assert_equal 60, copy_of(@early).slot_duration_minutes
+    assert_equal 60, origin.slot_duration_minutes
+    assert_not_equal rest_first, copy_of(@early).sequence_items
+  end
+
+  test "ローテーションの名前と基本の印は、今までどおり全部の勤務にそろう" do
+    build!
+    copy_of(@late).update!(base_rotation: true)
+    assert_equal [ true ], RotationGroup.unscoped.where(site_id: @site.id, name: "東まわり").distinct.pluck(:base_rotation)
+  end
+
+  test "交代ありの配置の交代の間隔は、勤務ごとにせず全部の勤務にそろう" do
+    build!
+    copy_of(@late, "搬入口").update!(slot_duration_minutes: 20)
+    assert_equal [ 20 ], RotationGroup.unscoped.where(site_id: @site.id, name: "搬入口").distinct.pluck(:slot_duration_minutes)
+  end
+
+  test "あとから足した勤務の写しは、最初の勤務(早番)の値で始まる" do
+    build!
+    copy_of(@early).update!(slot_duration_minutes: 45, sequence_items: rest_first)
+    copy_of(@late).update!(slot_duration_minutes: 20)
+    evening = SiteShift.create!(start_time: Time.zone.parse("18:00"), end_time: Time.zone.parse("23:00"), position: 2)
+
+    copy = Current.set(site_shift: evening) { RotationGroup.for_post!(@gate) }
+
+    assert_equal evening.id, copy.site_shift_id
+    assert_equal 45, copy.slot_duration_minutes
+    assert_equal rest_first, copy.sequence_items
+  end
+
+  test "早番と同じにすると、交代の間隔・ローテーション順・交代時間の例外ルールが遅番に写る" do
+    build!
+    early = copy_of(@early)
+    early.update!(slot_duration_minutes: 45, sequence_items: rest_first)
+    early.rotation_group_time_rules.create!(start_time: Time.zone.parse("12:00"), end_time: Time.zone.parse("12:30"), slot_duration_minutes: 30)
+    late = copy_of(@late)
+    late.update!(slot_duration_minutes: 20)
+    late.rotation_group_time_rules.create!(start_time: Time.zone.parse("16:00"), end_time: Time.zone.parse("16:10"), slot_duration_minutes: 10)
+
+    early.copy_shift!(from: @early, to: @late)
+
+    late = copy_of(@late)
+    assert_equal 45, late.slot_duration_minutes
+    assert_equal rest_first, late.sequence_items
+    assert_equal [ [ "12:00", 30 ] ], late.rotation_group_time_rules.map { |rule| [ rule.start_time.strftime("%H:%M"), rule.slot_duration_minutes ] }
+    assert_equal "14:00〜23:00", late.hours_label, "時刻は勤務の時刻のまま"
+    assert_equal 1, early.reload.rotation_group_time_rules.count, "早番の例外ルールはそのまま"
+  end
+
+  test "勤務の分け方をやめると、最初の勤務(早番)の交代の間隔・ローテーション順・例外ルールが残る" do
+    build!
+    early = copy_of(@early)
+    early.update!(slot_duration_minutes: 45, sequence_items: rest_first)
+    early.rotation_group_time_rules.create!(start_time: Time.zone.parse("12:00"), end_time: Time.zone.parse("12:30"), slot_duration_minutes: 30)
+    copy_of(@late).update!(slot_duration_minutes: 20)
+
+    @site.unsplit!
+
+    assert_empty RotationGroup.unscoped.where(site_id: @site.id).where.not(site_shift_id: nil)
+    assert_equal 45, origin.slot_duration_minutes
+    assert_equal rest_first, origin.sequence_items
+    assert_equal [ [ "12:00", 30 ] ], origin.rotation_group_time_rules.map { |rule| [ rule.start_time.strftime("%H:%M"), rule.slot_duration_minutes ] }
+  end
+
+  test "勤務の分け方をやめるとき、元の無いローテーションは早番の写しの値で元を作る" do
+    Current.set(site_shift: @early) do
+      RotationGroup.create!(name: "北まわり", rotation_type: "multi_post", slot_duration_minutes: 35)
+    end
+
+    @site.unsplit!
+
+    assert_equal 35, origin("北まわり").slot_duration_minutes
   end
 
   test "勤務の写しは「ほかのローテーション」と見ない: 元の名前を変えて保存でき、写しの名前もそろう" do
@@ -461,5 +539,31 @@ class SplitShiftsTest < ActiveSupport::TestCase
 
     DailyPlanBuilder.new(date: @day, only_shift: @early).call
     assert_empty early_relievers.call
+  end
+  test "早番の写しだけがあるときに元を作っても、元は写しの交代の間隔・順番・基本の印で始まる(30分の既定にしない)" do
+    Current.set(site_shift: @early) { RotationGroup.find_or_create_by!(name: "西まわり") { |g| g.assign_attributes(rotation_type: "multi_post", slot_duration_minutes: 40, base_rotation: true, rotation_sequence: [ { "type" => "rest" } ].to_json) } }
+    west = Post.create!(name: "西口", rotation_type: "multi_post", rotation_group_code: "西まわり")
+
+    origin = Current.set(site_shift: nil) { RotationGroup.for_post!(west) }
+
+    assert_nil origin.site_shift_id
+    assert_equal 40, origin.slot_duration_minutes
+    assert origin.base_rotation?
+    assert_equal [ { "type" => "rest" } ], origin.sequence_items
+  end
+
+  test "写しの無い勤務には、作るときに元の値で写しを作る(遅番を30分の既定で作らない)" do
+    origin = RotationGroup.create!(name: "西まわり", rotation_type: "multi_post", slot_duration_minutes: 40, base_rotation: true, site_shift: nil,
+                                   start_time: Time.zone.parse("06:00"), end_time: Time.zone.parse("23:00"))
+    origin.ensure_shift_copies!
+
+    [ @early, @late ].each do |shift|
+      copy = copies(shift).find_by!(name: "西まわり")
+      assert_equal 40, copy.slot_duration_minutes, "#{shift.name}の写し"
+      assert copy.base_rotation?
+      assert_equal shift.hours_label, copy.hours_label
+    end
+    origin.ensure_shift_copies!
+    assert_equal 1, copies(@late).where(name: "西まわり").count, "2回呼んでも写しは1つ"
   end
 end

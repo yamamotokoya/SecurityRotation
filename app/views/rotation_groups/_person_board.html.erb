@@ -55,7 +55,7 @@
                       <% if group.id && group.is_a?(RotationGroup) %>
                         <span class="person-group-actions edit-only">
                           <% if group.posts.size > 1 %>
-                            <%= link_to "ローテーション順", edit_sequence_rotation_group_path(group, return_to: person_return_to) %>
+                            <%= link_to "ローテーション順", edit_sequence_rotation_group_path(group, shift: group.site_shift_id, return_to: person_return_to) %>
                           <% end %>
                           <%= link_to "時間の編集", edit_rotation_group_path(group, return_to: person_return_to) %>
                         </span>

@@ -111,7 +111,8 @@ class RotationScheduleGenerator
     @arrivals = arrivals
     @kept_slots = []
     @staffs = rotation_group.staffs_on(date).to_a
-    @posts = rotation_group.posts.to_a
+    # その日(今の勤務)に必要な配置場所だけ(RotationGroup#posts_on。不要の配置場所が時間割に入らないように)
+    @posts = rotation_group.posts_on(date).to_a
     @score_book = ScoreBook.new(@staffs, date)
 
     # ★ 修正: assignments(session[:assignments])は配置の画面での一括配置時の
@@ -130,6 +131,8 @@ class RotationScheduleGenerator
 
   # 班の作り直しと、どこにも組み込まない配置場所への入れ直しは、1つのトランザクションで書く(途中で失敗したら両方戻す)
   def call
+    return clear_unused_day! if unused_on_day?
+
     from_minute = @from_minute
     ScheduleSlot.transaction do
       # 入れ直すのは、作り直す班の人(作り直す前と後のメンバー)にかかわる分だけ(OpenPostFiller の先頭)
@@ -157,6 +160,24 @@ class RotationScheduleGenerator
       OpenPostFiller.refill!(@date, from_minute:, staff_ids: staff_ids && (staff_ids | members.() | linked_ids)) if success && @fill_open
       success
     end
+  end
+
+  # その日(この写しの勤務)は使わない班か: 配置場所はつながっているのに、その日に使う配置場所(RotationGroup#posts_on)が無い。
+  # 勤務を分けた現場で、ある勤務の欄の回る配置場所を全部外したとき(その勤務ではこのローテーションを使わない。作り手の決め 1 の案A)と、
+  # その日「不要」にした配置場所だけの班。前は「作り直しに失敗しました」と出て、古いコマが残っていた(2026-12-17 レビュー)
+  def unused_on_day? = @posts.empty? && @group.posts.exists?
+
+  # 使わない班の、その日のコマとメンバーを消す(コマは記録へ先に残す)。メンバーだった人は「どのローテーションにも入っていない
+  # 出勤の人」に出るので、責任者が別のローテーションへ入れられる。済んだ日は呼ぶ側で作り直さない(regenerate_group の :closed)。
+  # 休憩回しを共有した記録は触らない(次に配置から時間割まで作ると、この班を除いて組み直す)
+  def clear_unused_day!
+    ScheduleSlot.transaction do
+      slots = @group.slots_on(@date)
+      ScheduleRecorder.preserve!(slots)
+      slots.destroy_all
+      @group.rotation_group_staffs.where(work_date: @date).destroy_all
+    end
+    true
   end
 
   # どこにも組み込まない、必要な時間のある配置場所だけの班(OpenPostFiller が人を入れる)
@@ -404,8 +425,10 @@ class RotationScheduleGenerator
   # 前に例外専用だった配置場所(posts.exception_only。列は読むだけ)は、時間割に入れない古い配置場所なので、
   # 不要な日にローテーションを作らない(その日に「必要」にしたときだけ、ほかの配置場所と同じに作る。Post の先頭)
   # 戻り値: 保護対象のRotationGroup IDの配列
+  # 不要な配置場所はローテーションにつながない(ローテーションの設定だけ残す)。つなぐと、1つのローテーションだけを作り直したとき
+  # (ローテーション順・交代の間隔の変更、人の追加)に、その日不要の配置場所が時間割に入っていた(2026-12-17)
   def self.protect_dormant_post_groups!(dormant_posts)
-    dormant_posts.reject(&:exception_only?).filter_map { |post| RotationGroup.for_post!(post)&.id }.uniq
+    dormant_posts.reject(&:exception_only?).filter_map { |post| RotationGroup.for_post!(post, link: false)&.id }.uniq
   end
 
   # 指定グループの、その日付のコマ・メンバーだけを消す
@@ -722,10 +745,11 @@ class RotationScheduleGenerator
       return {} if memberships.empty?
 
       # 1コマ以内の交代なしの配置で、休憩中の人が入るもの(Post#open_on?。OpenPostFiller が入れた人)は、専用の人ではないので数えない
-      groups = RotationGroup.fixed.where(id: memberships.map(&:first)).includes(:posts).to_a
-      sources = Post.open_sources(date) if groups.any? { |group| group.posts.any? { |post| post.short_on?(date) } }
-      windows = groups.reject { |group| sources && group.posts.any? && group.posts.all? { |post| post.open_on?(date, sources:) } }.to_h do |group|
-        [ group.id, fixed_duty_slots(slot_minutes(group, date), group.posts) ]
+      groups = RotationGroup.fixed.where(id: memberships.map(&:first)).to_a
+      posts_of = groups.to_h { |group| [ group, group.posts_on(date).to_a ] }
+      sources = Post.open_sources(date) if posts_of.values.flatten.any? { |post| post.short_on?(date) }
+      windows = groups.reject { |group| sources && posts_of[group].any? && posts_of[group].all? { |post| post.open_on?(date, sources:) } }.to_h do |group|
+        [ group.id, fixed_duty_slots(slot_minutes(group, date), posts_of[group]) ]
       end
       memberships.each_with_object(Hash.new { |h, k| h[k] = [] }) do |(group_id, staff_id), result|
         result[staff_id].concat(windows.fetch(group_id, []))
