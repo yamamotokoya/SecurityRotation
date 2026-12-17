@@ -341,7 +341,7 @@
             if @schedule_exists
               "この配置（ドラッグで直した分も含む）で、#{work_day_word}の#{Current.site_shift ? "#{Current.site_shift.name}の" : ""}時間割を作り直します#{"（ほかの勤務は変わりません）" if Current.site_shift}。時間割で変えたマスは残ります。よろしいですか？"
             else
-              "この配置で、#{Current.site_shift ? "#{Current.site_shift.name}の" : ""}ローテーションごとに時間割を作ります。交代の間隔・始業と終業の時刻は、あとから時間割の画面の［時間の編集］で変えられます。よろしいですか？"
+              "この配置で、#{Current.site_shift ? "#{Current.site_shift.name}の" : ""}ローテーションごとに時間割を作ります。#{Current.site_shift ? "交代の間隔は、あとから時間割の画面の［時間の編集］で変えられます（始業と終業は勤務の時刻です）" : "交代の間隔・始業と終業の時刻は、あとから時間割の画面の［時間の編集］で変えられます"}。よろしいですか？"
             end
           make_confirm = "#{shortage_message(@staff_shortage)}#{make_confirm}" if @staff_shortage
         %>

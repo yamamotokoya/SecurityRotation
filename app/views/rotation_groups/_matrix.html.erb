@@ -49,9 +49,13 @@
       <div class="meta-badges">
         <span class="badge badge-secondary">基本: <%= rotation_group.slot_duration_minutes %>分交代</span>
         <span class="badge badge-secondary">
-          <%= rotation_group.hours_label %>
+          <%= rotation_group.day_hours_range %>
         </span>
       </div>
+      <%# 勤務を分けた現場は、1日全体の時間(上)と勤務ごとの時刻(RotationGroup#day_hours_label) %>
+      <% if (breakdown = rotation_group.day_hours_breakdown) %>
+        <small class="group-shift-hours">（<%= breakdown %>）</small>
+      <% end %>
     </div>
 
     <%# 休憩の無い人・夜勤明けの重なり・資格者の不足・経験者・「回」の説明は、表の上に並べず「お知らせ（◯件）」にまとめる

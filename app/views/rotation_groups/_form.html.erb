@@ -24,6 +24,20 @@
     </div>
     <% end %>
 
+    <%# 勤務を分けた現場の写し(RotationGroup の先頭の「勤務の写し」)は、時刻がいつも勤務の時刻(保存しても勤務の時刻に戻る)。
+        時刻の欄は出さず、勤務の時刻と変える場所を書く。交代の間隔はここで変えられる(ほかの勤務の写しにもそろう) %>
+    <% shift = rotation_group.site_shift if rotation_group.site_shift_id %>
+    <% if shift %>
+      <div class="form-row">
+        <div class="form-group col">
+          <%= f.label :slot_duration_minutes, "交代の間隔（分）", class: "form-label required" %>
+          <%= f.number_field :slot_duration_minutes, class: "form-control", min: RotationGroup::MIN_SLOT_MINUTES, step: 1, required: true %>
+        </div>
+      </div>
+      <p class="form-help shift-hours-note">
+        時刻は勤務の時刻です（<%= shift.name %> <%= shift.hours_label %>）。勤務の時刻は<%= demo_organization ? "［勤務の分け方］の画面" : link_to("［勤務の分け方］の画面", edit_site_shifts_path(shift.site_id)) %>で変えます。<% if rotation_group.shifts_with_copies.many? %>1日を通すと<%= rotation_group.day_hours_label %>です。<% end %>交代の間隔は、ほかの勤務にもそろいます。
+      </p>
+    <% else %>
     <div class="form-row">
       <div class="form-group col">
         <%= f.label :start_time, "開始時刻", class: "form-label required" %>
@@ -42,6 +56,7 @@
     <%# 時間割を作る範囲(RotationGroup#schedule_window。作り手の決め 2026-12-11 案2・案D) %>
     <% if Current.site&.hours_set? %>
       <p class="form-help">現場の始業・終業（<%= Current.site.hours_label %>）より短くしたとき、その前後の時間にほかのローテーションが動いていなければ、出勤したスタッフは現場の始業・終業まで時間割に入ります（配置場所に入らない時間は休憩・待機）。早番・遅番のようにほかのローテーションが受け持つ時間には広げません。</p>
+    <% end %>
     <% end %>
     <% if cycle %>
     <%# 基本のローテーション(RotationGroup の先頭。ROADMAP 2-14 の1)。新しく作るときは外しておく %>

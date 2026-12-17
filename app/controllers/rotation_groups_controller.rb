@@ -197,6 +197,7 @@ class RotationGroupsController < ApplicationController
   def update
     return update_times unless @rotation_group.multi_post?
 
+    @shift_hours_alert = shift_hours_ignored_alert
     @rotation_group.assign_attributes(cycle_params)
     save_cycle(:edit, "ローテーション「%s」を更新しました。")
   end
@@ -387,18 +388,22 @@ class RotationGroupsController < ApplicationController
   end
 
   # 交代ありの配置(single_post)の編集: 時刻と交代の間隔だけを保存し、時間割があれば作り直す
+  # 勤務を分けた現場の写しは、時刻が勤務の時刻(RotationGroup の先頭の「勤務の写し」)なので、変えるのは交代の間隔だけ
   def update_times
     was_overnight = @rotation_group.crosses_midnight?
+    ignored = shift_hours_ignored_alert
     if @rotation_group.update(rotation_group_settings_params)
       name = @rotation_group.name
+      what = @rotation_group.site_shift_id ? "交代の間隔" : "時間"
       notice = case regenerate_schedule
-      when true    then "「#{name}」の時間を更新し、時間割に反映しました。"
-      when false   then "「#{name}」の時間は更新しましたが、時間割の作り直しに失敗しました。"
-      when :closed then "「#{name}」の時間を更新しました。#{closed_day_kept_note}"
-      else              "「#{name}」の時間を更新しました。"
+      when true    then "「#{name}」の#{what}を更新し、時間割に反映しました。"
+      when false   then "「#{name}」の#{what}は更新しましたが、時間割の作り直しに失敗しました。"
+      when :closed then "「#{name}」の#{what}を更新しました。#{closed_day_kept_note}"
+      else              "「#{name}」の#{what}を更新しました。"
       end
 
-      redirect_to url_from(params[:return_to]) || @rotation_group, notice: notice, alert: (overnight_alert(@rotation_group) unless was_overnight)
+      alert = [ ignored, (overnight_alert(@rotation_group) unless was_overnight) ].compact.join.presence
+      redirect_to url_from(params[:return_to]) || @rotation_group, notice: notice, alert: alert
     else
       render :edit, status: :unprocessable_entity
     end
@@ -437,7 +442,7 @@ class RotationGroupsController < ApplicationController
         added = @rotation_group.saved_change_to_base_rotation? ? @rotation_group.chosen_posts : @rotation_group.chosen_posts - members_before
         PostActivation.add_base_posts_to_decided_days!(added.map(&:id))
       end
-      alerts = [ (overnight_alert(@rotation_group) unless was_overnight) ]
+      alerts = [ @shift_hours_alert, (overnight_alert(@rotation_group) unless was_overnight) ]
       # 出勤が上限を超えた日に、時間割を一から作らなかった班(PostGroupMembership の先頭)
       if skipped.any?
         alerts << "ローテーション「#{skipped.join('」「')}」の時間割は作っていません。#{AttendanceLimit.new.exceeded_message('作成')}"
@@ -577,15 +582,28 @@ class RotationGroupsController < ApplicationController
   end
 
   # 班の回り方(rotation_style)は画面から選ばない(いつも rotate。「配置場所は固定」は 2026-11-21 に画面から外した)。
+  # 勤務の写し(勤務を分けた現場。新しく作るときも今の勤務の写しになる)には、時刻を受け取らない(保存すると勤務の時刻に戻るため)
   def cycle_params
-    params.require(:rotation_group).permit(:name, :start_time, :end_time, :slot_duration_minutes, :base_rotation)
+    params.require(:rotation_group).permit(:name, *hour_fields, :slot_duration_minutes, :base_rotation)
   end
 
   def rotation_group_settings_params
-    params.require(:rotation_group).permit(
-      :start_time,
-      :end_time,
-      :slot_duration_minutes
-    )
+    params.require(:rotation_group).permit(*hour_fields, :slot_duration_minutes)
+  end
+
+  def hour_fields = shift_copy? ? [] : %i[start_time end_time]
+
+  def shift_copy? = (@rotation_group&.site_shift_id || Current.site_shift).present?
+
+  # 勤務の写しに、勤務と違う時刻が送られてきたとき(画面の古いタブなど)の知らせ。時刻は変えていないと正直に書く
+  def shift_hours_ignored_alert
+    shift = @rotation_group.site_shift
+    return unless shift
+
+    sent = params.fetch(:rotation_group, {}).values_at(:start_time, :end_time)
+    return if sent.all?(&:blank?)
+    return if sent == [ shift.start_time.strftime("%H:%M"), shift.end_time.strftime("%H:%M") ]
+
+    "開始・終了の時刻は変えていません。このローテーションの時刻は勤務の時刻（#{shift.name} #{shift.hours_label}）です。勤務の時刻は［勤務の分け方］の画面で変えます。"
   end
 end

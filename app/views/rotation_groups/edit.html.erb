@@ -12,7 +12,8 @@
         <h1 class="page-title">ローテーション「<%= @rotation_group.name_in_database %>」を編集</h1>
       <% else %>
         <h1 class="page-title">「<%= @rotation_group.name_in_database %>」の時間を編集</h1>
-        <p class="page-subtitle">交代ありの配置「<%= @rotation_group.name_in_database %>」の、開始・終了の時刻と交代の間隔を変えられます。担当の人は配置の画面の「配置から時間割まで作る」で決まります。</p>
+        <%# 勤務を分けた現場の写しは、時刻が勤務の時刻(_form)。変えられるのは交代の間隔だけ %>
+        <p class="page-subtitle">交代ありの配置「<%= @rotation_group.name_in_database %>」の、<%= @rotation_group.site_shift_id ? "交代の間隔" : "開始・終了の時刻と交代の間隔" %>を変えられます。担当の人は配置の画面の「配置から時間割まで作る」で決まります。</p>
       <% end %>
     </div>
   </div>

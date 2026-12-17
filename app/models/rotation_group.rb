@@ -257,6 +257,45 @@ class RotationGroup < ApplicationRecord
     full_day? ? "#{text}（24時間）" : text
   end
 
+  # 1日全体の時間の書き方(勤務を分けた現場の一覧・時間割の見出し)。
+  # 勤務の写しの時刻は勤務の時刻(先頭の「勤務の写し」)なので、早番のタブで「09:30〜15:00」とだけ出すと
+  # 「20時まで要るのに15時まで？」と迷う(作り手の声 2026-12-17)。同じ現場・同じ名前の写しを勤務の並び順に集めて、
+  # 1日の始まり〜終わりと、勤務ごとの時刻を出す。写しの無い勤務は出さない。
+  # 「09:30〜20:00（早番 09:30〜15:00・遅番 15:00〜20:00）」。写しが1つなら「09:30〜15:00（早番）」。
+  # 分けていない現場(写しが無い)は hours_label のまま
+  def day_hours_label
+    breakdown = day_hours_breakdown
+    breakdown ? "#{day_hours_range}（#{breakdown}）" : hours_label
+  end
+
+  # 1日の始まり〜終わり「09:30〜20:00」(分けていない現場は hours_label)
+  def day_hours_range
+    shifts = shifts_with_copies
+    return hours_label if shifts.empty?
+
+    "#{ShiftClock.label(shifts.map { |shift| shift.window.first }.min)}〜#{ShiftClock.label(shifts.map { |shift| shift.window.last }.max)}"
+  end
+
+  # 勤務ごとの時刻「早番 09:30〜15:00・遅番 15:00〜20:00」。写しが1つなら勤務の名前だけ。分けていない現場は nil
+  def day_hours_breakdown
+    shifts = shifts_with_copies
+    return nil if shifts.empty?
+    return shifts.first.name if shifts.one?
+
+    shifts.map { |shift| "#{shift.name} #{shift.hours_label}" }.join("・")
+  end
+
+  # この名前の写しがある勤務(勤務の並び順。同じ現場の中だけ)
+  def shifts_with_copies
+    return @shifts_with_copies if defined?(@shifts_with_copies)
+    return [] if site_id.nil? || name.blank?
+
+    shift_ids = RotationGroup.unscoped.where(site_id:, name: name_in_database || name).where.not(site_shift_id: nil).pluck(:site_shift_id)
+    return [] if shift_ids.empty?
+
+    @shifts_with_copies = SiteShift.unscoped.where(site_id:, id: shift_ids).order(:position, :id).to_a
+  end
+
   # この循環グループに入っている配置場所(このグループ名を持つもの)。
   # 時間割を作った日かどうかに関係なく、グループの中身を見せる画面で使う。
   # 交代ありの配置・固定配置の専用グループでは、リンクしている配置場所をそのまま返す

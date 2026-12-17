@@ -2115,6 +2115,9 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .daily-plan-count { color: var(--muted); font-size: 13px; }
 .daily-plan-count-note { color: var(--muted); font-size: 12px; line-height: 1.6; }
 .rotation-count-note { margin-top: 10px; }
+/* 勤務を分けた現場のローテーションの、勤務ごとの時刻(RotationGroup#day_hours_breakdown)。一覧・時間割の見出しの下に小さく */
+.group-hours { min-width: 0; }
+.group-shift-hours { display: block; color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .daily-plan-form { margin: 0; }
 @media (max-width: 640px) {
   .daily-plan-form, .daily-plan-form .btn { width: 100%; }
