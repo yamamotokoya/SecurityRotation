@@ -13,6 +13,10 @@ class RotationGroup < ApplicationRecord
   # - 分けた現場で勤務が決まっていなければ絞らない(元と、全部の勤務の写し)
   # 勤務をまたいで見るときは across_shifts
   belongs_to :site_shift, optional: true
+  # 写しの時刻は、いつも勤務の時刻(ローテーションの画面で時刻を入れて保存しても、勤務の時刻に戻す。勤務の時刻は勤務の画面で変える)。
+  # 本番で(2026-12-18 の時間割): 早番 09:30〜15:00・遅番 15:00〜20:00 の現場で、早番のタブを開いたままローテーションを作ったら、
+  # 早番の写しにフォームの時刻(現場の始業・終業 09:30〜20:00)が入り、早番の人の時間割が 20:00 まで作られた
+  before_validation :follow_shift_hours, if: :site_shift_id?
   default_scope do
     if Current.site_shift then where(site_shift_id: Current.site_shift.id)
     else where("rotation_groups.site_shift_id IS NULL OR rotation_groups.site_id IN (#{SPLIT_SITE_IDS})")
@@ -203,6 +207,15 @@ class RotationGroup < ApplicationRecord
                            .to_h { |group| [ group.name, [ group.day_minute(group.start_time), group.day_minute(group.end_time, ending: true) ] ] }
   end
 
+  # 写しの時刻を勤務の時刻にそろえる(先頭の「勤務の写し」。保存はしない)
+  def follow_shift_hours
+    shift = site_shift
+    return unless shift
+
+    self.start_time = shift.start_time
+    self.end_time = shift.end_time
+  end
+
   # この班の時刻を「22:00」「翌02:00」の形で
   def clock_label(time, ending: false) = ShiftClock.label(day_minute(time, ending:))
 
@@ -282,6 +295,8 @@ class RotationGroup < ApplicationRecord
         copy_from_source!(g, name) if Current.site_shift
       end
       group.update!(rotation_type: type) unless group.rotation_type == type
+      # 前に勤務と違う時刻で保存された写し(先頭の follow_shift_hours の本番の例)は、ここで勤務の時刻に直す
+      group.save! if group.site_shift_id && group.tap(&:follow_shift_hours).changed?
       group.post_ids |= [ post.id ] unless group.post_ids.include?(post.id)
       group
     end

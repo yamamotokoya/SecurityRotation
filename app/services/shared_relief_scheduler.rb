@@ -220,8 +220,16 @@ class SharedReliefScheduler
       save!(site_id, date, value.merge("shared" => shared_records(site_id, date) + [ record ]))
     end
 
+    # group_ids の班が入っているまとまりの記録を消す。まとまりの班がもう1つも無い記録(配置場所をローテーションにまとめて、
+    # 交代ありの配置の班が消えたときなど)も消す(本番で 2026-12-18: 勤務を分けた現場で、消えた班の記録が日の行に残り、
+    # 早番の人が「全体の休憩回し」に出ていた。勤務ごとに作り直すときは、その勤務の今ある班の記録しか消さないため)
     def drop_shared!(site_id, date, group_ids)
-      records = shared_records(site_id, date).reject { |record| (Array(record["group_ids"]) & Array(group_ids)).any? }
+      records = shared_records(site_id, date)
+      alive = RotationGroup.unscoped.where(id: records.flat_map { |record| Array(record["group_ids"]) }).pluck(:id).to_set
+      records = records.reject do |record|
+        ids = Array(record["group_ids"]).map(&:to_i)
+        (ids & Array(group_ids).map(&:to_i)).any? || ids.none? { |id| alive.include?(id) }
+      end
       value = saved(site_id, date).except(*LEGACY_KEYS, "shared")
       save!(site_id, date, records.any? ? value.merge("shared" => records) : value)
     end

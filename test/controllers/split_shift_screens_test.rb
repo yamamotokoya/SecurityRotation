@@ -413,4 +413,36 @@ class SplitShiftScreensTest < ActionDispatch::IntegrationTest
     patch relief_setting_path, params: { shared_relief: "0" }
     assert rows.all? { |row| row.reload.standby_groups == {} }
   end
+
+  # 本番(2026-12-18): 早番 09:30〜15:00・遅番 15:00〜20:00。早番のタブのままローテーションを作ったら、早番の時間割が 20:00 まで作られた
+  test "早番のタブでローテーションを作っても、早番の時間割は早番の終わりまで。遅番は遅番の時刻で作る" do
+    @site.update!(start_time: Time.zone.parse("09:30"), end_time: Time.zone.parse("20:00"))
+    early, late = Current.set(site: @site) do
+      Post.update_all(base_post: false)
+      [ SiteShift.create!(site: @site, start_time: Time.zone.parse("09:30"), end_time: Time.zone.parse("15:00"), position: 0),
+        SiteShift.create!(site: @site, start_time: Time.zone.parse("15:00"), end_time: Time.zone.parse("20:00"), position: 1) ]
+    end
+    sign_in_as users(:one)
+    get rotation_path(shift: early.id)
+    post posts_path, params: { post: { name: "入口", rotation_type: "single_post", base_post: "1", required_count: 1 } }
+    post posts_path, params: { post: { name: "出口", rotation_type: "single_post", base_post: "1", required_count: 1 } }
+    gate_ids = Current.set(site: @site) { Post.where(name: %w[入口 出口]).ids }
+    post rotation_groups_path, params: { rotation_group: { name: "門", start_time: "09:30", end_time: "20:00", slot_duration_minutes: 30, post_ids: gate_ids } }
+    staffs = Current.set(site: @site) { %w[早一 早二 早三 遅一 遅二 遅三].map { |name| Staff.create!(name:, staff_type: "アルバイト") } }
+    staffs.first(3).each { |staff| attend!(staff, early) }
+    staffs.last(3).each { |staff| attend!(staff, late) }
+
+    ends_of = lambda do |shift|
+      groups = RotationGroup.unscoped.where(site: @site, site_shift_id: shift.id).select(:id)
+      ScheduleSlot.unscoped.where(rotation_group_id: groups, work_date: Date.current).map { |slot| slot.end_time.strftime("%H:%M") }
+    end
+    post daily_plan_rotation_path
+    assert_equal "15:00", ends_of.(early).max, "出勤登録から全部の勤務を作ったとき"
+    assert_equal "20:00", ends_of.(late).max
+
+    patch relief_setting_path, params: { shared_relief: "0" }
+    post daily_plan_rotation_path, params: { shift: early.id }
+    assert_equal "15:00", ends_of.(early).max, "配置の画面の早番のタブで作り直したとき"
+    assert_equal "09:30〜15:00", RotationGroup.unscoped.find_by(site: @site, site_shift_id: early.id, name: "門").hours_label
+  end
 end

@@ -416,4 +416,50 @@ class SplitShiftsTest < ActiveSupport::TestCase
     3.times { |i| attend("遅番の応援#{i}", @late) }
     assert_equal :limit_exceeded, DailyPlanBuilder.new(date: @day, only_shift: @early).call.status, "早番だけでも、1日の合計で上限を見る"
   end
+
+  # 本番(2026-12-18 の時間割): 早番 09:30〜15:00・遅番 15:00〜20:00 の現場で、早番のタブを開いたままローテーションを作ったら、
+  # 早番の写しにフォームの時刻(現場の始業・終業 09:30〜20:00)が入り、早番の人の時間割が 20:00 まで作られた
+  test "早番のタブでローテーションを作っても・時刻を直しても、早番の写しは早番の時刻のまま(遅番の時間まで時間割を作らない)" do
+    copy = Current.set(site_shift: @early) do
+      RotationGroup.create!(name: "門", rotation_type: "multi_post", start_time: Time.zone.parse("06:00"),
+                            end_time: Time.zone.parse("23:00"), slot_duration_minutes: 60)
+    end
+    assert_equal @early.id, copy.site_shift_id
+    assert_equal "06:00〜15:00", copy.hours_label
+    assert_equal [ 6 * 60, 15 * 60 ], copy.schedule_window(@day)
+
+    copy.update!(end_time: Time.zone.parse("23:00"))
+    assert_equal "06:00〜15:00", copy.reload.hours_label, "写しの時刻は勤務の時刻(勤務の時刻は勤務の画面で変える)"
+  end
+
+  test "前に現場の時刻で保存された早番の写しも、配置から時間割まで作れば早番の時刻で作る" do
+    build!
+    copy = copies(@early).find_by(name: "東まわり")
+    copy.update_columns(end_time: WallClockTime.new.cast(Time.zone.parse("23:00")))
+
+    build!
+    assert_equal "06:00〜15:00", copy.reload.hours_label
+    early_times = ScheduleSlot.unscoped.where(rotation_group_id: copies(@early).select(:id), work_date: @day).map { |s| s.end_time.strftime("%H:%M") }
+    assert_equal "15:00", early_times.max, "早番の人の時間割は早番の終わりまで"
+  end
+
+  # 本番(2026-12-18): 交代ありの配置どうしで休憩回しを共有して作ったあと、その配置場所をローテーションにまとめ(交代ありの配置の写しは消える)、
+  # 休憩回しを「ローテーションごと」にして早番を作り直したら、消えた写しの共有の記録が残り、早番の人が「全体の休憩回し」に出ていた
+  test "共有していたローテーションが消えたあとに作り直すと、その共有の記録は残さない(早番の人が全体の休憩回しに出ない)" do
+    [ @gate, @east ].each { |post| post.update!(rotation_type: "single_post", rotation_group_code: nil) }
+    RotationGroup.unscoped.where(site_id: @site.id, name: "搬入口").update_all(slot_duration_minutes: RotationGroup::DEFAULT_SLOT_MINUTES)
+    build!
+    early_relievers = -> { SharedReliefScheduler.shared_reliever_ids(@site.id, @day) & @early_staffs.map(&:id).to_set }
+    assert early_relievers.call.any?, "前提: 早番は交代ありの配置どうしで休憩回しを共有している"
+
+    [ @gate, @east, @dock ].each do |post|
+      post.update!(rotation_type: "multi_post", rotation_group_code: "東まわり")
+      PostGroupMembership.sync!(post, date: @day)
+    end
+    assert_not copies(@early).exists?(name: %w[正門 東口 搬入口]), "前提: 交代ありの配置の写しは消えた"
+    @site.update!(shared_relief: false)
+
+    DailyPlanBuilder.new(date: @day, only_shift: @early).call
+    assert_empty early_relievers.call
+  end
 end
