@@ -168,5 +168,4 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".account-notice", text: /すべての機能を無料で使えます/
     assert_select ".account-notice", text: /そのあとも1日の出勤/, count: 0
   end
-
 end
