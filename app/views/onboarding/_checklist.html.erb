@@ -20,17 +20,18 @@
     </p>
   <% end %>
 
-  <%# 全部済んだら、済んだ項目の一覧は畳んでおき、下の配置盤をすぐ見られるようにする %>
-  <% if checklist.complete? %><details class="onboarding-done-list"><summary>済んだ項目を見る</summary><% end %>
-  <ol class="onboarding-list">
-    <% next_item = checklist.next_item %>
-    <% checklist.items.each do |item| %>
+  <%# 全部済んだら、済んだ項目の一覧は畳んでおき、下の配置盤をすぐ見られるようにする。
+      途中のあいだは「次はここ」の1項目だけを大きく出し、まだ先の項目は畳む(2026-12-17。6項目が同じ重さで並ぶと、どこから始めるか迷うため) %>
+  <% next_item = checklist.next_item %>
+  <% later_items = next_item ? checklist.items.drop(checklist.items.index(next_item) + 1).reject(&:done?) : [] %>
+  <% shown_items = checklist.items - later_items %>
+  <% render_item = lambda do |item| %>
       <li class="onboarding-item<%= ' onboarding-item-done' if item.done? %><%= ' onboarding-item-next' if item == next_item %>">
         <span class="onboarding-mark" aria-hidden="true"><%= icon(:check, small: true) if item.done? %></span>
         <div class="onboarding-body">
           <strong><%= item.title %></strong>
           <span class="sr-only"><%= item.done? ? "（済み）" : "（まだ）" %></span>
-          <% unless item.done? %>
+          <% if item == next_item %>
             <small><%= item.description %></small>
           <% end %>
         </div>
@@ -41,21 +42,56 @@
           <%= link_to "開く", href, class: "btn btn-secondary btn-sm" %>
         <% end %>
       </li>
-    <% end %>
-  </ol>
-  <% if checklist.complete? %></details><% end %>
+  <% end %>
 
-  <% if SampleData.loadable? %>
-    <div class="onboarding-sample">
-      <p>まずは試してみたい場合は、サンプルの配置場所・スタッフを入れると、すぐに時間割づくりを体験できます。あとでまとめて消せます。</p>
-      <%= button_to "サンプルデータを入れる", load_sample_onboarding_path, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
+  <%# まだ何もしていない会社には、最初の一歩を2つから選んでもらう。
+      動画を見て来た人は、まず出来上がりを見たいことが多いので、サンプルを同じ重さで並べる %>
+  <% if checklist.done_count.zero? && SampleData.loadable? && next_item %>
+    <div class="onboarding-start">
+      <div class="onboarding-start-choice">
+        <strong>自分の現場を入れる</strong>
+        <small>配置場所の登録から始めます</small>
+        <%= link_to "配置場所を登録する", next_item.anchor ? "##{next_item.anchor}" : public_send(next_item.path_name), class: "btn btn-outline btn-sm" %>
+      </div>
+      <div class="onboarding-start-choice">
+        <strong>先にサンプルで時間割を見る</strong>
+        <small>架空の配置場所・スタッフを入れます。あとでまとめて消せます</small>
+        <%= button_to "サンプルデータを入れる", load_sample_onboarding_path, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
+      </div>
     </div>
-  <% elsif SampleData.loaded? %>
-    <div class="onboarding-sample">
-      <p>サンプルデータが入っています。自分の現場のデータを登録したら、消してください。</p>
-      <%= button_to "サンプルデータを消す", clear_sample_onboarding_path, method: :delete, class: "btn btn-secondary btn-sm",
-            form: { class: "inline-form", data: { turbo_confirm: "サンプルの配置場所・スタッフ・資格と、それを使った時間割を消します。自分で登録したデータは残ります。よろしいですか？" } } %>
-    </div>
+    <details class="onboarding-later">
+      <summary>手順をすべて見る（<%= checklist.total %>つ）</summary>
+      <ol class="onboarding-list">
+        <% checklist.items.each { |item| render_item.call(item) } %>
+      </ol>
+    </details>
+  <% else %>
+    <% if checklist.complete? %><details class="onboarding-done-list"><summary>済んだ項目を見る</summary><% end %>
+    <ol class="onboarding-list">
+      <% shown_items.each { |item| render_item.call(item) } %>
+    </ol>
+    <% if checklist.complete? %></details><% end %>
+    <% if later_items.any? %>
+      <details class="onboarding-later">
+        <summary>このあとの手順を見る（あと<%= later_items.size %>つ）</summary>
+        <ol class="onboarding-list">
+          <% later_items.each { |item| render_item.call(item) } %>
+        </ol>
+      </details>
+    <% end %>
+
+    <% if SampleData.loadable? %>
+      <div class="onboarding-sample">
+        <p>まずは試してみたい場合は、サンプルの配置場所・スタッフを入れると、すぐに時間割づくりを体験できます。あとでまとめて消せます。</p>
+        <%= button_to "サンプルデータを入れる", load_sample_onboarding_path, class: "btn btn-outline btn-sm", form_class: "inline-form" %>
+      </div>
+    <% elsif SampleData.loaded? %>
+      <div class="onboarding-sample">
+        <p>サンプルデータが入っています。自分の現場のデータを登録したら、消してください。</p>
+        <%= button_to "サンプルデータを消す", clear_sample_onboarding_path, method: :delete, class: "btn btn-secondary btn-sm",
+              form: { class: "inline-form", data: { turbo_confirm: "サンプルの配置場所・スタッフ・資格と、それを使った時間割を消します。自分で登録したデータは残ります。よろしいですか？" } } %>
+      </div>
+    <% end %>
   <% end %>
 
   <p class="onboarding-more">

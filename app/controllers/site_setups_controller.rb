@@ -35,10 +35,9 @@ class SiteSetupsController < ApplicationController
     session[:site_id] = @site.id
     notice = "現場「#{@site.name}」を登録しました。"
     notice += "勤務を#{@site.shift_list.size}つに分けました。" if @site.split_shifts?
-    if organization.in_trial?
-      notice += "#{Organization.trial_label}（#{helpers.japanese_date_label(organization.trial_ends_at.to_date)}まで）は、" \
-                "法人プランと同じく、すべての機能を無料で使えます。"
-    end
+    # お試しの期間は上の帯に出ているので、ここでは言わない(同じことが2回並ぶため。2026-12-17)。
+    # かわりに、次にやることを1つだけ言う
+    notice += "下の「はじめにやること」から進めてください。" if helpers.show_onboarding?
     redirect_to rotation_path(anchor: "onboarding"), notice:
   end
 

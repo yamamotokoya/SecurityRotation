@@ -64,6 +64,10 @@
     ]
     current_index = steps.index { |step| !step[:done] }
   %>
+  <%# 始めたばかりの会社は「はじめにやること」を手順より先に出す(スマホでも1画面目に入るように。2026-12-17) %>
+  <% if show_onboarding? && !onboarding_checklist.complete? %>
+    <%= render "onboarding/checklist" %>
+  <% end %>
   <%# 「まだ」は番号の色で分かるので書かない。済んだ手順・まだ先の手順は1行の小さな札にし、今やる手順(と足りなかった赤い手順)だけを大きく出す %>
   <ol class="steps" aria-label="手順">
     <% steps.each_with_index do |step, i| %>
@@ -86,7 +90,8 @@
     <% end %>
   </ol>
 
-  <% if show_onboarding? %>
+  <%# 全部済んだら、いつもどおり手順の下に置く %>
+  <% if show_onboarding? && onboarding_checklist.complete? %>
     <%= render "onboarding/checklist" %>
   <% end %>
 
