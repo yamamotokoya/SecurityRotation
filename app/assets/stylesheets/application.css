@@ -4505,6 +4505,8 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .make-rotation { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px;
   scroll-margin-top: 76px; }
 .make-rotation-help { margin: 0; flex: 1 1 280px; font-size: 13px; color: var(--muted); }
+/* ボタンは一覧の左下 */
+.make-rotation-actions { display: flex; justify-content: flex-start; margin: 12px 0 0; }
 .manage-pick { width: 20px; height: 20px; margin: 0; accent-color: var(--navy); flex: none; }
 .manage-pick-space { width: 20px; flex: none; }
 /* 行の中で決める必要な時間・休憩の時間。保存したら、この行に戻って少し色を付ける */

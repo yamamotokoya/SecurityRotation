@@ -15,7 +15,7 @@ class MakeRotationFromPostsTest < ActionDispatch::IntegrationTest
     get manage_posts_url
     assert_response :success
     assert_select "form#make-rotation-form[action=?][method=get]", new_rotation_group_path
-    assert_select "#make-rotation button", text: "選んだ配置場所でローテーションを作る"
+    assert_select ".manage-list + .make-rotation-actions button[form=make-rotation-form]", text: "選んだ配置場所でローテーションを作る"
     assert_select "input.manage-pick[value=?]", @gate.id.to_s
     assert_select "input.manage-pick[value=?]", @desk.id.to_s
     assert_select "input.manage-pick[value=?]", @room.id.to_s, { count: 0 }, "交代なしの配置はローテーションに入れられない"
@@ -51,6 +51,7 @@ class MakeRotationFromPostsTest < ActionDispatch::IntegrationTest
     Post.where.not(id: @gate.id).update_all(rotation_type: "fixed", rotation_group_code: nil)
     get manage_posts_url
     assert_select "#make-rotation", count: 0
+    assert_select ".make-rotation-actions", count: 0
     assert_select "input.manage-pick", count: 0
   end
 end

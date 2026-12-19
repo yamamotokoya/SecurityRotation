@@ -34,8 +34,7 @@
         <%# 何も選ばずに押したときも「2カ所以上選んでください」と出すための目印(RotationGroupsController#new) %>
         <%= hidden_field_tag :from, "manage", id: nil %>
         <div class="make-rotation" id="make-rotation">
-          <p class="make-rotation-help">同じ人たちで順番に回す配置場所に、チェックを付けます（<%= RotationGroup::MIN_CYCLE_POSTS %>カ所以上）。時刻や交代の間隔は、次の画面で決めます。</p>
-          <%= button_tag "選んだ配置場所でローテーションを作る", type: "submit", name: nil, class: "btn btn-outline" %>
+          <p class="make-rotation-help">同じ人たちで順番に回す配置場所に、チェックを付けます（<%= RotationGroup::MIN_CYCLE_POSTS %>カ所以上）。チェックを付けたら、一覧の左下の［選んだ配置場所でローテーションを作る］を押します。時刻や交代の間隔は、次の画面で決めます。</p>
         </div>
       <% end %>
     <% end %>
@@ -96,6 +95,12 @@
         </div>
       <% end %>
     </div>
+    <%# チェックを付け終えた目線の先(一覧の左下)に押すボタンを置く。form 属性で上のフォームから送る(2026-12-19 作り手の声) %>
+    <% if can_make_rotation %>
+      <div class="make-rotation-actions">
+        <%= button_tag "選んだ配置場所でローテーションを作る", type: "submit", name: nil, form: "make-rotation-form", class: "btn btn-outline" %>
+      </div>
+    <% end %>
     <p class="text-muted manage-note">
       作ったローテーションの時刻・交代の間隔・ローテーション順は、<%= link_to "ローテーション", rotation_groups_path %>の画面で変えます。配置場所を削除するときは、名前を押して開いた画面のいちばん下から行います。
     </p>
