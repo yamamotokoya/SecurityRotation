@@ -1,13 +1,19 @@
 <%# 勤務を分けた現場のローテーションを作る・編集する画面(作り手の決め 2026-12-17)。
-    勤務のタブは使わず、1画面に勤務ごとの欄(交代の間隔・回る配置場所・ローテーション順)を並べる。
+    勤務ごとの欄(交代の間隔・回る配置場所・ローテーション順)を、画面の中のタブで切り替える(2026-12-17)。
+    タブは Stimulus(shift_tabs)が見せるだけで、配置・時間割の画面の勤務のタブ(セッションの Current.site_shift)とは別物。
+    フォームは1つで、見えていない勤務の欄も送る。JavaScript が動かないときは、タブを出さずに全部の欄を縦に並べる。
     ローテーション名と基本の印は全部の勤務で1つ。最初の勤務より後の欄には［早番と同じにする］(copy_shift)を出す。
-    値は RotationGroupsController#load_shift_cards が用意する(@shift_cards) %>
+    値と開くタブは RotationGroupsController#load_shift_cards が用意する(@shift_cards・@open_shift_id) %>
 <% persisted = rotation_group.persisted? %>
 <% site = Current.site %>
 <% shift_link = demo_organization ? "［勤務の分け方］の画面" : link_to("［勤務の分け方］の画面", edit_site_shifts_path(site)) %>
 <% return_to = params[:return_to].presence %>
-<%= form_with(model: rotation_group, local: true, class: "rotation-group-form shift-cycle-form") do |f| %>
+<%= form_with(model: rotation_group, local: true, class: "rotation-group-form shift-cycle-form",
+      data: { controller: "shift-tabs", shift_tabs_open_value: @open_shift_id,
+              action: "invalid->shift-tabs#showInvalid:capture input->shift-tabs#refresh change->shift-tabs#refresh" }) do |f| %>
   <%= hidden_field_tag :return_to, return_to if return_to %>
+  <%# 保存できずに出し直すとき、開いていたタブに戻す(Stimulus が入れる) %>
+  <%= hidden_field_tag :open_shift, @open_shift_id, id: nil, data: { shift_tabs_target: "openField" } %>
   <% if rotation_group.errors.any? %>
     <div class="alert alert-danger">
       <h4>保存できませんでした。次の<%= rotation_group.errors.count %>点を直してください。</h4>
@@ -43,9 +49,30 @@
     </div>
   <% end %>
 
+  <%# 勤務のタブ(JavaScript が動くときだけ見せる) %>
+  <div class="shift-edit-tabs" role="tablist" aria-label="勤務" hidden data-shift-tabs-target="tablist" data-count="<%= @shift_cards.size %>">
+    <% @shift_cards.each do |card| %>
+      <% shift = card[:shift] %>
+      <button type="button" role="tab" class="shift-edit-tab" id="shift-tab-<%= shift.id %>" aria-controls="shift-card-<%= shift.id %>"
+              aria-selected="false" tabindex="-1"
+              data-shift-tabs-target="tab" data-shift-id="<%= shift.id %>"
+              data-action="click->shift-tabs#select keydown->shift-tabs#keydown">
+        <span class="shift-edit-tab-name"><%= shift.name %></span>
+        <span class="shift-edit-tab-hours"><%= shift.hours_label %></span>
+        <% unless card[:first] %>
+          <span class="shift-edit-tab-mark" data-shift-tabs-target="mark"<%= " hidden".html_safe unless card[:differs] %>><%= card[:first_name] %>と違う</span>
+        <% end %>
+        <% if @error_shift_ids&.include?(shift.id) %>
+          <span class="shift-edit-tab-error">直す所あり</span>
+        <% end %>
+      </button>
+    <% end %>
+  </div>
+
   <% @shift_cards.each do |card| %>
     <% shift = card[:shift] %>
-    <section class="form-card shift-card" id="shift-card-<%= shift.id %>" aria-labelledby="shift-card-title-<%= shift.id %>">
+    <section class="form-card shift-card" id="shift-card-<%= shift.id %>" aria-labelledby="shift-card-title-<%= shift.id %>"
+             data-shift-tabs-target="panel" data-shift-id="<%= shift.id %>" data-sequence-differs="<%= card[:sequence_differs] ? 1 : 0 %>">
       <div class="shift-card-head">
         <h3 id="shift-card-title-<%= shift.id %>"><%= shift.name %><span class="shift-card-hours"><%= shift.hours_label %></span></h3>
         <% if persisted && !card[:first] %>
@@ -81,14 +108,11 @@
 
       <div class="shift-card-sequence">
         <span class="form-label">ローテーション順</span>
-        <% if persisted && (copy = card[:copy]) %>
-          <%# その勤務で使う配置場所だけで並べる(RotationGroup#shift_candidate_posts) %>
-          <% shift_posts = copy.shift_candidate_posts.to_a %>
-          <% posts_by_id = shift_posts.index_by(&:id) %>
-          <% items = copy.normalized_sequence_items(shift_posts).filter_map { |item| item["type"] == "rest" ? "休憩" : posts_by_id[item["post_id"]]&.name } %>
-          <% if items.any? %><p class="shift-sequence-summary"><%= items.join(" → ") %></p><% end %>
+        <% if persisted && card[:copy] %>
+          <% if card[:sequence_names].any? %><p class="shift-sequence-summary"><%= card[:sequence_names].join(" → ") %></p><% end %>
+          <%# 変えて戻ったら、この勤務のタブを開く(?shift=) %>
           <%= link_to "#{shift.name}のローテーション順を変える",
-                edit_sequence_rotation_group_path(rotation_group, shift: shift.id, return_to: edit_rotation_group_path(rotation_group, return_to:)),
+                edit_sequence_rotation_group_path(rotation_group, shift: shift.id, return_to: edit_rotation_group_path(rotation_group, return_to:, shift: shift.id)),
                 class: "btn btn-outline btn-sm" %>
         <% else %>
           <p class="form-help">作ったあとに、この欄から変えられます。</p>

@@ -2134,6 +2134,28 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .shift-sequence-summary { margin: 0; color: var(--text); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .shift-cycle-help { margin: 0 0 16px; }
 .shift-copy-form { display: none; }
+/* 勤務ごとの欄を切り替える、画面の中だけのタブ(Stimulus の shift_tabs。配置の画面の勤務のタブ .shift-tabs とは別)。
+   JavaScript が動かないときはタブを出さず、全部の欄が縦に並ぶ。スマホでは2つずつ折り返す */
+.shift-edit-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 4px; margin: 0 0 12px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.shift-edit-tabs[hidden] { display: none; }
+@media (max-width: 560px) { .shift-edit-tabs[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.shift-edit-tab {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0;
+  padding: 8px 6px; border: 0; border-radius: var(--radius-sm); background: transparent;
+  color: var(--navy); font: inherit; text-align: center; cursor: pointer;
+}
+.shift-edit-tab:hover { background: var(--gray-50); }
+.shift-edit-tab:focus-visible { outline: 2px solid var(--navy-2); outline-offset: 1px; }
+.shift-edit-tab.is-current { background: var(--navy); color: #fff; }
+.shift-edit-tab-name { font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.shift-edit-tab-hours { font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.4; overflow-wrap: anywhere; opacity: 0.85; }
+.shift-edit-tab-mark { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; line-height: 1.4; color: var(--navy-2); }
+.shift-edit-tab-mark::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.shift-edit-tab-mark[hidden] { display: none; }
+.shift-edit-tab.is-current .shift-edit-tab-mark { color: #fff; }
+.shift-edit-tab-error { font-size: 11px; font-weight: 700; line-height: 1.4; color: var(--danger); }
+.shift-edit-tab.is-current .shift-edit-tab-error { color: #fff; text-decoration: underline; }
+.shift-card.is-tab-hidden { display: none; }
 /* ローテーション順の画面の見出しの勤務 */
 .sequence-shift-name { display: block; margin-top: 4px; color: var(--muted); font-size: 15px; font-weight: 400; }
 .sequence-shift-link { margin-right: 10px; white-space: nowrap; }

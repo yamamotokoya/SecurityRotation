@@ -166,7 +166,7 @@ class SplitShiftRotationSettingsTest < ActionDispatch::IntegrationTest
     early = copy_of(@early)
     early.update!(rotation_sequence: [ { "type" => "post", "post_id" => @east.id }, { "type" => "rest" }, { "type" => "post", "post_id" => @gate.id } ].to_json)
     post copy_shift_rotation_group_path(origin, shift: @late.id)
-    assert_redirected_to edit_rotation_group_path(origin)
+    assert_redirected_to edit_rotation_group_path(origin, shift: @late.id)
     assert_equal "遅番の交代の間隔・ローテーション順・コマごとの交代時間を早番と同じにしました。", flash[:notice]
     assert_equal 30, copy_of(@late).slot_duration_minutes
     assert_equal early.rotation_sequence, copy_of(@late).rotation_sequence
@@ -407,5 +407,96 @@ class SplitShiftRotationSettingsTest < ActionDispatch::IntegrationTest
     assert_select "input[name='post[site_shift_ids][]']", count: 0
     get rotation_groups_path
     assert_select "a", text: "ローテーション順"
+  end
+
+  # 勤務ごとの欄を、画面の中だけのタブで切り替える(2026-12-17)。タブは Stimulus で見せ、フォームは1つのまま
+  test "編集の画面に勤務のタブを出し、最初の勤務と違う勤務に印を付ける。開くタブは ?shift= ・開いた写しの勤務で決まる" do
+    make_rotation!
+    get edit_rotation_group_path(origin)
+    assert_response :success
+    assert_select "form.shift-cycle-form[data-controller='shift-tabs'][data-shift-tabs-open-value='#{@early.id}']"
+    assert_select ".shift-edit-tabs[role='tablist'][hidden]" do
+      assert_select "button.shift-edit-tab[type='button'][role='tab']", count: 2
+      assert_select "#shift-tab-#{@early.id}[aria-controls='shift-card-#{@early.id}']", text: /早番\s*09:30〜15:00/
+      assert_select "#shift-tab-#{@early.id} .shift-edit-tab-mark", count: 0
+      # 遅番は交代の間隔も配置場所も違う
+      assert_select "#shift-tab-#{@late.id} .shift-edit-tab-mark:not([hidden])", text: "早番と違う"
+    end
+    # 各勤務の欄に［早番と同じにする］・ローテーション順のリンク(戻ったらその勤務のタブ)
+    assert_select "#shift-card-#{@late.id}[data-shift-tabs-target='panel'] .shift-copy-button", text: "早番と同じにする"
+    assert_select "#shift-card-#{@late.id} a[href*='shift%3D#{@late.id}']", text: "遅番のローテーション順を変える"
+
+    get edit_rotation_group_path(origin, shift: @late.id)
+    assert_select "form.shift-cycle-form[data-shift-tabs-open-value='#{@late.id}']"
+    # 時間割の画面から遅番の写しを開いたときも遅番
+    get edit_rotation_group_path(copy_of(@late))
+    assert_select "form.shift-cycle-form[data-shift-tabs-open-value='#{@late.id}']"
+  end
+
+  test "同じ値の勤務には印を出さない(隠しておき、画面で変えると Stimulus が出す)" do
+    make_rotation!
+    patch rotation_group_path(origin), params: {
+      rotation_group: { name: "設定試し回り" },
+      shifts: {
+        @early.id.to_s => { slot_duration_minutes: "30", post_ids: [ @gate.id, @east.id ] },
+        @late.id.to_s => { slot_duration_minutes: "30", post_ids: [ @gate.id, @east.id ] }
+      }
+    }
+    get edit_rotation_group_path(origin)
+    assert_select "#shift-tab-#{@late.id} .shift-edit-tab-mark[hidden]"
+  end
+
+  test "見えていない勤務の欄も1つのフォームで送り、全部の勤務を保存する。開いていたタブは open_shift で覚えるだけ" do
+    make_rotation!
+    patch rotation_group_path(origin), params: {
+      rotation_group: { name: "設定試し回り" },
+      open_shift: @late.id.to_s,
+      shifts: {
+        @early.id.to_s => { slot_duration_minutes: "25", post_ids: [ @gate.id, @east.id ] },
+        @late.id.to_s => { slot_duration_minutes: "50", post_ids: [ @gate.id, @east.id, @close.id ] }
+      }
+    }
+    assert_redirected_to rotation_groups_path
+    assert_equal 25, copy_of(@early).slot_duration_minutes
+    assert_equal 50, copy_of(@late).slot_duration_minutes
+    assert_nil remembered_shift
+  end
+
+  test "保存できずに戻ったときは、直す所のある勤務のタブを開く。無ければ開いていたタブ" do
+    make_rotation!
+    patch rotation_group_path(origin), params: {
+      rotation_group: { name: "設定試し回り" },
+      open_shift: @early.id.to_s,
+      shifts: {
+        @early.id.to_s => { slot_duration_minutes: "30", post_ids: [ @gate.id, @east.id ] },
+        @late.id.to_s => { slot_duration_minutes: "40", post_ids: [ @gate.id ] }
+      }
+    }
+    assert_response :unprocessable_entity
+    assert_select "form.shift-cycle-form[data-shift-tabs-open-value='#{@late.id}']"
+    assert_select "#shift-tab-#{@late.id} .shift-edit-tab-error", text: "直す所あり"
+    assert_select "#shift-tab-#{@early.id} .shift-edit-tab-error", count: 0
+    # 送った値のまま出し直す
+    assert_select "input#shift_#{@late.id}_post_#{@east.id}:not([checked])"
+
+    patch rotation_group_path(origin), params: {
+      rotation_group: { name: "" },
+      open_shift: @late.id.to_s,
+      shifts: {
+        @early.id.to_s => { slot_duration_minutes: "30", post_ids: [ @gate.id, @east.id ] },
+        @late.id.to_s => { slot_duration_minutes: "40", post_ids: [ @gate.id, @east.id ] }
+      }
+    }
+    assert_response :unprocessable_entity
+    assert_select "form.shift-cycle-form[data-shift-tabs-open-value='#{@late.id}']"
+    assert_select ".shift-edit-tab-error", count: 0
+  end
+
+  test "作る画面も勤務のタブを出す" do
+    get new_rotation_group_path
+    assert_response :success
+    assert_select "button.shift-edit-tab", count: 2
+    assert_select "form.shift-cycle-form[data-shift-tabs-open-value='#{@early.id}']"
+    assert_select ".shift-copy-button", count: 0
   end
 end

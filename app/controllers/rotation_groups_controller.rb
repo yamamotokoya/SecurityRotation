@@ -206,6 +206,8 @@ class RotationGroupsController < ApplicationController
   def edit
     return unless @rotation_group.multi_post?
 
+    # 時間割の画面などから勤務の写しを開いたときは、その勤務のタブを開く(_shift_form)
+    @opened_shift_id = @rotation_group.site_shift_id
     use_representative if split_cycle?
     load_cycle_post_choices
     load_shift_cards if split_cycle?
@@ -401,7 +403,8 @@ class RotationGroupsController < ApplicationController
     shifts = Current.site.split_shifts? ? Current.site.shift_list : []
     @copied_from = shifts.first
     @copied_to = shifts.find { |shift| shift.id.to_s == params[:shift].to_s }
-    back = edit_rotation_group_path(@rotation_group, return_to: url_from(params[:return_to]).presence)
+    # 戻ったら、写した勤務のタブを開く(_shift_form)
+    back = edit_rotation_group_path(@rotation_group, return_to: url_from(params[:return_to]).presence, shift: @copied_to&.id)
     unless @rotation_group.multi_post? && @copied_to && @copied_to != @copied_from
       return redirect_to back, alert: "写す先の勤務が見つかりません。"
     end
@@ -478,8 +481,29 @@ class RotationGroupsController < ApplicationController
       copy = copies[shift.id]
       slot = sent ? sent[:slot] : (copy || @rotation_group).slot_duration_minutes
       post_ids = sent ? sent[:post_ids] : @chosen_post_ids.select { |id| post_shifts[id]&.include?(shift.id) }
-      { shift:, copy:, slot:, post_ids:, first: shift == shifts.first, first_name: shifts.first.name }
+      # ローテーション順(その勤務で使う配置場所だけで並べる。RotationGroup#shift_candidate_posts)
+      sequence = nil
+      if copy
+        shift_posts = copy.shift_candidate_posts.to_a
+        sequence = copy.normalized_sequence_items(shift_posts).map { |item| item["type"] == "rest" ? "rest" : item["post_id"] }
+        names = shift_posts.index_by(&:id)
+        sequence_names = sequence.filter_map { |item| item == "rest" ? "休憩" : names[item]&.name }
+      end
+      { shift:, copy:, slot:, post_ids:, sequence:, sequence_names:, first: shift == shifts.first, first_name: shifts.first.name }
     end
+    # 最初の勤務と違うか(勤務のタブの印)。交代の間隔・回る配置場所は画面で変えると Stimulus(shift_tabs)が見直す。
+    # ローテーション順は、回る配置場所が同じときだけ比べる(配置場所が違えば、それだけで「違う」になる)
+    first = @shift_cards.first
+    @shift_cards.each do |card|
+      card[:sequence_differs] = !card[:first] && card[:sequence] && first[:sequence] &&
+        card[:post_ids].sort == first[:post_ids].sort && card[:sequence] != first[:sequence]
+      card[:differs] = !card[:first] &&
+        (card[:slot].to_s != first[:slot].to_s || card[:post_ids].sort != first[:post_ids].sort || card[:sequence_differs])
+    end
+    # 開く勤務のタブ: 直す所のある勤務 → ?shift= → 前に開いていたタブ(open_shift) → 開いた写しの勤務 → 最初の勤務
+    ids = shifts.map(&:id)
+    wanted = [ *@error_shift_ids, params[:shift].presence&.to_i, params[:open_shift].presence&.to_i, @opened_shift_id ]
+    @open_shift_id = wanted.find { |id| ids.include?(id) } || ids.first
   end
 
   # 勤務の欄から送られた値(shifts[勤務ID][slot_duration_minutes]・shifts[勤務ID][post_ids][])。
@@ -511,11 +535,18 @@ class RotationGroupsController < ApplicationController
     kept_ids = members_before.select { |post| plan.any? { |shift, row| row.nil? && post.shift_ids.include?(shift.id) } }.map(&:id)
     union_ids = (plan.values.compact.flat_map { |row| row[:post_ids] } + kept_ids).uniq
     @rotation_group.chosen_posts = Post.where(id: union_ids).to_a
+    # 直す所のある勤務(保存できずに出し直すとき、その勤務のタブを開く。_shift_form)
+    @error_shift_ids = []
     slot_errors = plan.filter_map do |shift, row|
       next if row.nil?
-      next "#{shift.name}の交代の間隔は#{RotationGroup::MIN_SLOT_MINUTES}分以上にしてください" unless row[:slot].match?(/\A\d+\z/) && row[:slot].to_i >= RotationGroup::MIN_SLOT_MINUTES
 
-      "#{shift.name}は配置場所を#{RotationGroup::MIN_CYCLE_POSTS}カ所以上選ぶか、全部外してください（全部外すと、#{shift.name}ではこのローテーションを使いません）" if row[:post_ids].size.between?(1, RotationGroup::MIN_CYCLE_POSTS - 1)
+      message = if !(row[:slot].match?(/\A\d+\z/) && row[:slot].to_i >= RotationGroup::MIN_SLOT_MINUTES)
+        "#{shift.name}の交代の間隔は#{RotationGroup::MIN_SLOT_MINUTES}分以上にしてください"
+      elsif row[:post_ids].size.between?(1, RotationGroup::MIN_CYCLE_POSTS - 1)
+        "#{shift.name}は配置場所を#{RotationGroup::MIN_CYCLE_POSTS}カ所以上選ぶか、全部外してください（全部外すと、#{shift.name}ではこのローテーションを使いません）"
+      end
+      @error_shift_ids << shift.id if message
+      message
     end
     # 元(新しい写しの値の出どころ・分けるのをやめたときの戻り先)の交代の間隔は、最初の勤務の値にする
     first_slot = plan[shifts.first]&.dig(:slot)
