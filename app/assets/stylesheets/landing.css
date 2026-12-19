@@ -183,6 +183,24 @@
   .lp .lp-hero .lp-row-3 { animation-delay: 0.36s; }
   .lp .lp-hero .lp-row-4 { animation-delay: 0.48s; }
 }
+/* スマホ幅の1画面目の小さな時間割(landing/_hero_mini)。パソコン幅では出さない */
+.lp .lp-hero-mini { display: none; }
+
+/* スマホ幅の、画面の下の申し込みボタン(landing/_sticky_cta)。パソコン幅では出さない */
+.lp .lp-sticky-cta { display: none; }
+@media (max-width: 640px) {
+  .lp .lp-sticky-cta:not([hidden]) {
+    display: flex; align-items: center; gap: 10px;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--lp-navy); border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .lp .lp-sticky-cta .lp-btn { flex: 1; min-height: 48px; }
+  /* 下のボタンがフッターのリンクに重ならないよう、ページの下に余白をとる */
+  body.lp { padding-bottom: 72px; }
+  .lp .lp-sticky-cta-note { flex: none; max-width: 7em; font-size: 12px; line-height: 1.4; color: var(--lp-on-navy); }
+}
+
 @keyframes lp-cell-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
@@ -472,6 +490,10 @@
 /* 見出しは句の途中で折り返さない */
 .lp .lp-relay-title span { display: inline-block; }
 .lp .lp-relay { display: grid; gap: 0; }
+/* 図は開いて読む・よくある質問の6つ目から先は開いて読む(2026-12-19) */
+.lp .lp-relay-more[open] > .lp-relay { margin-top: 24px; }
+.lp .lp-faq-more { margin-top: 24px; }
+.lp .lp-faq-more[open] > .lp-faq { margin-top: 8px; }
 .lp .lp-relay-tier {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px;
   padding: 14px 20px; border: 1.5px solid var(--lp-navy); border-radius: 12px;
@@ -869,6 +891,19 @@
   .lp .lp-logo { font-size: 18px; }
 
   .lp .lp-hero { padding: 24px 0 56px; }
+  /* 1画面目を短くし、文字だけにしない(2026-12-19)。見出しのすぐ下に小さな時間割を出し、
+     説明の段落・小見出し・3つ目のチェックはスマホ幅では出さない(同じことは下の節に書いている)。
+     下の大きな見本は、時間割を上で見せたのでスマホの画面だけにする */
+  .lp .lp-hero-mini {
+    display: block; margin-top: 16px; padding: 12px;
+    background: #FFFFFF; color: var(--lp-text); border-radius: 12px;
+  }
+  .lp .lp-hero-mini-title { margin-bottom: 8px; font-size: 13px; font-weight: 800; color: var(--lp-navy); }
+  .lp .lp-hero-mini .lp-sheet-grid { gap: 4px; font-size: 12px; }
+  .lp .lp-hero-mini .lp-cell, .lp .lp-hero-mini .lp-sheet-label { padding: 5px 0; }
+  .lp .lp-hero .lp-sub-lead, .lp .lp-hero .lp-sub, .lp .lp-hero-checks li.lp-hero-check-extra { display: none; }
+  .lp .lp-hero-checks { margin-top: 16px; gap: 6px; }
+  .lp .lp-hero-visual .lp-sheet { display: none; }
   .lp .lp-catch { margin-top: 20px; font-size: 26px; }
   .lp .lp-sub-lead { margin-top: 16px; font-size: 16px; }
   .lp .lp-sub { font-size: 15px; }

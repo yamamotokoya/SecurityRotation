@@ -1,0 +1,30 @@
+<%# スマホ幅で、申し込みのボタンが画面に1つも見えないあいだだけ、画面の下に出す申し込みのボタン(2026-12-19)。
+    1画面目・料金・最後のボタンが見えているあいだは隠すので、オレンジは1画面に1つのまま。
+    お試しの申し込みが閉じているとき(本番で SIGNUP_ENABLED が無い)は出さない。
+    JavaScript が動かないときは出さない(hidden のまま) %>
+<% if signup_enabled? %>
+  <div class="lp-sticky-cta" id="lp-sticky-cta" hidden>
+    <%= link_to "#{Organization.trial_label}無料で試す", signup_path(utm_source: carried_utm_source), class: "lp-btn lp-btn-primary" %>
+    <span class="lp-sticky-cta-note">カードの登録はいりません</span>
+  </div>
+  <script>
+    (() => {
+      const bar = document.getElementById("lp-sticky-cta")
+      if (!bar || !("IntersectionObserver" in window)) return
+      const targets = [...document.querySelectorAll(".lp-btn-primary")].filter((el) => !bar.contains(el))
+      const visible = new Set()
+      let passedTop = false
+      const update = () => { bar.hidden = !passedTop || visible.size > 0 }
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) visible.add(entry.target)
+          else visible.delete(entry.target)
+          // 1画面目のボタンより下へ進んでから出す(上に戻ったときは出さない)
+          if (entry.target === targets[0]) passedTop = !entry.isIntersecting && entry.boundingClientRect.top < 0
+        })
+        update()
+      })
+      targets.forEach((el) => observer.observe(el))
+    })()
+  </script>
+<% end %>

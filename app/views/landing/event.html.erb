@@ -43,6 +43,7 @@
       <div class="lp-hero-text">
         <p class="lp-industries"><span>イベントの運営で、</span><span>日替わりの応援・単発のスタッフが多い現場に。</span></p>
         <h1 class="lp-catch"><span>日替わりで人が</span><span>入れ替わる現場の、</span><br><span>配置と休憩回しを</span><span>時間割に。</span></h1>
+        <%= render "landing/hero_mini", title: "受付・誘導ローテーション", staffs: sample_staffs, times: sample_times, cell: rotate_cell, classes: sample_class %>
         <p class="lp-sub-lead">現場の責任者・ディレクターの、始まる前の段取りを減らす時間割づくり。</p>
         <p class="lp-sub">今日来る人に出勤を付けて、ボタンを1回。受付・誘導・物販など、その日の持ち場と、時間で交代する休憩まで入った時間割を作ります。始まる前に持ち場と休憩を組み直していた時間を、現場を見る時間に回せます。</p>
         <ul class="lp-hero-checks">
@@ -377,6 +378,9 @@
       <h2 class="lp-h2 lp-relay-title"><span>決まりごとは下へ。</span><br class="lp-br"><span>気づいたことは上へ。</span></h2>
       <p class="lp-lead">時間割のリンクに、現場のルールと、責任者への報告の入口があります。スタッフ・現場の責任者・会社のあいだで、伝えたいことが行き来します。</p>
 
+      <%# 図はスマホで画面4〜5枚分あるので、開いて読む(2026-12-19) %>
+      <details class="lp-detail lp-relay-more">
+        <summary class="lp-detail-toggle"><span class="lp-detail-open">くわしく見る</span><span class="lp-detail-close">閉じる</span></summary>
       <div class="lp-relay">
         <div class="lp-relay-tier is-company">
           <svg class="lp-relay-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 21V5l8-3v19"></path><path d="M12 9h8v12"></path><path d="M2 21h20"></path><path d="M7 8h2"></path><path d="M7 12h2"></path><path d="M7 16h2"></path><path d="M15 13h2"></path><path d="M15 17h2"></path></svg>
@@ -465,6 +469,7 @@
           <p class="lp-relay-tier-sub">時間割のリンクを開くだけ・ログインなし</p>
         </div>
       </div>
+      </details>
     </div>
   </section>
 
@@ -572,6 +577,11 @@
           <dt>スマホで使えますか？</dt>
           <dd>はい。ブラウザで動くので、アプリのインストールはいりません。配置や時間割の操作もスマホでできますが、表が大きくなるため、パソコンやタブレットのほうが見やすいです。最新版の Chrome・Safari・Edge でお使いください。</dd>
         </div>
+      </dl>
+      <%# 最初の5つだけ出し、ほかは開いて読む(スマホでページが長くなりすぎないように。2026-12-19) %>
+      <details class="lp-detail lp-faq-more">
+        <summary class="lp-detail-toggle"><span class="lp-detail-open">ほかの質問を見る</span><span class="lp-detail-close">閉じる</span></summary>
+      <dl class="lp-faq">
         <div class="lp-faq-item">
           <dt>お試しが終わると、勝手にお金がかかりますか？</dt>
           <dd>かかりません。お試しにカードの登録はいらず、法人プランを申し込まなければ、そのまま無料プラン（1日の出勤<%= free_limit %>人まで）になります。</dd>
@@ -595,6 +605,7 @@
           <dd>契約・解約・請求書払い・データの扱いは、<%= link_to "紹介ページの「法人プランで導入するときのこと」", "#{landing_path}#corporate" %>にまとめています。お問い合わせはメールで受け付けています（<%= mail_to support_email %>）。</dd>
         </div>
       </dl>
+      </details>
     </div>
   </section>
 
@@ -609,3 +620,5 @@
 </main>
 
 <%= render "landing/footer" %>
+
+<%= render "landing/sticky_cta" %>

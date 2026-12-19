@@ -467,4 +467,29 @@ class LandingControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "最初から法人プランを申し込んだほうがいいですか"
     assert_not_includes response.body, "法人で検討中の方も"
   end
+
+  test "スマホの1画面目に小さな時間割を出し、下に固定の申し込みボタンを置き、長い節は開いて読む" do
+    [ root_url, event_landing_url ].each do |url|
+      get url
+      assert_response :success
+      # 見出しの下の小さな時間割(4人 × 3つの時刻)。スマホ幅だけ CSS で出す
+      assert_select ".lp-hero .lp-hero-text .lp-hero-mini .lp-cell", 12
+      # 下に固定のボタンは、JavaScript が動くまで隠しておく
+      assert_select "#lp-sticky-cta[hidden] a.lp-btn-primary[href^='#{signup_path}']", text: "#{Organization.trial_label}無料で試す"
+      # 現場の情報をつなぐ図と、よくある質問の6つ目から先は畳む
+      assert_select "#relay details.lp-relay-more .lp-relay"
+      assert_select "details.lp-faq-more .lp-faq .lp-faq-item"
+      assert_select ".lp-faq > .lp-faq-item", minimum: 10
+    end
+    get root_url
+    assert_select ".lp-hero-checks li.lp-hero-check-extra", text: "初期費用0円。申し込んだその場で使い始められる"
+  end
+
+  test "個人の申し込みを閉じているあいだは、下に固定の申し込みボタンを出さない" do
+    Rails.env.stub(:production?, true) do
+      ENV.delete("SIGNUP_ENABLED")
+      get root_url
+    end
+    assert_select "#lp-sticky-cta", count: 0
+  end
 end
