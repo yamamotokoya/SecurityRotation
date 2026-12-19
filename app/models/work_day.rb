@@ -36,6 +36,17 @@ class WorkDay < ApplicationRecord
     unscoped.find_by(share_token: token.to_s) if token.present?
   end
 
+  # 配置の画面の待機(休憩回し)の一覧に出す人。保存した待機メンバー(unassigned_staff_ids)に、配置したあとで
+  # 出勤にした人(どこにも配置していない・待機にもいない人)を後ろに足す。時間割を作るときは出勤の人全員から
+  # 余った人を休憩回しにするので、画面もそれに合わせる(作り手の声 2026-12-19。「全体で回す」の日に、あとから
+  # 出勤にした人が休憩回しの一覧に出なかった。「ローテーションごと」の日は休憩の見込み(RestForecast)から出ていた)
+  # attending_ids: その日(勤務)の出勤の人のID
+  def standby_staff_ids(attending_ids)
+    saved = unassigned_staff_ids.map(&:to_i)
+    placed = assignments.values.flatten.map(&:to_i)
+    saved + (attending_ids.map(&:to_i) - placed - saved)
+  end
+
   # 消した配置場所・スタッフを、割り当て・配置理由・待機メンバーから取り除く
   def remove_ids!(post_ids: [], staff_ids: [])
     post_keys = post_ids.map(&:to_s)

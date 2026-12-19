@@ -46,7 +46,9 @@ class RotationsController < ApplicationController
 
     # ★ 追加: ポストカード・待機エリアで使うスタッフと評価をまとめて読み込む
     # (ポストごと・人ごとにSQLを発行しないため)
-    shown_staff_ids = @assignments.values.flatten.map(&:to_i) + @work_day.unassigned_staff_ids.map(&:to_i)
+    # 待機(休憩回し)の一覧に出す人。配置したあとで出勤にした人も入れる(WorkDay#standby_staff_ids)
+    @standby_ids = @assignments.present? ? @work_day.standby_staff_ids(@today_staffs.ids) : @work_day.unassigned_staff_ids.map(&:to_i)
+    shown_staff_ids = @assignments.values.flatten.map(&:to_i) + @standby_ids
     @staffs_by_id = Staff.where(id: shown_staff_ids).index_by(&:id)
     @score_book = ScoreBook.new(@staffs_by_id.values, Current.work_date)
     @qualification_book = QualificationBook.new(@staffs_by_id.values)
@@ -54,7 +56,7 @@ class RotationsController < ApplicationController
     # 時間割を作る前に、班ごとの休憩の見込みと、偏りを縮める提案を出す
     if @assignments.present?
       @rest_forecast = RestForecast.new(@posts, @today_staffs, @assignments, standby: @work_day.standby_groups, date: Current.work_date,
-                                                                             unassigned: @work_day.unassigned_staff_ids)
+                                                                             unassigned: @standby_ids)
     end
 
     # ★ 追加: 自動割り当て実行後に、配置場所一覧・スタッフ一覧で本日の
