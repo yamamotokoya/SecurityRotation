@@ -1,6 +1,9 @@
 <%# 休憩回しの範囲(Site#shared_relief)の切り替え(ReliefSettingsController の先頭)。押すとすぐ保存して読み直す。
-    今の側を紺で塗る(aria-pressed)。済んだ日は見るだけ(今の範囲を文字で出す) %>
+    今の側を紺で塗る(aria-pressed)。済んだ日は見るだけ(今の範囲を文字で出す)。
+    全体で回す日に、休憩回しを共有しないローテーション(交代の間隔などがそろわないもの。RestForecast#unshared_rotations)があれば、
+    その名前と理由を下に出す(切り替えが効いていないように見えるため。作り手の声 2026-12-19) %>
 <% shared = Current.site.shared_relief? %>
+<% unshared = shared ? (local_assigns[:forecast]&.unshared_rotations || []) : [] %>
 <div class="relief-switch" id="relief-mode">
   <span class="relief-switch-label" id="relief-switch-label">休憩回し</span>
   <% if local_assigns[:closed] %>
@@ -16,4 +19,20 @@
   <p class="relief-switch-help">
     <%= shared ? "余っている人が、ローテーションにも交代ありの配置にも、現場のどこの休憩にも入ります。" : "余っている人を、ローテーションごと・交代ありの配置ごとに付けます。付いた所の中だけで休憩に入ります。広くて移動に時間がかかる現場向けです。" %>現場のきまりなので、次に作る時間割から使います。
   </p>
+  <% if unshared.any? %>
+    <div class="relief-switch-unshared" id="relief-unshared">
+      <p class="relief-switch-unshared-lead">
+        <%= icon(:alert, small: true) %>
+        次の<%= unshared.size %>つは、<%= unshared.any?(&:interval_differs) ? "交代の間隔がほかと違うため" : "交代の区切りの時刻か勤務時間がほかとそろわないため" %>、休憩回しを共有しません。それぞれの中だけで休憩を回します。
+      </p>
+      <ul class="relief-switch-unshared-list">
+        <% unshared.each do |item| %>
+          <li><%= item.group.name %>（<%= item.minutes %>分ごと）</li>
+        <% end %>
+      </ul>
+      <p class="relief-switch-unshared-help">
+        全体で回すには、交代の間隔と開始の時刻をそろえてから、時間割を作り直します。間隔は<%= link_to "ローテーションの一覧", rotation_groups_path %>の［編集］（交代ありの配置は、時間割の画面の［時間の編集］）で変えられます。
+      </p>
+    </div>
+  <% end %>
 </div>

@@ -1200,6 +1200,13 @@ textarea.form-control { min-height: 0; }
 .relief-switch-button:focus-visible { outline: 2px solid var(--navy-2); outline-offset: -4px; }
 .relief-switch-current { font-size: 14px; color: var(--navy); }
 .relief-switch-help { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+/* 全体で回す日に、休憩回しを共有しないローテーションの名前と理由(RestForecast#unshared_rotations) */
+.relief-switch-unshared { flex-basis: 100%; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: var(--radius-sm); background: var(--warn-bg); font-size: 13px; line-height: 1.6; color: var(--text); }
+.relief-switch-unshared p { margin: 0; }
+.relief-switch-unshared-lead { display: flex; gap: 6px; align-items: flex-start; font-weight: 700; color: var(--warn-text); }
+.relief-switch-unshared-lead .icon { flex-shrink: 0; margin-top: 3px; }
+.relief-switch-unshared-list { margin: 6px 0; padding-left: 22px; overflow-wrap: anywhere; }
+.relief-switch-unshared-help { color: var(--text); }
 .relief-mode-note { margin: 0; font-size: 13px; color: var(--muted); }
 .relief-mode-note a { font-weight: 700; margin-left: 6px; }
 .relief-mode-moved { margin: 0 0 16px; }

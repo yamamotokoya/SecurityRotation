@@ -174,6 +174,31 @@ class RestForecastTest < ActiveSupport::TestCase
     assert_nil after.suggestion, "差は縮んだので、もう提案は出ない"
   end
 
+  # 全体で回す日に、交代の間隔が違って休憩回しを共有しないローテーションを、配置の画面で理由とともに出す(作り手の声 2026-12-19)
+  test "全体で回す日に、交代の間隔が違うローテーションは休憩回しを共有しないものとして間隔と一緒に返す" do
+    rotation_posts, patrol = production_posts
+    all_posts = Post.where(id: [ *rotation_posts, patrol ].map(&:id)).includes(:post_activations).to_a
+    people = 6.times.map { |i| Staff.create!(name: "間隔#{i + 1}") }
+    assignments = rotation_posts.each_with_index.to_h { |post, i| [ post.id.to_s, [ people[i].id ] ] }.merge(patrol.id.to_s => [ people[4].id ])
+    unshared = RestForecast.new(all_posts, people, assignments, date: @date).unshared_rotations
+
+    assert_equal [ [ "東棟館内巡回", 60, true ] ], unshared.map { |item| [ item.group.name, item.minutes, item.interval_differs ] },
+                 "30分ごとの正面・東棟は共有し、60分ごとの東棟館内巡回だけが別に回る"
+
+    Current.site.update!(shared_relief: false)
+    assert_empty RestForecast.new(all_posts, people, assignments, date: @date).unshared_rotations, "ローテーションごとの現場では出さない"
+  end
+
+  test "全体で回す日でも、どれも交代の間隔がそろっていれば共有しないものは無い" do
+    rotation_posts, patrol = production_posts
+    RotationGroup.find_by(name: "東棟館内巡回").update!(slot_duration_minutes: 30)
+    all_posts = Post.where(id: [ *rotation_posts, patrol ].map(&:id)).includes(:post_activations).to_a
+    people = 6.times.map { |i| Staff.create!(name: "そろう#{i + 1}") }
+    assignments = rotation_posts.each_with_index.to_h { |post, i| [ post.id.to_s, [ people[i].id ] ] }.merge(patrol.id.to_s => [ people[4].id ])
+
+    assert_empty RestForecast.new(all_posts, people, assignments, date: @date).unshared_rotations
+  end
+
   test "班をまたぐ休憩回し(①の共有)がある日も、共有するまとまりへは「待機（休憩を回す人）」の欄へ入れる提案で、従うとその数字になる" do
     Current.site.update!(shared_relief: true)
     monitor = make_post("監視", "multi_post", code: "監視班")
