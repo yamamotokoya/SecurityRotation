@@ -1,29 +1,6 @@
 {
   "ignored_warnings": [
     {
-      "warning_type": "SQL Injection",
-      "warning_code": 0,
-      "fingerprint": "40613a99375e95f074a34ceb4632ef67235363fe856bb3594881cf66bfc521a0",
-      "check_name": "SQL",
-      "message": "Possible SQL injection",
-      "file": "app/models/funnel.rb",
-      "line": 386,
-      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "scope.where(:organizations => ({ :id => ids })).where(\"#{table}.created_at <= organizations.trial_ends_at\")",
-      "render_path": null,
-      "location": {
-        "type": "method",
-        "class": "Funnel",
-        "method": "within_trial"
-      },
-      "user_input": "table",
-      "confidence": "Weak",
-      "cwe_id": [
-        89
-      ],
-      "note": "table は funnel.rb の中で決めた表の名前だけを渡している(利用者の入力は入らない)"
-    },
-    {
       "warning_type": "Dangerous Send",
       "warning_code": 23,
       "fingerprint": "43b722a03c22f4f0dcdcc7e466098a84f02e642c616b1b66ea1f64f39f463bd7",
