@@ -134,6 +134,30 @@ class RestForecast
     end.to_h
   end
 
+  # 休憩回しを「全体で回す」日に、休憩回しを共有しないローテーション・交代ありの配置(どのまとまりにも入らないもの)。
+  # 共有するのは、勤務時間が重なり、交代の区切りの時刻がそろうものどうしだけ(SharedReliefScheduler の先頭の「共有できる」)。
+  # 早番だけ「40分ごと」と「30分ごと」のように間隔が違うと、全体で回すにしても、それぞれのローテーションの中だけで
+  # 回ることになり、切り替えが効いていないように見える(作り手の声 2026-12-19。西園夜間開園)。配置の画面で理由を出すのに使う
+  # (rotations/_relief_mode_switch)。交代なしの配置と、ほかに回るものが無い現場(1つだけ)は出さない。
+  # 戻り値: [Unshared, ...]。minutes はそのローテーションの交代の間隔(分。いちばん多いコマの長さ)
+  # interval_differs: ほかのローテーションと交代の間隔が違う(違わなければ、区切りの時刻か勤務時間がそろわない)
+  Unshared = Struct.new(:group, :minutes, :interval_differs, keyword_init: true)
+  def unshared_rotations
+    return [] unless (Current.site || Site.new).shared_relief?
+
+    keys = @key_by_post.values.uniq.reject { |key| fixed_key?(key) }
+    return [] if keys.size < 2
+
+    minutes = keys.to_h do |key|
+      slots = @groups[key] ? SharedReliefScheduler.minute_slots(@groups[key], @date) : []
+      [ key, slots.map { |from, to| to - from }.tally.max_by { |length, count| [ count, length ] }&.first ]
+    end
+    keys.reject { |key| @shared_keys.include?(key) || minutes[key].nil? }.map do |key|
+      others = minutes.except(key).values.compact
+      Unshared.new(group: @groups[key], minutes: minutes[key], interval_differs: others.any? && others.none?(minutes[key]))
+    end
+  end
+
   # その配置場所が入る班の cluster_id(配置の画面の待機メンバーの欄の行き先に使う)
   def cluster_id_for(post) = RotationScheduleGenerator.cluster_id(@key_by_post[post.id])
 

@@ -196,7 +196,7 @@
       </script>
 
       <%# 休憩回しの範囲の切り替え。まだ配置していない日も、作る前に選べるよう出す %>
-      <%= render "relief_mode_switch", closed: closed %>
+      <%= render "relief_mode_switch", closed: closed, forecast: @rest_forecast %>
 
       <% if @assignments.blank? %>
         <div class="empty-state">
