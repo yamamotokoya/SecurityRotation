@@ -407,9 +407,12 @@ class Funnel
     "INNER JOIN sites ON sites.id = #{table}.site_id INNER JOIN organizations ON organizations.id = sites.organization_id"
   end
 
+  # 表の名前は SQL の文字に埋め込まず Arel で組む(Brakeman が SQL への差し込みを疑わないように)
   def within_trial(scope, table, ids)
+    created_at = Arel::Table.new(table)[:created_at]
+    organizations = Organization.arel_table
     scope.where(organizations: { id: ids })
-         .where("#{table}.created_at >= organizations.created_at AND #{table}.created_at <= organizations.trial_ends_at")
+         .where(created_at.gteq(organizations[:created_at]).and(created_at.lteq(organizations[:trial_ends_at])))
   end
 
   def paid_count_among(ids)

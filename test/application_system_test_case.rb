@@ -1,5 +1,58 @@
 require "test_helper"
 
+require "capybara/selenium/driver"
+
+# Chrome 158 から、テストの合間の後片付け(Capybara が全部の場所のクッキーを消す命令 origin: "*")が
+# 「* は URL ではない」と断られ、ブラウザのテストが全部落ちるようになった(2026-12)。
+# Capybara の main ではもう直っている(3.40.0 の次の版。まだ出ていない)ので、同じ直し方をここに写す。
+# Capybara の新しい版が出て Gemfile.lock を上げたら、このモジュールごと消す
+module ChromeResetForChrome158
+  # 元の reset! と同じ。片付ける前のページの場所を覚えておき、最後の消し方だけを変える
+  def reset!
+    return unless @browser
+
+    switch_to_window(window_handles.first)
+    window_handles.slice(1..).each { |win| close_window(win) }
+    return super if chromedriver_version < 73
+
+    timer = Capybara::Helpers.timer(expire_in: 10)
+    begin
+      origin = current_origin
+      clear_storage unless uniform_storage_clear?
+      @browser.navigate.to("about:blank")
+      wait_for_empty_page(timer)
+    rescue *unhandled_alert_errors
+      accept_unhandled_reset_alert
+      retry
+    end
+
+    clear_browser_data(origin)
+  end
+
+  private
+
+  def clear_browser_data(origin)
+    execute_cdp("Storage.clearDataForOrigin", origin: "*", storageTypes: storage_types_to_clear)
+  rescue Selenium::WebDriver::Error::InvalidArgumentError
+    # "*" を断られたら、クッキーは全部、ローカルの保存はそのページの場所の分だけ消す
+    execute_cdp("Network.clearBrowserCookies")
+    return unless origin && clear_all_storage?
+
+    execute_cdp("Storage.clearDataForOrigin", origin: origin, storageTypes: "local_storage")
+  end
+
+  def current_origin
+    uri = URI.parse(current_url.to_s)
+    "#{uri.scheme}://#{uri.host}:#{uri.port}" if uri.scheme&.start_with?("http")
+  rescue URI::InvalidURIError
+    nil
+  end
+end
+
+if Gem::Version.new(Capybara::VERSION) <= Gem::Version.new("3.40.0")
+  Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeResetForChrome158)
+end
+
 # ブラウザ(Chrome を画面なしで)を動かして確かめるテスト。bin/rails test:system で流す(CI の system-test)
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
