@@ -114,8 +114,10 @@
                   <% board.columns.each_with_index do |column, i| %>
                     <% cell = board.cell_at(column.staff.id, row) %>
                     <% group_start = i.zero? || board.columns[i - 1].group != column.group %>
-                    <%# 1行に1マス。続きの間は行ごとに同じ名前をくり返す。長さ・ほかの班への札は続きの最初の行だけ。
-                        説明(title)の時間は続きの全体(「08:00〜09:00 休憩」) %>
+                    <%# 1行に1マス。続きの間は行ごとに同じ名前をくり返す。長さは続きの最初の行だけ。
+                        説明(title)の時間は続きの全体(「08:00〜09:00 休憩」)。
+                        ほかのローテーションへ入るコマの「◯◯へ」の札は 2026-12-19 に外した(マスが3〜4行になって行が高くなり、
+                        同じ30分でも長いコマに見えたため。作り手の声。どこに入るかは配置場所の名前でわかる) %>
                     <% time_range = "#{person_board_time(cell.run.start_minute)}〜#{person_board_time(cell.run.end_minute)}" %>
                     <% klass = [ "person-cell", ("group-start" if group_start) ] %>
                     <% case cell.kind %>
@@ -152,7 +154,6 @@
                         <% if cell.own_slot && slot_changed?(cell.own_slot) %><small class="place-change-mark" title="この時間だけ変えています（作り直しても残ります）">変更</small><% end %>
                       </td>
                     <% else %>
-                      <% other_group = cell.slot.rotation_group_id != column.group.id %>
                       <% edit_data = cell.own_slot && person_edit_cell_data(cell.own_slot) %>
                       <td class="<%= (klass << cell.slot.color_class << ("person-cell-editable" if edit_data)).compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"
                           title="<%= column.staff.name %>さん <%= time_range %> <%= cell.label %>"<%= tag.attributes(data: edit_data) if edit_data %>>
@@ -162,9 +163,6 @@
                           <%= link_to cell.label || "（名前なし）", board_rotation_groups_path(post_id:, anchor: "post-board-title"), class: "person-cell-label person-cell-place" %>
                         <% else %>
                           <span class="person-cell-label"><%= cell.label || "（名前なし）" %></span>
-                        <% end %>
-                        <% if other_group && cell.first? %>
-                          <small class="person-cell-group"><%= cell.slot.rotation_group.name %>へ</small>
                         <% end %>
                         <% if cell.own_slot && slot_changed?(cell.own_slot) %><small class="place-change-mark" title="この時間だけ変えています（作り直しても残ります）">変更</small><% end %>
                       </td>

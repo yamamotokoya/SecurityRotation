@@ -34,7 +34,7 @@ class PersonBoardRotationColumnsTest < ActionDispatch::IntegrationTest
     assert_equal relievers.sort, columns.fetch("全体の休憩回し").sort, "待機の人は全員、全体の休憩回しの列"
   end
 
-  # 配置場所の人の列に出る「◯◯へ」(ほかのローテーションのコマの札)
+  # 配置場所の人の列に出る札(以前の「◯◯へ」。2026-12-19 に外した)
   def other_rotation_tags_of_regulars
     ids = css_select(".person-staff").map { |th| th["data-staff-id"].to_i }
     regular_ids = regulars_by_group(@date).values.flatten
@@ -55,6 +55,6 @@ class PersonBoardRotationColumnsTest < ActionDispatch::IntegrationTest
     slot.update!(rotation_group: @ike, post: @regular_posts[@ike].last)
 
     assert_columns_by_rotation
-    assert_equal [ "池門へ" ], other_rotation_tags_of_regulars, "回った1コマだけに「池門へ」"
+    assert_empty other_rotation_tags_of_regulars, "回ったコマにも「池門へ」の札は出さない(行が高くなり、長いコマに見えるため)"
   end
 end
