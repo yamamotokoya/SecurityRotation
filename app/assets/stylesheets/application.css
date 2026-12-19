@@ -1586,6 +1586,13 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .onboarding-sample { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--bg); border: 1px dashed var(--line-strong); }
 .onboarding-sample p { margin: 0 0 8px; font-size: 13px; }
 .onboarding-more { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
+/* 最初の一歩を2つから選ぶ(まだ何もしていない会社。2026-12-17) */
+.onboarding-start { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 4px 0 8px; }
+.onboarding-start-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface, #fff); }
+.onboarding-start-choice small { color: var(--muted); font-size: 12px; }
+.onboarding-start-choice .btn, .onboarding-start-choice .inline-form { margin-top: 4px; }
+.onboarding-later { margin: 6px 0 0; font-size: 13px; }
+.onboarding-later > summary { cursor: pointer; padding: 6px; color: var(--navy); font-weight: 700; }
 
 /* チェックリストの「次はここ」で移動したとき、上の帯に隠れないように */
 #step3,
@@ -2363,6 +2370,16 @@ fieldset.form-group { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 .auth-page.is-wide { max-width: 640px; }
 .auth-brand { display: flex; align-items: center; gap: 10px; margin: 32px 0 0; color: var(--navy); font-size: 18px; font-weight: 900; }
 .auth-note { margin: 16px 0 0; font-size: 14px; }
+/* 申し込みの画面の上の3行(2026-12-17。説明の段落を箇条にした) */
+.signup-points { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
+.signup-points li { display: flex; align-items: flex-start; gap: 6px; }
+.signup-points .icon { flex: none; margin-top: 2px; color: var(--ok); }
+.signup-detail { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.signup-detail > summary { cursor: pointer; font-weight: 700; color: var(--navy); }
+.signup-detail p { margin: 6px 0 0; line-height: 1.7; }
+.password-field { display: flex; gap: 8px; align-items: center; }
+.password-field .form-control { flex: 1; min-width: 0; }
+.password-toggle { flex: none; }
 
 /* ==================================================================
    確認ダイアログ(data-turbo-confirm。app/javascript/confirm_dialog.js)

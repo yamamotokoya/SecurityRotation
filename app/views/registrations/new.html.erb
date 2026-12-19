@@ -2,15 +2,25 @@
 <% content_for :canonical_path, "/signup" %>
 <% content_for :description, "ローテポンの申し込み画面です。配置場所と出勤の人から、交代と休憩の時間割を自動で作ります。最初の#{Organization.trial_label}は法人プランと同じく無料で使え、アンケートに答えるとさらに#{Organization.extension_label}。カードの登録は要りません。" %>
 
-<div class="page-container auth-page">
+<%# 紹介ページから来た人がすぐ入力に進めるよう、上は3行の箇条だけにする(2026-12-17)。
+    上限・CSV などの条件は紹介ページで読んだ人が多いので、開いたときだけ読む %>
+<div class="page-container auth-page signup-page">
   <div class="page-header">
     <div>
       <h1 class="page-title">無料で始める</h1>
-      <p class="page-subtitle">
-        配置場所と出勤の人から、交代と休憩の時間割を自動で作ります。
-        最初の<%= Organization.trial_label %>は、法人プランと同じく（現場・出勤の人数・ログインできる人の上限なし、CSV の書き出し・トラブル報告も）無料で使えます。使ってみてのアンケートに答えると、さらに<%= Organization.extension_label %>延びます。そのあとも、1日の出勤が<%= Organization::FREE_ATTENDANCE_LIMIT %>人までの現場なら無料のままです（それより多い現場や複数の現場は法人プラン）。
-        カードの登録は要りません。
-      </p>
+      <ul class="signup-points">
+        <li><%= icon(:check, small: true) %><span>最初の<%= Organization.trial_label %>は、すべての機能を無料で使えます</span></li>
+        <li><%= icon(:check, small: true) %><span>カードの登録はいりません。お試しのあと勝手に請求されません</span></li>
+        <li><%= icon(:check, small: true) %><span>次の画面で、現場の名前と始業・終業の時刻を決めるだけです</span></li>
+      </ul>
+      <details class="signup-detail">
+        <summary>お試しのあとのこと</summary>
+        <p>
+          お試し中は、法人プランと同じく、現場・出勤の人数・ログインできる人に上限がなく、CSV の書き出しとトラブル報告も使えます。
+          使ってみてのアンケートに答えると、さらに<%= Organization.extension_label %>延びます。
+          そのあとも、1日の出勤が<%= Organization::FREE_ATTENDANCE_LIMIT %>人までの現場なら無料のままです（それより多い現場や複数の現場は法人プラン）。
+        </p>
+      </details>
     </div>
   </div>
 
@@ -28,7 +38,14 @@
       </div>
       <div class="form-group">
         <%= f.label :password, "パスワード（8文字以上）", class: "form-label" %>
-        <%= f.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "form-control" %>
+        <%# スマホのアプリの中のブラウザ(X・LINE など)では、パスワードの保存や自動作成が効かないことが多いので、打った文字を見て確かめられるようにする %>
+        <div class="password-field" data-controller="password-toggle">
+          <%= f.password_field :password, required: true, minlength: 8, maxlength: 72, autocomplete: "new-password", class: "form-control",
+                data: { password_toggle_target: "input" } %>
+          <button type="button" class="btn btn-secondary btn-sm password-toggle" hidden
+                  data-password-toggle-target="button" data-action="password-toggle#toggle" aria-pressed="false">表示する</button>
+        </div>
+        <p class="form-help">あとで変えられます。</p>
       </div>
       <%# 見本の帯の「申し込む」から来た印(/numbers の「見本から申し込んだ」) %>
       <%= f.hidden_field :source if @signup.source == "demo" %>
@@ -48,7 +65,7 @@
     <div class="form-actions">
       <%= f.submit "無料で始める", class: "btn btn-primary btn-large" %>
     </div>
-    <p class="form-help">次の画面で、現場の名前と始業・終業の時刻を決めます。</p>
+    <p class="form-help">このあと1分ほどで、最初の画面まで進みます。</p>
   <% end %>
 
   <p class="auth-note text-muted">すでに登録済みの方は <%= link_to "ログイン", new_session_path %></p>

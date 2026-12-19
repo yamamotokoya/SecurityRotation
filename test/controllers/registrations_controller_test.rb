@@ -37,7 +37,8 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
 
     post site_setup_url, params: { site: { name: "○○ビル", start_time: "09:00", end_time: "18:00" } }
     assert_redirected_to rotation_url(anchor: "onboarding")
-    assert_match(/\A現場「○○ビル」を登録しました。2週間（\d+月\d+日\(.\)まで）は、法人プランと同じく、すべての機能を無料で使えます。\z/, flash[:notice])
+    # お試しの期間は上の帯に出ているので、お知らせでは次にやることだけを言う
+    assert_equal "現場「○○ビル」を登録しました。下の「はじめにやること」から進めてください。", flash[:notice]
     site = organization.sites.sole
     assert_equal "09:00〜18:00", site.hours_label
     assert_equal "○○ビル", organization.reload.name, "仮の会社名は現場名にそろえる"
@@ -143,5 +144,28 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
       perform_enqueued_jobs { post passwords_url, params: { email_address: "nobody@example.com" } }
     end
     assert_redirected_to new_session_url
+  end
+
+  test "申し込みの画面は、上の説明を3行の箇条にし、パスワードを表示して確かめられる" do
+    get signup_url
+    assert_response :success
+    assert_select ".signup-points li", 3
+    assert_select ".signup-points", text: /カードの登録はいりません/
+    assert_select "details.signup-detail", text: /1日の出勤が#{Organization::FREE_ATTENDANCE_LIMIT}人まで/
+    assert_select "[data-controller='password-toggle'] input[type=password][name='signup[password]']"
+    assert_select "button.password-toggle[hidden]", text: "表示する"
+  end
+
+  test "始めたばかりの会社は、最初の一歩を2つから選べ、はじめにやることは手順より先に出る" do
+    post signup_url, params: { signup: { email_address: "first-step@example.com", password: "password123", terms_agreed: "1" } }
+    post site_setup_url, params: { site: { name: "△△ビル", start_time: "09:00", end_time: "18:00" } }
+    follow_redirect!
+    assert_response :success
+    assert_select ".onboarding-start .onboarding-start-choice", 2
+    assert_select ".onboarding-start form[action=?]", load_sample_onboarding_path
+    assert_select "details.onboarding-later .onboarding-item", 6
+    assert_match(/id="onboarding".*class="steps"/m, response.body, "はじめにやることは手順より上")
+    assert_select ".account-notice", text: /すべての機能を無料で使えます/
+    assert_select ".account-notice", text: /そのあとも1日の出勤/, count: 0
   end
 end
