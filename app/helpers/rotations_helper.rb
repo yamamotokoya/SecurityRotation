@@ -251,7 +251,7 @@ module RotationsHelper
     # 班をまたぐ休憩回しの人は、共有する班の持ち場をすべて回る
     if forecast&.shared?
       shared_important = posts.select { |post| post.important? && forecast.shared_post?(post) }
-      relievers = @work_day.unassigned_staff_ids.filter_map { |id| @staffs_by_id[id.to_i] }
+      relievers = (@standby_ids || @work_day.unassigned_staff_ids).filter_map { |id| @staffs_by_id[id.to_i] }
         .select { |staff| (destination = forecast.destination_for(staff)) && destination.kind == :shared }
       names = caution_names(relievers)
       if shared_important.any? && names

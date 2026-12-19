@@ -290,7 +290,8 @@
 
           <%# 待機の人は、時間割を作るときに班の休憩要員(または休憩回しを共有するまとまりの休憩回し)になる。
               どこへ回るかを名札に出し、行き先ごとに並べる(ドラッグで移せるよう、1つの一覧のまま) %>
-          <% unassigned_ids = @work_day.unassigned_staff_ids %>
+          <%# あとから出勤にした人も出す(WorkDay#standby_staff_ids) %>
+          <% unassigned_ids = @standby_ids %>
           <% unassigned_staffs = unassigned_ids.filter_map { |id| @staffs_by_id[id.to_i] } %>
           <% destinations = unassigned_staffs.index_with { |staff| @rest_forecast&.destination_for(staff) } %>
           <% kind_order = { fill: 0, rest: 1, shared: 2 } %>

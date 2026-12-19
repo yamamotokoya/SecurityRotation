@@ -104,6 +104,22 @@ class RestForecastDisplayTest < ActionDispatch::IntegrationTest
     assert_select ".standby-destination", text: "休憩回し（「単独A」「単独B」の休憩に入る）"
   end
 
+  # 作り手の声 2026-12-19: 配置したあとで出勤にした人が、「全体で回す」の日だけ休憩回しの一覧に出なかった
+  test "全体で回す日に、配置したあとで出勤にした人も休憩回しの一覧に出る" do
+    sites(:one).update!(shared_relief: true)
+    date = Date.current
+    a, b = %w[単独A 単独B].map { |name| Post.create!(name:, rotation_type: "single_post").tap { |p| p.post_activations.create!(active_date: date) } }
+    staffs = 3.times.map { |i| Staff.create!(name: "回し#{i + 1}").tap { |s| s.work_histories.create!(work_date: date) } }
+    WorkDay.create!(site: sites(:one), date:, assignments: { a.id.to_s => [ staffs[0].id ], b.id.to_s => [ staffs[1].id ] },
+                    unassigned_staff_ids: [ staffs[2].id ])
+    late = 2.times.map { |i| Staff.create!(name: "あとから#{i + 1}").tap { |s| s.work_histories.create!(work_date: date) } }
+
+    get rotation_url
+    assert_select ".standby-pool-count", text: "3人"
+    late.each { |staff| assert_select ".standby-pool-list li", text: /#{staff.name}.*休憩回し/ }
+    assert_select ".standby-pool-list li", text: /回し3/
+  end
+
   test "班をまたいで回す現場で、休憩回しに D の人がいて、重要な配置場所があれば知らせる" do
     sites(:one).update!(shared_relief: true)
     date = Date.current
