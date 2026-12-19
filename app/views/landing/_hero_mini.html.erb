@@ -1,0 +1,17 @@
+<%# スマホ幅の1画面目に出す、小さな時間割の見本(架空のデータ)。見出しと申し込みのボタンのあいだに置き、
+    1画面目が文字だけにならないようにする(2026-12-19)。パソコン幅では右側の大きな見本を出すので、ここは出さない。
+    中身は右側の大きな見本と同じデータの、はじめの3つの時刻 %>
+<div class="lp-hero-mini" role="img" aria-label="時間割の見本(架空のデータ)">
+  <p class="lp-hero-mini-title"><%= title %>　時間割</p>
+  <div class="lp-sheet-grid">
+    <span class="lp-sheet-label">時刻</span>
+    <% staffs.each do |name| %><span class="lp-sheet-name"><%= name %></span><% end %>
+    <% times.first(3).each_with_index do |time, t| %>
+      <span class="lp-sheet-label"><%= time %></span>
+      <% staffs.each_index do |s| %>
+        <% place = cell.call(s, t) %>
+        <span class="lp-cell <%= classes[place] %> lp-row-<%= t %>"><%= place %></span>
+      <% end %>
+    <% end %>
+  </div>
+</div>

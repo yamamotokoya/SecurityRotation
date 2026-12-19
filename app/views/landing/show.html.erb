@@ -33,6 +33,7 @@
         <p class="lp-industries"><span>商業施設・病院・大型施設など、</span><span>1日10〜30人ほどの常駐警備の現場に。</span><span>交代で人を回す、ほかの現場にも。</span></p>
         <%# 名乗るのは「シフト表の次にある、毎朝の配置と休憩回し」。シフト管理システム・管制システム・AI自動配置とは名乗らない %>
         <h1 class="lp-catch"><span>シフト表ができたら、</span><br><span>配置と休憩回しは</span><span>自動で。</span></h1>
+        <%= render "landing/hero_mini", title: "正面ゲート・受付ローテーション", staffs: sample_staffs, times: sample_times, cell: sample_cell, classes: sample_class %>
         <p class="lp-sub-lead">現場のリーダーの毎朝の段取りを減らす、配置と休憩回しの時間割づくり。</p>
         <p class="lp-sub">その日の出勤者を選ぶと、登録したローテーション順に沿って、交代と休憩まで入った時間割を作ります。朝礼の前に配置表と休憩の順番を組み直していた時間を、現場を見る時間に回せます。</p>
         <%# 他社との差として言う4つ(ROADMAP「方針と期限」の「差として言うこと」)。
@@ -42,7 +43,8 @@
           <li><%= check_icon %><span>交代と休憩まで入った時間割を、自動で作る</span></li>
           <li><%= check_icon %><span>スタッフはアプリもログインもいらない。リンクを開くだけ</span></li>
           <% if signup_enabled? %>
-            <li><%= check_icon %><span>初期費用0円。申し込んだその場で使い始められる</span></li>
+            <%# スマホ幅では1画面目を短くするため出さない(下の料金の節に同じことを書いている) %>
+            <li class="lp-hero-check-extra"><%= check_icon %><span>初期費用0円。申し込んだその場で使い始められる</span></li>
             <li><%= check_icon %><span>まずは<%= trial_label %>、無料で試せる（アンケートに答えると最大<%= Organization.extended_total_label %>）</span></li>
           <% else %>
             <li><%= check_icon %><span>初期費用0円。法人プランは請求書払いも選べる</span></li>
@@ -342,6 +344,9 @@
       <h2 class="lp-h2 lp-relay-title"><span>決まりごとは下へ。</span><br class="lp-br"><span>気づいたことは上へ。</span></h2>
       <p class="lp-lead">時間割のリンクに、現場のルールと、責任者への報告の入口があります。スタッフ・現場の責任者・会社のあいだで、伝えたいことが行き来します。</p>
 
+      <%# 図はスマホで画面4〜5枚分あるので、開いて読む(2026-12-19) %>
+      <details class="lp-detail lp-relay-more">
+        <summary class="lp-detail-toggle"><span class="lp-detail-open">くわしく見る</span><span class="lp-detail-close">閉じる</span></summary>
       <div class="lp-relay">
         <div class="lp-relay-tier is-company">
           <svg class="lp-relay-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 21V5l8-3v19"></path><path d="M12 9h8v12"></path><path d="M2 21h20"></path><path d="M7 8h2"></path><path d="M7 12h2"></path><path d="M7 16h2"></path><path d="M15 13h2"></path><path d="M15 17h2"></path></svg>
@@ -433,6 +438,7 @@
           <p class="lp-relay-tier-sub">時間割のリンクを開くだけ・ログインなし</p>
         </div>
       </div>
+      </details>
     </div>
   </section>
 
@@ -609,6 +615,11 @@
           <dt>スタッフへの評価は、スタッフ本人に見えますか？</dt>
           <dd>見えません。S〜D の評価は、ログインして使う責任者側の画面にだけ出ます。スタッフに渡す共有のページには出ません。</dd>
         </div>
+      </dl>
+      <%# 最初の5つだけ出し、ほかは開いて読む(スマホでページが長くなりすぎないように。2026-12-19) %>
+      <details class="lp-detail lp-faq-more">
+        <summary class="lp-detail-toggle"><span class="lp-detail-open">ほかの質問を見る</span><span class="lp-detail-close">閉じる</span></summary>
+      <dl class="lp-faq">
         <div class="lp-faq-item">
           <dt>お試しが終わると、勝手にお金がかかりますか？</dt>
           <dd>かかりません。お試しにカードの登録はいらず、法人プランを申し込まなければ、そのまま無料プラン（1日の出勤<%= free_limit %>人まで）になります。</dd>
@@ -652,6 +663,7 @@
           <dd>はい。配置場所・ローテーション・ローテーション順は、自分の現場に合わせて名前を付けて登録します。交代制で人を配置する現場なら、業種を問わず使えます。</dd>
         </div>
       </dl>
+      </details>
     </div>
   </section>
 
@@ -680,3 +692,5 @@
 </main>
 
 <%= render "landing/footer" %>
+
+<%= render "landing/sticky_cta" %>
