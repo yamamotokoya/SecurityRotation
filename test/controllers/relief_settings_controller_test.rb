@@ -36,7 +36,7 @@ class ReliefSettingsControllerTest < ActionDispatch::IntegrationTest
 
     get rotation_url
     assert_select "#relief-mode button.is-current", text: "ローテーションごと"
-    assert_select "#relief-mode .relief-switch-help", text: /ローテーションごと・交代ありの配置ごとに付けます/
+    assert_select "#relief-mode .relief-switch-help", text: /休憩回しの人を、ローテーションごとに付けます/
   end
 
   test "時間割を作ってある日に切り替えると、配置の画面に時間割が前のままだと知らせる" do
