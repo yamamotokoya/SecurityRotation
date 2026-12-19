@@ -19,6 +19,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
   STAGE = GuideArticle.find_by_slug("staff-stage-leadership")
   NEAR_MISS = GuideArticle.find_by_slug("near-miss-heinrich")
   SAFETY = GuideArticle.find_by_slug("psychological-safety")
+  LABOR_BREAK = GuideArticle.find_by_slug("labor-law-break")
 
   setup { VisitorMemory.reset! }
   teardown { VisitorMemory.reset! }
@@ -80,7 +81,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     # 一覧(ALL)は公開日の新しい順(同じ日なら、あとから足した記事が上)
     dates = GuideArticle.all.map(&:published_on)
     assert_equal dates.sort.reverse, dates
-    assert_equal "/guide/psychological-safety", css_select(".lp-guide-item h2 a").first["href"]
+    assert_equal "/guide/labor-law-break", css_select(".lp-guide-item h2 a").first["href"]
   end
 
   test "記事(初めての人への教え方): 題名・説明・canonical を持ち、言葉の決まりを守り、ほかの記事とつながる" do
@@ -107,6 +108,31 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
 
     visit "/guide/support-staff-placement"
     assert_select ".lp-prose a[href=?]", "/guide/new-staff-briefing"
+  end
+
+  test "記事(労働基準法の休憩): 題名・説明・canonical を持ち、言葉の決まりを守り、言い切らず、条文の出典と、ほかの記事へのリンクがある" do
+    visit "/guide/labor-law-break"
+    assert_response :success
+    assert_select "title", "#{LABOR_BREAK.title} | ローテポン"
+    assert_select "h1", LABOR_BREAK.title
+    assert_select "meta[name=description][content=?]", LABOR_BREAK.description
+    assert_select "link[rel=canonical][href=?]", "https://app.rotepon.com/guide/labor-law-break", count: 1
+    assert_select "a.lp-btn-primary", count: 1
+    assert_select ".lp-prose h1", count: 0
+    css_select(".lp-toc a").each { |a| assert_select ".lp-prose h2#{a['href']}", 1, a["href"] }
+    %w[/guide/break-rotation /guide/break-balance /guide/vigilance-rotation].each { |path| assert_select ".lp-prose a[href=?]", path }
+    assert_select ".lp-prose a[href=?]", "https://laws.e-gov.go.jp/law/322AC0000000049"
+
+    body = css_select(".lp-prose").text
+    %w[最適 必ず 公平 平等 隊員 ポスト 循環グループ 巡回順 置き場所 席 班].each { |word| assert_not_includes body, word, word }
+    assert_no_match(/手で(?!す)/, body)
+    assert_no_match(/置[^場]/, body.gsub("配置", "").gsub("措置", ""))
+    # 作り手の工夫は本人の言葉のとおり。警備が一斉付与の例外の業種かは言い切らない
+    assert_includes body, "短い時間ならほかの人が兼任できそうなときに、兼任させて、休憩を取らせていました"
+    assert_includes body, "この記事では言い切れません"
+    # ローテポンは法律の休憩の長さを判定しない・兼任は組まない・待機も数える、と書く
+    assert_includes body, "労働基準法の決まりを満たしているかの判定はしません"
+    assert_includes body, "兼任（1人で2か所を受け持つこと）も組みません"
   end
 
   test "記事(心理的安全性): 題名・説明・canonical を持ち、言葉の決まりを守り、言い切らず、ほかの記事とつながる" do
@@ -358,8 +384,8 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     visit "/guide/break-rotation", ip: "198.51.100.8"
 
     rows = Funnel.new(Date.current..Date.current).guide_rows
-    assert_equal [ "記事の一覧", SAFETY.title, NEAR_MISS.title, STAGE.title, COMPARISON.title, VIGILANCE.title, QUEUE.title, DISTANCE.title, FILMING.title, KASUHARA.title, TROUBLE.title, BRIEFING.title, BALANCE.title, CHART.title, PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
-    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
+    assert_equal [ "記事の一覧", LABOR_BREAK.title, SAFETY.title, NEAR_MISS.title, STAGE.title, COMPARISON.title, VIGILANCE.title, QUEUE.title, DISTANCE.title, FILMING.title, KASUHARA.title, TROUBLE.title, BRIEFING.title, BALANCE.title, CHART.title, PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
+    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
 
     users(:one).update!(operator: true)
     sign_in_as users(:one)
