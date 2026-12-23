@@ -123,13 +123,13 @@
 
     <%# まとめて出勤にする前に、人数を入れた確認を出す(bulk_select_controller.js が data-turbo-confirm を書き換える。
         JS が動かないときは下の form の文のまま) %>
-    <div class="switch-card attendance-card" data-controller="bulk-select" data-bulk-select-confirm-value="%{count}人を出勤にします。よろしいですか？">
+    <div class="switch-card attendance-card" data-controller="bulk-select" data-action="turbo:morph@document->bulk-select#update" data-bulk-select-confirm-value="%{count}人を出勤にします。よろしいですか？">
       <div class="switch-card-title attendance-card-head">
         <label class="attendance-pick-all">
           <input type="checkbox" data-bulk-select-target="all" data-action="bulk-select#toggleAll">
           休みの人を全て出勤にする
         </label>
-        <%# 勤務を分けた現場は、チェックが出ている人(どの勤務にも出勤していない人)の数を出す %>
+        <%# 勤務を分けた現場は、休みの人(どの勤務にも出勤していない人)の数を出す %>
         <% if @split %>
           <span class="switch-meta"><%= @staffs.count { |staff| !@attending_ids.include?(staff.id) } %>名</span>
         <% else %>
@@ -151,10 +151,10 @@
           <%# 勤務を分けた現場は、どの勤務に出勤にするかを選ぶ %>
           <label class="bulk-attend-shift">
             <span>勤務</span>
-            <%= select_tag :site_shift_id, options_for_select(@shifts.map { |shift| [ "#{shift.name}（#{shift.hours_label}）", shift.id ] }, (Current.site_shift || SiteShift.current_for(Current.site))&.id),
-                  id: "bulk_attend_shift", class: "form-control" %>
+            <%= select_tag :site_shift_id, options_for_select(@shifts.map { |shift| [ "#{shift.name}（#{shift.hours_label}）", shift.id ] }, @bulk_shift.id),
+                  id: "bulk_attend_shift", class: "form-control", data: { bulk_select_target: "shift", action: "bulk-select#update" } %>
           </label>
-          <span class="form-help">チェックした人を、選んだ勤務に出勤にします。</span>
+          <span class="form-help">チェックした人を、選んだ勤務に出勤にします。ほかの勤務に出勤の人も選べます。</span>
         <% else %>
         <span class="form-help">チェックした人をまとめて出勤にします。休みに戻すときは、その人のスイッチを押してください。</span>
         <% end %>

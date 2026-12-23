@@ -304,6 +304,8 @@ class StaffsController < ApplicationController
     def load_shift_attendance
       @split = true
       @shifts = Current.site.shift_list
+      # まとめて出勤の勤務の選び始め。この勤務にもう入っている人には、チェック欄を出さない(staffs/_attendance_row)
+      @bulk_shift = Current.site_shift || SiteShift.current_for(Current.site) || @shifts.first
       pairs = WorkHistory.where(work_date: Current.work_date, staff_id: Staff.in_current_site.select(:id)).distinct.pluck(:staff_id, :site_shift_id)
       @shift_ids_by_staff = pairs.group_by(&:first).transform_values { |rows| rows.map(&:last) }
       @undecided_ids = @shift_ids_by_staff.select { |_, ids| ids.compact.empty? }.keys.to_set

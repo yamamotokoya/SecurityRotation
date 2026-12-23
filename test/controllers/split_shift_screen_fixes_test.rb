@@ -150,13 +150,30 @@ class SplitShiftScreenFixesTest < ActionDispatch::IntegrationTest
     assert_select ".previous-attendance-undecided", text: "1人は勤務が決まっていないので、スイッチで選んでください。"
   end
 
-  test "分けた現場の「休みの人を全て出勤にする」の横は、チェックが出ている人の数" do
+  test "分けた現場の「休みの人を全て出勤にする」の横は、どの勤務にも出勤していない人の数" do
     split!
     attend!(staffs(:one), @early)
     sign_in_as users(:one)
     get staffs_path
-    pickable = css_select("input[name='staff_ids[]']").size
-    assert_select ".attendance-card-head .switch-meta", text: "#{pickable}名"
+    resting = css_select("input[name='staff_ids[]'][data-resting='true']").size
+    assert_equal css_select(".attendance-row").size - 1, resting
+    assert_select ".attendance-card-head .switch-meta", text: "#{resting}名"
+  end
+
+  # 早番にまとめて出勤にしたあと、同じ人を遅番に選べなかった(2026-12-23 作り手の指摘)
+  test "分けた現場では、1つの勤務に出勤の人にも、まだ入っていない勤務のためのチェック欄が出る" do
+    split!
+    @late.update!(start_time: Time.zone.parse("15:00")) # 早番と重ならない
+    attend!(staffs(:one), @early)
+    attend!(staffs(:two), @early)
+    attend!(staffs(:two), @late)
+    sign_in_as users(:one)
+    get staffs_path
+    assert_select "#pick_staff_#{staffs(:one).id}[data-shift-ids='#{@early.id}'][data-resting='false']"
+    assert_select "#pick_staff_#{staffs(:two).id}", 0 # 全部の勤務に入っている
+
+    post attend_staffs_path, params: { staff_ids: [ staffs(:one).id ], site_shift_id: @late.id }
+    assert_equal [ @early.id, @late.id ].sort, WorkHistory.unscoped.where(staff: staffs(:one), work_date: @date).pluck(:site_shift_id).sort
   end
 
   # ---- 7. 文の終わり・何も変えない保存 ----
