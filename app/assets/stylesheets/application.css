@@ -3946,8 +3946,12 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   color: var(--muted);
   white-space: nowrap;
 }
-/* 班の名前は、横に送っても見えている間は左に寄せて残す */
-.person-group span { position: sticky; left: 72px; }
+/* 班の名前は、横に送っても見えている間は左に寄せて残す。
+   左に寄せるのは外側の1つだけ(中の名前と［ローテーション順］［時間の編集］まで寄せると、横に送ったときに同じ所に重なって読めなかった) */
+.person-group > span { display: inline-flex; align-items: baseline; max-width: 100%; position: sticky; left: 72px; }
+/* 列の幅より見出しが長いときは、名前を「…」で切り、［ローテーション順］［時間の編集］は切らずに出す(名前は title で全部読める) */
+.person-group-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.person-group-actions { flex-shrink: 0; }
 .person-staff {
   width: 88px;
   min-width: 88px;
@@ -4009,7 +4013,7 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   .board-toolbar-note { text-align: left; }
   .person-staff { width: 80px; min-width: 80px; max-width: 80px; font-size: 12.5px; }
   .person-corner, .person-time { width: 58px; min-width: 58px; }
-  .person-group span { left: 66px; }
+  .person-group > span { left: 66px; }
 }
 
 @media print {

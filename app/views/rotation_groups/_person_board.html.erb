@@ -51,7 +51,7 @@
                 <th class="person-corner" rowspan="2" scope="col">時刻</th>
                 <% board.group_spans.each do |group, span| %>
                   <th class="person-group group-start" colspan="<%= span %>" scope="colgroup">
-                    <span><span class="person-group-name"><%= group.name %></span>
+                    <span><span class="person-group-name" title="<%= group.name %>"><%= group.name %></span>
                       <% if group.id && group.is_a?(RotationGroup) %>
                         <span class="person-group-actions edit-only">
                           <% if group.posts.size > 1 %>
