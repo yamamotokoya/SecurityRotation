@@ -34,6 +34,8 @@ class ScheduleEditingTest < ApplicationSystemTestCase
   end
 
   def start_editing
+    # 「見る」「編集」の印は JS が付ける。CI が遅いと既定の2秒で間に合わず、押さずに進んで落ちるので、付くまで待つ
+    assert_selector ".schedule-page.is-viewing, .schedule-page.is-editing", wait: 10
     click_button "編集する", match: :first if page.has_css?(".schedule-page.is-viewing")
     assert_selector ".schedule-page.is-editing"
   end

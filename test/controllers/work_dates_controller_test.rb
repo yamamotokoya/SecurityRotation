@@ -15,9 +15,11 @@ class WorkDatesControllerTest < ActionDispatch::IntegrationTest
     get rotation_path
     assert_select "h1.page-title", text: "昨日の配置"
 
-    patch work_date_path, params: { date: "2026-12-24" }
+    # 「明日」「昨日」と呼ばれない日にする(決まった日付だと、その日の前後だけテストが落ちる)
+    later = Date.current + 10
+    patch work_date_path, params: { date: later.iso8601 }
     get rotation_path
-    assert_select "h1.page-title", text: "12月24日(木)の配置"
+    assert_select "h1.page-title", text: "#{later.month}月#{later.day}日(#{%w[日 月 火 水 木 金 土][later.wday]})の配置"
 
     patch work_date_path, params: { shift: "today" }
     get rotation_path
