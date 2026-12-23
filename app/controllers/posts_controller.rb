@@ -146,7 +146,7 @@ class PostsController < ApplicationController
     else
       PostActivation.set!(@post, Current.work_date, solo:)
       flash_msg =
-        if solo then "「#{@post.name}」を#{day}は交代ありの配置で『必要』にしました（ローテーション「#{@post.rotation_group_code}」では回しません）。"
+        if solo then "「#{@post.name}」を#{day}だけローテーション「#{@post.rotation_group_code}」から外して、個別の配置場所として『必要』にしました。"
         elsif @post.in_cycle? then "「#{@post.name}」を#{day}はローテーション「#{@post.rotation_group_code}」で『必要』にしました！"
         else "「#{@post.name}」を#{day}『必要』に変更しました！"
         end

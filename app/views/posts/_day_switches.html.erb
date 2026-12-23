@@ -2,7 +2,7 @@
   その日に使う配置場所のスイッチの一覧(配置場所の画面と、配置の画面の［編集］で同じものを出す)。
   ローテーションごとにまとめ、見出しのスイッチでローテーションごと、行のスイッチで1カ所ずつ切り替える。
   ローテーションに入っていない配置場所(交代あり・交代なし)は「ローテーションに入っていない配置場所」にまとめる。
-  ローテーションの配置場所をその日だけ交代ありの配置として使う切り替えは、いちばん下の畳んだ欄に置く(ふだんは使わない)。
+  選んだ配置場所をその日だけローテーションから外して、個別の配置場所(交代ありの配置)として使う切り替えは、いちばん下の畳んだ欄に置く(ふだんは使わない)。
   locals: posts(その現場の配置場所。post_activations を先に読み、PostActivation.fill_base_posts_on! を先に呼んでおく。
                 配置場所ごとに問い合わせない), return_to(切り替えたあとに戻る URL。nil なら押した画面へ戻る),
           edit_return_to(任意。渡すと、ローテーションの見出しに［ローテーションを編集］、各行に配置場所の詳細(posts/_details)と［編集］を出し、
@@ -64,7 +64,7 @@
             <li class="switch-row" id="<%= dom_id(post) %>">
               <div class="switch-name">
                 <%= name_badges.(post) %>
-                <% if post.active_on?(date) && post.solo_on?(date) %><span class="switch-meta"><%= work_day_word %>は交代ありの配置として使用</span><% end %>
+                <% if post.active_on?(date) && post.solo_on?(date) %><span class="switch-meta"><%= work_day_word %>はローテーションから外して、個別の配置場所として使用</span><% end %>
                 <%= render "posts/details", post: post, groups: hours_groups, shift_list: shift_list if edit_return_to %>
               </div>
               <div class="switch-side">
@@ -105,8 +105,8 @@
     <% if cycle_posts.any? %>
       <% solo_used = cycle_posts.any? { |post| post.active_on?(date) && post.solo_on?(date) } %>
       <details class="switch-fold"<%= " open" if solo_used %>>
-        <summary>ローテーションの配置場所を、<%= work_day_word %>だけ交代ありの配置として使う</summary>
-        <p class="switch-fold-note">ここで「必要」にした配置場所は、<%= work_day_word %>はローテーションから外れ、その配置場所だけで交代します。ローテーションの残りの配置場所は、いつもどおり回ります。</p>
+        <summary><%= work_day_word %>だけ、選んだ配置場所をローテーションから外して、個別の配置場所として使う</summary>
+        <p class="switch-fold-note">ここで「必要」にした配置場所は、<%= work_day_word %>はローテーションから外れ、その配置場所だけで交代します。ローテーションの残りの配置場所は、いつもどおり回ります。ローテーションに戻すときは、上のローテーションの欄で「必要」にします。</p>
         <ul class="switch-list">
           <% cycle_posts.each do |post| %>
             <li class="switch-row" id="<%= dom_id(post) %>-solo">
@@ -116,7 +116,7 @@
               </div>
               <%= render "posts/switch", url: toggle_activation_post_path(post), fields: { solo: "1" },
                     state: post.active_on?(date) && post.solo_on?(date) ? :on : :off,
-                    label: "#{post.name}（交代ありの配置として使う）", return_to: return_to %>
+                    label: "#{post.name}（ローテーションから外して、個別の配置場所として使う）", return_to: return_to %>
             </li>
           <% end %>
         </ul>
