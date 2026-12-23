@@ -11,7 +11,8 @@ class PostsController < ApplicationController
     # まだ決めていない日の基本の配置場所を先に「必要」にしてから、その日の必要をまとめて読む
     # (一覧の Post#active_on? は、先に読んだ分で見る。配置場所ごとに問い合わせない)
     PostActivation.fill_base_posts_on!(Current.work_date)
-    @posts = Post.includes(:post_activations).to_a
+    # 各行に出す詳細(posts/_details)の資格・必要な勤務も、まとめて読む
+    @posts = Post.includes(:post_activations, :post_site_shifts, post_qualification_requirements: :qualification).to_a
   end
 
   # 配置場所の登録・編集(最初に1回、現場の配置場所と基本の配置場所を決める画面)。

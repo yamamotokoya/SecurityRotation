@@ -4256,7 +4256,7 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 
 /* ==================================================================
    その日の配置場所(配置場所の画面・配置の画面の［編集］)
-   毎日見る画面なので、名前とスイッチだけを並べる。スイッチは指で押しやすい大きさにし、
+   毎日見る画面なので、名前とスイッチを並べる(配置場所の画面では、名前の下に時間などの詳細と、［編集］も出す)。スイッチは指で押しやすい大きさにし、
    状態は色だけでなく「必要」「不要」「一部」の文字でも出す
 ================================================================== */
 .day-posts-head {
@@ -4334,6 +4334,12 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 }
 .switch-card-title .switch-kind { background: var(--solo-bg); color: var(--solo-text); }
 .switch-meta { color: var(--muted); font-size: 13px; }
+/* 配置場所の画面の各行の詳細(posts/_details)と、右側の［編集］・スイッチ */
+.switch-details { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; font-size: 13px; line-height: 1.6; }
+.switch-details > div { display: flex; gap: 6px; min-width: 0; }
+.switch-details dt { flex: none; color: var(--muted); }
+.switch-details dd { margin: 0; min-width: 0; color: var(--text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.switch-side { display: flex; align-items: center; gap: 8px; flex: none; }
 
 .day-switch-form { margin: 0; flex: none; }
 .day-switch {
@@ -4412,6 +4418,7 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 @media (max-width: 640px) {
   .day-posts-manage .btn { width: 100%; }
   .switch-row { padding-right: 8px; }
+  .switch-side { flex-direction: column-reverse; align-items: flex-end; gap: 2px; }
   .switch-card .switch-list .switch-row { padding-left: 20px; }
   .switch-card-single .switch-list .switch-row { padding-left: 16px; }
 }

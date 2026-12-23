@@ -5,7 +5,8 @@
   ローテーションの配置場所をその日だけ交代ありの配置として使う切り替えは、いちばん下の畳んだ欄に置く(ふだんは使わない)。
   locals: posts(その現場の配置場所。post_activations を先に読み、PostActivation.fill_base_posts_on! を先に呼んでおく。
                 配置場所ごとに問い合わせない), return_to(切り替えたあとに戻る URL。nil なら押した画面へ戻る),
-          group_edit_return_to(任意。渡すと、ローテーションの見出しに［ローテーションを編集］を出し、保存・キャンセルでこの URL へ戻す。
+          edit_return_to(任意。渡すと、ローテーションの見出しに［ローテーションを編集］、各行に配置場所の詳細(posts/_details)と［編集］を出し、
+                               保存・キャンセルでこの URL へ戻す。
                                配置場所の画面だけで渡す。済んだ日も出す: 編集の画面は設定の保存だけになり、時間割は作り直さない)
 %>
 <%
@@ -14,7 +15,10 @@
   cycle_posts = daily_posts.select(&:in_cycle?)
   posts_by_group = cycle_posts.group_by(&:rotation_group_code).sort_by(&:first)
   single_posts = daily_posts.reject(&:in_cycle?)
-  group_edit_return_to = local_assigns[:group_edit_return_to]
+  edit_return_to = local_assigns[:edit_return_to]
+  # 必要な時間が空のときに出す勤務の時間(Post#working_hours)。勤務を分けた現場では、同じ名前の元を使う(posts/manage と同じ)
+  hours_groups = edit_return_to ? RotationGroup.all.group_by(&:name).transform_values { |rows| rows.find { |group| group.site_shift_id.nil? } || rows.first } : {}
+  shift_list = edit_return_to && Current.site.split_shifts? ? Current.site.shift_list : []
   groups_by_name = posts_by_group.empty? ? {} : RotationGroup.multi_post.where(name: posts_by_group.map(&:first)).index_by(&:name)
   # ローテーションで回す日に「必要」か(その日だけ交代ありの配置として使う配置場所は入れない)
   in_group = ->(post) { post.active_on?(date) && !post.solo_on?(date) }
@@ -23,6 +27,12 @@
       tag.span(post.name, class: "switch-name-text"),
       burden_skulls(post)
     ].compact, " ")
+  end
+  edit_button = lambda do |post|
+    next unless edit_return_to
+
+    link_to "編集", edit_post_path(post, return_to: edit_return_to),
+            class: "btn btn-outline btn-sm", aria: { label: "「#{post.name}」を編集" }
   end
 %>
 <% if daily_posts.empty? %>
@@ -41,8 +51,8 @@
             <span class="switch-kind">ローテーション</span>
             <strong class="switch-group-name"><%= group_code %></strong>
             <span class="switch-meta">必要 <%= active_count %> / <%= posts_in_group.size %>カ所</span>
-            <% if group_edit_return_to && (group = groups_by_name[group_code]) %>
-              <%= link_to "ローテーションを編集", edit_rotation_group_path(group, return_to: group_edit_return_to),
+            <% if edit_return_to && (group = groups_by_name[group_code]) %>
+              <%= link_to "ローテーションを編集", edit_rotation_group_path(group, return_to: edit_return_to),
                     class: "btn btn-outline btn-sm switch-group-edit" %>
             <% end %>
           </div>
@@ -55,9 +65,13 @@
               <div class="switch-name">
                 <%= name_badges.(post) %>
                 <% if post.active_on?(date) && post.solo_on?(date) %><span class="switch-meta"><%= work_day_word %>は交代ありの配置として使用</span><% end %>
+                <%= render "posts/details", post: post, groups: hours_groups, shift_list: shift_list if edit_return_to %>
               </div>
-              <%= render "posts/switch", url: toggle_activation_post_path(post), fields: { solo: "0" },
-                    state: in_group.(post) ? :on : :off, label: post.name, return_to: return_to %>
+              <div class="switch-side">
+                <%= edit_button.(post) %>
+                <%= render "posts/switch", url: toggle_activation_post_path(post), fields: { solo: "0" },
+                      state: in_group.(post) ? :on : :off, label: post.name, return_to: return_to %>
+              </div>
             </li>
           <% end %>
         </ul>
@@ -73,9 +87,15 @@
         <ul class="switch-list">
           <% single_posts.each do |post| %>
             <li class="switch-row" id="<%= dom_id(post) %>">
-              <div class="switch-name"><%= name_badges.(post) %></div>
-              <%= render "posts/switch", url: toggle_activation_post_path(post), fields: { solo: "0" },
-                    state: post.active_on?(date) ? :on : :off, label: post.name, return_to: return_to %>
+              <div class="switch-name">
+                <%= name_badges.(post) %>
+                <%= render "posts/details", post: post, groups: hours_groups, shift_list: shift_list if edit_return_to %>
+              </div>
+              <div class="switch-side">
+                <%= edit_button.(post) %>
+                <%= render "posts/switch", url: toggle_activation_post_path(post), fields: { solo: "0" },
+                      state: post.active_on?(date) ? :on : :off, label: post.name, return_to: return_to %>
+              </div>
             </li>
           <% end %>
         </ul>

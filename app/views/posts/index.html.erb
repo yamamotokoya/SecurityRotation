@@ -22,7 +22,7 @@
   </p>
   <% end %>
 
-  <%= render "posts/day_switches", posts: @posts, return_to: nil, group_edit_return_to: posts_path %>
+  <%= render "posts/day_switches", posts: @posts, return_to: nil, edit_return_to: posts_path %>
 
   <div class="day-posts-manage">
     <%= link_to manage_posts_path, class: "btn btn-outline btn-large" do %><%= icon(:pencil, small: true) %>配置場所の登録・編集<% end %>

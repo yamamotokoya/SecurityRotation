@@ -1,0 +1,23 @@
+<%#
+  配置場所の詳細(その日の配置場所の画面の各行。作り手の声 2026-12-23)。決めていない項目は出さない。
+  locals: post, groups(名前で引ける RotationGroup。Post#working_hours), shift_list(勤務を分けた現場の勤務。分けていなければ空)
+%>
+<%
+  shift_ids = shift_list.any? ? post.shift_ids(all_ids: shift_list.map(&:id), chosen: post.post_site_shifts.map(&:site_shift_id)) : []
+  only_shifts = shift_ids.size < shift_list.size ? shift_list.select { |shift| shift_ids.include?(shift.id) } : []
+  requirements = post.post_qualification_requirements.map { |row| "#{row.qualification_name} #{row.required_count}名" }
+  items = [
+    [ "時間", post_time_text(post, groups:, split: shift_list.any?) ],
+    ([ "勤務", "#{shift_list_label(only_shifts)}だけ" ] if only_shifts.any?),
+    ([ "休憩", post.break_label ] if post.break_label),
+    [ "必要人数", "#{post.required_count}名" ],
+    ([ "交代", post.rotation_type == "fixed" ? "なし" : "あり" ] unless post.in_cycle?),
+    ([ "条件", post.condition_text ] if post.condition_text),
+    ([ "資格", requirements.join("・") ] if requirements.any?)
+  ].compact
+%>
+<dl class="switch-details">
+  <% items.each do |label, text| %>
+    <div><dt><%= label %></dt><dd><%= text %></dd></div>
+  <% end %>
+</dl>

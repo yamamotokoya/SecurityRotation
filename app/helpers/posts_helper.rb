@@ -1,4 +1,14 @@
 module PostsHelper
+  # その日の配置場所の一覧に出す、人が要る時間。「11:00〜14:00」、必要な時間が空なら「一日中（09:00〜18:00）」。
+  # 勤務を分けた現場の一日中は、時刻が勤務ごとに違うので「一日中」とだけ出す。groups は Post#working_hours と同じ
+  def post_time_text(post, groups: nil, split: false)
+    return post.need_label unless post.all_day?
+    return "一日中" if split
+
+    from, to = post.working_hours(groups)
+    "一日中（#{from}〜#{'翌' if to <= from}#{to}）"
+  end
+
   # 負担度の数字を画面の書き方にする(2 → "2"、2.5 → "2.5")
   def burden_text(value)
     value = BigDecimal(value.to_s)
