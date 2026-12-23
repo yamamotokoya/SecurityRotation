@@ -47,7 +47,7 @@ class SoloUseTest < ActionDispatch::IntegrationTest
   test "グループの欄と交代ありの配置の欄で、その日に必要にできるのはどちらか一方だけ" do
     post toggle_activation_post_url(@a), params: { solo: "1" }
     assert @a.reload.solo_on?(@today)
-    assert_match "交代ありの配置で『必要』", flash[:notice]
+    assert_match "ローテーション「正門エリア」から外して、個別の配置場所として『必要』", flash[:notice]
 
     post toggle_activation_post_url(@a), params: { solo: "0" }
     assert_equal 1, @a.post_activations.where(active_date: @today).count
@@ -57,15 +57,16 @@ class SoloUseTest < ActionDispatch::IntegrationTest
     assert_not @a.reload.active_on?(@today)
   end
 
-  test "配置場所一覧では、ローテーションの配置場所が「その日だけ交代ありの配置として使う」の欄にも出て、そう使う日はグループの欄では不要に見える" do
+  test "配置場所一覧では、ローテーションの配置場所が「その日だけローテーションから外して使う」の欄にも出て、そう使う日はグループの欄では不要に見える" do
     PostActivation.set!(@a, @today, solo: true)
 
     get posts_url
     assert_response :success
+    assert_select "details.switch-fold summary", text: "本日だけ、選んだ配置場所をローテーションから外して、個別の配置場所として使う"
     assert_select "li#post_#{@a.id}-solo", text: /「正門エリア」に入っています/
     assert_select "li#post_#{@a.id}-solo .day-switch-on"
     assert_select "li#post_#{@a.id} .day-switch-off"
-    assert_select "li#post_#{@a.id} .switch-meta", text: /交代ありの配置として使用/
+    assert_select "li#post_#{@a.id} .switch-meta", text: /ローテーションから外して、個別の配置場所として使用/
   end
 
   test "グループ全体を必要にすると、単独で使う指定の配置場所もグループで回すよう揃う" do
