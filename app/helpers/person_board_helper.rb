@@ -155,7 +155,7 @@ module PersonBoardHelper
   def person_board_columns(boards, date)
     seen = Set.new
     site_id = boards.first&.dig(:rotation_group)&.site_id
-    overall_ids = site_id ? shared_reliever_ids_on(site_id, date) : Set.new
+    overall_ids = site_id ? shared_reliever_ids_on(site_id, date, boards.map { |board| board[:rotation_group].id }) : Set.new
     # 人ごとに、コマがいちばん多い班(同じなら先に出てくる班)
     home = {}
     boards.each_with_index do |board, i|

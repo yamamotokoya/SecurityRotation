@@ -207,12 +207,31 @@ class SplitShiftScreenFixesTest < ActionDispatch::IntegrationTest
     late_group = group_for(@late, "駐車場")
     slot_for(early_group, staffs(:one))
     slot_for(late_group, staffs(:two))
-    SharedReliefScheduler.stub(:shared_reliever_ids, [ staffs(:one).id, staffs(:two).id ]) do
-      token = Current.set(site: @site) { WorkDay.day_row(@date).tap(&:issue_share_token!).share_token }
-      get shared_schedule_path(token)
-    end
+    # 勤務ごとのまとまりの記録(日の行に勤務をまたいで並ぶ)
+    SharedReliefScheduler.save!(@site.id, @date, { "shared" => [
+      { "group_ids" => [ early_group.id ], "regulars" => {}, "reliever_ids" => [ staffs(:one).id ] },
+      { "group_ids" => [ late_group.id ], "regulars" => {}, "reliever_ids" => [ staffs(:two).id ] }
+    ] })
+    token = Current.set(site: @site) { WorkDay.day_row(@date).tap(&:issue_share_token!).share_token }
+    get shared_schedule_path(token)
     assert_response :success
     order = css_select(".shared-shift-head, .shared-relief-group h2").map { |el| el.text.squish }
     assert_equal [ "早番 06:00〜15:00", "全体の休憩回し", "遅番 14:00〜23:00", "全体の休憩回し" ], order
+  end
+
+  test "共有リンク: 遅番の全体の休憩回しの人が早番では班の人なら、早番の表は班の表に出す(遅番の記録を早番に混ぜない)" do
+    split!
+    early_group = group_for(@early, "正門")
+    late_group = group_for(@late, "駐車場")
+    slot_for(early_group, staffs(:one))
+    slot_for(late_group, staffs(:one))
+    SharedReliefScheduler.save!(@site.id, @date, { "shared" => [
+      { "group_ids" => [ late_group.id ], "regulars" => {}, "reliever_ids" => [ staffs(:one).id ] }
+    ] })
+    token = Current.set(site: @site) { WorkDay.day_row(@date).tap(&:issue_share_token!).share_token }
+    get shared_schedule_path(token)
+    assert_response :success
+    order = css_select(".shared-shift-head, .shared-group h2, .shared-relief-group h2").map { |el| el.text.squish }
+    assert_equal [ "早番 06:00〜15:00", "正門", "遅番 14:00〜23:00", "全体の休憩回し" ], order
   end
 end

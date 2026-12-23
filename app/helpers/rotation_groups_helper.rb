@@ -270,10 +270,11 @@ module RotationGroupsHelper
   # 全体の休憩回しの人(その日の記録 WorkDay#shared_relief の reliever_ids)。班をまたいで休憩回しを共有する日
   # (Site#shared_relief)に、全部の班を回る人。現場の班長の考え方で、この人たちはどの班にも属さない:
   # 班の表の「この班の人」には出さず、班の表とは別に「全体の休憩回し」として出す(shared_relievers の部分・人ごとの表)。
-  # 共有しない日は空
-  def shared_reliever_ids_on(site_id, date)
+  # 共有しない日は空。group_ids は今の画面に出ている班(勤務を分けた現場で、ほかの勤務のまとまりの人を混ぜない)
+  def shared_reliever_ids_on(site_id, date, group_ids)
     @shared_reliever_ids ||= {}
-    @shared_reliever_ids[[ site_id, date ]] ||= SharedReliefScheduler.shared_reliever_ids(site_id, date)
+    key = [ site_id, date, Array(group_ids).map(&:to_i).sort ]
+    @shared_reliever_ids[key] ||= SharedReliefScheduler.shared_reliever_ids(site_id, date, group_ids:)
   end
 
   private
