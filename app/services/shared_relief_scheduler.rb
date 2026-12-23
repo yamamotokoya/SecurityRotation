@@ -209,8 +209,27 @@ class SharedReliefScheduler
 
     def shared_record_for(group, date) = shared_records(group.site_id, date).find { |record| Array(record["group_ids"]).include?(group.id) }
 
-    # 休憩回しを共有した日の、休憩回しの人(全部のまとまり)。共有しない日は空
-    def shared_reliever_ids(site_id, date) = shared_records(site_id, date).flat_map { |record| Array(record["reliever_ids"]).map(&:to_i) }.to_set
+    # 休憩回しを共有した日の、休憩回しの人(全部のまとまり)。共有しない日は空。
+    # group_ids を渡すと、その班が入っているまとまりの人だけ(勤務を分けた現場で、今見ている勤務の分だけ)。
+    # 記録は日の行に勤務をまたいで並ぶので、絞らないと、遅番の「全体で回す」の記録の休憩回しの人が、
+    # 「ローテーションごと」で作り直した早番の時間割にも「全体の休憩回し」として出ていた
+    # (本番で 2026-12-23: 早番と遅番の両方に出る人。早番だけ作り直した日)
+    def shared_reliever_ids(site_id, date, group_ids: nil)
+      records = shared_records(site_id, date)
+      if group_ids
+        wanted = Array(group_ids).map(&:to_i)
+        records = records.select { |record| (Array(record["group_ids"]).map(&:to_i) & wanted).any? }
+      end
+      records.flat_map { |record| Array(record["reliever_ids"]).map(&:to_i) }.to_set
+    end
+
+    # 班ごとの、全体の休憩回しの人({ 班のID => スタッフIDの Set })。共有リンクで、勤務ごとの表に分けて出すときに使う
+    def shared_reliever_ids_by_group(site_id, date)
+      shared_records(site_id, date).each_with_object(Hash.new { |h, k| h[k] = Set.new }) do |record, map|
+        ids = Array(record["reliever_ids"]).map(&:to_i)
+        Array(record["group_ids"]).each { |gid| map[gid.to_i].merge(ids) }
+      end
+    end
 
     # 「複数の配置場所を回る」班・交代ありの配置の共有の記録を書く(同じ班が入っている古い記録は置き換える)。
     # ほかのキー(以前の「配置場所は固定」の記録 "stay" など)は残す

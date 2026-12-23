@@ -22,7 +22,7 @@
   slot_staffs = schedule_slots.map(&:staff).uniq.compact.sort_by { |s| s.name.to_s }
   # 全体の休憩回しの人(班をまたいで全部の班を回る人)は、どの班にも属さないので「この班の人」には出さない。
   # 班の表とは別に「全体の休憩回し」に出し、この表のマスには印「回」を付ける(RotationGroupsHelper#shared_reliever_ids_on)
-  shared_reliever_ids = shared_reliever_ids_on(rotation_group.site_id, board_date)
+  shared_reliever_ids = shared_reliever_ids_on(rotation_group.site_id, board_date, [ rotation_group.id ])
   staff_list = slot_staffs.reject { |s| shared_reliever_ids.include?(s.id) }
   relief_in_group = slot_staffs.any? { |s| shared_reliever_ids.include?(s.id) }
 

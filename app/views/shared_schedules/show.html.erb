@@ -86,7 +86,7 @@
       <% (groups_by_section[section] || []).each do |group, group_slots| %>
         <%
           # 全体の休憩回しの人は班に属さないので、班の表には出さない(下の「全体の休憩回し」の表に出す)
-          staff_columns = group_slots.map(&:staff).uniq.sort_by { |s| s.name.to_s }.reject { |s| @relief_staff_ids.include?(s.id) }
+          staff_columns = group_slots.map(&:staff).uniq.sort_by { |s| s.name.to_s }.reject { |s| @relief_ids_by_group[group.id].include?(s.id) }
           next if staff_columns.empty?
           # コマは勤務日の中の時刻の順に並んでいる(夜勤の翌日のコマは後ろ)。表には「翌02:00」の形で出す
           times = group_slots.map { |s| [ s.start_label, s.time_range_label ] }.uniq
