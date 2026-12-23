@@ -118,4 +118,45 @@ class DayPostsScreensTest < ActionDispatch::IntegrationTest
     get posts_path
     assert_select "a[href=?]", edit_link, text: "ローテーションを編集"
   end
+
+  test "配置場所の画面の各行に、時間・必要人数などの詳細と［編集］があり、編集のあとこの画面へ戻る" do
+    Current.site = sites(:one)
+    @dock.update!(need_start: "11:00", need_end: "14:00", required_count: 2, important: true)
+    aid_kit = Qualification.create!(name: "検証救命講習")
+    @dock.post_qualification_requirements.create!(qualification: aid_kit, required_count: 1)
+    @aid.update!(rotation_type: "fixed", break_start: "12:00", break_end: "13:00")
+
+    get posts_path
+    dock_text = css_select("li#post_#{@dock.id} .switch-details").text.squish
+    assert_equal "時間11:00〜14:00 必要人数2名 交代あり 条件重要 資格検証救命講習 1名", dock_text
+    aid_text = css_select("li#post_#{@aid.id} .switch-details").text.squish
+    assert_match(/時間一日中（\d\d:\d\d〜翌?\d\d:\d\d） 休憩12:00〜13:00 必要人数1名 交代なし/, aid_text)
+    # ローテーションの配置場所は、見出しで分かるので「交代」を出さない
+    assert_no_match "交代", css_select("li#post_#{@gate.id} .switch-details").text
+
+    edit_link = edit_post_path(@dock, return_to: posts_path)
+    assert_select "li#post_#{@dock.id} a.btn-outline[href=?]", edit_link, text: "編集"
+    get edit_link
+    assert_select "a.back-link[href=?]", posts_path
+    patch post_path(@dock), params: { return_to: posts_path, post: { name: "検証搬入口3" } }
+    assert_redirected_to posts_path
+
+    # 配置の画面の［編集］の中は、今までどおり名前とスイッチだけ
+    get rotation_path
+    assert_select ".switch-details", 0
+  end
+
+  test "勤務を分けた現場では、一部の勤務だけで使う配置場所に、その勤務を出す" do
+    site = sites(:one)
+    Current.set(site:) do
+      site.update!(start_time: Time.zone.parse("06:00"), end_time: Time.zone.parse("23:00"))
+      SiteShift.create!(start_time: Time.zone.parse("06:00"), end_time: Time.zone.parse("15:00"), position: 0)
+      late = SiteShift.create!(start_time: Time.zone.parse("14:00"), end_time: Time.zone.parse("23:00"), position: 1)
+      assert @dock.set_shifts!([ late.id ])
+      get posts_path
+      text = css_select("li#post_#{@dock.id} .switch-details").text.squish
+      assert_match "時間一日中 勤務#{late.name} 14:00〜23:00だけ", text
+      assert_no_match "勤務", css_select("li#post_#{@aid.id} .switch-details").text
+    end
+  end
 end

@@ -1,7 +1,12 @@
 <% content_for :title, "配置場所の編集" %>
 
 <div class="page-container">
-  <%= link_to manage_posts_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置場所の登録・編集へ<% end %>
+  <%# その日の配置場所の画面の［編集］から来たときは、その画面へ戻す %>
+  <% if params[:return_to] == posts_path %>
+    <%= link_to posts_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %><%= work_day_word %>の配置場所へ<% end %>
+  <% else %>
+    <%= link_to manage_posts_path, class: "back-link" do %><%= icon(:arrow_left, small: true) %>配置場所の登録・編集へ<% end %>
+  <% end %>
   <div class="page-header">
     <h1 class="page-title">「<%= @post.name %>」を編集</h1>
   </div>
