@@ -7,8 +7,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leak: [ "on", "off", "all_off" ]
-        n: [ 1, 2 ]
+        leak: [ "on", "off" ]
+        n: [ 1 ]
     steps:
       - run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libvips
       - uses: actions/checkout@v6
