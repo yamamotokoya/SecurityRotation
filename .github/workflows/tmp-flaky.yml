@@ -1,0 +1,27 @@
+# 原因を確かめるための一時的なもの。取り込む前に消す
+name: tmp-flaky
+on: pull_request
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        leak: [ "on", "off" ]
+        n: [ 1, 2 ]
+    steps:
+      - run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libvips
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - env:
+          RAILS_ENV: test
+          LEAK_CHECK: ${{ matrix.leak }}
+        run: |
+          google-chrome --version
+          bin/rails db:test:prepare
+          for i in $(seq 1 10); do
+            bin/rails test test/system/bulk_attendance_test.rb -n "/早番にまとめて/" > out.txt 2>&1 || true
+            echo "PROBE leak=$LEAK_CHECK $(grep -E 'runs, ' out.txt) $(grep -E 'NotFound|expected to' out.txt)"
+          done

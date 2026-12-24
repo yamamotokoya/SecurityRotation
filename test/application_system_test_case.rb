@@ -59,7 +59,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # (2026-12-24。main でも別のテストが同じ形で落ちた)。出たらすぐ先へ進むので、ふだんの長さは変わらない
   Capybara.default_max_wait_time = 10
 
-  driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
+  driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ] do |options|
+    unless ENV["LEAK_CHECK"] == "on"
+      options.add_preference("profile.password_manager_leak_detection", false)
+      options.add_preference("credentials_enable_service", false)
+      options.add_preference("profile.password_manager_enabled", false)
+    end
+  end
 
   # 本番と同じく CSRF の確かめを入れて流す(画面のフォーム・JS がトークンを正しく送っているかも確かめる)
   setup do
