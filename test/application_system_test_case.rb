@@ -59,7 +59,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # (2026-12-24。main でも別のテストが同じ形で落ちた)。出たらすぐ先へ進むので、ふだんの長さは変わらない
   Capybara.default_max_wait_time = 10
 
-  driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
+  # Chrome の「漏れたパスワードではないか」の確かめを切る(2026-12-24)。ログインのたびに Google へ問い合わせ、
+  # 「漏れている」と返ると、警告がページの外側に出て、押した操作がページに届かなくなる(テストのパスワードは "password")。
+  # ふだんは問い合わせが断られて(429)何も出ないので、ときどきだけ落ちていた
+  driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ] do |options|
+    options.add_preference("profile.password_manager_leak_detection", false)
+  end
 
   # 本番と同じく CSRF の確かめを入れて流す(画面のフォーム・JS がトークンを正しく送っているかも確かめる)
   setup do
