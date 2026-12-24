@@ -3909,20 +3909,24 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .person-section + .person-section { margin-top: 24px; }
 .person-section-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--navy); }
 .person-split .person-section { break-inside: avoid; }
-/* PC では、小さな表(PersonBoardHelper::SIDE_BY_SIDE_COLUMNS 人まで)どうしを横に並べる(3人ほどの表が縦に続くと、右が空いて
-   縦に長くなるため。2026-12-24 作り手の声)。上の段と下の段で表の始まる位置がそろうよう、横の幅は小さな表のうち
-   いちばん人の多い表(--side-columns 人)に合わせる。大きな表は1段に1つ。スマホは縦に1つずつ。
+/* PC では、小さな表(PersonBoardHelper::SIDE_BY_SIDE_COLUMNS 人まで)どうしを横に2つ並べる(3人ほどの表が縦に続くと、右が空いて
+   縦に長くなるため。2026-12-24 作り手の声)。2つの幅は同じにして右の端まで広げ、上の段と下の段で始まる位置もそろえる。
+   表の中は、時刻の列はそのままで、人の列を均等に広げる。
+   いちばん人の多い小さな表(--side-columns 人)が半分の幅に入らない画面では、縦に1つずつ。大きな表は1段に1つ。スマホは縦に1つずつ。
    横に並んだ表の時刻の行の高さは align_tables_controller.js がそろえる */
 @media (min-width: 641px) {
   .person-split {
     display: grid;
-    grid-template-columns: repeat(auto-fill, min(100%, calc(66px + 88px * var(--side-columns, 4))));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(50% - 10px, 66px + 88px * var(--side-columns, 4))), 1fr));
     grid-auto-flow: dense; /* 小さな表の間に大きな表があっても、小さな表どうしを並べる(空きを残さない) */
     align-items: start;
     gap: 24px 20px;
   }
   .person-split .person-section { margin-top: 0; min-width: 0; }
-  .person-split .person-section-wide { grid-column: 1 / -1; width: 100cqw; }
+  .person-split .person-section-wide { grid-column: 1 / -1; }
+  .person-split .person-card { width: 100%; }
+  .person-split .now-layer, .person-split .person-table { width: 100%; min-width: calc(64px + 88px * var(--people)); }
+  .person-split .person-staff { width: auto; max-width: none; }
 }
 [class*="person-fit-"] .person-split { display: none; }
 @media (min-width: 641px) {

@@ -282,11 +282,16 @@ class ScheduleEditingTest < ApplicationSystemTestCase
       tables = page.evaluate_script(<<~JS)
         [...document.querySelectorAll(".person-section")].map(s => ({
           left: Math.round(s.getBoundingClientRect().left),
+          width: Math.round(s.querySelector("table").getBoundingClientRect().width),
+          right: Math.round(s.querySelector(".person-card").getBoundingClientRect().right),
           rows: [...s.querySelectorAll("table tr")].map(r => Math.round(r.getBoundingClientRect().top)) }))
       JS
       assert_equal tables[0]["left"], tables[2]["left"]
       assert_equal tables[1]["left"], tables[3]["left"], "上の段と下の段で、右の表の始まる位置が同じ"
       assert_operator tables[1]["left"], :>, tables[0]["left"]
+      assert_equal 1, tables.map { |table| table["width"] }.uniq.size, "どの表も同じ幅"
+      frame = page.evaluate_script("Math.round(document.querySelector('.person-tables').getBoundingClientRect().right)")
+      assert_in_delta frame, tables[1]["right"], 1, "右の表は、右の端まで広がる"
       assert_equal tables[0]["rows"], tables[1]["rows"], "横に並んだ表で、時刻の行の位置が同じ"
       assert_equal tables[2]["rows"], tables[3]["rows"]
       start_editing # 編集に切り替えてもそろったまま

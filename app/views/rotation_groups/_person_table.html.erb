@@ -6,7 +6,7 @@
 %>
 <div class="person-card">
   <div class="person-scroll" tabindex="0" role="region" aria-label="<%= label %>（表の中を横にスクロールできます）" data-controller="sticky-head">
-    <div class="now-layer"<% if day_start_ms %> data-controller="now-slot" data-now-slot-day-start-value="<%= day_start_ms %>"<% end %>>
+    <div class="now-layer" style="--people: <%= board.columns.size %>"<% if day_start_ms %> data-controller="now-slot" data-now-slot-day-start-value="<%= day_start_ms %>"<% end %>>
       <table class="person-table<%= " person-table-titled" if titled %>">
         <thead>
           <tr class="person-group-row">
