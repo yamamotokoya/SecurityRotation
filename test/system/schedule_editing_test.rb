@@ -238,4 +238,28 @@ class ScheduleEditingTest < ApplicationSystemTestCase
   ensure
     page.driver.browser.manage.window.resize_to(1280, 900)
   end
+
+  test "幅に入る小さな表は、PCでは横に並べ、スマホの幅では縦に並べる" do
+    add_back_rotation(5)
+    tops = "[...document.querySelectorAll('.person-section')].map(s => Math.round(s.getBoundingClientRect().top))"
+    page.driver.browser.manage.window.resize_to(780, 900)
+    visit board_rotation_groups_path
+    assert_selector ".person-section", count: 2
+    assert_equal 2, page.evaluate_script(tops).uniq.size, "2つ並べる幅が無ければ、次の段へ"
+
+    south = RotationGroup.create!(name: "南側", rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
+                                      end_time: Time.zone.parse("10:00"), slot_duration_minutes: 60)
+    south.post_ids = [ post_named("南門").id, post_named("南広場").id ]
+    south.set_staffs_on!(@date, (1..3).map { |i| Staff.create!(name: "南側#{i}").id })
+    RotationScheduleGenerator.new(south, date: @date).call
+    page.driver.browser.manage.window.resize_to(1280, 900)
+    visit board_rotation_groups_path
+    assert_selector ".person-section", count: 3
+    assert_operator page.evaluate_script(tops).uniq.size, :<, 3, "幅に入る表は同じ段に並ぶ"
+
+    page.driver.browser.manage.window.resize_to(500, 900)
+    assert_equal 3, page.evaluate_script(tops).uniq.size, "スマホの幅では1つずつ縦に"
+  ensure
+    page.driver.browser.manage.window.resize_to(1280, 900)
+  end
 end
