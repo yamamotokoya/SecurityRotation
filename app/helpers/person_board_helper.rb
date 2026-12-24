@@ -5,6 +5,15 @@
 # 時刻は勤務日の0時からの分(夜勤の翌02:00 は 26 * 60。決まりは ShiftClock の先頭)で比べるので、
 # 夜勤の班や交代の間隔が違う班が混ざっても行がずれない。
 #
+# ■ 表の分け方(2026-12-24 作り手の決め。切り替えのボタンは付けない)
+# 全員が横に収まる日は、全員を1枚の表にする。収まらない日は、ローテーションごとの表(Board#sections)を縦に並べる
+# (人が増えると横に長くなり、横に動かさないと見えなかったため。スタッフの共有リンクと同じ形)。
+# - 1〜2人だけのローテーション・配置場所が2つ以上あれば、「その他の配置」にまとめる(1列だけの表を並べない)。
+#   その人数が PC_COLUMNS を超えたら、「その他の配置（1）」「（2）」に分ける
+# - 全体の休憩回しの人は、最後に別の表にする
+# - 分けた表の時刻の行は、その表の人・ローテーションのコマの境目だけ(ほかのローテーションの交代の時刻で行が細かくならない)
+# 収まるかは画面の幅で決まる(PC は PC_COLUMNS 人、スマホは PHONE_COLUMNS 人まで。application.css の .person-fit-◯)
+#
 # ■ 列の並び
 # 班の並び(配置の画面と同じ。RotationDisplayOrder)→ 班の中は場所ごとの表と同じ並び
 # (名前順)。
@@ -44,8 +53,16 @@ module PersonBoardHelper
   end
   # 重なり: 誰が・いつ(勤務日の0時からの分)・どのコマ
   Overlap = Struct.new(:staff, :start_minute, :end_minute, :slots, keyword_init: true)
+  # 1枚の表に横に動かさず収まる人数(時刻の列と人の列の幅は application.css の .person-corner・.person-staff。
+  # 幅を変えたら、ここと .person-fit-◯ も直す)
+  PC_COLUMNS = 10
+  PHONE_COLUMNS = 3
+  # この人数までのローテーションは「その他の配置」にまとめる
+  SMALL_SECTION_COLUMNS = 2
+  # 分けた表の1枚。boards はこの表で時間を変えられるローテーション、mixed は複数のローテーションをまとめた表か
+  Section = Struct.new(:title, :board, :boards, :mixed, keyword_init: true)
   # spans: 人ごとの、その日のコマの最初の始まりと最後の終わり({ スタッフID => [分, 分] })
-  Board = Struct.new(:rows, :columns, :cells, :group_spans, :overlaps, :spans, keyword_init: true) do
+  Board = Struct.new(:rows, :columns, :cells, :group_spans, :overlaps, :spans, :sections, keyword_init: true) do
     def cell_at(staff_id, row) = cells.dig(staff_id, row)
 
     # 空いたマス(:none)が、その人の勤務の前か後か(:before / :after)。勤務の途中の空きは nil(本当に何も入っていない)
@@ -63,35 +80,21 @@ module PersonBoardHelper
     slots = boards.flat_map { |board| board[:schedule_slots] }
     return nil if slots.empty?
 
-    bounds = slots.flat_map { |slot| [ slot.start_minute, slot.end_minute ] }.uniq.sort
-    rows = bounds.each_cons(2).to_a
     columns = person_board_columns(boards, date)
     slots_by_staff = slots.group_by(&:staff_id)
     # 前の日・次の日のコマ(夜勤は翌朝まで続く)。この日の表の時間と重なる分だけ、空いたセルに薄く出す
     other_day_slots = ScheduleSlot.where(work_date: (date - 1)..(date + 1), staff_id: columns.map { |c| c.staff.id })
                                   .where.not(work_date: date).includes(:post, :rotation_group).group_by(&:staff_id)
-    runs = columns.to_h do |column|
-      [ column.staff.id, person_board_runs(rows, date, slots_by_staff.fetch(column.staff.id, []), other_day_slots.fetch(column.staff.id, [])) ]
-    end
-    cells = runs.to_h do |staff_id, list|
-      staff_slots = slots_by_staff.fetch(staff_id, [])
-      [ staff_id, list.flat_map do |run|
-        (run.row...(run.row + run.rows)).map do |row|
-          from, to = rows[row]
-          own_slot = staff_slots.find { |s| s.start_minute <= from && s.end_minute >= to } if %i[duty rest standby].include?(run.kind)
-          Cell.new(run:, row:, start_minute: from, end_minute: to, own_slot:)
-        end
-      end ]
-    end
-    group_spans = columns.chunk_while { |a, b| a.group == b.group }.map { |chunk| [ chunk.first.group, chunk.size ] }
-    overlaps = columns.flat_map do |column|
-      runs[column.staff.id].select { |run| run.kind == :overlap }
-                           .map { |run| Overlap.new(staff: column.staff, start_minute: run.start_minute, end_minute: run.end_minute, slots: run.slots) }
-    end
 
-    spans = slots_by_staff.transform_values { |list| [ list.map(&:start_minute).min, list.map(&:end_minute).max ] }
-
-    Board.new(rows:, columns:, cells:, group_spans:, overlaps:, spans:)
+    board = person_board_table(columns, slots, date, slots_by_staff, other_day_slots)
+    board.sections = person_board_sections(columns, boards).map do |title, section_columns, section_boards|
+      staff_ids = section_columns.to_set { |c| c.staff.id }
+      group_ids = section_boards.to_set { |b| b[:rotation_group].id }
+      section_slots = slots.select { |slot| staff_ids.include?(slot.staff_id) || group_ids.include?(slot.rotation_group_id) }
+      Section.new(title:, boards: section_boards, mixed: section_columns.map(&:group).uniq.size > 1,
+                  board: person_board_table(section_columns, section_slots, date, slots_by_staff, other_day_slots))
+    end
+    board
   end
 
   # 重なりのセル・知らせに出す持ち場(「正面ゲート（東園）」)
@@ -146,6 +149,61 @@ module PersonBoardHelper
   end
 
   private
+
+  # 表1枚分(columns の人の列と、slots のコマの境目の行)
+  def person_board_table(columns, slots, date, slots_by_staff, other_day_slots)
+    rows = slots.flat_map { |slot| [ slot.start_minute, slot.end_minute ] }.uniq.sort.each_cons(2).to_a
+    runs = columns.to_h do |column|
+      [ column.staff.id, person_board_runs(rows, date, slots_by_staff.fetch(column.staff.id, []), other_day_slots.fetch(column.staff.id, [])) ]
+    end
+    cells = runs.to_h do |staff_id, list|
+      staff_slots = slots_by_staff.fetch(staff_id, [])
+      [ staff_id, list.flat_map do |run|
+        (run.row...(run.row + run.rows)).map do |row|
+          from, to = rows[row]
+          own_slot = staff_slots.find { |s| s.start_minute <= from && s.end_minute >= to } if %i[duty rest standby].include?(run.kind)
+          Cell.new(run:, row:, start_minute: from, end_minute: to, own_slot:)
+        end
+      end ]
+    end
+    group_spans = columns.chunk_while { |a, b| a.group == b.group }.map { |chunk| [ chunk.first.group, chunk.size ] }
+    overlaps = columns.flat_map do |column|
+      runs[column.staff.id].select { |run| run.kind == :overlap }
+                           .map { |run| Overlap.new(staff: column.staff, start_minute: run.start_minute, end_minute: run.end_minute, slots: run.slots) }
+    end
+
+    spans = slots_by_staff.transform_values { |list| [ list.map(&:start_minute).min, list.map(&:end_minute).max ] }
+
+    Board.new(rows:, columns:, cells:, group_spans:, overlaps:, spans:)
+  end
+
+  # 分けた表ごとの [ 名前, 列, ローテーション ](先頭の「表の分け方」)
+  def person_board_sections(columns, boards)
+    chunks = columns.chunk_while { |a, b| a.group == b.group }.to_a
+    relief, chunks = chunks.partition { |chunk| chunk.first.group == OVERALL_RELIEF }
+    small, large = chunks.partition { |chunk| chunk.size <= SMALL_SECTION_COLUMNS }
+    small, large = [], chunks if small.size < 2
+
+    others = small.each_with_object([]) do |chunk, tables|
+      if tables.any? && tables.last.size + chunk.size <= PC_COLUMNS then tables.last.concat(chunk)
+      else tables << chunk.dup
+      end
+    end
+    parts = large.map { |chunk| [ chunk.first.group.name, chunk ] } +
+            others.each_with_index.map { |list, i| [ others.size > 1 ? "その他の配置（#{i + 1}）" : "その他の配置", list ] } +
+            relief.map { |chunk| [ chunk.first.group.name, chunk ] }
+
+    sections = parts.map do |title, list|
+      groups = list.map(&:group).uniq
+      [ title, list, boards.select { |board| groups.include?(board[:rotation_group]) } ]
+    end
+    # 自分の列の人がいないローテーション(入る人がみな、ほかのローテーションの列か全体の休憩回しにいる)の
+    # コマの長さも変えられるよう、最後の表に入れる
+    homeless = boards.reject { |board| sections.any? { |_, _, list| list.include?(board) } }
+                     .select { |board| board[:schedule_slots].any? }
+    sections.last[2] += homeless if sections.any?
+    sections
+  end
 
   def now_slot_date?(date) = date.present? && date.between?(Date.current - 1, Date.current)
 

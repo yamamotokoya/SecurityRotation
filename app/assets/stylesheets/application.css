@@ -3902,6 +3902,29 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
 .notice-footer { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .notice-footer .grade-legend { margin: 0; }
 
+/* 横に収まる日は全員の1枚の表(.person-whole)、収まらない日はローテーションごとの表(.person-split)を縦に並べる
+   (PersonBoardHelper の先頭の「表の分け方」)。.person-fit-◯ は◯人の日で、どちらになるかが画面の幅で変わるときだけ付く。
+   幅は 時刻の列 + 人の列 × 人数 + 枠の線2px。@container を知らない古いブラウザでは、1枚の表のまま */
+.person-tables { container-type: inline-size; }
+.person-section + .person-section { margin-top: 24px; }
+.person-section-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--navy); }
+.person-split .person-section { break-inside: avoid; }
+[class*="person-fit-"] .person-split { display: none; }
+@media (min-width: 641px) {
+  @container (max-width: 593px) { .person-fit-6 .person-whole { display: none; } .person-fit-6 .person-split { display: block; } }
+  @container (max-width: 681px) { .person-fit-7 .person-whole { display: none; } .person-fit-7 .person-split { display: block; } }
+  @container (max-width: 769px) { .person-fit-8 .person-whole { display: none; } .person-fit-8 .person-split { display: block; } }
+  @container (max-width: 857px) { .person-fit-9 .person-whole { display: none; } .person-fit-9 .person-split { display: block; } }
+  @container (max-width: 945px) { .person-fit-10 .person-whole { display: none; } .person-fit-10 .person-split { display: block; } }
+}
+@media (max-width: 640px) {
+  @container (max-width: 379px) { .person-fit-4 .person-whole { display: none; } .person-fit-4 .person-split { display: block; } }
+  @container (max-width: 459px) { .person-fit-5 .person-whole { display: none; } .person-fit-5 .person-split { display: block; } }
+  @container (max-width: 539px) { .person-fit-6 .person-whole { display: none; } .person-fit-6 .person-split { display: block; } }
+  .person-fit-7 .person-whole, .person-fit-8 .person-whole, .person-fit-9 .person-whole, .person-fit-10 .person-whole { display: none; }
+  .person-fit-7 .person-split, .person-fit-8 .person-split, .person-fit-9 .person-split, .person-fit-10 .person-split { display: block; }
+}
+
 .person-card {
   max-width: 100%;
   width: fit-content;
@@ -3946,6 +3969,8 @@ tr.is-now .post-board-closed { color: var(--on-navy); }
   color: var(--muted);
   white-space: nowrap;
 }
+/* 分けた表がローテーション1つだけのときは、見出しの行がその表の題になる(貼り付く見出しの写しにも効くよう、表に印を付ける) */
+.person-table-titled .person-group { font-size: 14px; font-weight: 700; color: var(--navy); }
 /* 班の名前は、横に送っても見えている間は左に寄せて残す。
    左に寄せるのは外側の1つだけ(中の名前と［ローテーション順］［時間の編集］まで寄せると、横に送ったときに同じ所に重なって読めなかった) */
 .person-group > span { display: inline-flex; align-items: baseline; max-width: 100%; position: sticky; left: 72px; }

@@ -55,6 +55,10 @@ end
 
 # ブラウザ(Chrome を画面なしで)を動かして確かめるテスト。bin/rails test:system で流す(CI の system-test)
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
+  # 画面が変わるのを待つ長さ。既定の2秒だと、CI で最初の画面を出すのに時間がかかったときに、操作は届いているのに落ちる
+  # (2026-12-24。main でも別のテストが同じ形で落ちた)。出たらすぐ先へ進むので、ふだんの長さは変わらない
+  Capybara.default_max_wait_time = 10
+
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ]
 
   # 本番と同じく CSRF の確かめを入れて流す(画面のフォーム・JS がトークンを正しく送っているかも確かめる)

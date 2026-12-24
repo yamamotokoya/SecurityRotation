@@ -189,4 +189,53 @@ class ScheduleEditingTest < ApplicationSystemTestCase
     assert_selector "td[data-edit-slot-id='#{gate8.id}'][data-edit-staff-id='#{b.id}']"
     assert_equal b.id, gate8.reload.staff_id
   end
+
+  # ---- 横に収まらない日の、ローテーションごとに分けた表(PersonBoardHelper の先頭の「表の分け方」) ----
+
+  # 今の「正面」(3人)に、もう1つのローテーション「裏手」を足す
+  def add_back_rotation(size)
+    back = RotationGroup.create!(name: "裏手", rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
+                                 end_time: Time.zone.parse("10:00"), slot_duration_minutes: 60)
+    @dock = post_named("搬入口")
+    back.post_ids = [ @dock.id, post_named("駐車場").id ]
+    back.set_staffs_on!(@date, (1..size).map { |i| Staff.create!(name: "裏手#{i}").id })
+    RotationScheduleGenerator.new(back, date: @date).call
+    back
+  end
+
+  test "分けた表でも、別の表の人のマス・名前と入れ替えられる" do
+    back = add_back_rotation(9)
+    gate8 = slot_at("08:00", post: @gate)
+    dock8 = back.slots_on(@date).find_by!(start_time: Time.zone.parse("08:00"), post: @dock)
+    gate_staff, dock_staff = gate8.staff_id, dock8.staff_id
+    visit board_rotation_groups_path
+    assert_selector ".person-section", count: 2
+    start_editing
+
+    cell(gate8).click
+    within(".slot-menu") { click_button "ほかの人と入れ替える" }
+    cell(dock8).click
+    assert_selector "td[data-edit-slot-id='#{gate8.id}'][data-edit-staff-id='#{dock_staff}']"
+    assert_equal gate_staff, dock8.reload.staff_id
+
+    a, b = @group.slots_on(@date).pluck(:staff_id).uniq.find { |id| id != dock_staff }, back.slots_on(@date).pluck(:staff_id).uniq.find { |id| id != gate_staff }
+    before = ScheduleSlot.where(work_date: @date, staff_id: b).pluck(:id).sort
+    find("th.person-staff[data-staff-id='#{a}']").click
+    accept_confirm { find("th.person-staff[data-staff-id='#{b}']").click }
+    assert_selector "td[data-edit-slot-id='#{before.first}'][data-edit-staff-id='#{a}']"
+    assert_equal before, ScheduleSlot.where(work_date: @date, staff_id: a).pluck(:id).sort
+  end
+
+  test "画面の幅に収まれば1枚の表、収まらなければ分けた表を出す" do
+    add_back_rotation(5)
+    visit board_rotation_groups_path
+    assert_selector ".person-whole"
+    assert_no_selector ".person-split"
+
+    page.driver.browser.manage.window.resize_to(700, 900)
+    assert_selector ".person-split"
+    assert_no_selector ".person-whole"
+  ensure
+    page.driver.browser.manage.window.resize_to(1280, 900)
+  end
 end
