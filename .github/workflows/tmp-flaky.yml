@@ -8,9 +8,9 @@ jobs:
       fail-fast: false
       matrix:
         leak: [ "on", "off" ]
-        n: [ 1, 2, 3, 4, headful ]
+        n: [ 1, 2, 3, 4, 5, 6, 7, 8 ]
     steps:
-      - run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libvips imagemagick xvfb
+      - run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libvips
       - uses: actions/checkout@v6
       - uses: ruby/setup-ruby@v1
         with:
@@ -18,15 +18,9 @@ jobs:
       - env:
           RAILS_ENV: test
           LEAK_CHECK: ${{ matrix.leak }}
-          N: ${{ matrix.n }}
+          NETLOG: ${{ github.workspace }}/net.json
         run: |
-          bin/rails db:test:prepare
-          X=""; if [ "$N" = headful ]; then export HEADFUL=1; X="xvfb-run -a -s '-screen 0 1300x1000x24'"; fi
-          shots=0; end=$((SECONDS+240)); i=0
-          while [ $SECONDS -lt $end ]; do
-            i=$((i+1)); rm -f probe.txt net.json shot.jpg
-            export DELAY=$(ruby -e "puts [0,0,0.1,0.2,0.4,0.7,1.2][$i % 7]")
-            NETLOG=$PWD/net.json eval "$X bin/rails test test/system/tmp_probe_test.rb" > out.txt 2>&1 || tail -8 out.txt
-            echo "PROBE leak=$LEAK_CHECK n=$N $(cat probe.txt)"
-            if grep -q x probe.txt && [ -f shot.jpg ] && [ $shots -lt 2 ]; then shots=$((shots+1)); echo "SHOT $(base64 -w0 shot.jpg)"; fi
-          done
+          bin/rails db:test:prepare test:system > out.txt 2>&1 || true
+          sleep 1
+          echo "PROBE leak=$LEAK_CHECK $(grep -E 'runs, ' out.txt) $(grep -E '^STATE' out.txt | head -2)"
+          grep -E 'NotFound|expected to' out.txt || true

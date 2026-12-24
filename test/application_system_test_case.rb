@@ -68,6 +68,21 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     end
   end
 
+  # 確認用(取り込む前に消す): 落ちたときのブラウザの状態を書き出す
+  teardown do
+    if ENV["NETLOG"] && !passed?
+      b = page.driver.browser
+      b.execute_script("window.__hit=[]; for(const t of ['pointermove','mousedown','click'])addEventListener(t,e=>window.__hit.push(t),true)")
+      b.find_element(css: ".site-footer").click
+      sleep 0.2
+      state = b.execute_script("return [window.__hit, document.hasFocus(), document.visibilityState, innerWidth, innerHeight, location.pathname]")
+      b.execute_script("document.querySelector('.site-footer').click()")
+      js = b.execute_script("return window.__hit")
+      targets = b.execute_cdp("Target.getTargets")["targetInfos"].map { |t| [ t["type"], t["url"][0, 90] ] }
+      puts "STATE native=#{state.inspect} js=#{js.inspect} targets=#{targets.inspect}"
+    end
+  end
+
   # 本番と同じく CSRF の確かめを入れて流す(画面のフォーム・JS がトークンを正しく送っているかも確かめる)
   setup do
     @allow_forgery_protection = ActionController::Base.allow_forgery_protection
