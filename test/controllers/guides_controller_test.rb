@@ -20,6 +20,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
   NEAR_MISS = GuideArticle.find_by_slug("near-miss-heinrich")
   SAFETY = GuideArticle.find_by_slug("psychological-safety")
   LABOR_BREAK = GuideArticle.find_by_slug("labor-law-break")
+  CONSECUTIVE = GuideArticle.find_by_slug("consecutive-work-overtime")
   HANDOVER = GuideArticle.find_by_slug("leader-day-off-handover")
 
   setup { VisitorMemory.reset! }
@@ -82,7 +83,7 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     # 一覧(ALL)は公開日の新しい順(同じ日なら、あとから足した記事が上)
     dates = GuideArticle.all.map(&:published_on)
     assert_equal dates.sort.reverse, dates
-    assert_equal "/guide/leader-day-off-handover", css_select(".lp-guide-item h2 a").first["href"]
+    assert_equal "/guide/consecutive-work-overtime", css_select(".lp-guide-item h2 a").first["href"]
   end
 
   test "記事(初めての人への教え方): 題名・説明・canonical を持ち、言葉の決まりを守り、ほかの記事とつながる" do
@@ -132,6 +133,31 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     assert_includes body, "「できれば離す」という弱い指定はまだない"
     assert_includes body, "お試しのあとの無料プランでは、ログインできる人は1人です"
     assert_includes body, "Nonaka, I. (1994)"
+  end
+
+  test "記事(連続勤務・割増): 題名・説明・canonical を持ち、言葉の決まりを守り、法改正を決まったことにせず、できないことも書く" do
+    visit "/guide/consecutive-work-overtime"
+    assert_response :success
+    assert_select "title", "#{CONSECUTIVE.title} | ローテポン"
+    assert_select "h1", CONSECUTIVE.title
+    assert_select "meta[name=description][content=?]", CONSECUTIVE.description
+    assert_select "link[rel=canonical][href=?]", "https://app.rotepon.com/guide/consecutive-work-overtime", count: 1
+    assert_select "a.lp-btn-primary", count: 1
+    assert_select ".lp-prose h1", count: 0
+    css_select(".lp-toc a").each { |a| assert_select ".lp-prose h2#{a['href']}", 1, a["href"] }
+    %w[/guide/labor-law-break /guide/vigilance-rotation /guide/break-balance].each { |path| assert_select ".lp-prose a[href=?]", path }
+
+    body = css_select(".lp-prose").text
+    %w[最適 必ず 公平 平等 隊員 ポスト 循環グループ 巡回順 置き場所 席 班].each { |word| assert_not_includes body, word, word }
+    assert_no_match(/手で(?!す)/, body)
+    assert_no_match(/置[^場]/, body.gsub("配置", "").gsub("措置", ""))
+    # 連続勤務の規制はまだ案。決まったら記事を直す
+    assert_includes body, "2026年12月24日の時点では、まだ決まっていません"
+    # 作り手の体験はまだ聞いていないので、体験として書かない
+    assert_not_includes body, "私の現場"
+    # ローテポンは日数・労働時間を数えない・割増を計算しない。13時間の知らせは実装の目安と同じ
+    assert_includes body, "連続勤務の日数や労働時間を数えて知らせたり、割増賃金を計算したりはしません"
+    assert_includes body, "#{Staff::LONG_SHIFT_MINUTES / 60}時間を超える人"
   end
 
   test "記事(労働基準法の休憩): 題名・説明・canonical を持ち、言葉の決まりを守り、言い切らず、条文の出典と、ほかの記事へのリンクがある" do
@@ -408,8 +434,8 @@ class GuidesControllerTest < ActionDispatch::IntegrationTest
     visit "/guide/break-rotation", ip: "198.51.100.8"
 
     rows = Funnel.new(Date.current..Date.current).guide_rows
-    assert_equal [ "記事の一覧", HANDOVER.title, LABOR_BREAK.title, SAFETY.title, NEAR_MISS.title, STAGE.title, COMPARISON.title, VIGILANCE.title, QUEUE.title, DISTANCE.title, FILMING.title, KASUHARA.title, TROUBLE.title, BRIEFING.title, BALANCE.title, CHART.title, PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
-    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
+    assert_equal [ "記事の一覧", CONSECUTIVE.title, HANDOVER.title, LABOR_BREAK.title, SAFETY.title, NEAR_MISS.title, STAGE.title, COMPARISON.title, VIGILANCE.title, QUEUE.title, DISTANCE.title, FILMING.title, KASUHARA.title, TROUBLE.title, BRIEFING.title, BALANCE.title, CHART.title, PLACEMENT.title, ARTICLE.title ], rows.map(&:label)
+    assert_equal [ [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 0, 0, 0 ], [ 2, 2, 1 ] ], rows.map { |row| [ row.visitors, row.views, row.search_visitors ] }
 
     users(:one).update!(operator: true)
     sign_in_as users(:one)
