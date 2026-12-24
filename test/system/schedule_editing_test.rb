@@ -262,4 +262,34 @@ class ScheduleEditingTest < ApplicationSystemTestCase
   ensure
     page.driver.browser.manage.window.resize_to(1280, 900)
   end
+
+  test "横に並んだ表は、始まる位置と時刻の行の高さがそろう" do
+    # 名前が2行になる配置場所を入れて、行の高さがずれる形にする
+    @gate.update!(name: "とても長い名前の正面ゲートのまわり")
+    RotationScheduleGenerator.new(@group, date: @date).call
+    add_back_rotation(4)
+    %w[南側 北側].each do |name|
+      group = RotationGroup.create!(name:, rotation_type: "multi_post", start_time: Time.zone.parse("08:00"),
+                                    end_time: Time.zone.parse("10:00"), slot_duration_minutes: 60)
+      group.post_ids = [ post_named("#{name}1").id, post_named("#{name}2").id ]
+      group.set_staffs_on!(@date, (1..3).map { |i| Staff.create!(name: "#{name}の人#{i}").id })
+      RotationScheduleGenerator.new(group, date: @date).call
+    end
+    visit board_rotation_groups_path
+    assert_selector ".person-section", count: 4
+
+    2.times do
+      tables = page.evaluate_script(<<~JS)
+        [...document.querySelectorAll(".person-section")].map(s => ({
+          left: Math.round(s.getBoundingClientRect().left),
+          rows: [...s.querySelectorAll("table tr")].map(r => Math.round(r.getBoundingClientRect().top)) }))
+      JS
+      assert_equal tables[0]["left"], tables[2]["left"]
+      assert_equal tables[1]["left"], tables[3]["left"], "上の段と下の段で、右の表の始まる位置が同じ"
+      assert_operator tables[1]["left"], :>, tables[0]["left"]
+      assert_equal tables[0]["rows"], tables[1]["rows"], "横に並んだ表で、時刻の行の位置が同じ"
+      assert_equal tables[2]["rows"], tables[3]["rows"]
+      start_editing # 編集に切り替えてもそろったまま
+    end
+  end
 end

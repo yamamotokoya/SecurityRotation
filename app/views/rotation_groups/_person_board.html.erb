@@ -60,9 +60,10 @@
         </div>
       <% end %>
       <% if split %>
-        <div class="person-split">
+        <% side_columns = board.sections.reject(&:wide?).map(&:size).max %>
+        <div class="person-split" data-controller="align-tables"<% if side_columns %> style="--side-columns: <%= side_columns %>"<% end %>>
           <% board.sections.each do |section| %>
-            <section class="person-section" aria-label="<%= section.title %>の時間割">
+            <section class="person-section<%= " person-section-wide" if section.wide? %>" data-align-tables-target="section" aria-label="<%= section.title %>の時間割">
               <% if section.mixed %><h2 class="person-section-title"><%= section.title %></h2><% end %>
               <%= render "person_table", board: section.board, time_starts: time_starts_of.call(section.boards), label: "#{section.title}の時間割", titled: !section.mixed, **table_locals %>
             </section>
