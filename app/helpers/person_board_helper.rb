@@ -11,7 +11,8 @@
 # - 1〜2人だけのローテーション・配置場所が2つ以上あれば、「その他の配置」にまとめる(1列だけの表を並べない)。
 #   その人数が PC_COLUMNS を超えたら、「その他の配置（1）」「（2）」に分ける
 # - 全体の休憩回しの人は、最後に別の表にする
-# - PC では、幅に入る小さな表どうしは横に並べる(スマホは縦に1つずつ。application.css の .person-split)
+# - PC では、小さな表(SIDE_BY_SIDE_COLUMNS 人まで)どうしは横に並べ、表の始まる位置と時刻の行の高さをそろえる
+#   (スマホは縦に1つずつ。application.css の .person-split・align_tables_controller.js)
 # - 分けた表の時刻の行は、その表の人・ローテーションのコマの境目だけ(ほかのローテーションの交代の時刻で行が細かくならない)
 # 収まるかは画面の幅で決まる(PC は PC_COLUMNS 人、スマホは PHONE_COLUMNS 人まで。application.css の .person-fit-◯)
 #
@@ -60,8 +61,13 @@ module PersonBoardHelper
   PHONE_COLUMNS = 3
   # この人数までのローテーションは「その他の配置」にまとめる
   SMALL_SECTION_COLUMNS = 2
+  # この人数までの表は、PC で横に並べる(PC_COLUMNS 人分の幅に2つ入る人数)
+  SIDE_BY_SIDE_COLUMNS = 4
   # 分けた表の1枚。boards はこの表で時間を変えられるローテーション、mixed は複数のローテーションをまとめた表か
-  Section = Struct.new(:title, :board, :boards, :mixed, keyword_init: true)
+  Section = Struct.new(:title, :board, :boards, :mixed, keyword_init: true) do
+    def size = board.columns.size
+    def wide? = size > SIDE_BY_SIDE_COLUMNS
+  end
   # spans: 人ごとの、その日のコマの最初の始まりと最後の終わり({ スタッフID => [分, 分] })
   Board = Struct.new(:rows, :columns, :cells, :group_spans, :overlaps, :spans, :sections, keyword_init: true) do
     def cell_at(staff_id, row) = cells.dig(staff_id, row)
