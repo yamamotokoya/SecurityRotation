@@ -60,8 +60,9 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   Capybara.default_max_wait_time = 10
 
   driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ] do |options|
-    unless ENV["LEAK_CHECK"] == "on"
-      options.add_preference("profile.password_manager_leak_detection", false)
+    options.add_argument("--log-net-log=#{ENV["NETLOG"]}") if ENV["NETLOG"]
+    options.add_preference("profile.password_manager_leak_detection", false) unless ENV["LEAK_CHECK"] == "on"
+    if ENV["LEAK_CHECK"] == "all_off"
       options.add_preference("credentials_enable_service", false)
       options.add_preference("profile.password_manager_enabled", false)
     end

@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        leak: [ "on", "off" ]
+        leak: [ "on", "off", "all_off" ]
         n: [ 1, 2 ]
     steps:
       - run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libvips
@@ -21,7 +21,9 @@ jobs:
         run: |
           google-chrome --version
           bin/rails db:test:prepare
-          for i in $(seq 1 10); do
-            bin/rails test test/system/bulk_attendance_test.rb -n "/早番にまとめて/" > out.txt 2>&1 || true
-            echo "PROBE leak=$LEAK_CHECK $(grep -E 'runs, ' out.txt) $(grep -E 'NotFound|expected to' out.txt)"
+          for i in $(seq 1 12); do
+            rm -f probe.txt net.json
+            NETLOG=$PWD/net.json bin/rails test test/system/tmp_probe_test.rb > out.txt 2>&1 || tail -20 out.txt
+            sleep 1
+            echo "PROBE leak=$LEAK_CHECK leakreq=$(grep -c passwordsleakcheck net.json) $(cat probe.txt)"
           done
