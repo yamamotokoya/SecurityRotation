@@ -1,5 +1,5 @@
 <%#
-  「人ごと」の時間割。縦 = 時刻(全部のローテーションのコマの境目をまとめた行)、横 = その日のスタッフ全員。
+  「人ごと」の時間割。縦 = 時刻(全部のローテーションのコマの境目をまとめた行)、横 = その日のスタッフ。表そのものは _person_table。
   作り方は PersonBoardHelper の先頭。見るための表なので、入れ替え(ドラッグ・名札を押す)はしない
 %>
 <% board = person_board(boards, Current.work_date) %>
@@ -13,10 +13,14 @@
     - 時刻のマスの分数で、そのコマの交代の間隔を変える(その時刻から始まるコマのあるローテーションごと)
     「見る」のときは、配置場所の名前を押すとその配置場所の時間割(?post_id=)へ %>
 <%
-  # 時刻(勤務日の0時からの分)ごとに、その時刻から始まるコマのある班と、そのコマの長さ(分)
-  time_starts = Hash.new { |hash, key| hash[key] = [] }
-  boards.each do |b|
-    Array(b[:time_slots]).each { |start_time, end_time| time_starts[ShiftClock.minutes(start_time)] << [ b[:rotation_group], start_time, slot_length_minutes(start_time, end_time) ] }
+  # 時刻(勤務日の0時からの分)ごとに、その時刻から始まるコマのある班と、そのコマの長さ(分)。
+  # ローテーションごとに分けた表では、その表のローテーションの分だけを出す
+  time_starts_of = lambda do |list|
+    list.each_with_object({}) do |b, starts|
+      Array(b[:time_slots]).each do |start_time, end_time|
+        (starts[ShiftClock.minutes(start_time)] ||= []) << [ b[:rotation_group], start_time, slot_length_minutes(start_time, end_time) ]
+      end
+    end
   end
   person_return_to = board_rotation_groups_path(view: "person")
 %>
@@ -42,138 +46,29 @@
     <%# 今のコマ(行)に色を付ける(今日・夜勤が続く前の日だけ。now_slot_controller.js) %>
     <% day_start_ms = now_day_start(Current.work_date) %>
     <% now = now_minute(Current.work_date) %>
-    <div class="person-card">
-      <div class="person-scroll" tabindex="0" role="region" aria-label="人ごとの時間割（表の中を横にスクロールできます）" data-controller="sticky-head">
-        <div class="now-layer"<% if day_start_ms %> data-controller="now-slot" data-now-slot-day-start-value="<%= day_start_ms %>"<% end %>>
-          <table class="person-table">
-            <thead>
-              <tr class="person-group-row">
-                <th class="person-corner" rowspan="2" scope="col">時刻</th>
-                <% board.group_spans.each do |group, span| %>
-                  <th class="person-group group-start" colspan="<%= span %>" scope="colgroup">
-                    <span><span class="person-group-name" title="<%= group.name %>"><%= group.name %></span>
-                      <% if group.id && group.is_a?(RotationGroup) %>
-                        <span class="person-group-actions edit-only">
-                          <% if group.posts.size > 1 %>
-                            <%= link_to "ローテーション順", edit_sequence_rotation_group_path(group, shift: group.site_shift_id, return_to: person_return_to) %>
-                          <% end %>
-                          <%= link_to "時間の編集", edit_rotation_group_path(group, return_to: person_return_to) %>
-                        </span>
-                      <% end %>
-                    </span>
-                  </th>
-                <% end %>
-              </tr>
-              <tr class="person-staff-row">
-                <% board.columns.each_with_index do |column, i| %>
-                  <% group_start = i.zero? || board.columns[i - 1].group != column.group %>
-                  <%# 名前を2人押すと、2人の1日の担当を丸ごと入れ替える(班の人だけ。全体の休憩回しの人は、入っている班で入れ替える) %>
-                  <% swap_group = column.group.is_a?(RotationGroup) ? column.group : person_board_home_group(column.staff, boards) %>
-                  <th class="person-staff<%= ' group-start' if group_start %><%= ' person-staff-swappable' if swap_group %>" scope="col" data-staff-id="<%= column.staff.id %>"
-                      <% if swap_group %>data-staff-name="<%= column.staff.name %>" data-rotation-group-id="<%= swap_group.id %>" data-action="click->tap-swap#pickStaff"
-                      title="［編集する］のとき: 押して、もう1人の名前を押すと、2人の1日の担当を丸ごと入れ替えます"<% end %>>
-                    <span class="person-staff-name"><%= column.staff.name %></span>
-                    <%= arrival_tag(column.staff, column.group) %>
-                    <% if column.reliever %>
-                      <span class="staff-relief-tag" title="持ち場の人が休むコマに、その配置場所へ入ります">休憩回し</span>
-                    <% end %>
-                    <% if @rest_summary %>
-                      <small class="person-staff-rest" title="この日の休憩と待機の合計">休憩・待機 <%= @rest_summary.minutes_for(column.staff) %>分</small>
-                    <% end %>
-                  </th>
-                <% end %>
-              </tr>
-            </thead>
-            <tbody>
-              <% board.rows.each_with_index do |(from, to), row| %>
-                <tr<% if now_slot?(now, from, to) %> class="is-now" aria-current="time"<% end %> data-now-row data-now-from="<%= from %>" data-now-to="<%= to %>" style="height: <%= (to - from).clamp(36, 84) %>px">
-                  <%# この時刻から始まるコマの長さを変える(班ごと)。編集するときに時刻のマスを押すと、下の欄に出す
-                      (ローテーションの数だけ時刻の列が縦に長くならないよう、マスの中には置かない。欄の中身は template に入れておく) %>
-                  <% starts = time_starts.fetch(from, []) %>
-                  <th class="person-time<%= ' person-time-editable' if starts.any? %>" scope="row" data-now-until="<%= to %>"
-                      <% if starts.any? %>data-edit-time="<%= person_board_time(from) %>" data-action="click->person-edit#pickTime"<% end %>>
-                    <span class="person-time-start"><%= person_board_time(from) %></span>
-                    <% if row == board.rows.size - 1 %><small class="person-time-end">〜<%= person_board_time(to) %></small><% end %>
-                    <% if starts.any? %>
-                      <template class="person-time-forms">
-                        <% starts.each do |group, start_time, minutes| %>
-                          <%= form_with url: update_time_slot_rotation_group_path(group), method: :patch, local: true, class: "time-slot-edit-form" do %>
-                            <%= hidden_field_tag :start_time, start_time, id: nil %>
-                            <%= hidden_field_tag :return_to, person_return_to, id: nil %>
-                            <small class="person-time-group"><%= group.name %></small>
-                            <div class="time-slot-row">
-                              <%= number_field_tag :slot_duration_minutes, minutes, min: RotationGroup::MIN_SLOT_MINUTES, step: 1, id: nil, "aria-label": "#{group.name}の#{start_time}のコマの長さ（分）" %>
-                              <span class="time-slot-unit">分</span>
-                              <button type="submit" title="このコマの交代時間を変更" aria-label="<%= group.name %>の<%= start_time %>のコマの交代時間を変える">✓</button>
-                            </div>
-                          <% end %>
-                        <% end %>
-                      </template>
-                    <% end %>
-                  </th>
-                  <% board.columns.each_with_index do |column, i| %>
-                    <% cell = board.cell_at(column.staff.id, row) %>
-                    <% group_start = i.zero? || board.columns[i - 1].group != column.group %>
-                    <%# 1行に1マス。続きの間は行ごとに同じ名前をくり返す。長さは続きの最初の行だけ。
-                        説明(title)の時間は続きの全体(「08:00〜09:00 休憩」)。
-                        ほかのローテーションへ入るコマの「◯◯へ」の札は 2026-12-19 に外した(マスが3〜4行になって行が高くなり、
-                        同じ30分でも長いコマに見えたため。作り手の声。どこに入るかは配置場所の名前でわかる) %>
-                    <% time_range = "#{person_board_time(cell.run.start_minute)}〜#{person_board_time(cell.run.end_minute)}" %>
-                    <% klass = [ "person-cell", ("group-start" if group_start) ] %>
-                    <% case cell.kind %>
-                    <% when :none %>
-                      <%# その人の勤務の前・後の空きは薄く「開始前」「終了後」。勤務の途中の空きは何も書かない %>
-                      <% outside = board.outside(column.staff.id, cell) %>
-                      <td class="<%= (klass << 'person-cell-none' << ("person-cell-outside" if outside)).compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"
-                          <% if outside %>title="<%= column.staff.name %>さんの<%= outside == :before ? "勤務の時間の前" : "勤務の時間の後" %>です"<% end %>>
-                        <% if outside %><span class="person-cell-outside-label"><%= outside == :before ? "開始前" : "終了後" %></span><% end %>
-                      </td>
-                    <% when :overlap %>
-                      <%# 同じ時間に2つの班に入っている。黙って1つにせず、両方を出す %>
-                      <td class="<%= (klass << 'person-cell-overlap').compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"
-                          title="<%= column.staff.name %>さん <%= time_range %> 重なり: <%= cell.slots.map { |s| person_board_place(s) }.join('・') %>">
-                        <span class="person-overlap-mark">重なり</span>
-                        <% cell.slots.each do |s| %>
-                          <small class="person-overlap-place"><%= s.display_name.presence || "（名前なし）" %></small>
-                        <% end %>
-                      </td>
-                    <% when :elsewhere %>
-                      <%# その日の表に無いコマ(前の日の夜勤の続きなど)。空きに見えないよう薄く出す %>
-                      <% other_day = person_board_other_day(cell.slot, Current.work_date) %>
-                      <td class="<%= (klass << 'person-cell-elsewhere').compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"
-                          title="<%= column.staff.name %>さん <%= other_day %>の時間割: <%= person_board_place(cell.slot) %>">
-                        <span class="person-cell-label"><%= cell.label || "（名前なし）" %></span>
-                        <small class="person-cell-group"><%= other_day %></small>
-                      </td>
-                    <% when :rest, :standby %>
-                      <% edit_data = cell.own_slot && person_edit_cell_data(cell.own_slot) %>
-                      <td class="<%= (klass << "person-cell-off" << cell.slot.color_class << ("person-cell-editable" if edit_data)).compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"
-                          title="<%= column.staff.name %>さん <%= time_range %> <%= cell.label %>"<%= tag.attributes(data: edit_data) if edit_data %>>
-                        <span class="person-cell-label"><%= cell.label %></span>
-                        <small class="person-cell-minutes"><%= cell.minutes %>分</small>
-                        <% if cell.own_slot && slot_changed?(cell.own_slot) %><small class="place-change-mark" title="この時間だけ変えています（作り直しても残ります）">変更</small><% end %>
-                      </td>
-                    <% else %>
-                      <% edit_data = cell.own_slot && person_edit_cell_data(cell.own_slot) %>
-                      <td class="<%= (klass << cell.slot.color_class << ("person-cell-editable" if edit_data)).compact.join(' ') %>" data-now-until="<%= cell.end_minute %>"
-                          title="<%= column.staff.name %>さん <%= time_range %> <%= cell.label %>"<%= tag.attributes(data: edit_data) if edit_data %>>
-                        <% post_id = (cell.own_slot || cell.slot).post_id %>
-                        <% if post_id %>
-                          <%# 配置場所の名前を押すと、その配置場所の時間割へ(［編集する］のときはマスを選ぶので移らない) %>
-                          <%= link_to cell.label || "（名前なし）", board_rotation_groups_path(post_id:, anchor: "post-board-title"), class: "person-cell-label person-cell-place" %>
-                        <% else %>
-                          <span class="person-cell-label"><%= cell.label || "（名前なし）" %></span>
-                        <% end %>
-                        <% if cell.own_slot && slot_changed?(cell.own_slot) %><small class="place-change-mark" title="この時間だけ変えています（作り直しても残ります）">変更</small><% end %>
-                      </td>
-                    <% end %>
-                  <% end %>
-                </tr>
-              <% end %>
-            </tbody>
-          </table>
+    <%# 横に収まる人数の日は全員を1枚の表に、収まらない日はローテーションごとの表を縦に並べる(PersonBoardHelper の先頭の「表の分け方」)。
+        どちらになるかは画面の幅で決まるので、両方ありうる人数の日は2つとも作っておき、application.css の .person-fit-◯ で片方だけ出す %>
+    <%
+      split = board.sections.size > 1 && board.columns.size > PersonBoardHelper::PHONE_COLUMNS
+      whole = !split || board.columns.size <= PersonBoardHelper::PC_COLUMNS
+      table_locals = { boards:, day_start_ms:, now:, person_return_to: }
+    %>
+    <div class="person-tables<%= " person-fit-#{board.columns.size}" if split && whole %>">
+      <% if whole %>
+        <div class="person-whole">
+          <%= render "person_table", board:, time_starts: time_starts_of.call(boards), label: "人ごとの時間割", titled: false, **table_locals %>
         </div>
-      </div>
+      <% end %>
+      <% if split %>
+        <div class="person-split">
+          <% board.sections.each do |section| %>
+            <section class="person-section" aria-label="<%= section.title %>の時間割">
+              <% if section.mixed %><h2 class="person-section-title"><%= section.title %></h2><% end %>
+              <%= render "person_table", board: section.board, time_starts: time_starts_of.call(section.boards), label: "#{section.title}の時間割", titled: !section.mixed, **table_locals %>
+            </section>
+          <% end %>
+        </div>
+      <% end %>
     </div>
 
     <%# マスを押したときに出る欄(1つだけ。押したマスに合わせて JS が見出しを入れ替える)。「見る」のときは出さない(edit-only) %>

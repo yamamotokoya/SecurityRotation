@@ -61,9 +61,9 @@ class SharedRelieversOnBoardTest < ActionDispatch::IntegrationTest
     sign_in_as users(:one)
     get board_rotation_groups_path(view: "person")
     assert_response :success
-    assert_select ".person-group-row th.person-group", text: "全体の休憩回し", count: 1
-    assert_equal "全体の休憩回し", css_select(".person-group-row th.person-group").last.text.strip
-    staff_ids = css_select(".person-staff-row th.person-staff").map { |th| th["data-staff-id"].to_i }
+    assert_select ".person-whole .person-group-row th.person-group", text: "全体の休憩回し", count: 1
+    assert_equal "全体の休憩回し", css_select(".person-whole .person-group-row th.person-group").last.text.strip
+    staff_ids = css_select(".person-whole .person-staff-row th.person-staff").map { |th| th["data-staff-id"].to_i }
     assert_equal floaters.map(&:id).sort, staff_ids.last(floaters.size).sort, "右端に並ぶ"
     assert_equal staff_ids.uniq, staff_ids, "1人1列"
   end

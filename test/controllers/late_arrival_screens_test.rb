@@ -35,7 +35,7 @@ class LateArrivalScreensTest < ActionDispatch::IntegrationTest
   test "来る前の空いたマスは、人ごとの表と共有リンクの画面で「開始前」と薄く出す(本当の空きと見分ける)" do
     kato = add_late
     get board_rotation_groups_url
-    assert_select ".person-cell-outside[title='遅れの加藤さんの勤務の時間の前です'] .person-cell-outside-label", text: "開始前", count: 2
+    assert_select ".person-whole .person-cell-outside[title='遅れの加藤さんの勤務の時間の前です'] .person-cell-outside-label", text: "開始前", count: 2
     # ほかの(フィクスチャの)ローテーションが10:00より後まで続くので、このローテーションの人の10:00からは「終了後」
     assert_select ".person-cell-outside[title='朝の一郎さんの勤務の時間の後です'] .person-cell-outside-label", text: "終了後"
 
