@@ -604,6 +604,7 @@ class SharedReliefScheduler
     resting.concat(floaters) # 席が足りずに余った人は休憩
     satisfy_qualifications!(filled, resting)
     keep_caution_off_important!(filled, resting, t)
+    keep_ng_pairs_apart!(filled, resting, t)
 
     filled.each { |seat, staff| record(staff, seat.group, seat.post, :duty, start_time, end_time, seat) }
     @busy.each do |staff, (group, post, slot_type)|
@@ -872,6 +873,42 @@ class SharedReliefScheduler
       filled[seat] = stand_in
     end
   end
+
+  # 同じ配置場所に入ってしまった NGペアの1人を、ほかの人と入れ替える(現場全体で回すとき)。
+  # 持ち場の人は巡回順序どおりの席へ先に入るので、必要人数が2人以上の配置場所では、同じローテーションの NGペアの2人が
+  # 同じコマに並ぶことがある(2026-12-27 に見本の現場の正面ゲートで見つかった)。
+  # 1. ほかの配置場所にいる人と席を入れ替える(同じローテーションの人・休憩回しの人から先に。休憩は変わらない)
+  # 2. それでもだめなら、休憩中の人と入れ替える(これまでの休憩がいちばん多い人から)
+  # マスの変更で入った人は動かさない。資格者が減る入れ替え・D の人が重要な配置場所に入る入れ替えはしない。
+  # 入れ替えられなければそのまま
+  def keep_ng_pairs_apart!(filled, resting, t)
+    return if @ng_pairs.empty?
+
+    filled.to_a.each do |seat, staff|
+      next unless filled[seat] == staff && !@busy.key?(staff) && ng_at?(staff, seat.post, filled, except: nil)
+
+      donor = filled.select do |other_seat, other|
+        other_seat.post.id != seat.post.id && !@busy.key?(other) &&
+          ng_swappable?(other, staff, seat, filled) && ng_swappable?(staff, other, other_seat, filled)
+      end.min_by { |other_seat, other| [ other_seat.group == seat.group ? 0 : 1, home_seat(other, t) == other_seat ? 1 : 0, @active_seats.index(other_seat) ] }
+      if donor
+        other_seat, other = donor
+        filled[seat] = other
+        filled[other_seat] = staff
+        next
+      end
+
+      stand_in = resting.select { |other| !@busy.key?(other) && ng_swappable?(other, staff, seat, filled) }
+                        .min_by { |other| [ -@rests[other.id], rest_order(other, t) ] }
+      next unless stand_in
+
+      resting.delete(stand_in)
+      resting << staff
+      filled[seat] = stand_in
+    end
+  end
+
+  def ng_swappable?(staff, out, seat, filled) = !(staff.caution? && guarded?(seat)) && swappable?(staff, out, seat, filled)
 
   def guarded?(seat) = (@guarded ||= {}).fetch(seat.group.id) { @guarded[seat.group.id] = @seats_by_group[seat.group].any? { |s| s.post.important? } }
 

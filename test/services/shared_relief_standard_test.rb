@@ -191,6 +191,29 @@ class SharedReliefStandardTest < ActiveSupport::TestCase
     assert rests.values.all?(&:positive?), "交代なしの配置の人のほかは全員休める: #{rests}"
   end
 
+  test "2人以上の配置場所を回るローテーションでも、NGペアの2人を同じ時間に同じ配置場所へ入れない" do
+    rotation("正門エリア")
+    post("正門", code: "正門エリア", required_count: 2)
+    %w[東門 案内所].each { |name| post(name, code: "正門エリア") }
+    rotation("駐車場")
+    %w[入口 出口].each { |name| post(name, code: "駐車場") }
+    staffs = 9.times.map { |i| attend("組#{i + 1}") }
+
+    # どの2人を NGペアにしても一緒にならない(持ち場の人どうし・持ち場の人と休憩回しの人・休憩回しの人どうし)
+    staffs.combination(2) do |a, b|
+      NgPair.delete_all
+      NgPair.create!(staff: a, ng_staff: b)
+      DailyPlanBuilder.new(date: @day).call
+
+      together = slots.where(slot_type: :duty, staff: [ a, b ]).group_by { |slot| [ slot.start_time, slot.post_id ] }.select { |_, list| list.size > 1 }
+      assert_empty together.keys, "#{a.name}と#{b.name}が同じ時間に同じ配置場所にいない"
+      assert_equal [ 6 ], slots.where(slot_type: :duty).group(:start_time).count.values.uniq, "どのコマも配置場所が埋まる"
+      rests = rests_of(staffs)
+      assert_operator rests.values.max - rests.values.min, :<=, 1, "休憩の差はコマ1つ以内: #{rests}"
+      assert_no_double_booking
+    end
+  end
+
   test "休憩回しに評価 D の人がいても、重要な配置場所を含むローテーションの席には入れない" do
     rotation("正門エリア")
     %w[正門 東門].each { |name| post(name, code: "正門エリア", important: true) }
